@@ -18,6 +18,7 @@ A successful command validates the archive. It does not establish compatibility 
 | --- | --- |
 | Did the same apps and job survive? | [Windows launcher events](alpha-9486f4e/windows-image.json) and [three-process trace](three-way-4090.json) |
 | Did the output change? | [Qwen cases](windows/qwen-16k), [Wan mismatch](windows-wan-131k-mismatch.json) and [standalone replay](windows-wan-replay.json) |
+| Can Linux pause a live render? | [Native Linux trials](linux-interrupt-4070) on public commit `2b5ef67` and [test method](../docs/linux.md#experimental-render-interruption). File 0 is the control. Files 1 and 2 each include three interruptions. |
 | Did the launch order matter? | [Linux text first](linux-pair-normal-4070.json), [image first](linux-pair-reverse-4070.json) and [standalone](linux-solo-4070.json) |
 | What can be recovered? | [Windows recovery](windows-recovery-4090.json) and [Linux checkpoint](linux-checkpoint-4070.json) |
 | How long do transfers take? | [Raw restore samples](restore-4090.jsonl) and [transfer analysis](../docs/experiments/07-restore-performance.md) |

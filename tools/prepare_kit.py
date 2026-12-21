@@ -33,15 +33,16 @@ def check_revision(revision):
         raise ValueError("Supply the full trusted commit SHA")
 
 
-def trusted_run(revision):
+def trusted_run(revision, *, main=False):
+    branch = "main" if main else BRANCH
     check_revision(revision)
-    rows = json.loads(gh("run", "list", "-R", REPO, "-w", "check.yml", "-b", BRANCH, "-e", "push",
+    rows = json.loads(gh("run", "list", "-R", REPO, "-w", "check.yml", "-b", branch, "-e", "push",
                          "-s", "success", "--commit", revision, "--json", "databaseId,headSha"))
     if not rows or rows[0]["headSha"] != revision:
         raise ValueError("No successful push build for this revision. Check access and workflow status.")
     number = int(rows[0]["databaseId"])
     run = json.loads(gh("api", f"repos/{REPO}/actions/runs/{number}"))
-    if (run["head_repository"]["full_name"] != REPO or run["head_branch"] != BRANCH or
+    if (run["head_repository"]["full_name"] != REPO or run["head_branch"] != branch or
             run["head_sha"] != revision or run["event"] != "push" or run["path"] != WORKFLOW or
             run["conclusion"] != "success" or run["id"] != number):
         raise ValueError("Unexpected workflow provenance")
@@ -62,7 +63,10 @@ def check_release(tag, revision):
         raise ValueError("Release tag and trusted checkout differ")
 
 
-def verify_provenance(archive, revision, unattested_private=False):
+def verify_provenance(archive, revision, unattested_private=False, *, main=False):
+    branch = "main" if main else BRANCH
+    if main and unattested_private:
+        raise ValueError("Main builds require GitHub attestation")
     if unattested_private:
         # Check current visibility, even for a build made before the repository became public.
         repo = json.loads(gh("api", f"repos/{REPO}"))
@@ -72,7 +76,7 @@ def verify_provenance(archive, revision, unattested_private=False):
         return False
     try:
         gh("attestation", "verify", str(archive), "--repo", REPO,
-           "--signer-workflow", f"{REPO}/{WORKFLOW}", "--source-ref", f"refs/heads/{BRANCH}",
+           "--signer-workflow", f"{REPO}/{WORKFLOW}", "--source-ref", f"refs/heads/{branch}",
            "--source-digest", revision, "--predicate-type", "https://slsa.dev/provenance/v1",
            "--deny-self-hosted-runners")
     except subprocess.SubprocessError as exc:
@@ -80,10 +84,10 @@ def verify_provenance(archive, revision, unattested_private=False):
     return True
 
 
-def fetch(base, system, revision, *, run=None, release=None, unattested_private=False):
+def fetch(base, system, revision, *, run=None, release=None, unattested_private=False, main=False):
     archive = base / NAMES[system]
     if release is not None:
-        if unattested_private or run is not None:
+        if unattested_private or main or run is not None:
             raise ValueError("Release downloads always require an attestation")
         check_release(release, revision)
         gh("release", "download", release, "-R", REPO, "-p", archive.name,
@@ -92,7 +96,7 @@ def fetch(base, system, revision, *, run=None, release=None, unattested_private=
         if run is None:
             raise ValueError("Missing trusted run")
         gh("run", "download", str(run), "-R", REPO, "-n", system+"-development", "-D", str(base))
-    attested = verify_provenance(archive, revision, unattested_private)
+    attested = verify_provenance(archive, revision, unattested_private, main=main)
     info = {}
     digest = package(archive, revision, info)
     return archive, info, dict(revision=revision, run=run, release=release, platform=system,
@@ -101,16 +105,18 @@ def fetch(base, system, revision, *, run=None, release=None, unattested_private=
                                authenticode_verified=False if system == "windows" else None)
 
 
-def prepare(target, revision, system, *, unattested_private=False, release=None):
+def prepare(target, revision, system, *, unattested_private=False, release=None, main=False):
+    if main and (unattested_private or release is not None):
+        raise ValueError("Choose an attested main build or a release")
     if system not in NAMES or platform.machine().lower() not in ("x86_64", "amd64"):
         raise ValueError("Supported targets are x64 Windows and native Linux")
     if target.exists() or target.is_symlink() or not target.parent.is_dir():
         raise ValueError("Use a new kit directory under an existing user-owned folder")
-    number = trusted_run(revision) if release is None else None
+    number = trusted_run(revision, main=main) if release is None else None
     with tempfile.TemporaryDirectory(dir=target.parent) as temp:
         base = Path(temp).resolve()
         archive, info, result = fetch(base, system, revision, run=number, release=release,
-                                      unattested_private=unattested_private)
+                                      unattested_private=unattested_private, main=main)
         # Write only the verified files. Never restore archive ownership, links or special modes.
         output = base / "portable"
         output.mkdir(mode=0o700)
@@ -135,13 +141,14 @@ if __name__ == "__main__":
     parser.add_argument("target", type=Path)
     parser.add_argument("--revision", required=True)
     source = parser.add_mutually_exclusive_group()
+    source.add_argument("--main", action="store_true", help="Verify a development build from main")
     source.add_argument("--release", metavar="TAG", help="Download the published assets for this version")
     source.add_argument("--unattested-private", action="store_true",
                         help="Trust the private development run without an attestation. Refused on public repos.")
     args = parser.parse_args()
     try:
         print(json.dumps(prepare(args.target.absolute(), args.revision, platform.system().lower(),
-                                 unattested_private=args.unattested_private, release=args.release)))
+                                 unattested_private=args.unattested_private, release=args.release, main=args.main)))
     except (ValueError, OSError, KeyError, subprocess.SubprocessError, zipfile.BadZipFile, tarfile.TarError) as error:
         print(json.dumps({"error":str(error) if type(error) is ValueError else type(error).__name__}))
         sys.exit(1)

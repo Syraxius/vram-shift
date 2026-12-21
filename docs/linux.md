@@ -23,15 +23,42 @@ A direct request to an unguarded parked llama.cpp process failed on the test dri
 
 ## Experimental render interruption
 
-The source build has an optional setting for a shared **ComfyUI** row. The **alpha.1 candidate** lacks this setting. Keep it off for ordinary use until a native run qualifies your GPU and driver.
+A higher-priority llama.cpp request can pause a ComfyUI image or video job and return the GPU to that same job automatically. Use a [verified build from main](agents.md#check-a-package). The alpha.1 candidate only waits for idle. Try this with disposable work first. We have tested one GPU and driver combination.
 
-With a disposable profile, enable **Let higher-priority llama.cpp requests pause and resume this render** in Edit. For a CLI update use `{"LinuxPreempt":"true"}` on that row. Set it to `"false"` to remove the setting before using the same profile with an older build. Changes take effect on next launch. Start both rows before submitting work.
+Give llama.cpp higher priority. On the shared ComfyUI row, enable **Let higher-priority llama.cpp requests pause and resume this render** in Edit. For a CLI update use `{"LinuxPreempt":"true"}` on that row. Set it to `"false"` to remove the setting before using the same profile with an older build. Changes take effect on next launch. Start both rows before submitting work. Confirm `linux_preempt` in `status`. If `resume_pending` is true, leave the job alone while it waits for its GPU turn.
 
 When the selected request comes from a higher-priority llama.cpp server, the guardian checks the running grant and epoch with [Lean](../VRAMShift/Desktop.lean). It closes the receive gate before requesting a CUDA checkpoint. The 1.8 second timeout covers [driver lock acquisition](https://docs.nvidia.com/cuda/cuda-driver-api/structCUcheckpointLockArgs.html) only. Work already submitted can take time to drain. The guardian marks the interrupted job as waiting to resume, even with no new network reads. A busy stop is refused. It reopens the gate after a verified restore and admission or after a failed save with a verified running state. Unknown driver states keep the gate closed.
 
-The [package test](../packaging/linux_resume_smoke.py) uses a simulated driver, real loopback sockets, the Rust guardian and the compiled Lean policy. It exercises a timeout, three consecutive interruptions, automatic resume without client polls, and stop refusals. This build still needs native CUDA qualification. Lean checks the decision given host observations. It cannot establish the accuracy of those observations or guarantee driver progress.
+The [package test](../packaging/linux_resume_smoke.py) uses a simulated driver, real loopback sockets, the Rust guardian and the compiled Lean policy. It exercises a timeout, three consecutive interruptions, automatic resume without client polls, and stop refusals. Lean checks the decision given host observations. It cannot establish the accuracy of those observations or guarantee driver progress.
 
-For native qualification use [the stack checker](test-your-stack.md) on one disposable pair. For the small Wan test use the parameters below with 50 steps and milestones 5, 20 and 35. Compare a sequential run with the interrupt run. Require unchanged instances, three full handoffs and equal hashes for all nine frames. Repeat on a second driver and under memory pressure before enabling by default.
+### Native image and video results
+
+On **21 December 2026**, the [attested main build](https://github.com/Syraxius/vram-shift/actions/runs/50723618294) at `2b5ef67` answered three requests during each of four renders. **All 12 answers finished before the next milestone or the end of sampling.** Both servers kept their original process and instance IDs. Every reply and decoded output matched the corresponding uninterrupted control.
+
+| Workflow and request steps | Time to first token, deferred | Time to first token, interrupted | Total, deferred | Total, interrupted A / B |
+| --- | ---: | ---: | ---: | ---: |
+| [Qwen Image 2.1](../workflows/qwen.json) · 2, 4, 6 of 8 | 8.23–17.61 s | 2.34–2.40 s | [40.06 s](../evidence/linux-interrupt-4070/qwen-0.json) | [47.00 s](../evidence/linux-interrupt-4070/qwen-1.json) / [42.49 s](../evidence/linux-interrupt-4070/qwen-2.json) |
+| [Wan 2.1 1.3B](../workflows/wan-4070.json) · 5, 20, 35 of 50 | 5.97–10.41 s | 2.49–2.52 s | [15.35 s](../evidence/linux-interrupt-4070/wan-0.json) | [26.44 s](../evidence/linux-interrupt-4070/wan-1.json) / [26.50 s](../evidence/linux-interrupt-4070/wan-2.json) |
+
+Use interruption when an answer is worth extending the render. When all replies could wait, batching finished sooner. **Both modes used VRAMShift.** Each workflow had one sequential control followed by two interrupted runs. First-token time starts at the requested sampler step, including any wait. Total time runs from submission through render completion and the last reply. It excludes server startup, the LLM warmup, output verification and cleanup. Model loading and filesystem cache state can affect elapsed time. These are small samples.
+
+Each interrupted report records 12 ordered operations. For each request the driver saved ComfyUI, restored llama.cpp, saved llama.cpp and restored ComfyUI. The client followed sampler events on one WebSocket without polling the job or resubmitting it. The nine 320×192 video frames and the 640×512 still were compared by dimensions and decoded RGBA bytes. The control uses the same managed servers with replies deferred until after the render. It does not test an unmanaged launch.
+
+In a [separate Wan run](../evidence/linux-interrupt-4070/wan-pressure.json), an independent PyTorch process held a 256 MiB byte tensor filled with 27. Free VRAM dropped from 7,729 to 7,319 MiB including overhead. A Stop targeting the interrupted ComfyUI instance was refused while it waited to resume. Three handoffs completed, all frames and replies matched the control, and every tensor byte still equalled 27. This modest load leaves severe memory pressure and driver failures untested.
+
+**Reproduce the measurements.** Use native Linux Mint 22.3, kernel 7.0.0-44-generic, an RTX 4070 Laptop GPU with 8,188 MiB, driver 595.112.07, 31,708 MiB of host RAM and no swap. The test used llama.cpp b13533 with Qwen3 4B Q4_K_M, a 2,048-token context and one slot. ComfyUI ran at `d165b10a4d38dd71a2e3202429fe8ce187b2cfb5` with PyTorch 2.11.0+cu128. The packaged controller manifest SHA-256 was `e074f7da4906e4621116b871779f678e36ef7eea90bf46bc8cd9c10d050ea95a`.
+
+Use the flags above and give the two stopped test rows IDs `q` and `img` in a dedicated profile, or substitute your IDs. The [stack checker](test-your-stack.md) starts llama.cpp first, warms it up, starts ComfyUI, disables prompt caching and requests up to eight greedy tokens per reply. With the same profile and working directory, run the following from the checkout using Bash. For Qwen, substitute `workflows/qwen.json`, steps `2 4 6` and new report names. Review the graphs and local model paths first.
+
+~~~bash
+args=(--ctl ../VRAMShift-main/vramshiftctl --llm q --comfy img --workflow workflows/wan-4070.json --node 14 --steps 5 20 35)
+python3 tools/check_stack.py "${args[@]}"
+python3 tools/check_stack.py "${args[@]}" --run --report control.json
+python3 tools/check_stack.py "${args[@]}" --run --mode interrupt --reference control.json --report interrupt-a.json
+python3 tools/check_stack.py "${args[@]}" --run --mode interrupt --reference control.json --report interrupt-b.json
+~~~
+
+Replay the archived results without a GPU with `python3 tools/evaluate.py --os linux`. The pilot stays opt-in pending independent cards, drivers and longer jobs. The earlier idle tests below used a shorter Wan graph.
 
 ### Reproduce the laptop comparison
 
@@ -107,7 +134,7 @@ Each child creates 72 independent linear layers and records reference outputs. L
 
 On each resume the worker starts a CUDA counter update while parked. The controller waits 100 ms for unexpected progress, then restores and unlocks it. The worker checks its counter, original addresses, every weight byte against a regenerated reference, and the linear outputs. Weight signs alternate to detect stale restores. [Per-grant timings](../evidence/linux-checkpoint-4070.progress.jsonl) include the driver operations, state checks and policy acknowledgements. The restore interval ends before the full readback and inference checks finish. These numbers do not predict model serving latency.
 
-A separate stop test left an incomplete report and released the workers. A request for 8,192 MiB was refused before launching either worker. An existing idle ComfyUI process stayed outside the test. This exercise uses scripted turns and known pause points. Linux llama.cpp, real image workflows, dynamic demand detection and recovery from driver failure remain unqualified.
+A separate stop test left an incomplete report and released the workers. A request for 8,192 MiB was refused before launching either worker. An existing idle ComfyUI process stayed outside the test. This exercise uses scripted turns and known pause points. See the separate [real application checks](#native-image-and-video-results) for demand-driven switching. Recovery from driver failure remains unqualified.
 
 ## Optional PyTorch test
 

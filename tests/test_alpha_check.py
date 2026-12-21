@@ -97,6 +97,28 @@ class Inventory(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     prepare_kit.trusted_run(sha)
 
+    def test_main_kit_is_explicit_and_cannot_use_release_or_private_provenance(self):
+        sha = "b"*40
+        listing = json.dumps([dict(headSha=sha, databaseId=17)])
+        run = dict(id=17, head_sha=sha, head_repository=dict(full_name=prepare_kit.REPO),
+                   head_branch="main", event="push", path=prepare_kit.WORKFLOW, conclusion="success")
+        with patch.object(prepare_kit, "gh", side_effect=[listing, json.dumps(run), b""]) as gh:
+            self.assertEqual(prepare_kit.trusted_run(sha, main=True), 17)
+            self.assertIn("main", gh.call_args_list[0].args)
+            self.assertTrue(prepare_kit.verify_provenance(Path("kit"), sha, main=True))
+            self.assertIn("refs/heads/main", gh.call_args.args)
+            self.assertIn(sha, gh.call_args.args)
+        for branch, main in (("main", False), (prepare_kit.BRANCH, True)):
+            with patch.object(prepare_kit, "gh", side_effect=[listing, json.dumps(dict(run, head_branch=branch))]):
+                with self.assertRaises(ValueError):
+                    prepare_kit.trusted_run(sha, main=main)
+        with patch.object(prepare_kit, "gh") as gh:
+            with self.assertRaises(ValueError):
+                prepare_kit.verify_provenance(Path("kit"), sha, True, main=True)
+            with self.assertRaises(ValueError):
+                prepare_kit.prepare(Path("kit"), sha, "linux", release="v1.0.0", main=True)
+            gh.assert_not_called()
+
     def test_existing_target_never_downloads(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(prepare_kit,"gh") as gh:
             with self.assertRaises(ValueError):

@@ -20,13 +20,15 @@ Preview reads the catalog summary, device and local files. It launches no models
 
 Add `--run --report control.json` to the preview. Choose a new report file. With a verified idle device the checker runs the short GPU check if its pass record is absent. The default `sequential` mode waits for the render before asking llama.cpp. It checks the handoff without requiring mid-render support.
 
-For the same settings, add `--mode interrupt --reference control.json --run --report interrupted.json` to the original preview command. Only use this on [supported Windows setups](qualification.md) or the [opt-in Linux source experiment](linux.md#experimental-render-interruption). To exercise repeated interruptions, use `--steps 2 4 6` on **both** commands with an eight-step sampler. Leave enough steps between milestones for a full reply. The test refuses a missed milestone or incomplete round trip. A successful comparison requires identical decoded RGBA output hashes including dimensions, warmup and reply hashes. Match the executable, model, adapter and launch settings yourself when comparing different rows.
+For the same settings, add `--mode interrupt --reference control.json --run --report interrupted.json` to the original preview command. Only use this on [supported Windows setups](qualification.md) or the [opt-in native Linux builds](linux.md#experimental-render-interruption). To exercise repeated interruptions, use `--steps 2 4 6` on **both** commands with an eight-step sampler. Leave enough steps between milestones for a full reply. The test refuses a missed milestone or incomplete round trip. A successful comparison requires identical decoded RGBA output hashes including dimensions, warmup and reply hashes. Match the executable, model, adapter and launch settings yourself when comparing different rows.
 
 The third mode, `native`, needs two dedicated **standalone** rows. Set llama.cpp's `--sleep-idle-seconds 2` on that test row. The checker waits for VRAM to return before rendering and again after ComfyUI's `/free`. It refuses to proceed if free memory remains more than 2 GiB below its starting value. Never reuse these settings for an active session.
 
 ## Interpret results
 
 A live success requires a zero exit, `passed: true`, `same_instances: true` and `cleanup_complete: true`. Look for `matches_control: true` when comparing and one `round_trips` count per successful interruption. The tables in [the comparison](comparison.md) explain the timing boundaries. Sequential and native modes defer the requests.
+
+On Linux, `checkpoints` records the role, action and milliseconds for each new save and restore. An interruption must save the renderer, restore the LLM, save the LLM and restore the renderer, in that order. An uninterrupted control only needs the first two operations after rendering.
 
 The host writes the job and instance IDs to stderr on submission. No client polls ComfyUI during sampling. `--timeout` defaults to 900 seconds for progress events. A lost socket, timeout or uncertain submission leaves the workers for inspection. Use [watch](local-agent.md#wait-for-a-job-or-an-alarm) on the original IDs for a shared row. Never retry the generation automatically. Stop only the instances you own after checking that they are idle. Use a new report path for each trial.
 

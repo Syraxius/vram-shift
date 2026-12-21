@@ -4,6 +4,10 @@
 
 Measurements in this report are historical development runs. Revision identifiers refer to the original builds. See [evidence provenance](../evidence/README.md) for replay instructions.
 
+## Native Linux preemption
+
+The [RTX 4070 Laptop trials](linux.md#experimental-render-interruption) on `2b5ef67` used the GitHub build from `main`. Each of four renders resumed three times. The six reports include the uninterrupted controls and identify every checkpoint by role. Replay with `python3 tools/evaluate.py --os linux`.
+
 ## Agent wake-up tests with Rust
 
 On 21 December 2026 we ran the packaged Rust controller and CLI on two machines. These are local development builds. Each report records its revision and package manifest digest where available. A published download needs separate qualification.

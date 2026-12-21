@@ -40,9 +40,15 @@ python tools/prepare_kit.py ../VRAMShift-portable --release "$(git describe --ta
 python tools/prepare_kit.py ../VRAMShift-portable --revision "$(git rev-parse HEAD)"
 ~~~
 
-For either path, before opening the ZIP or tarball, it requires GitHub to verify the archive against `.github/workflows/check.yml`, the release branch, the full source SHA and a GitHub-hosted runner. It then checks the SHA-256 sidecar, manifest, inventory and notices. The output must say `github_attestation_verified: true` for a public download. The helper never launches code from the kit. Continue with the offline and GPU checks in the setup skill.
+For [Linux render interruption](linux.md#experimental-render-interruption), use a trusted checkout of `main` and the following command. The alpha.1 candidate only switches at idle. If the artifact has expired, use the [source build](linux.md#build-from-source).
 
-**Private preview only.** GitHub [limits private attestations to Enterprise Cloud](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations). For a private preview, if you trust the upstream Actions run, append `--unattested-private` to the command above. This requires confirmation of private visibility from GitHub and reports `github_attestation_verified: false`. Windows binaries are unsigned. An attestation identifies the build source and workflow. It supplies no Windows publisher certificate or assurance of runtime safety.
+~~~sh
+python3 tools/prepare_kit.py ../VRAMShift-main --main --revision "$(git rev-parse HEAD)"
+~~~
+
+Before opening the ZIP or tarball, the helper requires GitHub to verify the archive against `.github/workflows/check.yml`, the selected branch, the full source SHA and a GitHub-hosted runner. It then checks the SHA-256 sidecar, manifest, inventory and notices. The output must say `github_attestation_verified: true` for a public download. The helper never launches code from the kit. Continue with the offline and GPU checks in the setup skill.
+
+**Private preview only.** GitHub [limits private attestations to Enterprise Cloud](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations). For a private preview, if you trust the upstream Actions run, append `--unattested-private` to the `release/alpha-1` development command. Builds from `main` always require attestation. This requires confirmation of private visibility from GitHub and reports `github_attestation_verified: false`. Windows binaries are unsigned. An attestation identifies the build source and workflow. It supplies no Windows publisher certificate or assurance of runtime safety.
 
 If the build is pending, wait for it. If a package has expired after seven days, use a newer trusted build or [build from source](alpha.md#reproduce-the-desktop). Stop on a verification failure. The offline command `python tools/verify_kit.py ARCHIVE --revision FULL_COMMIT` checks local contents against the adjacent checksum and checkout. It cannot establish provenance or replace attestation verification.
 

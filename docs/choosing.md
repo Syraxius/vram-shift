@@ -2,7 +2,7 @@
 
 ## Can I keep llama.cpp and ComfyUI running together?
 
-Use VRAMShift when your chat client should keep talking to llama.cpp while ComfyUI keeps the same render job alive. Its Windows launcher intercepts supported CUDA work in both processes. You can keep existing HTTP clients, ports and API formats. The Linux pilot switches at idle boundaries. See the [Windows measurement](qualification.md) and [native Linux results](linux.md).
+Use VRAMShift when your chat client should keep talking to llama.cpp while ComfyUI keeps the same render job alive. Its Windows launcher intercepts supported CUDA work in both processes. You can keep existing HTTP clients, ports and API formats. Native Linux switches at idle by default and offers opt-in ComfyUI interruption. See the [Windows measurement](qualification.md) and [native Linux results](linux.md).
 
 The most useful test is what happens **during** a long render. In one [Wan video run](../evidence/wan-4090), the first LLM token arrived after 7.42 seconds with interruption and 144.05 seconds with deferral. The render took 10.98 seconds longer with interruption. This comparison uses the same project's two scheduling modes. [Wan output can vary with memory pressure](experiments/10-wan-pixels.md).
 
@@ -28,7 +28,7 @@ Start with the behavior your applications need. Each project below has its own s
 | Queue Linux jobs and make room by unloading models or stopping services | [gpuq](https://github.com/spunwave/gpuq#readme) supports [ComfyUI queues](https://github.com/spunwave/gpuq/blob/main/docs/integrations.md#comfyui) and schedules jobs by priority and available VRAM. | Your job can wait or the service can safely unload. |
 | Coordinate services and other GPU programs through leases | [Berth](https://github.com/T-Crypt/berth#readme) manages GPU access with leases and documents [cooperative yield](https://github.com/T-Crypt/berth/blob/main/docs/leasing.md) inside aware nodes. | Check each engine's release and restore behavior and whether it can wait for an idle boundary. |
 | Experiment with CUDA process checkpointing directly | NVIDIA's [cuda-checkpoint](https://github.com/NVIDIA/cuda-checkpoint#readme) provides a utility and examples for the driver interfaces. | Verify the driver and process features on your own device. |
-| Keep the original client endpoints and interrupt ComfyUI sampling for a local LLM on Windows | [VRAMShift's measured handoff](qualification.md) covers selected Windows CUDA paths on a single RTX 4090. | Verify the actual allocator, process identities, spare host memory, response time and output identity on your own stack. The native Linux package waits for idle. |
+| Keep the original client endpoints and interrupt ComfyUI sampling for a local LLM | VRAMShift has measured handoffs on [Windows with an RTX 4090](qualification.md) and [native Linux with an RTX 4070 Laptop](linux.md#experimental-render-interruption). | Verify the actual allocator, process identities, spare host memory, response time and output identity on your own stack. Linux interruption requires a build from `main` and an explicit opt-in. |
 
 Choose a smaller model or a sequential workflow when both applications can wait and a handoff would cost more than the remaining render. A need for hard isolation, multi-GPU scheduling, transparent attachment to an already running process or recovery from a driver reset rules out this alpha.
 

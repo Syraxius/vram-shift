@@ -1,0 +1,80 @@
+{
+  "preview": false,
+  "passed": true,
+  "schema": 1,
+  "cache_prompt": false,
+  "mode": "sequential",
+  "graph_sha256": "e893ef18f848234ad72bd2431ef1d7d4add3ae1d084a5e693d273156dc2d1fc7",
+  "hardware": {
+    "platform": "Linux",
+    "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU",
+    "driver": "595.112.07",
+    "total_mib": 8188
+  },
+  "node": "14",
+  "steps": [
+    5,
+    20,
+    35
+  ],
+  "revision": "2b5ef678610e7c5659ba7909e950a7371379b6ee",
+  "gpu_check": "passed",
+  "requests": [
+    {
+      "step": 5,
+      "sent_ms": 4646,
+      "first_token_ms": 10408,
+      "completion_ms": 10496,
+      "before_finish": false
+    },
+    {
+      "step": 20,
+      "sent_ms": 6964,
+      "first_token_ms": 8196,
+      "completion_ms": 8282,
+      "before_finish": false
+    },
+    {
+      "step": 35,
+      "sent_ms": 9291,
+      "first_token_ms": 5973,
+      "completion_ms": 6060,
+      "before_finish": false
+    }
+  ],
+  "render_ms": 12360,
+  "checkpoints": [
+    {
+      "role": "renderer",
+      "action": "Saved",
+      "ms": 1857
+    },
+    {
+      "role": "llm",
+      "action": "Restored",
+      "ms": 554
+    }
+  ],
+  "round_trips": 0,
+  "warmup_sha256": "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+  "reply_sha256": [
+    "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+    "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+    "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df"
+  ],
+  "matches_warmup": true,
+  "total_ms": 15351,
+  "frame_sha256": [
+    "f2c0961c0d49271e319f117fa295c8eac9d5860f14f7bb36b7ce49dc51267352",
+    "b2f90185c0791cf4e578e765b6e062d8255dcce4e7282fc4e75eda975b56c356",
+    "0537d0b94b6f816904673023fa03d5b2e545e0c50fe1395c8e0ed5db789e4423",
+    "dcb1e6b7e3d4f709272361ce7e74a823aa7e46fafd4d2e7a9713cf560a41dad2",
+    "12dd1eb5c9f103b29099ad659499ae9d4305fa227801c95d0e065e501cf2914b",
+    "dafb0328bfa45d3abbb1750564546a065a07b4e31e4c59671a5bea8aeb278b14",
+    "b152fdae0eb42ded67fd73254af39ab085dba24f6ec7dc0cf1ec2edb5cbd013d",
+    "d6e8fdb65ccab46e8c2fb0eb9e1a991d89a6c05ae88802d5e14819d9cd0257bf",
+    "7580d535655092750b98391bbf60af4594402327bdd5b10ef5ff29ce06d65ce9"
+  ],
+  "same_instances": true,
+  "cleanup_complete": true
+}

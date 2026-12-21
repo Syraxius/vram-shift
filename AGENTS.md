@@ -1,6 +1,6 @@
 # Working with VRAMShift
 
-VRAMShift lets supported local AI apps take turns on a single NVIDIA GPU. On Windows, selected CUDA workloads can pause mid-render. Native Linux waits for idle by default. [Experimental interruption](docs/linux.md#experimental-render-interruption) is source-only and unqualified on hardware. Applications keep their normal clients. Check [compatibility.json](compatibility.json) for tested hardware, limitations and the evidence for each profile.
+VRAMShift lets supported local AI apps take turns on a single NVIDIA GPU. On Windows, selected CUDA workloads can pause mid-render. Native Linux waits for idle by default. The [opt-in Linux path](docs/linux.md#experimental-render-interruption) lets a higher-priority llama.cpp request interrupt ComfyUI on a tested RTX 4070 Laptop. The alpha.1 candidate only switches at idle. Applications keep their normal clients. Check [compatibility.json](compatibility.json) for tested hardware, limitations and the evidence for each profile.
 
 ## Operate a user's installation
 

@@ -1,5 +1,10 @@
 # Changes
 
+## Unreleased
+
+- Verified [opt-in Linux interruption](docs/linux.md#experimental-render-interruption) for llama.cpp and ComfyUI. Two Wan and two Qwen Image renders resumed after three replies each on an 8 GiB RTX 4070 Laptop.
+- Added a [verified main build](docs/agents.md#check-a-package) option and per-job checkpoint timings in the Linux stack checker. Replay the results offline with `python3 tools/evaluate.py --os linux`.
+
 ## 0.1.0-alpha.1 · experimental preview
 
 - Added [job events](docs/local-agent.md#wait-for-a-job-or-an-alarm) for agent hosts. The CLI waits on one ComfyUI prompt and returns completion, failure or a timeout.

@@ -1,0 +1,123 @@
+{
+  "preview": false,
+  "passed": true,
+  "schema": 1,
+  "cache_prompt": false,
+  "mode": "interrupt",
+  "graph_sha256": "85cd5480810b56615bfebdaf708fc4d0b7f5e5230a8ad4b606bfb666ac428f7a",
+  "hardware": {
+    "platform": "Linux",
+    "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU",
+    "driver": "595.112.07",
+    "total_mib": 8188
+  },
+  "node": "14",
+  "steps": [
+    2,
+    4,
+    6
+  ],
+  "revision": "2b5ef678610e7c5659ba7909e950a7371379b6ee",
+  "gpu_check": "passed",
+  "requests": [
+    {
+      "step": 2,
+      "sent_ms": 18064,
+      "first_token_ms": 2395,
+      "completion_ms": 2481,
+      "before_finish": true
+    },
+    {
+      "step": 4,
+      "sent_ms": 27359,
+      "first_token_ms": 2372,
+      "completion_ms": 2459,
+      "before_finish": true
+    },
+    {
+      "step": 6,
+      "sent_ms": 36638,
+      "first_token_ms": 2372,
+      "completion_ms": 2459,
+      "before_finish": true
+    }
+  ],
+  "render_ms": 47004,
+  "checkpoints": [
+    {
+      "role": "renderer",
+      "action": "Saved",
+      "ms": 1738
+    },
+    {
+      "role": "llm",
+      "action": "Restored",
+      "ms": 542
+    },
+    {
+      "role": "llm",
+      "action": "Saved",
+      "ms": 793
+    },
+    {
+      "role": "renderer",
+      "action": "Restored",
+      "ms": 1006
+    },
+    {
+      "role": "renderer",
+      "action": "Saved",
+      "ms": 1713
+    },
+    {
+      "role": "llm",
+      "action": "Restored",
+      "ms": 545
+    },
+    {
+      "role": "llm",
+      "action": "Saved",
+      "ms": 810
+    },
+    {
+      "role": "renderer",
+      "action": "Restored",
+      "ms": 1003
+    },
+    {
+      "role": "renderer",
+      "action": "Saved",
+      "ms": 1724
+    },
+    {
+      "role": "llm",
+      "action": "Restored",
+      "ms": 541
+    },
+    {
+      "role": "llm",
+      "action": "Saved",
+      "ms": 792
+    },
+    {
+      "role": "renderer",
+      "action": "Restored",
+      "ms": 1002
+    }
+  ],
+  "round_trips": 3,
+  "warmup_sha256": "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+  "reply_sha256": [
+    "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+    "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+    "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df"
+  ],
+  "matches_warmup": true,
+  "total_ms": 47004,
+  "frame_sha256": [
+    "e3834893561b7c49113f7e652d42d0225c5fcf0e3fd68a4c0d81d7f825244936"
+  ],
+  "same_instances": true,
+  "cleanup_complete": true,
+  "matches_control": true
+}

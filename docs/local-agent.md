@@ -60,7 +60,7 @@ This used a local Windows GNU development kit and one image. The alarm tests the
 | Inspect | Wait for that prompt to finish and pass its actual image to the vision model. | ComfyUI gives up the GPU and the LLM resumes. |
 | Continue | Ask for a revision or send the selected image to an installed image-to-video workflow. | The next worker gets a turn. Existing processes stay open. |
 
-Use [the workflow skill](../skills/vramshift-workflow/SKILL.md) to run the loop with your own tools. On Windows, a higher-priority LLM can also answer during supported sampling jobs. The Linux pilot waits for idle, so let each stage finish before requesting the next. Avoid keeping an inference request open while it waits for another app to use the GPU.
+Use [the workflow skill](../skills/vramshift-workflow/SKILL.md) to run the loop with your own tools. A higher-priority LLM can also answer during supported sampling jobs on Windows and [opted-in Linux builds](linux.md#experimental-render-interruption). With the default Linux configuration, let each stage finish before requesting the next. Avoid keeping an inference request open while it waits for another app to use the GPU.
 
 ## Wait for a job or an alarm
 

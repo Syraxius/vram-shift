@@ -38,7 +38,7 @@ Run these after the executable above. Each operation returns one JSON object on 
 
 **REV** is the catalog revision returned by `status` or `get`. Read it again after writes. If it changes unexpectedly, compare the new row with the intended change before retrying. The **instance ID** identifies a particular launch. A stale stop must never be retried against a new instance without checking intent. A busy refusal means leave the app running.
 
-The Linux source build accepts the optional `LinuxPreempt` field on shared ComfyUI rows. See [scope and rollback](linux.md#experimental-render-interruption). Status reports `linux_preempt` for the catalog setting and `resume_pending` for an interrupted live job. Leave a pending render running.
+Linux builds from `main` accept the optional `LinuxPreempt` field on shared ComfyUI rows. See [scope and rollback](linux.md#experimental-render-interruption). Status reports `linux_preempt` for the catalog setting and `resume_pending` for an interrupted live job. Leave a pending render running.
 
 ## Example with an existing app
 

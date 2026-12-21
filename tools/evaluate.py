@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 import sys
 
@@ -305,6 +306,79 @@ def stack_results():
                 segmented_pixels_match_original=staged["native"]["frame_sha256"]==direct["native"]["frame_sha256"])
 
 
+def linux_interrupt(runs, workflow, steps, frames, pressure=None):
+    """Replay fresh checkpoint sequences and step-relative response times on native Linux."""
+    digest = hashlib.sha256((ROOT / "workflows" / workflow).read_bytes()).hexdigest()
+    turn = [("renderer", "Saved"), ("llm", "Restored"),
+            ("llm", "Saved"), ("renderer", "Restored")]
+    if len(runs) != 3 or runs[1] == runs[2]:
+        raise ValueError("Expected a control and two separate interrupt trials")
+    control = runs[0]
+    summary = []
+    if pressure is not None:
+        check = pressure["pressure"]
+        if (check["sentinel"] is not True or check["held_mib"] != 256
+                or not 0 < check["free"] <= check["initial"] - check["held_mib"]
+                or check["stop"] != "An interrupted render is waiting to resume."):
+            raise ValueError("Missing Linux memory or stop check")
+        runs = [*runs, pressure]
+    for i, run in enumerate(runs):
+        active = i > 0
+        expected = turn * len(steps) if active else turn[:2]
+        events = run["checkpoints"]
+        if (run["mode"] != ("interrupt" if active else "sequential")
+                or run["round_trips"] != (len(steps) if active else 0)
+                or [(e["role"], e["action"]) for e in events] != expected
+                or any(type(e["ms"]) is not int or e["ms"] <= 0 for e in events)):
+            raise ValueError("Missing or reordered Linux checkpoint")
+        if (run["schema"] != 1 or run["preview"] or run["cache_prompt"] or run["gpu_check"] != "passed"
+                or any(run[k] is not True for k in ("passed","same_instances","cleanup_complete","matches_warmup"))
+                or (active and run["matches_control"] is not True)
+                or run["revision"] != "2b5ef678610e7c5659ba7909e950a7371379b6ee"
+                or run["hardware"] != dict(platform="Linux", gpu="NVIDIA GeForce RTX 4070 Laptop GPU",
+                                          driver="595.112.07", total_mib=8188)
+                or run["steps"] != steps or run["node"] != "14" or run["graph_sha256"] != digest
+                or len(run["frame_sha256"]) != frames or run["frame_sha256"] != control["frame_sha256"]
+                or run["warmup_sha256"] != control["warmup_sha256"]
+                or run["reply_sha256"] != [control["warmup_sha256"]] * len(steps)
+                or any(not re.fullmatch("[0-9a-f]{64}", h) for h in run["frame_sha256"] + run["reply_sha256"])):
+            raise ValueError("Inconsistent Linux run or output")
+        requests, finish = run["requests"], run["render_ms"]
+        if [r["step"] for r in requests] != steps:
+            raise ValueError("Incorrect Linux milestones")
+        last, end = 0, 0
+        for r in requests:
+            sent = r["sent_ms"]
+            first = sent + r["first_token_ms"]
+            done = sent + r["completion_ms"]
+            if (not last < sent < finish or not sent < first <= done or r["before_finish"] is not active
+                    or (active and not end < sent < done < finish)
+                    or (not active and first < max(finish, end))):
+                raise ValueError("Inconsistent Linux reply timing")
+            last, end = sent, done
+        if run["total_ms"] != max(finish, end):
+            raise ValueError("Incomplete Linux elapsed time")
+        summary.append(dict(render_ms=finish, total_ms=run["total_ms"],
+                            first_token_ms=[r["first_token_ms"] for r in requests]))
+    results = dict(frames=frames, steps=steps, round_trips=2 * len(steps),
+                   sequential=summary[0], interrupt=summary[1:3])
+    if pressure is not None:
+        results["pressure"] = dict(summary[3], held_mib=check["held_mib"], stop_refused=True,
+                                   round_trips=len(steps))
+    return results
+
+
+def linux_interrupt_results():
+    folder = ROOT / "evidence/linux-interrupt-4070"
+    results = {}
+    for key, workflow, steps, frames in (("wan","wan-4070.json",[5,20,35],9),
+                                          ("qwen","qwen.json",[2,4,6],1)):
+        runs = [json.loads((folder / f"{key}-{i}.json").read_bytes()) for i in range(3)]
+        pressure = json.loads((folder / "wan-pressure.json").read_bytes()) if key == "wan" else None
+        results[key] = linux_interrupt(runs, workflow, steps, frames, pressure)
+    return results
+
+
 def verify():
     verify_linux_basalt(json.loads((ROOT / "evidence/linux-basalt-4070.json").read_bytes()))
     verify_linux_pair(*(json.loads((ROOT / f"evidence/linux-pair-{order}-4070.json").read_bytes())
@@ -402,6 +476,7 @@ def verify():
                 evidence_scope="archived observations, not a local hardware or release check",
                 schema=1, name=support["name"], repository=support["repository"], license=support["license"],
                 agent_setup=support["agent_setup"], channel=support["channel"], production_ready=support["production_ready"],
+                linux_interrupt=linux_interrupt_results(),
                 linux_checkpoint=checkpoint_summary(ROOT / "evidence/linux-checkpoint-4070.json"),
                 windows_repeated=repeated_windows(), windows_pilot=paired, windows_checks=windows_checks(), windows_development=windows_development(),
                 wan=dict(scope="historical 6.5 GiB reserve", managed_pixels_match=True, solo_pixels_match=frames["solo"] == frames["interrupt"],
@@ -432,6 +507,7 @@ def for_platform(report, platform):
             result[key] = report[key]
     if platform == "linux":
         result["linux_checkpoint"] = report["linux_checkpoint"]
+        result["linux_interrupt"] = report["linux_interrupt"]
     return result
 
 

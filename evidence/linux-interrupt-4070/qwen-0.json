@@ -1,0 +1,72 @@
+{
+  "preview": false,
+  "passed": true,
+  "schema": 1,
+  "cache_prompt": false,
+  "mode": "sequential",
+  "graph_sha256": "85cd5480810b56615bfebdaf708fc4d0b7f5e5230a8ad4b606bfb666ac428f7a",
+  "hardware": {
+    "platform": "Linux",
+    "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU",
+    "driver": "595.112.07",
+    "total_mib": 8188
+  },
+  "node": "14",
+  "steps": [
+    2,
+    4,
+    6
+  ],
+  "revision": "2b5ef678610e7c5659ba7909e950a7371379b6ee",
+  "gpu_check": "passed",
+  "requests": [
+    {
+      "step": 2,
+      "sent_ms": 22146,
+      "first_token_ms": 17614,
+      "completion_ms": 17701,
+      "before_finish": false
+    },
+    {
+      "step": 4,
+      "sent_ms": 26943,
+      "first_token_ms": 12921,
+      "completion_ms": 13008,
+      "before_finish": false
+    },
+    {
+      "step": 6,
+      "sent_ms": 31740,
+      "first_token_ms": 8228,
+      "completion_ms": 8315,
+      "before_finish": false
+    }
+  ],
+  "render_ms": 37620,
+  "checkpoints": [
+    {
+      "role": "renderer",
+      "action": "Saved",
+      "ms": 1323
+    },
+    {
+      "role": "llm",
+      "action": "Restored",
+      "ms": 518
+    }
+  ],
+  "round_trips": 0,
+  "warmup_sha256": "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+  "reply_sha256": [
+    "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+    "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+    "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df"
+  ],
+  "matches_warmup": true,
+  "total_ms": 40055,
+  "frame_sha256": [
+    "e3834893561b7c49113f7e652d42d0225c5fcf0e3fd68a4c0d81d7f825244936"
+  ],
+  "same_instances": true,
+  "cleanup_complete": true
+}

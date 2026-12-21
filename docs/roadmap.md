@@ -8,9 +8,9 @@ Users launch supported applications under VRAMShift once and keep using their no
 
 ## Development history
 
-The [experimental alpha](alpha.md) adds a shared Tauri launcher and a Linux process checkpoint path for tested servers. The [Linux pilot](linux.md) covers two launch orders, a request during a render and one native Basalt handoff. Windows standalone video equality, full-size Linux qualification, longer stability runs and distribution review remain open.
+The [experimental alpha](alpha.md) adds a shared Tauri launcher and a Linux process checkpoint path for tested servers. The [Linux pilot](linux.md) covers two launch orders, [repeated render interruptions](linux.md#experimental-render-interruption) and one native Basalt handoff. Windows standalone video equality, full-size Linux qualification, longer stability runs and distribution review remain open.
 
-[Experiment 08](experiments/08-handoff-cost.md) adds the Windows package, Linux hardware kit, fair scheduling, per-row admission and policy replay. See [compatibility.json](../compatibility.json) for current status, and [release checks](release.md) for open requirements. A [second physical card](linux.md#native-results) passed native Linux arena and PyTorch process checkpoint tests. Automatic Linux application handoffs, the 12 or 16 GiB real-model qualification and review of a 24-hour run remain open.
+[Experiment 08](experiments/08-handoff-cost.md) adds the Windows package, Linux hardware kit, fair scheduling, per-row admission and policy replay. See [compatibility.json](../compatibility.json) for current status, and [release checks](release.md) for open requirements. A [second physical card](linux.md#native-results) passed native Linux arena and PyTorch process checkpoint tests. Additional Linux drivers, the 12 or 16 GiB real-model qualification and review of a 24-hour run remain open.
 
 [Experiment 09](experiments/09-three-workers.md) adds one real Windows three-process trace, timed controller failure tests, optional automatic RAM pinning and a resumable qualification runner. The original Wan mismatch, near-limit text timing miss and default DeepSeek host commit refusal remain documented. The full repeated timing and long-duration gates are still open.
 

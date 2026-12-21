@@ -14,12 +14,13 @@ from tools.check_stack import (
     collect_tokens,
     compare,
     identities,
+    linux_trace,
     select,
     sha,
     transfers,
     validate_graph,
 )
-from tools.evaluate import comparison, for_platform, verify
+from tools.evaluate import comparison, for_platform, linux_interrupt, verify
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -44,6 +45,9 @@ class StackTests(unittest.TestCase):
             self.assertEqual({r["os"] for r in view["profiles"]}, {os})
             self.assertEqual("linux_checkpoint" in view, os == "linux")
             self.assertEqual("wan" in view, os == "windows")
+            self.assertEqual("linux_interrupt" in view, os == "linux")
+            if os == "linux":
+                self.assertEqual(sum(v["round_trips"] for v in view["linux_interrupt"].values()), 12)
             self.assertEqual(
                 view["platform"]["test"], dict(linux="sequential", windows="interrupt", wsl2=None)[os]
             )
@@ -106,6 +110,41 @@ class StackTests(unittest.TestCase):
             self.assertRaises(Refused, transfers, before, after, "a", "b", 1)
         linux = [dict(row="b", action="Saved"), dict(row="a", action="Restored")]
         self.assertEqual(transfers([], linux, "a", "b", 0), 0)
+
+    def test_linux_trace_keeps_only_this_job_and_no_identifiers(self):
+        old = [dict(row="old", action="Started", ms=17)]
+        turn = [
+            dict(row=row, action=action, ms=99, epoch=1)
+            for row, action in (("video", "Saved"), ("local", "Restored"),
+                                ("local", "Saved"), ("video", "Restored"))
+        ]
+        trace = linux_trace(old, old + turn, "local", "video", 1)
+        self.assertEqual(trace[0], dict(role="renderer", action="Saved", ms=99))
+        self.assertEqual(trace[1], dict(role="llm", action="Restored", ms=99))
+        for bad in ([*turn, old[0]], turn[1:], [dict(turn[0], ms=None), *turn[1:]]):
+            self.assertRaises(Refused, linux_trace, old, old + bad, "local", "video", 1)
+
+    def test_linux_replay_rejects_missing_resume_late_reply_and_changed_pixels(self):
+        folder = ROOT / "evidence/linux-interrupt-4070"
+        runs = [json.loads((folder / f"wan-{i}.json").read_bytes()) for i in range(3)]
+        trial = runs[1]
+        args = (runs, "wan-4070.json", [5, 20, 35], 9)
+        self.assertEqual(linux_interrupt(*args)["round_trips"], 6)
+        pressure = json.loads((folder / "wan-pressure.json").read_bytes())
+        for bad in (dict(stop="ok"), dict(sentinel=False), dict(free=pressure["pressure"]["initial"])):
+            with patch.dict(pressure["pressure"], bad):
+                self.assertRaises(ValueError, linux_interrupt, *args, pressure=pressure)
+        for target, change in (
+            (trial, dict(checkpoints=trial["checkpoints"][:-1])),
+            (trial["checkpoints"][3], dict(role="llm")),
+            (trial, dict(same_instances=False)),
+            (trial, dict(frame_sha256=["0" * 64] * 9)),
+            (trial["requests"][0], dict(completion_ms=trial["render_ms"])),
+            (runs[0], dict(total_ms=runs[0]["render_ms"])),
+            (runs[0], dict(cleanup_complete=False)),
+        ):
+            with patch.dict(target, change):
+                self.assertRaises(ValueError, linux_interrupt, *args)
 
     def test_comparison_rejects_different_outputs_and_controls(self):
         good = dict(

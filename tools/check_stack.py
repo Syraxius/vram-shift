@@ -79,6 +79,25 @@ def transfers(before, after, a, b, count):
     return count
 
 
+def linux_trace(before, after, llm, comfy, count):
+    """Only the fresh CUDA operations for this job, with private row IDs removed."""
+    transfers(before, after, llm, comfy, count)
+    roles = {llm: "llm", comfy: "renderer"}
+    fresh = after[len(before) :]
+    require(
+        len(fresh) == (4 * count if count else 2)
+        and all(
+            e.get("row") in roles
+            and e.get("action") in ("Saved", "Restored")
+            and type(e.get("ms")) is int
+            and e["ms"] >= 0
+            for e in fresh
+        ),
+        "Missing or ambiguous Linux checkpoint timings.",
+    )
+    return [dict(role=roles[e["row"]], action=e["action"], ms=e["ms"]) for e in fresh]
+
+
 def validate_graph(graph, node, steps):
     require(
         isinstance(graph, dict)
@@ -396,9 +415,12 @@ class Trial:
         self.check_empty()
         self.active = False
         if args.mode != "native":
-            self.result["round_trips"] = transfers(
-                before, recent, args.llm, row, len(requests) if args.mode == "interrupt" else 0
-            )
+            count = len(requests) if args.mode == "interrupt" else 0
+            if self.result["hardware"]["platform"] == "Linux":
+                self.result["checkpoints"] = linux_trace(before, recent, args.llm, row, count)
+            else:
+                transfers(before, recent, args.llm, row, count)
+            self.result["round_trips"] = count
         self.result["warmup_sha256"] = reference
         self.result["reply_sha256"] = [r[2] for r in replies]
         self.result["matches_warmup"] = all(d == reference for _, _, d in replies)

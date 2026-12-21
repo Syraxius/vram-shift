@@ -67,6 +67,8 @@ def gate():
 
 
 def exercise(kit, folder):
+    import _winapi
+
     cli = folder / "vramshiftctl.exe"
     shutil.copy2(kit / cli.name, cli)
     shutil.copytree(kit / 'build', folder / 'build')
@@ -132,13 +134,21 @@ def exercise(kit, folder):
         assert final["instances"][b]["pid"] == both["instances"][b]["pid"]
         print("PASS simulated Windows handoff, authenticated readiness, busy stop, pressure rollback, stale reply isolation and same-PID resume")
     finally:
-        for row in cmd(op="list")["rows"]:
-            if row["instance"]:
-                cmd(op="stop", id=row["app"]["Id"], token=row["instance"]["token"])
-        for _ in range(120):
-            if not state.exists():
-                break
-            time.sleep(.05)
+        # runtime.json disappears before the supervisor reaps its Lean child.
+        # Wait on the actual process before removing either executable on Windows.
+        rows = cmd(op="list")["rows"]
+        pid = json.loads(state.read_bytes())["pid"] if state.exists() else None
+        handle = _winapi.OpenProcess(_winapi.SYNCHRONIZE, False, pid) if pid else None
+        try:
+            for row in rows:
+                if row["instance"]:
+                    cmd(op="stop", id=row["app"]["Id"], token=row["instance"]["token"])
+            if handle and _winapi.WaitForSingleObject(handle, 15000) != _winapi.WAIT_OBJECT_0:
+                raise TimeoutError("Fixture supervisor did not exit after stopping all workers")
+            assert not state.exists(), "Fixture supervisor left stale state"
+        finally:
+            if handle:
+                _winapi.CloseHandle(handle)
 
 
 if __name__ == "__main__":

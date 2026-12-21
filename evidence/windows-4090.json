@@ -1,0 +1,86 @@
+{
+  "schema": 1,
+  "os": "Windows",
+  "kernel": "11",
+  "test": "windows-live",
+  "passed": true,
+  "revision": "80bd5419f773f39d9992fb337727fe6d80a9d72f",
+  "manifest_sha256": "c0d6312b857f424dc8d069e9143f6f713ee8452cb371fe75eb00f1e671699125",
+  "hardware": {
+    "device": "NVIDIA GeForce RTX 4090",
+    "driver": "621.47",
+    "vram_mib": 24564,
+    "free_mib": 21662
+  },
+  "result": {
+    "samples": [
+      {
+        "round": 0,
+        "handles": 1006,
+        "rss": 363687936
+      },
+      {
+        "round": 1,
+        "handles": 1008,
+        "rss": 439681024
+      },
+      {
+        "round": 50,
+        "handles": 1008,
+        "rss": 439681024
+      },
+      {
+        "round": 100,
+        "handles": 1001,
+        "rss": 439762944
+      },
+      {
+        "round": 150,
+        "handles": 999,
+        "rss": 439566336
+      },
+      {
+        "round": 200,
+        "handles": 999,
+        "rss": 439566336
+      },
+      {
+        "round": 250,
+        "handles": 995,
+        "rss": 439554048
+      },
+      {
+        "round": 300,
+        "handles": 987,
+        "rss": 439488512
+      },
+      {
+        "round": 350,
+        "handles": 987,
+        "rss": 439488512
+      },
+      {
+        "round": 400,
+        "handles": 987,
+        "rss": 439869440
+      },
+      {
+        "round": 450,
+        "handles": 987,
+        "rss": 439902208
+      },
+      {
+        "round": 499,
+        "handles": 987,
+        "rss": 439902208
+      }
+    ],
+    "grants": 1002,
+    "switches": 1001,
+    "restores": 1000,
+    "bytes": 8388608000,
+    "max_wait_ms": 266,
+    "retries": 0
+  },
+  "seconds": 265.75
+}

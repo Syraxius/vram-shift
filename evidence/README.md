@@ -1,0 +1,25 @@
+# Reproduce the recorded GPU checks
+
+**Historical measurements.** The initial public snapshot includes development reports collected before publication. Original revision labels, file names, input hashes and failed trials are retained for audit. Those commit IDs refer to private development history and cannot be checked out from the public repository. The included records support offline replay. They do not qualify a newly built release.
+
+Replay the [320 matched Windows trials](matrix-9486f4e) with `python tools/matrix_report.py evidence/matrix-9486f4e`. The [timings and interpretation](../docs/qualification.md#320-trials-on-one-rtx-4090) apply to the development harness at `9486f4e`. The replacement reserve was 8.5 GiB for Wan. The original mismatches remain in the archive.
+
+Run these commands from the repository root with Python 3.10 or newer. They validate saved inputs, outputs and event order without downloading weights or launching an app.
+
+```sh
+python3 tools/evaluate.py --os windows
+python3 tools/evaluate.py --os linux
+python3 tools/evaluate.py --os wsl2
+```
+
+A successful command validates the archive. It does not establish compatibility with a new machine. The OS flag filters the returned `profiles`. Each entry in [compatibility.json](../compatibility.json) links to the relevant data, status and limits. Read [how to compare workloads](../docs/choosing.md#how-to-compare-fairly) before drawing performance conclusions.
+
+| Question | Inspect |
+| --- | --- |
+| Did the same apps and job survive? | [Windows launcher events](alpha-9486f4e/windows-image.json) and [three-process trace](three-way-4090.json) |
+| Did the output change? | [Qwen cases](windows/qwen-16k), [Wan mismatch](windows-wan-131k-mismatch.json) and [standalone replay](windows-wan-replay.json) |
+| Did the launch order matter? | [Linux text first](linux-pair-normal-4070.json), [image first](linux-pair-reverse-4070.json) and [standalone](linux-solo-4070.json) |
+| What can be recovered? | [Windows recovery](windows-recovery-4090.json) and [Linux checkpoint](linux-checkpoint-4070.json) |
+| How long do transfers take? | [Raw restore samples](restore-4090.jsonl) and [transfer analysis](../docs/experiments/07-restore-performance.md) |
+
+Keep recorded inputs and their hashes together. Retain failed trials. New results should identify the exact commit and package, GPU, driver, model hashes, workload and launch order. Use the [hardware report form](https://github.com/Syraxius/vram-shift/issues/new?template=hardware.yml) and remove identifying data before sharing.

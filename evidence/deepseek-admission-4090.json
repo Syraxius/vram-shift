@@ -1,0 +1,72 @@
+{
+  "model": "deepseek",
+  "budget": 19456,
+  "passed": false,
+  "resident_gib_override": null,
+  "engine_sha256": "912c5501a8246d5e97972636b49b6ddd35a6cccd2d1946b22bba4b005928295b",
+  "dll_sha256": "ba5f32a88ecba8f12d247b712c29e0c483e67c8febccce56187f26f6e7f9afa8",
+  "ready_s": 28.82799999997951,
+  "first": "36c58be3956c6dad24ccd962cb856d5374cd32bb8c33815159f5fa81bcd7f46e",
+  "status": {
+    "kind": "status",
+    "epoch": 1,
+    "blocks": 1108,
+    "saved_bytes": 15070503212,
+    "charge": 16649289728,
+    "submissions": 14895,
+    "queries": 21,
+    "age_ms": 15,
+    "graphs": 229,
+    "tracked": 16684941312,
+    "pinned": 0,
+    "copied": 0
+  },
+  "commit_left_mib": 17244,
+  "events": [
+    {
+      "event": "need",
+      "ms": 1531.0,
+      "job": "basalt",
+      "epoch": 0
+    },
+    {
+      "event": "restored",
+      "ms": 1531.0,
+      "job": "basalt",
+      "begin_ms": 1531.0,
+      "kind": "restored",
+      "epoch": 1,
+      "blocks": 0,
+      "saved_bytes": 0,
+      "charge": 0,
+      "submissions": 0,
+      "queries": 0,
+      "age_ms": 756563859,
+      "graphs": 0,
+      "tracked": 0,
+      "pinned": 0,
+      "copied": 0
+    },
+    {
+      "event": "opened",
+      "ms": 1531.0,
+      "job": "basalt",
+      "begin_ms": 1531.0,
+      "kind": "opened",
+      "epoch": 1,
+      "blocks": 0,
+      "saved_bytes": 0,
+      "charge": 0,
+      "submissions": 0,
+      "queries": 0,
+      "age_ms": 0,
+      "graphs": 0,
+      "tracked": 0,
+      "pinned": 0,
+      "copied": 0
+    }
+  ],
+  "failure": "CapacityError",
+  "deficit": "Host commit short by 20235 MiB",
+  "seconds": 41.5
+}

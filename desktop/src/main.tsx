@@ -1,0 +1,775 @@
+import { useEffect, useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { invoke } from "@tauri-apps/api/core";
+import "./style.css";
+
+const blank = {
+  Id: "",
+  Name: "",
+  File: "",
+  Folder: "",
+  Arguments: "",
+  Rank: "2",
+  Adapter: "cuda",
+  Variables: "",
+  BudgetMiB: "0",
+  Standalone: "false",
+  AutoPin: "false",
+  Url: "",
+  CopyUrl: "false",
+};
+type Preset = typeof blank;
+type Row = {
+  app: Preset;
+  status: string;
+  port: number;
+  owner: boolean;
+  instance?: {
+    token: string;
+    pid: number;
+    tracked?: number;
+    snapshot?: number;
+    adapter: string;
+  };
+};
+type GpuCheck = {
+  status: "running" | "passed" | "failed" | "interrupted";
+  completed: number;
+  bytes: number;
+  switches: number;
+  workers: number;
+  checked_at: number;
+};
+type Board = {
+  basaltHost?: string;
+  gpu_check?: GpuCheck | null;
+  lab?: { state: string };
+  revision: string;
+  platform: string;
+  rows: Row[];
+  warning: string;
+  device: {
+    device?: string;
+    driver?: string;
+    free?: number;
+    total?: number;
+    ram?: number;
+  };
+  events: {
+    row: string;
+    kind?: string;
+    action?: string;
+    epoch: number;
+    ms: number;
+    mib?: number;
+    at?: string;
+  }[];
+};
+const priority = ["", "Low", "Normal", "High"];
+function operation<T>(op: string, args: object = {}) {
+  return invoke<T>("operation", { request: { op, ...args } });
+}
+function gib(n?: number) {
+  return n == null ? "—" : (n / 1024).toFixed(1) + " GiB";
+}
+
+function Editor({
+  initial,
+  linux,
+  save,
+  remove,
+  cancel,
+  busy,
+  error,
+}: {
+  initial: Preset;
+  linux: boolean;
+  save: (p: Preset) => void;
+  remove: () => void;
+  cancel: () => void;
+  busy: boolean;
+  error: string;
+}) {
+  const [app, set] = useState(initial),
+    [confirm, ask] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    dialog.current?.showModal();
+  }, []);
+  const change = (key: keyof Preset, value: string) =>
+    set((p) => ({ ...p, [key]: value }));
+  const field = (key: keyof Preset) => ({
+    value: app[key],
+    onChange: (e: { target: { value: string } }) => change(key, e.target.value),
+  });
+  const toggle = (key: keyof Preset) => ({
+    type: "checkbox",
+    checked: app[key] === "true",
+    onChange: () => change(key, app[key] === "true" ? "false" : "true"),
+  });
+  async function browse(key: "File" | "Folder") {
+    const path = await invoke<string | null>("browse", {
+      folder: key === "Folder",
+    });
+    if (path)
+      set((p) => ({
+        ...p,
+        [key]: path,
+        Folder:
+          key === "File" && !p.Folder
+            ? path.replace(/[/\\][^/\\]*$/, "")
+            : key === "Folder"
+              ? path
+              : p.Folder,
+      }));
+  }
+  return (
+    <dialog
+      ref={dialog}
+      onCancel={(e) => {
+        e.preventDefault();
+        if (!busy) cancel();
+      }}
+    >
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!busy) save(app);
+        }}
+      >
+        <h2>{app.Id ? "Edit application" : "Add application"}</h2>
+        {app.Id && <p>Changes take effect on the next launch.</p>}
+        <div className="pair">
+          <label>
+            Application name
+            <input required autoFocus maxLength={64} {...field("Name")} />
+          </label>
+          <label>
+            Priority
+            <select {...field("Rank")}>
+              {priority.slice(1).map((r, i) => (
+                <option key={r} value={i + 1}>
+                  {r}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        {(["File", "Folder"] as const).map((k) => (
+          <label key={k}>
+            {k === "File" ? "Executable" : "Working folder"}
+            <span className="line">
+              <input required {...field(k)} />
+              <button type="button" onClick={() => browse(k)}>
+                Browse
+              </button>
+            </span>
+          </label>
+        ))}
+        <label>
+          Arguments
+          <input {...field("Arguments")} spellCheck={false} />
+        </label>
+        <div className="pair">
+          <label>
+            Integration
+            <select {...field("Adapter")}>
+              <option value="cuda">CUDA executable</option>
+              <option value="llama">llama.cpp</option>
+              <option value="comfy">ComfyUI</option>
+              <option value="basalt">Basalt bridge</option>
+            </select>
+          </label>
+          <label>
+            Launch mode
+            <select {...field("Standalone")}>
+              <option value="false">Shared GPU</option>
+              <option value="true">Standalone</option>
+            </select>
+          </label>
+        </div>
+        <p>
+          {app.Standalone === "true"
+            ? "Runs independently and manages its own GPU memory."
+            : linux
+              ? "Sharing requires a supported server process listening on 127.0.0.1 with --port. Switches wait for idle."
+              : "Sharing requires a compatible CUDA executable. Server integrations use the --port argument."}
+        </p>
+        <details>
+          <summary>Memory, address and environment</summary>
+          {!linux && (
+            <>
+              <label>
+                GPU budget in MiB (0 for automatic)
+                <input
+                  type="number"
+                  min="0"
+                  max="20480"
+                  required
+                  {...field("BudgetMiB")}
+                />
+              </label>
+              <label className="check">
+                <input {...toggle("AutoPin")} />
+                Automatically budget pinned RAM
+              </label>
+            </>
+          )}
+          <label>
+            Address
+            <input
+              type="url"
+              {...field("Url")}
+              placeholder="http://127.0.0.1:…"
+            />
+          </label>
+          <label className="check">
+            <input {...toggle("CopyUrl")} />
+            Copy address instead of opening it
+          </label>
+          <label>
+            Environment variables
+            <textarea
+              rows={3}
+              {...field("Variables")}
+              placeholder="One NAME=value per line. Use @file:path for secrets."
+            />
+          </label>
+        </details>
+        {error && <p role="alert">{error}</p>}
+        <footer>
+          {app.Id && (
+            <button
+              type="button"
+              className="danger"
+              disabled={busy}
+              onClick={() => (confirm ? remove() : ask(true))}
+            >
+              {confirm ? "Confirm removal" : "Remove"}
+            </button>
+          )}
+          <span />
+          <button type="button" onClick={cancel} disabled={busy}>
+            Cancel
+          </button>
+          <button className="primary" disabled={busy}>
+            Save app
+          </button>
+        </footer>
+      </form>
+    </dialog>
+  );
+}
+
+function Mark({ state }: { state: "done" | "current" | "missing" | "failed" }) {
+  return (
+    <span aria-hidden="true" className={"mark " + state}>
+      {(state === "done" || state === "failed") && (
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path
+            d={
+              state === "done"
+                ? "M5 12.5 10 17.5 19.5 7"
+                : "M6 6 18 18 M18 6 6 18"
+            }
+          />
+        </svg>
+      )}
+    </span>
+  );
+}
+
+function Diagnostics({
+  board,
+  busy,
+  blocked,
+  retry,
+  add,
+}: {
+  board: Board;
+  busy: boolean;
+  blocked: string;
+  retry: () => void;
+  add: () => void;
+}) {
+  const result = board.gpu_check;
+  const passed = !busy && result?.status === "passed";
+  const failed =
+    !busy && (result?.status === "failed" || result?.status === "interrupted");
+  const completed = result?.completed ?? 0;
+  const steps = [
+    "Verify the installed files and scheduling policy",
+    "Check the NVIDIA driver and available memory",
+    "Start three CUDA workers with separate test data",
+    "Switch GPU ownership and restore each worker",
+    board.platform === "Linux"
+      ? "Compare GPU results with the CPU reference"
+      : "Compare every restored byte with the original data",
+  ];
+  return (
+    <section className="diagnostics" aria-label="GPU diagnostics">
+      <div className="check-heading" aria-live="polite">
+        <Mark
+          state={
+            busy ? "current" : passed ? "done" : failed ? "failed" : "missing"
+          }
+        />
+        <div>
+          <h2>
+            {busy
+              ? "Checking GPU sharing…"
+              : passed
+                ? "GPU sharing check passed"
+                : failed
+                  ? result?.status === "interrupted"
+                    ? "Check interrupted"
+                    : "Check didn’t finish"
+                  : "Check GPU sharing"}
+          </h2>
+          <p>
+            {board.device.device ?? "NVIDIA GPU"}
+            {board.device.driver && " · Driver " + board.device.driver}
+          </p>
+        </div>
+        {passed && result && (
+          <strong>
+            {result.switches} switches · {Math.round(result.bytes / 1048576)}{" "}
+            MiB verified
+          </strong>
+        )}
+      </div>
+      <ol>
+        {steps.map((label, i) => {
+          const state =
+            i < completed
+              ? "done"
+              : i !== completed
+                ? "missing"
+                : busy
+                  ? "current"
+                  : failed
+                    ? "failed"
+                    : "missing";
+          const caption = {
+            done: "Passed",
+            missing: "Waiting",
+            current: "Checking",
+            failed: "Stopped",
+          }[state];
+          return (
+            <li key={label} className={state}>
+              <Mark state={state} />
+              {label}
+              <small>{caption}</small>
+            </li>
+          );
+        })}
+      </ol>
+      <div className="check-actions">
+        <p>
+          {blocked ||
+            (passed && result
+              ? "Checked " +
+                new Date(result.checked_at * 1000).toLocaleString() +
+                ". Test your own apps next."
+              : "Uses small local test buffers. No models, downloads or uploads.")}
+        </p>
+        <button
+          className={passed ? "" : "primary"}
+          disabled={busy || !!blocked}
+          onClick={retry}
+        >
+          {busy ? "Checking…" : passed ? "Run again" : "Check GPU"}
+        </button>
+        {passed && !board.rows.length && (
+          <button className="primary" onClick={add}>
+            Add your first app
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function Dashboard() {
+  const [board, update] = useState<Board>(),
+    [editor, edit] = useState<Preset>(),
+    [tab, view] = useState("Applications");
+  const [error, fail] = useState(""),
+    [note, tell] = useState(""),
+    [pending, setPending] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
+  const [checking, setChecking] = useState(false);
+  async function checkGpu(firstUse = false) {
+    setChecking(true);
+    fail("");
+    tell("");
+    update((current) => current && { ...current, gpu_check: null });
+    try {
+      await operation<GpuCheck>("check_gpu", { first_use: firstUse });
+    } catch (e) {
+      fail(String(e));
+    } finally {
+      await refresh();
+      setChecking(false);
+    }
+  }
+  const sequence = useRef(0),
+    first = useRef(true),
+    version = useRef("");
+  async function refresh() {
+    const id = ++sequence.current;
+    try {
+      const data = await operation<Board>("list");
+      if (id === sequence.current) update(data);
+      if (first.current) {
+        first.current = false;
+        void invoke("ready", { ok: true });
+        if (!data.rows.length && data.gpu_check?.status !== "passed") {
+          view("Diagnostics");
+          if (!data.gpu_check && !labActive(data)) void checkGpu(true);
+        }
+      }
+    } catch (e) {
+      fail(String(e));
+      if (first.current) {
+        first.current = false;
+        void invoke("ready", { ok: false });
+      }
+    }
+  }
+  function labActive(data?: Board) {
+    return ["Running", "Waiting for GPU"].includes(data?.lab?.state ?? "");
+  }
+  const testing = checking || board?.gpu_check?.status === "running";
+  useEffect(() => {
+    if (!checking) void refresh();
+    const t = setInterval(refresh, checking ? 600 : 2600);
+    return () => clearInterval(t);
+  }, [checking]);
+  function begin(app: Preset) {
+    fail("");
+    version.current = board!.revision;
+    edit(app);
+  }
+  async function write(op: string, app?: Preset) {
+    setSaving(true);
+    fail("");
+    try {
+      await operation(op, { app, id: editor!.Id, revision: version.current });
+      edit(undefined);
+      await refresh();
+    } catch (e) {
+      fail(String(e));
+    } finally {
+      setSaving(false);
+    }
+  }
+  async function act(row: Row) {
+    const id = row.app.Id,
+      stop = !!row.instance;
+    fail("");
+    tell("");
+    setPending((p) => ({ ...p, [id]: stop ? "Stopping…" : "Starting…" }));
+    try {
+      await operation(stop ? "stop" : "start", {
+        id,
+        token: row.instance?.token,
+        revision: board!.revision,
+      });
+    } catch (e) {
+      fail(row.app.Name + " · " + String(e));
+    } finally {
+      await refresh();
+      setPending((p) => ({ ...p, [id]: "" }));
+    }
+  }
+  async function address(app: Preset) {
+    try {
+      if (app.CopyUrl === "true") {
+        await navigator.clipboard.writeText(app.Url);
+        tell("Address copied");
+      } else await invoke("visit", { address: app.Url });
+    } catch (e) {
+      fail(String(e));
+    }
+  }
+  const device = board?.device,
+    linux = board?.platform === "Linux",
+    rows = board?.rows ?? [];
+  const active = rows.filter((r) => r.instance).length;
+  const blocked = labActive(board)
+    ? "A GPU benchmark is active. Wait for it to finish."
+    : active || Object.values(pending).some(Boolean)
+      ? "Stop running apps before checking GPU sharing."
+      : "";
+  const add = () => begin({ ...blank, Adapter: linux ? "llama" : "cuda" });
+  return (
+    <>
+      <header>
+        <img width="40" height="40" alt="" src="/mark.svg" />
+        <h1>VRAMShift</h1>
+        <small>ALPHA</small>
+        <span />
+        <div className="meter">
+          <div>
+            Free VRAM <b>{gib(device?.free)}</b>
+          </div>
+          <progress
+            aria-label="Available GPU memory"
+            value={device?.free ?? 0}
+            max={device?.total || 1}
+          />
+        </div>
+      </header>
+      <main>
+        <nav>
+          {["Applications", "Activity", "Diagnostics"].map((v) => (
+            <button
+              key={v}
+              aria-pressed={tab === v}
+              disabled={testing && v === "Applications" && !rows.length}
+              onClick={() => view(v)}
+            >
+              {v}
+            </button>
+          ))}
+          <span />
+          {tab === "Applications" && (
+            <button
+              className="primary"
+              disabled={!board || testing}
+              onClick={add}
+            >
+              + Add app
+            </button>
+          )}
+          {tab === "Diagnostics" && (
+            <button
+              disabled={!board || testing}
+              onClick={() => {
+                fail("");
+                tell("");
+                operation<string>("export")
+                  .then((path) => tell("Local report saved to " + path))
+                  .catch((e) => fail(String(e)));
+              }}
+            >
+              Export diagnostics
+            </button>
+          )}
+        </nav>
+        {(error || board?.warning || note) && !editor && (
+          <aside role={error ? "alert" : "status"}>
+            {error || board?.warning || note}
+            <button
+              aria-label="Dismiss"
+              onClick={() => {
+                fail("");
+                tell("");
+              }}
+            >
+              ×
+            </button>
+          </aside>
+        )}
+        {!board ? (
+          <p>Connecting to the local controller…</p>
+        ) : tab === "Diagnostics" ? (
+          <Diagnostics
+            board={board}
+            busy={testing}
+            blocked={blocked}
+            retry={() => checkGpu()}
+            add={add}
+          />
+        ) : tab === "Activity" ? (
+          <section>
+            <h2>Recent GPU transfers</h2>
+            {!board.events.length ? (
+              <p>Completed handoffs will appear here during a session.</p>
+            ) : (
+              [...board.events].reverse().map((e, i) => (
+                <div key={i} className="event">
+                  <small>{e.at || "Turn " + e.epoch}</small>
+                  <b>
+                    {rows.find((r) => r.app.Id === e.row)?.app.Name ??
+                      "Closed app"}
+                  </b>
+                  <span>{e.action || e.kind}</span>
+                  <span>{e.mib != null ? gib(e.mib) : ""}</span>
+                  <b>{Math.round(e.ms)} ms</b>
+                </div>
+              ))
+            )}
+          </section>
+        ) : !rows.length ? (
+          <section>
+            <h2>Add your first application</h2>
+            <p>
+              Select a template or use Add app for a blank entry. Every field is
+              editable.
+            </p>
+            <div className="line">
+              {[
+                {
+                  Name: "llama.cpp",
+                  Adapter: "llama",
+                  Rank: "3",
+                  Arguments: "--host 127.0.0.1 --port 8080",
+                  Url: "http://127.0.0.1:8080",
+                  CopyUrl: "true",
+                },
+                {
+                  Name: "ComfyUI",
+                  Adapter: "comfy",
+                  Arguments:
+                    "main.py --listen 127.0.0.1 --port 8188 --disable-cuda-malloc --disable-all-custom-nodes",
+                  Url: "http://127.0.0.1:8188",
+                },
+                {
+                  Name: "Basalt",
+                  Adapter: "basalt",
+                  Arguments: linux
+                    ? "serve/server.py --host 127.0.0.1 --port 8090"
+                    : '-B -u "' +
+                      board.basaltHost +
+                      '" --loopback --port 8090 --model ',
+                },
+              ].map((p) => (
+                <button
+                  disabled={checking}
+                  key={p.Adapter}
+                  onClick={() => begin({ ...blank, ...p })}
+                >
+                  {p.Name}
+                </button>
+              ))}
+            </div>
+            <p>
+              Choose your executable and working folder. Include the model and
+              any required server flags in Arguments.
+            </p>
+          </section>
+        ) : (
+          <section className="table" aria-label="Applications">
+            <div className="grid head">
+              <div>Application</div>
+              <div>Priority</div>
+              <div>Status</div>
+              <div>Actions</div>
+            </div>
+            {rows.map((row) => {
+              const { app, instance } = row,
+                busy = pending[app.Id],
+                live = !!instance;
+              const status =
+                busy ||
+                (row.status === "Standalone"
+                  ? "Running independently"
+                  : row.status);
+              const detail = instance?.snapshot
+                ? gib(instance.snapshot) + " in RAM"
+                : instance?.tracked
+                  ? gib(instance.tracked) + " tracked"
+                  : "";
+              return (
+                <div key={app.Id} className="grid" aria-label={app.Name}>
+                  <div className="name">
+                    <strong title={app.File}>{app.Name}</strong>
+                    {live && app.Url && (
+                      <button className="link" onClick={() => address(app)}>
+                        {app.CopyUrl === "true" ? "Copy URL" : "Open"}
+                      </button>
+                    )}
+                  </div>
+                  <div>{priority[Number(app.Rank)]}</div>
+                  <div
+                    title={
+                      instance
+                        ? "PID " + instance.pid
+                        : row.port
+                          ? "Port " + row.port
+                          : app.File
+                    }
+                  >
+                    <div
+                      className={
+                        "status " +
+                        (busy
+                          ? "busy"
+                          : row.owner
+                            ? "owner"
+                            : live
+                              ? "live"
+                              : row.status === "Stopped"
+                                ? ""
+                                : "busy")
+                      }
+                    >
+                      <i />
+                      {status}
+                    </div>
+                    {detail && <small>{detail}</small>}
+                  </div>
+                  <div className="buttons">
+                    <button
+                      aria-label={"Edit " + app.Name}
+                      title="Edit settings for the next launch"
+                      disabled={testing || !!busy}
+                      onClick={() => begin(app)}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      aria-label={(live ? "Stop " : "Start ") + app.Name}
+                      className={live ? "danger" : "primary"}
+                      disabled={
+                        testing || !!busy || (!live && row.status !== "Stopped")
+                      }
+                      onClick={() => act(row)}
+                    >
+                      {live ? "Stop" : "Start"}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </section>
+        )}
+        <footer>
+          <span>
+            {active} running · {rows.length} configured
+          </span>
+          <span>
+            {linux ? "Linux · switches when idle" : "Windows"} ·{" "}
+            {gib(device?.ram)} RAM free
+          </span>
+        </footer>
+      </main>
+      {editor && (
+        <Editor
+          initial={editor}
+          linux={linux}
+          busy={saving}
+          error={error}
+          save={(app) => write("save", app)}
+          remove={() => write("remove")}
+          cancel={() => {
+            edit(undefined);
+            fail("");
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+createRoot(document.getElementById("root")!).render(<Dashboard />);

@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "os": "Linux",
+  "kernel": "6.18.58.1-microsoft-standard-WSL2",
+  "test": "linux-arena",
+  "passed": true,
+  "revision": "80bd5419f773f39d9992fb337727fe6d80a9d72f",
+  "manifest_sha256": "34b402ae0e25438f20711baa812162b907230bd2843dbfb301f0c8fc69dd54c1",
+  "hardware": {
+    "device": "NVIDIA GeForce RTX 4090",
+    "driver": "621.47",
+    "vram_mib": 24564,
+    "free_mib": 21748
+  },
+  "result": {
+    "grants": 1005,
+    "switches": 1004,
+    "checkpoints": 1002,
+    "bytes": 8405385216
+  },
+  "seconds": 7.783
+}

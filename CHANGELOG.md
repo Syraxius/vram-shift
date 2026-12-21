@@ -1,0 +1,32 @@
+# Changes
+
+## 0.1.0-alpha.1 · experimental preview
+
+- Added [job events](docs/local-agent.md#wait-for-a-job-or-an-alarm) for agent hosts. The CLI waits on one ComfyUI prompt and returns completion, failure or a timeout.
+- Published [320 Windows trials](docs/qualification.md#320-trials-on-one-rtx-4090) from the earlier development harness with per-order medians, pixel checks and an offline replay.
+- Moved the packaged controller, GPU checks and Linux installer to [Rust](runtime). The optional Windows Basalt adapter uses the server’s own Python environment.
+- Added `vramshiftctl` for [headless app management](docs/cli.md) on Windows and Linux, with revision checks for catalog changes and instance-specific stops.
+- Organized the [documentation](docs/README.md), [benchmark results](docs/benchmarks.md) and [experiment reports](docs/experiments/README.md).
+- Added the [animated walkthrough](docs/walkthrough.md), verified release downloads, and a draft-only staging tool.
+- Renamed the Lean command to `vramshift-policy`. Older kits and captured comparisons retain their original file names.
+- Renamed NVSwitchboard to VRAMShift and adopted [Apache 2.0](LICENSE). Existing catalog paths and worker protocol names stay compatible.
+- Added [agent skills](docs/agents.md), a preview before adding applications, editable first-run templates and a shared first-run GPU check in Diagnostics and the CLI.
+- Reproduced the 16K Wan pixel discrepancy. Added a larger test reserve for this graph and made full snapshot pinning opt-in for new Windows profiles.
+- Built a shared Tauri desktop with per-row Start and Stop, editable settings for the next launch, status, recent handoffs and local diagnostics.
+- Added a versioned catalog with one-time Windows XML import and a per-user Linux shortcut with rollback.
+- Exercised Linux llama.cpp and ComfyUI in both orders. Linux waits for an idle boundary and requires a supported loopback server.
+- Added a Lean check for request admission, browser automation, package inventories, cross-platform ZIP checks and an offline [alpha review](docs/alpha.md).
+- [Standalone replays](docs/experiments/10-wan-pixels.md) reproduced the Windows 131K Wan mismatch by triggering ComfyUI batch changes under memory pressure. The original comparison remains failed.
+
+## Earlier private development
+
+- Added a Windows activity view with per-app memory, recent transfers, local test progress and a stop-after-trial action.
+- Added parallel saves, optional bounded RAM pinning and a restartable scheduling controller. The supervisor retains the CUDA worker connections.
+- Added matched-trial checkpoints, three-server validation, a Wan sampler diagnostic and isolated Basalt cache experiments.
+
+- Tested native Linux on an RTX 4070 Laptop. Added a separate PyTorch process checkpoint experiment, per-grant resource samples and offline report validation.
+- Added native Windows and Linux test packages, local hardware reports, a per-user Windows setup program and checksums.
+- Separated GPU state and process status. Added an explicit standalone mode, tracked MiB budgets and local diagnostics.
+- Added Lean budget checks and aging under sustained demand. The live supervisor can replay its policy after a policy process exit.
+- Added restore-pressure rollback, additional CUDA stream guards, per-thread copy checks and isolated tray restart tests.
+- Added portable workflow graphs, archived trace replay and a paired timing comparator. See [Experiment 08](docs/experiments/08-handoff-cost.md) for remaining gates.

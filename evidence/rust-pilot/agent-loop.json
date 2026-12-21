@@ -1,0 +1,54 @@
+{
+  "passed": true,
+  "revision": "f58ec1f-watch-dev",
+  "workload": "qwen",
+  "manifest_sha256": "defbdc0f455ad51de3b51a256e9d1859e807bef057e9028a160c0153b545853c",
+  "context": 131072,
+  "catalog_idempotent": true,
+  "budgets_mib": {
+    "llama": 20300,
+    "comfy": 19991
+  },
+  "frames": 1,
+  "agent_events": [
+    {
+      "event": "planned",
+      "ms": 5937
+    },
+    {
+      "event": "submitted",
+      "ms": 5953
+    },
+    {
+      "event": "alarm",
+      "ms": 6984
+    },
+    {
+      "event": "model_chose_wait",
+      "ms": 13328
+    },
+    {
+      "event": "completed",
+      "ms": 29359
+    },
+    {
+      "event": "verified_png",
+      "ms": 29359
+    },
+    {
+      "event": "reviewed_image",
+      "ms": 43390
+    }
+  ],
+  "prompt_id": "4dd59dd8-f59f-478d-a704-6a25472b5f84",
+  "image_sha256": "f8bf3f3a0f2f759730a648e7010dff614951a66d588030d814733e8e7a0375cb",
+  "review_sha256": "c9eb6b433a30baf5b55c85eba27b636992e3a105e7548fab95b5966db76d70b8",
+  "telemetry": {
+    "epoch": 5,
+    "max_wait_ms": 6381,
+    "restarts": 0,
+    "restored": 38782325504,
+    "retries": 0
+  },
+  "same_instances": true
+}

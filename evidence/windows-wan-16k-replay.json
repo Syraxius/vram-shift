@@ -1,0 +1,825 @@
+{
+  "schema": 1,
+  "gpu": "NVIDIA GeForce RTX 4090, 621.47, 24564, 4, 16",
+  "torch": "2.11.0+cu128",
+  "comfy": "d165b10a4d38dd71a2e3202429fe8ce187b2cfb5",
+  "workflow_sha256": "14101520363b26363bdf71046642da050981fbc27f5cb88ffcde874af4ee13ac",
+  "original_manifest": "7111e722eac31289dfe813962fc78e3c0b2c84dd75c419e413bbf934eec6c69b",
+  "order": "image-llm",
+  "trial": 2,
+  "context": 16384,
+  "reserve_gib": 6.5,
+  "original_rgba": {
+    "solo": "dd49e0b3bb015cf24a14987ebfa544caa12dec7e3db2d9825d6e448b928c0d55",
+    "managed": "bee46a96abd29aeede1cd72645b72d1edcc9c0ac1be15dc6c9566cb760e67ac8",
+    "deferred": "bee46a96abd29aeede1cd72645b72d1edcc9c0ac1be15dc6c9566cb760e67ac8",
+    "interrupt": "bee46a96abd29aeede1cd72645b72d1edcc9c0ac1be15dc6c9566cb760e67ac8"
+  },
+  "original_restored_bytes": {
+    "managed": 0,
+    "deferred": 29041892740,
+    "interrupt": 61837291272
+  },
+  "solo_intervals_ms": [
+    7125.0,
+    7204.0,
+    7140.0,
+    7188.0,
+    7172.0,
+    7171.0,
+    7172.0,
+    7125.0,
+    7141.0,
+    7125.0,
+    7141.0,
+    7156.0,
+    7109.0,
+    7266.0,
+    7156.0,
+    7172.0,
+    9047.0,
+    5953.0,
+    9922.0
+  ],
+  "difference": {
+    "pixels": 13178880,
+    "changed": 9250436,
+    "changed_by_frame": [
+      303278,
+      314761,
+      315165,
+      310496,
+      312151,
+      301867,
+      303001,
+      297393,
+      299929,
+      300281,
+      302634,
+      298069,
+      277691,
+      255636,
+      259089,
+      256627,
+      259532,
+      258683,
+      265198,
+      271095,
+      274082,
+      270548,
+      272510,
+      271148,
+      263399,
+      254623,
+      261983,
+      261414,
+      264484,
+      266704,
+      273515,
+      275812,
+      277638
+    ],
+    "mean_absolute_rgb": 0.609736,
+    "max_absolute_rgb": 75
+  },
+  "replays": [
+    {
+      "mode": "solo",
+      "reserve_gib": 6.5,
+      "probe": "split:18",
+      "manifest": "8f90e08e7b2a0b7211f385f6c3385579ffcc7fe5490592787a9461b4bb24bfe7",
+      "pixels_sha256": "dd49e0b3bb015cf24a14987ebfa544caa12dec7e3db2d9825d6e448b928c0d55",
+      "intervals_ms": [
+        7062.0,
+        7094.0,
+        7094.0,
+        7094.0,
+        7093.0,
+        7094.0,
+        7125.0,
+        7125.0,
+        7266.0,
+        7140.0,
+        7141.0,
+        7125.0,
+        7141.0,
+        7156.0,
+        7203.0,
+        7125.0,
+        9000.0,
+        5922.0,
+        9609.0
+      ],
+      "metrics": {
+        "render_ms": 159219.0
+      },
+      "samples": [
+        {
+          "step": 1,
+          "natural": 2,
+          "chunks": 2,
+          "free": 9374611456,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "c89eaecd95ca7b240bbe46d7fdf61ba9d5dec0176e27ec84bb651a8bb18041d5"
+        },
+        {
+          "step": 2,
+          "natural": 2,
+          "chunks": 2,
+          "free": 8746361344,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "34b0020ebd46f83c534dcdb301ff5f3175cf1cb9fc64ec31707de1c1b356c0ac"
+        },
+        {
+          "step": 3,
+          "natural": 2,
+          "chunks": 2,
+          "free": 8688884736,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "4da86a26956c11d2396f0ac11749df45251ee7912df2d95441e9cba7723ed2a2"
+        },
+        {
+          "step": 4,
+          "natural": 2,
+          "chunks": 2,
+          "free": 8686676992,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "bcbeca9b469b4ae230f9f0c4c956d048f958610f7082944b18356ad53b45cee3"
+        },
+        {
+          "step": 5,
+          "natural": 2,
+          "chunks": 2,
+          "free": 8687725568,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "e05922169b1fc97e46c7ab863e643f7650ed377e4ee617e5dee23088391d8adb"
+        },
+        {
+          "step": 6,
+          "natural": 2,
+          "chunks": 2,
+          "free": 8687725568,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "801defbedb90ae46c6a6c5fd1d1c741535e300e19e73327860f4827db63881b8"
+        },
+        {
+          "step": 7,
+          "natural": 2,
+          "chunks": 2,
+          "free": 8710990848,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "e676558335ba5006911dbdd57e3027d3c3ec21fd9bc57f3f62bea81643a26cb2"
+        },
+        {
+          "step": 8,
+          "natural": 2,
+          "chunks": 2,
+          "free": 8726162432,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "1163edd3de1841f63c3b5d8a4a8486edd3cc9a0d15342b999f85b968cee0f19f"
+        },
+        {
+          "step": 9,
+          "natural": 2,
+          "chunks": 2,
+          "free": 8734026752,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "7f3c5265e272404adae3c645855fda5c49598729f9e3cd0d9f4f645472c5aeac"
+        },
+        {
+          "step": 10,
+          "natural": 2,
+          "chunks": 2,
+          "free": 8457903104,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "1b58b3afae334798d09ccda7cfac5abc8ef9d577f4a733b9dff4ce968014fedd"
+        },
+        {
+          "step": 11,
+          "natural": 2,
+          "chunks": 2,
+          "free": 8468888576,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "0a641b5c31fd730de4ba043893b850c90282dcf4f5de20daab974ccf5da2be44"
+        },
+        {
+          "step": 12,
+          "natural": 2,
+          "chunks": 2,
+          "free": 8595463168,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "a52c92370efd523ff1bb294554924cfaaa3219a9fc9ffb3d56849a4b81e00548"
+        },
+        {
+          "step": 13,
+          "natural": 2,
+          "chunks": 2,
+          "free": 8587377664,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "2e8fe2b0d5f82e70e4f4e112de541f0bbd82b34103a2c836e306e29d6dcf9ef8"
+        },
+        {
+          "step": 14,
+          "natural": 2,
+          "chunks": 2,
+          "free": 8601598976,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "a0b88f744c13994af943f09cc8dc74df5f10e824214348897a4586718123dc9e"
+        },
+        {
+          "step": 15,
+          "natural": 2,
+          "chunks": 2,
+          "free": 8529120256,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "d36ebd88bc424b8704295242c19aa471edc8775238228bcad897682b8f64e371"
+        },
+        {
+          "step": 16,
+          "natural": 2,
+          "chunks": 2,
+          "free": 8521583616,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "f68dc7efc4f9da3831211e5e88097bf5f4624513854d8655585e6d8c953e5f42"
+        },
+        {
+          "step": 17,
+          "natural": 2,
+          "chunks": 2,
+          "free": 8591797248,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "99115f25df708d001764b96846bffb72a58220c86f0a1d9f11a401fbbc73526f"
+        },
+        {
+          "step": 18,
+          "natural": 2,
+          "chunks": 1,
+          "free": 8599768064,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "cf7e16534c48fca95f84f92a48a34a904f77e505ba4538cff5b39ab424f0a978"
+        },
+        {
+          "step": 18,
+          "natural": 1,
+          "chunks": 1,
+          "free": 8592275456,
+          "threshold": 4070747581.177318,
+          "held_mib": 0,
+          "latent": "cf7e16534c48fca95f84f92a48a34a904f77e505ba4538cff5b39ab424f0a978"
+        },
+        {
+          "step": 19,
+          "natural": 2,
+          "chunks": 2,
+          "free": 8599768064,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "1f77b14407b1f88c06202dc00101feea179bfbcfe94a9dcc88a274e55f2233e1"
+        },
+        {
+          "step": 20,
+          "natural": 2,
+          "chunks": 2,
+          "free": 8603362304,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "d6a6366925c8d021ecb6414593a02b6e2e1b1cebd451acfdbec6adeb300707f6"
+        }
+      ]
+    },
+    {
+      "mode": "solo",
+      "reserve_gib": 6.5,
+      "probe": "pressure:768:18",
+      "manifest": "c0e94f76f5f90e4b79a5b74aab2e7ef4723642fabcf11278f96b5455f02b0a72",
+      "pixels_sha256": "31d12888d4ad0a850848b4000db7f53efd04e90ae474f85e7f6fda49e5c14561",
+      "intervals_ms": [
+        7110.0,
+        7140.0,
+        7172.0,
+        7141.0,
+        7125.0,
+        7125.0,
+        7625.0,
+        8984.0,
+        7328.0,
+        7344.0,
+        7328.0,
+        7344.0,
+        7344.0,
+        7328.0,
+        7344.0,
+        7375.0,
+        7375.0,
+        5937.0,
+        9625.0
+      ],
+      "metrics": {
+        "render_ms": 162718.0
+      },
+      "samples": [
+        {
+          "step": 1,
+          "natural": 2,
+          "chunks": 2,
+          "free": 9374611456,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "c89eaecd95ca7b240bbe46d7fdf61ba9d5dec0176e27ec84bb651a8bb18041d5"
+        },
+        {
+          "step": 2,
+          "natural": 2,
+          "chunks": 2,
+          "free": 8717672960,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "34b0020ebd46f83c534dcdb301ff5f3175cf1cb9fc64ec31707de1c1b356c0ac"
+        },
+        {
+          "step": 3,
+          "natural": 2,
+          "chunks": 2,
+          "free": 8702860288,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "4da86a26956c11d2396f0ac11749df45251ee7912df2d95441e9cba7723ed2a2"
+        },
+        {
+          "step": 4,
+          "natural": 2,
+          "chunks": 2,
+          "free": 8776150016,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "bcbeca9b469b4ae230f9f0c4c956d048f958610f7082944b18356ad53b45cee3"
+        },
+        {
+          "step": 5,
+          "natural": 2,
+          "chunks": 2,
+          "free": 8679726080,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "e05922169b1fc97e46c7ab863e643f7650ed377e4ee617e5dee23088391d8adb"
+        },
+        {
+          "step": 6,
+          "natural": 2,
+          "chunks": 2,
+          "free": 8690482176,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "801defbedb90ae46c6a6c5fd1d1c741535e300e19e73327860f4827db63881b8"
+        },
+        {
+          "step": 7,
+          "natural": 2,
+          "chunks": 2,
+          "free": 8694873088,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "e676558335ba5006911dbdd57e3027d3c3ec21fd9bc57f3f62bea81643a26cb2"
+        },
+        {
+          "step": 8,
+          "natural": 2,
+          "chunks": 2,
+          "free": 8650107904,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "1163edd3de1841f63c3b5d8a4a8486edd3cc9a0d15342b999f85b968cee0f19f"
+        },
+        {
+          "step": 9,
+          "natural": 1,
+          "chunks": 1,
+          "free": 7843449856,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "7f3c5265e272404adae3c645855fda5c49598729f9e3cd0d9f4f645472c5aeac"
+        },
+        {
+          "step": 9,
+          "natural": 1,
+          "chunks": 1,
+          "free": 7725896704,
+          "threshold": 4070747581.177318,
+          "held_mib": 0,
+          "latent": "7f3c5265e272404adae3c645855fda5c49598729f9e3cd0d9f4f645472c5aeac"
+        },
+        {
+          "step": 10,
+          "natural": 1,
+          "chunks": 1,
+          "free": 7873346560,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "ee3c50fc031fb0a940a7b2c50114cc23939a99319cb0456422db82e2f2bd301f"
+        },
+        {
+          "step": 10,
+          "natural": 1,
+          "chunks": 1,
+          "free": 7950043136,
+          "threshold": 4070747581.177318,
+          "held_mib": 0,
+          "latent": "ee3c50fc031fb0a940a7b2c50114cc23939a99319cb0456422db82e2f2bd301f"
+        },
+        {
+          "step": 11,
+          "natural": 1,
+          "chunks": 1,
+          "free": 8063048704,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "8eac269e2e8f31acbc5f4ae6d79f28e368fbb5115a3a3f7f80ba30a8d4c90e79"
+        },
+        {
+          "step": 11,
+          "natural": 1,
+          "chunks": 1,
+          "free": 8060078080,
+          "threshold": 4070747581.177318,
+          "held_mib": 0,
+          "latent": "8eac269e2e8f31acbc5f4ae6d79f28e368fbb5115a3a3f7f80ba30a8d4c90e79"
+        },
+        {
+          "step": 12,
+          "natural": 1,
+          "chunks": 1,
+          "free": 8073100288,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "402b621948b0187919cfa98833d029ea55884d720755ae7e2f1466e1e24a84c4"
+        },
+        {
+          "step": 12,
+          "natural": 1,
+          "chunks": 1,
+          "free": 8065910784,
+          "threshold": 4070747581.177318,
+          "held_mib": 0,
+          "latent": "402b621948b0187919cfa98833d029ea55884d720755ae7e2f1466e1e24a84c4"
+        },
+        {
+          "step": 13,
+          "natural": 1,
+          "chunks": 1,
+          "free": 8073403392,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "677502d6148ce80311c8686a911173c62edb2786b59d5f4c498148d78ab9a753"
+        },
+        {
+          "step": 13,
+          "natural": 1,
+          "chunks": 1,
+          "free": 8104314880,
+          "threshold": 4070747581.177318,
+          "held_mib": 0,
+          "latent": "677502d6148ce80311c8686a911173c62edb2786b59d5f4c498148d78ab9a753"
+        },
+        {
+          "step": 14,
+          "natural": 1,
+          "chunks": 1,
+          "free": 8034409472,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "513b98f0dfb6a4e113b487aecae5805bf14256f1a303db411919d9346937328a"
+        },
+        {
+          "step": 14,
+          "natural": 1,
+          "chunks": 1,
+          "free": 8085481472,
+          "threshold": 4070747581.177318,
+          "held_mib": 0,
+          "latent": "513b98f0dfb6a4e113b487aecae5805bf14256f1a303db411919d9346937328a"
+        },
+        {
+          "step": 15,
+          "natural": 1,
+          "chunks": 1,
+          "free": 8094047232,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "b5f256617d29a9ca368ea40e68a131587fdb478d8d5cfe94fb64798f7cf1932c"
+        },
+        {
+          "step": 15,
+          "natural": 1,
+          "chunks": 1,
+          "free": 8090986496,
+          "threshold": 4070747581.177318,
+          "held_mib": 0,
+          "latent": "b5f256617d29a9ca368ea40e68a131587fdb478d8d5cfe94fb64798f7cf1932c"
+        },
+        {
+          "step": 16,
+          "natural": 1,
+          "chunks": 1,
+          "free": 8099290112,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "67f37cccc5fac0aa6b742b189a85c45454a81702232be16b952b9c69d534f926"
+        },
+        {
+          "step": 16,
+          "natural": 1,
+          "chunks": 1,
+          "free": 8085243904,
+          "threshold": 4070747581.177318,
+          "held_mib": 0,
+          "latent": "67f37cccc5fac0aa6b742b189a85c45454a81702232be16b952b9c69d534f926"
+        },
+        {
+          "step": 17,
+          "natural": 1,
+          "chunks": 1,
+          "free": 8063716352,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "89ce3802cdfc6e852166d5068faaa41f4b4a4e76612a0f0f3b7ae8f84464d07c"
+        },
+        {
+          "step": 17,
+          "natural": 1,
+          "chunks": 1,
+          "free": 8064915456,
+          "threshold": 4070747581.177318,
+          "held_mib": 0,
+          "latent": "89ce3802cdfc6e852166d5068faaa41f4b4a4e76612a0f0f3b7ae8f84464d07c"
+        },
+        {
+          "step": 18,
+          "natural": 1,
+          "chunks": 1,
+          "free": 6893161472,
+          "threshold": 8141495162.354636,
+          "held_mib": 768,
+          "latent": "7eb44e494923c04441abc3473b5940e26950acf48059548f8e6e0d902d21689d"
+        },
+        {
+          "step": 18,
+          "natural": 1,
+          "chunks": 1,
+          "free": 8642148352,
+          "threshold": 4070747581.177318,
+          "held_mib": 0,
+          "latent": "7eb44e494923c04441abc3473b5940e26950acf48059548f8e6e0d902d21689d"
+        },
+        {
+          "step": 19,
+          "natural": 2,
+          "chunks": 2,
+          "free": 8786414592,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "24bf638313f164a9bc98f1c26f5a5b5043924079ebbac26aee54d13309752c70"
+        },
+        {
+          "step": 20,
+          "natural": 2,
+          "chunks": 2,
+          "free": 8841651200,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "f690a8bbabf432dd1511afc472db620411cce60341b9a5070ca0716b74690b62"
+        }
+      ]
+    },
+    {
+      "mode": "solo",
+      "reserve_gib": 8.5,
+      "probe": "pressure:768:18",
+      "manifest": "1e38cf416354fc20a5399a85ba952c4f6253bb732cef114b8c580ec2634183c4",
+      "pixels_sha256": "bee46a96abd29aeede1cd72645b72d1edcc9c0ac1be15dc6c9566cb760e67ac8",
+      "intervals_ms": [
+        7297.0,
+        7297.0,
+        7375.0,
+        7359.0,
+        7391.0,
+        7344.0,
+        7343.0,
+        7313.0,
+        7312.0,
+        7328.0,
+        7344.0,
+        7360.0,
+        7343.0,
+        7313.0,
+        7359.0,
+        7328.0,
+        7375.0,
+        7360.0,
+        7343.0
+      ],
+      "metrics": {
+        "render_ms": 160079.0
+      },
+      "samples": [
+        {
+          "step": 1,
+          "natural": 2,
+          "chunks": 2,
+          "free": 11607247872,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "c89eaecd95ca7b240bbe46d7fdf61ba9d5dec0176e27ec84bb651a8bb18041d5"
+        },
+        {
+          "step": 2,
+          "natural": 2,
+          "chunks": 2,
+          "free": 11589117440,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "34b0020ebd46f83c534dcdb301ff5f3175cf1cb9fc64ec31707de1c1b356c0ac"
+        },
+        {
+          "step": 3,
+          "natural": 2,
+          "chunks": 2,
+          "free": 11536687104,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "4da86a26956c11d2396f0ac11749df45251ee7912df2d95441e9cba7723ed2a2"
+        },
+        {
+          "step": 4,
+          "natural": 2,
+          "chunks": 2,
+          "free": 10497339392,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "bcbeca9b469b4ae230f9f0c4c956d048f958610f7082944b18356ad53b45cee3"
+        },
+        {
+          "step": 5,
+          "natural": 2,
+          "chunks": 2,
+          "free": 11529498624,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "e05922169b1fc97e46c7ab863e643f7650ed377e4ee617e5dee23088391d8adb"
+        },
+        {
+          "step": 6,
+          "natural": 2,
+          "chunks": 2,
+          "free": 11529498624,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "801defbedb90ae46c6a6c5fd1d1c741535e300e19e73327860f4827db63881b8"
+        },
+        {
+          "step": 7,
+          "natural": 2,
+          "chunks": 2,
+          "free": 11529498624,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "e676558335ba5006911dbdd57e3027d3c3ec21fd9bc57f3f62bea81643a26cb2"
+        },
+        {
+          "step": 8,
+          "natural": 2,
+          "chunks": 2,
+          "free": 11529498624,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "1163edd3de1841f63c3b5d8a4a8486edd3cc9a0d15342b999f85b968cee0f19f"
+        },
+        {
+          "step": 9,
+          "natural": 2,
+          "chunks": 2,
+          "free": 11529498624,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "7f3c5265e272404adae3c645855fda5c49598729f9e3cd0d9f4f645472c5aeac"
+        },
+        {
+          "step": 10,
+          "natural": 2,
+          "chunks": 2,
+          "free": 11529498624,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "1b58b3afae334798d09ccda7cfac5abc8ef9d577f4a733b9dff4ce968014fedd"
+        },
+        {
+          "step": 11,
+          "natural": 2,
+          "chunks": 2,
+          "free": 11529801728,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "0a641b5c31fd730de4ba043893b850c90282dcf4f5de20daab974ccf5da2be44"
+        },
+        {
+          "step": 12,
+          "natural": 2,
+          "chunks": 2,
+          "free": 11529498624,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "a52c92370efd523ff1bb294554924cfaaa3219a9fc9ffb3d56849a4b81e00548"
+        },
+        {
+          "step": 13,
+          "natural": 2,
+          "chunks": 2,
+          "free": 11529801728,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "2e8fe2b0d5f82e70e4f4e112de541f0bbd82b34103a2c836e306e29d6dcf9ef8"
+        },
+        {
+          "step": 14,
+          "natural": 2,
+          "chunks": 2,
+          "free": 11529801728,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "a0b88f744c13994af943f09cc8dc74df5f10e824214348897a4586718123dc9e"
+        },
+        {
+          "step": 15,
+          "natural": 2,
+          "chunks": 2,
+          "free": 11529801728,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "d36ebd88bc424b8704295242c19aa471edc8775238228bcad897682b8f64e371"
+        },
+        {
+          "step": 16,
+          "natural": 2,
+          "chunks": 2,
+          "free": 11529801728,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "f68dc7efc4f9da3831211e5e88097bf5f4624513854d8655585e6d8c953e5f42"
+        },
+        {
+          "step": 17,
+          "natural": 2,
+          "chunks": 2,
+          "free": 11529498624,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "99115f25df708d001764b96846bffb72a58220c86f0a1d9f11a401fbbc73526f"
+        },
+        {
+          "step": 18,
+          "natural": 2,
+          "chunks": 2,
+          "free": 10724495360,
+          "threshold": 8141495162.354636,
+          "held_mib": 768,
+          "latent": "cf7e16534c48fca95f84f92a48a34a904f77e505ba4538cff5b39ab424f0a978"
+        },
+        {
+          "step": 19,
+          "natural": 2,
+          "chunks": 2,
+          "free": 10986893312,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "47e2f32b8a5d48b1e45e0360937eec1f6a52399bc45d1e984be234743a396204"
+        },
+        {
+          "step": 20,
+          "natural": 2,
+          "chunks": 2,
+          "free": 10982361088,
+          "threshold": 8141495162.354636,
+          "held_mib": 0,
+          "latent": "0c28d30beed5a414940439bdee34459f24282d105715852b64849207599a87bf"
+        }
+      ]
+    }
+  ]
+}

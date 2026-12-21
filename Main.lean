@@ -1,0 +1,132 @@
+import VRAMShift.Desktop
+import VRAMShift.Managed
+import VRAMShift.Launch
+import VRAMShift.Residency
+
+open VRAMShift
+
+def parseJob : String → Option Job
+  | "llm" => some .llm
+  | "image" => some .image
+  | "video" => some .video
+  | _ => none
+
+def jobName : Job → String
+  | .llm => "llm"
+  | .image => "image"
+  | .video => "video"
+
+/-- Scheduler-only compatibility mode. The managed mode below tracks layouts. -/
+def step (s : State Unit) (cmd : List String) : Option (State Unit × String) := do
+  match cmd with
+  | "grant" :: args =>
+    let q ← args.mapM parseJob
+    let t ← s.grant q
+    let j ← t.owner
+    return (t, jobName j)
+  | ["saved", name] =>
+    let j ← parseJob name
+    let t ← s.saved j
+    return (t, "ok")
+  | _ => none
+
+open Managed
+
+def parseRequest : List String → Option Request
+  | "grant" :: jobs => do return .grant (← jobs.mapM parseJob)
+  | [action, name, id, value] => do
+    let n ← value.toNat?
+    let op ← match action with
+      | "alloc" => some (Op.alloc n)
+      | "free" => some (Op.free n)
+      | _ => none
+    return .worker (← parseJob name) (← id.toNat?) op
+  | [action, name, id] => do
+    let op ← match action with
+      | "saved" => some Op.save
+      | "finished" => some Op.finish
+      | _ => none
+    return .worker (← parseJob name) (← id.toNat?) op
+  | _ => none
+
+def render : Reply → String
+  | .granted job id => s!"{jobName job} {id}"
+  | .allocated offset free => s!"allocated {offset} {free}"
+  | .released free => s!"released {free}"
+  | .ok => "ok"
+
+def managedStep (s : Session) (cmd : List String) : Option (Session × String) := do
+  let (next, response) ← transition s (← parseRequest cmd)
+  return (next, render response)
+
+def serve {α : Type} (start : α) (process : α → List String → Option (α × String)) : IO Unit := do
+  let input ← IO.getStdin
+  let output ← IO.getStdout
+  let mut state := start
+  repeat
+    let line ← input.getLine
+    if line.isEmpty then break
+    match process state (line.trimAscii.toString.splitOn " ") with
+    | none => output.putStrLn "denied"
+    | some (next, reply) =>
+      state := next
+      output.putStrLn reply
+    output.flush
+
+def liveStep (s : Residency.Session) (cmd : List String) : Option (Residency.Session × String) := do
+  match cmd with
+  | ["admit", name, id, running, observed] =>
+    let allow := Desktop.admit s (← parseJob name) (← id.toNat?) (running == "1") (observed == "1")
+    return (s, if allow then "ok" else "denied")
+  | ["phase", name, id] =>
+    let p ← Residency.phaseFor s (← parseJob name) (← id.toNat?)
+    return (s, match p with
+      | .restoring => "restoring"
+      | .running => "running"
+      | .draining => "draining"
+      | .copying => "copying"
+      | .unmapping => "unmapping")
+  | ["retain", free, movable, need] =>
+    return (s, toString (Desktop.retain (← free.toNat?) (← movable.toNat?) (← need.toNat?)))
+  | ["budget", d, c, p, n, b, l] =>
+    let deficit := Desktop.shortfall (← d.toNat?) (← c.toNat?) (← p.toNat?)
+      (← n.toNat?) (← b.toNat?) (← l.toNat?)
+    return (s, toString deficit)
+  | "pick" :: owner :: elapsed :: idle :: jobs =>
+    guard (jobs.length ≤ 256)
+    let q ← jobs.zipIdx.mapM fun (field, idx) => do
+      let [job, age] := field.splitOn "/" | none
+      pure (Desktop.Request.mk (idx+1) (priority (← parseJob job)) (← age.toNat?))
+    let f := Desktop.score (← owner.toNat?) (← elapsed.toNat?) (← idle.toNat?)
+    return (s, toString (((Desktop.select f q).map Desktop.Request.slot).getD 0))
+  | "choose" :: jobs =>
+    return (s, jobName (← choose (← jobs.mapM parseJob)))
+  | "claim" :: jobs =>
+    let t ← Residency.claim s (← jobs.mapM parseJob)
+    let l ← t.lease
+    return (t, s!"{jobName l.job} {t.epoch}")
+  | ["departed", name, id] =>
+    let t ← Residency.departed s (← parseJob name) (← id.toNat?)
+    return (t, "ok")
+  | [action, name, id] =>
+    let event ← match action with
+      | "restored" => some Residency.Event.restored
+      | "pause" => some Residency.Event.pause
+      | "drained" => some Residency.Event.drained
+      | "copied" => some Residency.Event.copied
+      | "rollback" => some Residency.Event.rollback
+      | "parked" => some Residency.Event.parked
+      | _ => none
+    let t ← Residency.accept s (← parseJob name) (← id.toNat?) event
+    return (t, "ok")
+  | _ => none
+
+def main (args : List String) : IO Unit := do
+  match args with
+  | ["--live"] => serve {} liveStep
+  | ["--live", id] =>
+    let some n := id.toNat? | throw (IO.userError "invalid epoch")
+    serve { epoch := n } liveStep
+  | ["--managed"] => serve {} managedStep
+  | [] => serve ⟨fun _ => (), none⟩ step
+  | _ => throw (IO.userError "usage: vramshift-policy [--managed | --live]")

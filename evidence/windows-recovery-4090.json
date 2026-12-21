@@ -1,0 +1,33 @@
+{
+  "revision": "W4-Priority",
+  "manifest_sha256": "7e73a6c2317ae35d71674c8afe5670c922deb84a1973a5cfdd0091ca94596f1f",
+  "dll_sha256": "ba5f32a88ecba8f12d247b712c29e0c483e67c8febccce56187f26f6e7f9afa8",
+  "policy_sha256": "27ce6453d9d98b51eafa4a6cc8441998b765d4d424f59efd7f3a4f9a52f6766e",
+  "gpu": "NVIDIA GeForce RTX 4090, 621.47",
+  "checks": [
+    "PASS capture protected during policy restart",
+    "PASS pool protected during policy restart",
+    "PASS managed protected during policy restart",
+    "PASS callback protected during policy restart",
+    "PASS vmm protected during policy restart",
+    "PASS context protected during policy restart",
+    "PASS whole protected during policy restart",
+    "PASS alias protected during policy restart",
+    "PASS detached protected during policy restart",
+    "PASS held protected during policy restart",
+    "PASS refusal",
+    "PASS pressure",
+    "PASS Draining",
+    "PASS Saving",
+    "PASS Parking",
+    "PASS Restoring",
+    "PASS Opening",
+    "PASS controller restart at five transition stages",
+    "PASS retention, invalidation and read-only reuse",
+    "PASS guardian loss closes both workers (work is lost)",
+    "PASS Basalt lifetime manager and CUDA pipe forwarding with a tensor fixture",
+    "PASS tensor handoff, both individual stops and restart"
+  ],
+  "upgraded_from": "W3-Transfers",
+  "upgrade_rollback_uninstall": true
+}

@@ -1,0 +1,22 @@
+{
+  "model": "deepseek",
+  "budget": 19456,
+  "passed": false,
+  "engine_sha256": "912c5501a8246d5e97972636b49b6ddd35a6cccd2d1946b22bba4b005928295b",
+  "dll_sha256": "243fe4bf4fc24a8d9b435ddece40b79427e1c9c2dfa91450a31970e5a745a42b",
+  "ready_s": 28.125,
+  "first": "36c58be3956c6dad24ccd962cb856d5374cd32bb8c33815159f5fa81bcd7f46e",
+  "status": {
+    "kind": "status",
+    "epoch": 1,
+    "blocks": 1108,
+    "saved_bytes": 15070503212,
+    "charge": 16649289728,
+    "submissions": 14895,
+    "queries": 21,
+    "age_ms": 15,
+    "graphs": 229
+  },
+  "failure": "CapacityError",
+  "seconds": 40.688
+}

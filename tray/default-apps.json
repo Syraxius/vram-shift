@@ -1,0 +1,57 @@
+[
+  {
+    "Name": "Muse Glimmer 1.5 mrfakename",
+    "File": "%VRAMSHIFT_LLM_ROOT%\\runtime\\glimmer-b4db4eb\\llama-server.exe",
+    "Folder": "%VRAMSHIFT_LLM_ROOT%\\models\\glimmer-1.5",
+    "Arguments": "-m Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf --host 127.0.0.1 --port 18093 --mmproj mmproj-Muse-Glimmer-1.5-30B-INT4.gguf --lora abliteration-lora.gguf -c 131072 -np 1 -ngl all -fa on --fit off --image-max-tokens 4096 --alias glimmer --reasoning-effort low --no-ui --no-warmup --cache-ram 0",
+    "Rank": 3,
+    "Adapter": "llama",
+    "Variables": "PATH=%VRAMSHIFT_LLM_ROOT%\\runtime\\cuda13;%PATH%\nLLAMA_API_KEY=@file:%VRAMSHIFT_GLIMMER_HOME%\\local.key",
+    "Url": "http://127.0.0.1:18093/v1",
+    "CopyUrl": true
+  },
+  {
+    "Name": "Muse Glimmer 1.5",
+    "File": "%VRAMSHIFT_LLM_ROOT%\\runtime\\glimmer-b4db4eb\\llama-server.exe",
+    "Folder": "%VRAMSHIFT_LLM_ROOT%\\models\\glimmer-1.5",
+    "Arguments": "-m Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf --host 127.0.0.1 --port 18093 --mmproj mmproj-Muse-Glimmer-1.5-30B-INT4.gguf --lora abliteration-lora.gguf -c 131072 -np 1 -ngl all -fa on --fit off --image-max-tokens 4096 --alias glimmer --reasoning-effort low --no-ui --no-warmup --cache-ram 0 --lora-init-without-apply",
+    "Rank": 3,
+    "Adapter": "llama",
+    "Variables": "PATH=%VRAMSHIFT_LLM_ROOT%\\runtime\\cuda13;%PATH%\nLLAMA_API_KEY=@file:%VRAMSHIFT_GLIMMER_HOME%\\local.key",
+    "Url": "http://127.0.0.1:18093/v1",
+    "CopyUrl": true
+  },
+  {
+    "Name": "ComfyUI",
+    "File": "%PYTHON%",
+    "Folder": "%VRAMSHIFT_COMFY_ROOT%\\ComfyUI",
+    "Arguments": "-B main.py --listen 127.0.0.1 --port 8188 --disable-all-custom-nodes --disable-api-nodes --disable-cuda-malloc --disable-auto-launch --offline --disable-dynamic-vram --disable-async-offload --disable-pinned-memory --preview-method none",
+    "Rank": 2,
+    "Adapter": "comfy",
+    "Variables": "PYTHONPATH=%VRAMSHIFT_COMFY_ROOT%\\.venv\\Lib\\site-packages\nPYTHONNOUSERSITE=1\nPYTORCH_CUDA_ALLOC_CONF=backend:native\nHF_HUB_OFFLINE=1\nTRANSFORMERS_OFFLINE=1",
+    "Url": "http://127.0.0.1:8188/",
+    "CopyUrl": false
+  },
+  {
+    "Name": "DeepSeek",
+    "File": "%PYTHON%",
+    "Folder": "%VRAMSHIFT_LLM_ROOT%\\runtime\\basalt-rtx40-v0.3.10-windows-x64",
+    "Arguments": "-B -u \"%EXPERIMENT%\\basalt_host.py\" --model deepseek --port 8090",
+    "Rank": 3,
+    "Adapter": "basalt",
+    "Variables": "",
+    "Url": "",
+    "CopyUrl": false
+  },
+  {
+    "Name": "Qwen",
+    "File": "%PYTHON%",
+    "Folder": "%VRAMSHIFT_LLM_ROOT%\\runtime\\basalt-rtx40-v0.3.10-windows-x64",
+    "Arguments": "-B -u \"%EXPERIMENT%\\basalt_host.py\" --model unbound --port 8090",
+    "Rank": 3,
+    "Adapter": "basalt",
+    "Variables": "",
+    "Url": "",
+    "CopyUrl": false
+  }
+]

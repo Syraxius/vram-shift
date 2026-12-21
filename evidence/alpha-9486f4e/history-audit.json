@@ -1,0 +1,7 @@
+{
+  "revision": "9486f4e174c1f0a2d736bf8e38dac7441f93e9e0",
+  "commits": 22,
+  "blobs": 488,
+  "findings": [],
+  "limitations": "Heuristic scan of text and object names. Inspect binary contents and identities separately."
+}

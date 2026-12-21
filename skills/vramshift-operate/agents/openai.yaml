@@ -1,0 +1,4 @@
+interface:
+  display_name: "Operate VRAMShift"
+  short_description: "Manage saved apps and GPU workloads without a GUI"
+  default_prompt: "Use $vramshift-operate to inspect my local GPU workloads and manage only the apps I request."

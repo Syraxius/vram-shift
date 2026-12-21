@@ -1,0 +1,63 @@
+# Verification and development
+
+## Run the checks
+
+Run from the repository root in Ubuntu or WSL2. The default command needs Lean and Lake at the version in [lean-toolchain](../lean-toolchain), Python 3.10 or later, and either a system C compiler with development headers or Zig. It runs without CUDA or a GPU.
+
+```sh
+./check.sh
+```
+
+The script builds the executable with warnings as errors, replays project modules in Lean's kernel, [audits axiom dependencies](../tests/Audit.lean), checks [example terms](../tests/Policy.lean), runs [protocol cases](../tests/protocol.py) and discovers the Python tests. [GitHub Actions](../.github/workflows/check.yml) runs the same command on pushes and pull requests.
+
+The optional GPU runs add Zig 0.14.1, NVIDIA's `cuda.h`, a GPU supporting CUDA virtual memory management, and the fixture's PTX kernel (SM 7.0 or later). Windows tests use WSL interop and Windows Python. Set `CUDA_INCLUDE` to the Linux-visible directory containing the header if necessary. The local scripts also look for Lean and Zig in the user's private cache.
+
+```sh
+./check.sh --multi --rounds 3
+./check.sh --multi --rounds 32 --bursts
+./check.sh --windows --multi --rounds 32 --bursts
+./check.sh --transparent --multi --rounds 32 --bursts
+```
+
+Each GPU command runs the single-buffer control first. `--multi` adds three workers with different layouts. The last command uses the CUDA 12.3 SDK demo suite and downloads a pinned, checksum-verified copy of MinHook on the first build. See [the device check](experiments/02-windows-interception.md#reproduce) for the separate llama.cpp diagnostic.
+
+The harness checks for at least 1,500 MiB free and at most 20% utilization before startup. Between the regular and multi-buffer runs it allows up to 30 seconds for headroom to return. These checks do not reserve resources. Each worker needs additional GPU memory for its own CUDA context and module.
+
+The live experiment uses separate processes and a dedicated control channel. Run `./check.sh --live --rounds 3` for that Windows test. See [the live protocol](experiments/04-live-handoff.md#how-a-handoff-works) and [the live broker tests](../tests/test_residency.py).
+
+## What happens during a synthetic test turn
+
+1. A [single-buffer](../experiment/driver_client.py) or [multi-buffer](../experiment/multi_client.py) process requests device memory. The [interposer](../experiment/slot.c) reserves a virtual address range, then waits for a numbered grant before mapping it.
+2. The [supervisor](../experiment/run.py) asks the [Lean executable](../Main.lean) to choose among pending clients. The highest priority is LLM, followed by image and video. The scheduler accepts requests only from the current owner with the current grant number.
+3. For each allocation the scheduler chooses the earliest fitting gap and charges a multiple of 256 bytes. The worker returns the base address plus the chosen offset. A free synchronizes the context before returning space. Each client can observe only its own charges through the intercepted memory query.
+4. At a checkpoint the worker drains the context, copies its arena to host RAM and unmaps the GPU backing. It reports a save only after those calls succeed. On its next grant it maps fresh storage at the same virtual address, restores all bytes and resumes. The last free ends that worker's test.
+5. In the default schedule, higher classes arrive after video's first checkpoint. Each available higher class runs to completion in priority order. With `--bursts` the harness makes one request per higher class available after each video step. This arrival pattern exercises many handoffs. Strict priority can starve a lower class under sustained load.
+
+WSL2 uses `LD_PRELOAD` with process-global driver symbols. `--windows` selects an explicit DLL. `--transparent` uses CUDA's per-launch tooling mechanism for the supplied Windows programs. The SDK sample yields before kernel launch and uses the same allocator as the Python fixtures. These synthetic fixtures use a single application thread and one context per client. Experiment 04 adds a control thread and a gate around selected submissions.
+
+## What Lean verifies
+
+| Guarantee | Where to look |
+|---|---|
+| The generated decision table excludes live VMM handles from the reclaimable set. Only complete local mappings with released handles pass the direct allocation check. | [Desktop policy](../VRAMShift/Desktop.lean) · `native_index`, `snapshot_iff`, `stays_backed`, `partition_bound`, `park_safe` |
+| The device, commit and page-lock budgets must all fit. An overdue FIFO request gets a turn within its number of predecessors plus one safe opportunity, assuming completed transfers, monotone ages and new arrivals at the tail. | [Desktop policy](../VRAMShift/Desktop.lean) · `fits_iff`, `overdue_first`, `finite_wait` |
+| Each chunk belongs to one of four lanes. If every lane checks all its slices, every requested byte in a block matches its snapshot, including a partial tail. | [Transfers](../VRAMShift/Transfer.lean) · `unique_lane`, `block_checked`, `failed_compare` |
+| After a completed image-to-LLM switch and return, the image worker runs with an epoch advanced by two, assuming no further LLM demand at the second grant. | [Live protocol](../VRAMShift/Residency.lean) · `image_preemption_round_trip` |
+| Live workers cannot be granted a second lease before release. Running requires restoration, copying requires drain and unmapping requires copy completion. | [Live protocol](../VRAMShift/Residency.lean) · `claim_spec`, `authenticated`, `only_after_restore`, `only_after_drain`, `only_after_copy`, `only_after_unmap_or_rollback` |
+| In the strict-priority laboratory policy, every choice is pending and has highest priority. An empty choice implies no pending job. | [Policy](../VRAMShift.lean) · `choice_is_pending`, `choice_is_highest`, `no_lost_request` |
+| A grant requires an idle slot. Grant numbers increase. Stale and foreign requests fail. A live layout cannot be marked finished. | [Session](../VRAMShift/Managed.lean) · `fresh_grant`, `no_early_regrant`, `stale_denied`, `foreign_denied`, `live_finish_denied` |
+| After any request history, live ranges have positive sizes, fit, and do not overlap. | [Session](../VRAMShift/Managed.lean) · `history_valid` and [allocator](../VRAMShift/Pool.lean) · `member`, `nonoverlap` |
+| Placement finds an available gap, obeys alignment, accounts for its charge and preserves earlier allocations. | [Allocator](../VRAMShift/Pool.lean) · `first_fit`, `alloc_complete`, `alloc_spec` |
+| Free removes exactly the matching block. An immediate second free fails. An allocation followed by a free restores the exact layout. | [Allocator](../VRAMShift/Pool.lean) · `free_spec`, `reject_double_free`, `alloc_free` |
+| Handoffs and other clients' requests preserve a client's layout and budget. Abstract snapshots survive interleaved writes. | [Session](../VRAMShift/Managed.lean) · `layout_isolation` and [state model](../VRAMShift.lean) · `State.isolation`, `State.private_budget` |
+
+The Linux guardian asks the compiled policy to [admit a request](../VRAMShift/Desktop.lean) only for the running lease at the current epoch after the host has reported the driver state and observed the receive gate. The proof covers those inputs. It cannot establish that a driver or a server reported them correctly.
+
+**Trust boundary** — `vramshift-policy --managed` and `vramshift-policy --live` execute the same Lean transition functions the proofs cover. Proofs assume the pending set, sender identity and completed save notifications are truthful. The parser, compiler, supervisor, IPC, native library, OS, NVIDIA driver and physical copying remain outside the guarantees. The model reasons about the byte content of snapshots abstractly. Hardware tests check actual bytes.
+
+## Developing with verification
+
+- For each scheduling or allocation change, state the property in Lean and prove it against the executable function. Include a rejection case, the corresponding success case and a regression test for the previous behavior.
+- Exercise the compiled protocol in [test_managed.py](../tests/test_managed.py). Its deterministic bitmap oracle is independent of the Lean gap search. Use [test_supervisor.py](../tests/test_supervisor.py) for process boundaries and [test_native.py](../tests/test_native.py) for C error handling.
+- Run `./check.sh` during development. For CUDA or ABI changes, run the applicable hardware controls and record exactly which workload, environment and failure cases were exercised. Label any unverified assumption explicitly.
+- When upgrading Lean, update the toolchain file and CI archive digest together. The audit allows only `propext`, `Classical.choice` and `Quot.sound` as axiom dependencies in imported project declarations.

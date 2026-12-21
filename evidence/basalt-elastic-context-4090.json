@@ -1,0 +1,70 @@
+{
+  "model": "unbound",
+  "budget": 19456,
+  "passed": true,
+  "resident_gib_override": null,
+  "engine_sha256": "912c5501a8246d5e97972636b49b6ddd35a6cccd2d1946b22bba4b005928295b",
+  "dll_sha256": "eec47d2cb93819ec4c002642d9042db49494ddf241e6e919e1b6b4140c8d5b0b",
+  "ready_s": 21.31200000003446,
+  "first": "36c58be3956c6dad24ccd962cb856d5374cd32bb8c33815159f5fa81bcd7f46e",
+  "status": {
+    "kind": "status",
+    "epoch": 1,
+    "blocks": 147,
+    "saved_bytes": 5018519540,
+    "charge": 5276434432,
+    "submissions": 30999,
+    "queries": 12,
+    "age_ms": 15,
+    "graphs": 13,
+    "tracked": 18677235712,
+    "pinned": 0
+  },
+  "commit_left_mib": 40842,
+  "rates": [
+    {
+      "prompt": 34,
+      "generated": 96,
+      "answer": "3d28c8c35bd2beb9226ef77ad6d5f635df1feac07e26ca57d25ed50d10d0de91",
+      "seconds": 0.25
+    },
+    {
+      "prompt": 34,
+      "generated": 96,
+      "answer": "3d28c8c35bd2beb9226ef77ad6d5f635df1feac07e26ca57d25ed50d10d0de91",
+      "seconds": 0.6099999999860302
+    },
+    {
+      "prompt": 34,
+      "generated": 96,
+      "answer": "3d28c8c35bd2beb9226ef77ad6d5f635df1feac07e26ca57d25ed50d10d0de91",
+      "seconds": 0.18799999996554106
+    }
+  ],
+  "elastic": {
+    "16384": {
+      "elapsed_s": 0.2809999999590218,
+      "delta_free_mib": 11756,
+      "free_mib": 15237,
+      "completion_s": 0.1559999999590218
+    },
+    "None": {
+      "elapsed_s": 1.0940000000409782,
+      "delta_free_mib": -11720,
+      "free_mib": 3517,
+      "completion_s": 0.0779999999795109
+    }
+  },
+  "context_test": {
+    "prompt": 130884,
+    "generated": 96,
+    "answer": "3d28c8c35bd2beb9226ef77ad6d5f635df1feac07e26ca57d25ed50d10d0de91",
+    "seconds": 8.563000000081956
+  },
+  "second": "36c58be3956c6dad24ccd962cb856d5374cd32bb8c33815159f5fa81bcd7f46e",
+  "bytes_verified": 5035821044,
+  "restores": 2,
+  "grants": 4,
+  "retries": 0,
+  "seconds": 37.406
+}

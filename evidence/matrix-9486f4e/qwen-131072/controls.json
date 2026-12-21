@@ -1,0 +1,24 @@
+{
+  "solo": {
+    "token_digest": "16f706d7c89fa68b22eedf269fb671b764b491c719971d3014a2d89a9240ddaa",
+    "reply_digest": "e2d5573ee8500b7ca6912c8c296d0a71017215b0eecda5aa7361ab493bd40d46",
+    "prompt_tokens": 65548,
+    "cached": 65538,
+    "generated_tokens": 24,
+    "decode_tps": 47.58653507955228,
+    "warm_ms": 20703.0,
+    "ttft_ms": 234.0,
+    "completion_ms": 719.0
+  },
+  "managed": {
+    "token_digest": "16f706d7c89fa68b22eedf269fb671b764b491c719971d3014a2d89a9240ddaa",
+    "reply_digest": "e2d5573ee8500b7ca6912c8c296d0a71017215b0eecda5aa7361ab493bd40d46",
+    "prompt_tokens": 65548,
+    "cached": 65538,
+    "generated_tokens": 24,
+    "decode_tps": 47.43304722269197,
+    "warm_ms": 20750.0,
+    "ttft_ms": 234.0,
+    "completion_ms": 718.0
+  }
+}

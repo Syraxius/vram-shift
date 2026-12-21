@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "test": "linux-checkpoint",
+  "kernel": "7.0.0-44-generic",
+  "passed": true,
+  "mib": 4608,
+  "rounds": 3,
+  "duration_s": 50,
+  "source_sha256": "6496f25457ea037455dc4a5ca247c7d66ed43c46612ef28b6f8d85a7affa0c69",
+  "scheduler_sha256": "0ef0e8cb63d9c5a297d41811ec66ac15cee220b28c76f09b34dcf8f5f91f9ace",
+  "hardware": {
+    "device": "NVIDIA GeForce RTX 4070 Laptop GPU",
+    "driver": "595.112.07",
+    "vram_mib": 8188,
+    "free_mib": 7593,
+    "temperature_c": 43,
+    "utilization": 0
+  },
+  "torch": "2.11.0+cu128",
+  "cuda": "12.8",
+  "result": {
+    "grants": 8,
+    "switches": 7,
+    "restores": 6,
+    "bytes": 28991029248,
+    "elapsed_s": 64.558,
+    "min_restore_ms": 726.599,
+    "max_restore_ms": 787.839
+  },
+  "progress_sha256": "cce0204dc20fee0c26e5c8e51d15508a74a8078fb4e10aa76c2d274c94ad206e"
+}

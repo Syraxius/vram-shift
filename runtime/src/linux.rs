@@ -1,0 +1,401 @@
+//! The receive counter and the CUDA driver are the only native handoff boundaries.
+use crate::{
+    catalog::App,
+    policy::{class, Policy},
+    session::Owned,
+    *,
+};
+use std::{
+    collections::BTreeMap,
+    os::{
+        fd::{AsRawFd, FromRawFd, OwnedFd},
+        unix::process::CommandExt,
+    },
+    sync::atomic::{AtomicU32, Ordering::SeqCst},
+};
+const RUNNING: i32 = 0;
+const LOCKED: i32 = 1;
+const PARKED: i32 = 2;
+struct Gate {
+    map: std::ptr::NonNull<AtomicU32>,
+}
+impl Drop for Gate {
+    fn drop(&mut self) {
+        unsafe {
+            libc::munmap(self.map.as_ptr().cast(), 16);
+        }
+    }
+}
+impl Gate {
+    fn create() -> Result<(Self, OwnedFd)> {
+        // SAFETY: A dedicated 16-byte, page-aligned shared mapping, owned until
+        // the worker is reaped. linux_activity.c uses the same three atomic u32s.
+        unsafe {
+            let fd = libc::memfd_create(c"vramshift".as_ptr(), libc::MFD_CLOEXEC);
+            ensure!(fd >= 0, "Cannot create activity counter");
+            let handle = OwnedFd::from_raw_fd(fd);
+            ensure!(libc::ftruncate(fd, 16) == 0, "Cannot size activity counter");
+            let ptr = libc::mmap(
+                std::ptr::null_mut(),
+                16,
+                libc::PROT_READ | libc::PROT_WRITE,
+                libc::MAP_SHARED,
+                fd,
+                0,
+            );
+            ensure!(ptr != libc::MAP_FAILED, "Cannot map activity counter");
+            Ok((
+                Self {
+                    map: std::ptr::NonNull::new(ptr.cast()).context("Invalid mapping")?,
+                },
+                handle,
+            ))
+        }
+    }
+    fn word(&self, i: usize) -> &AtomicU32 {
+        assert!(i < 3);
+        unsafe { &*self.map.as_ptr().add(i) }
+    }
+    fn hold(&self, b: bool) {
+        self.word(0).store(b as u32, SeqCst)
+    }
+    fn count(&self) -> u32 {
+        self.word(1).load(SeqCst)
+    }
+}
+struct Driver(libloading::Library);
+impl Driver {
+    fn new() -> Result<Self> {
+        unsafe {
+            let lib = libloading::Library::new("libcuda.so.1")
+                .context("NVIDIA CUDA driver unavailable.")?;
+            ensure!(
+                lib.get::<unsafe extern "C" fn(u32) -> i32>(b"cuInit\0")?(0) == 0,
+                "CUDA initialization failed."
+            );
+            for name in ["GetState", "Lock", "Checkpoint", "Restore", "Unlock"] {
+                let _ = lib
+                    .get::<CudaFn>(format!("cuCheckpointProcess{name}\0").as_bytes())
+                    .context("Driver lacks process checkpoint support.")?;
+            }
+            Ok(Self(lib))
+        }
+    }
+    fn call(&self, worker: &Worker, action: &str) -> Result<i32> {
+        ensure!(worker.alive(), "Worker exited.");
+        let mut state = -1i32;
+        let arg = if action == "GetState" {
+            std::ptr::addr_of_mut!(state).cast()
+        } else {
+            std::ptr::null_mut()
+        };
+        let rc = unsafe {
+            self.0
+                .get::<CudaFn>(format!("cuCheckpointProcess{action}\0").as_bytes())?(
+                worker.engine as i32,
+                arg,
+            )
+        };
+        if action == "GetState" && rc == 3 {
+            bail!("CUDA GetState failed (3). Check that this app loaded its CUDA backend and initialized the GPU.");
+        }
+        ensure!(rc == 0, "CUDA {action} failed ({rc})");
+        Ok(state)
+    }
+    fn expect(&self, w: &Worker, s: i32) -> Result<()> {
+        ensure!(
+            self.call(w, "GetState")? == s,
+            "Unexpected CUDA checkpoint state."
+        );
+        Ok(())
+    }
+}
+type CudaFn = unsafe extern "C" fn(i32, *mut libc::c_void) -> i32;
+
+struct Worker {
+    child: Owned,
+    gate: Gate,
+    server: server::Server,
+    rank: u8,
+    engine: u32,
+    created: u64,
+    baseline: u32,
+    pending: Option<Instant>,
+}
+fn basalt(pid: u32, dir: &str) -> Result<u32> {
+    let target = fs::canonicalize(Path::new(dir).join("bin/basalt"))?;
+    let mut matches = std::collections::BTreeSet::new();
+    for task in fs::read_dir(format!("/proc/{pid}/task"))?.flatten() {
+        for id in fs::read_to_string(task.path().join("children"))
+            .unwrap_or_default()
+            .split_whitespace()
+        {
+            let exe = fs::read_link(format!("/proc/{id}/exe")).ok();
+            if exe.as_ref() == Some(&target)
+                && fs::read(format!("/proc/{id}/cmdline"))?
+                    .split(|b| *b == 0)
+                    .nth(1)
+                    == Some(b"--serve".as_slice())
+            {
+                matches.insert(id.parse::<u32>()?);
+            }
+        }
+    }
+    ensure!(matches.len() == 1, "Expected one local Basalt engine.");
+    Ok(*matches.first().unwrap())
+}
+impl Worker {
+    fn alive(&self) -> bool {
+        host::started(self.engine) == Some(self.created)
+            && host::started(self.child.0.id()).is_some()
+    }
+    fn spawn(a: &App) -> Result<Self> {
+        ensure!(
+            env::var_os("LD_PRELOAD").is_none() && env::var_os("CUDA_INJECTION64_PATH").is_none(),
+            "Remove other preload libraries."
+        );
+        let (gate, fd) = Gate::create()?;
+        let mut cmd = session::command(a)?;
+        let parent = std::process::id();
+        let n = fd.as_raw_fd();
+        cmd.env("NVSB_ACTIVITY_FD", n.to_string())
+            .env("NVSB_ACTIVITY_PORT", catalog::port(a)?.to_string())
+            .env("LD_PRELOAD", root()?.join("build/activity.so"));
+        // Only async-signal-safe syscalls between fork and exec. The counter
+        // descriptor stays close-on-exec in the parent.
+        unsafe {
+            cmd.pre_exec(move || {
+                if libc::fcntl(n, libc::F_SETFD, 0) < 0
+                    || libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL, 0, 0, 0) != 0
+                    || libc::getppid() != parent as i32
+                {
+                    return Err(std::io::Error::from_raw_os_error(libc::ECHILD));
+                }
+                Ok(())
+            });
+        }
+        let child = Owned(cmd.spawn()?);
+        drop(fd);
+        let pid = child.0.id();
+        let server = server::Server::new(a, pid)?;
+        server.ready()?;
+        ensure!(
+            gate.word(2).load(SeqCst) != 0 && gate.count() > 0,
+            "Server bypassed the activity gate."
+        );
+        let engine = if a["Adapter"] == "basalt" {
+            basalt(pid, &a["Folder"])?
+        } else {
+            pid
+        };
+        let created = host::started(engine).context("Worker exited during launch")?;
+        Ok(Self {
+            child,
+            gate,
+            server,
+            engine,
+            created,
+            rank: a["Rank"].parse()?,
+            baseline: 0,
+            pending: None,
+        })
+    }
+}
+#[derive(Default)]
+pub struct Engine {
+    workers: BTreeMap<String, Worker>,
+    owner: Option<String>,
+    runtime: Option<(Driver, Policy)>,
+    since: Option<Instant>,
+    retry: Option<Instant>,
+}
+fn record(state: &mut V, key: &str, action: &str, epoch: u64, t: Instant) {
+    let id = state["instances"][key]["row"].clone();
+    let history = state["transfers"].as_array_mut().unwrap();
+    history
+        .push(json!({"row":id,"action":action,"epoch":epoch,"ms":t.elapsed().as_millis() as u64}));
+    history.drain(..history.len().saturating_sub(64));
+}
+impl Engine {
+    fn park(&mut self, state: &mut V) -> Result<()> {
+        let Some(key) = self.owner.clone() else {
+            return Ok(());
+        };
+        let w = self.workers.get_mut(&key).unwrap();
+        let (d, p) = self.runtime.as_mut().unwrap();
+        ensure!(
+            host::ram()? > host::hardware()?["total"].as_u64().unwrap() + 2048,
+            "Insufficient available RAM for checkpoint."
+        );
+        p.permit("pause", w.rank)?;
+        ensure!(
+            w.server.idle()?,
+            "Waiting for an idle server before switching."
+        );
+        w.baseline = w.gate.count();
+        w.gate.hold(true);
+        let t = Instant::now();
+        if let Err(e) = d.expect(w, RUNNING).and_then(|_| d.call(w, "Lock")) {
+            w.gate.hold(false);
+            return Err(e);
+        }
+        if let Err(e) = d.expect(w, LOCKED).and_then(|_| d.call(w, "Checkpoint")) {
+            d.call(w, "Unlock")?;
+            d.expect(w, RUNNING)?;
+            w.gate.hold(false);
+            return Err(e);
+        }
+        d.expect(w, PARKED)?;
+        for op in ["pause", "drained", "copied", "parked"] {
+            p.ack(op, w.rank)?
+        }
+        state["instances"][&key]["gpu"] = json!("Parked");
+        state["owner"] = V::Null;
+        self.owner = None;
+        record(state, &key, "Saved", p.epoch, t);
+        Ok(())
+    }
+    fn grant(&mut self, key: &str, app: Option<&App>, state: &mut V) -> Result<()> {
+        ensure!(self.owner.is_none(), "Lease still held.");
+        let t = Instant::now();
+        let (d, p) = self.runtime.as_mut().unwrap();
+        let rank = if let Some(a) = app {
+            a["Rank"].parse()?
+        } else {
+            self.workers[key].rank
+        };
+        p.claim(rank)?;
+        p.permit("restore", rank)?;
+        let prepared = (|| -> Result<()> {
+            if let Some(a) = app {
+                let w = Worker::spawn(a)?;
+                d.expect(&w, RUNNING)?;
+                state["instances"][key] = session::info(a, w.child.0.id())?;
+                self.workers.insert(key.into(), w);
+            } else {
+                let w = &self.workers[key];
+                d.expect(w, PARKED)?;
+                d.call(w, "Restore")?;
+                d.expect(w, LOCKED)?;
+            }
+            Ok(())
+        })();
+        if let Err(e) = prepared {
+            p.ack("rollback", rank)?;
+            return Err(e);
+        }
+        let w = self.workers.get_mut(key).unwrap();
+        p.ack("restored", rank)?;
+        p.permit("open", rank)?;
+        if app.is_none() {
+            d.call(w, "Unlock")?;
+            d.expect(w, RUNNING)?;
+        }
+        let observed = w.gate.word(2).load(SeqCst) != 0;
+        ensure!(
+            p.call(&format!(
+                "admit {} {} 1 {}",
+                class(rank),
+                p.epoch,
+                u8::from(observed)
+            ))? == "ok",
+            "Worker admission refused."
+        );
+        p.opened(rank)?;
+        w.pending = None;
+        self.owner = Some(key.into());
+        self.since = Some(Instant::now());
+        state["instances"][key]["gpu"] = json!("Running");
+        state["owner"] = json!(key);
+        state["warning"] = json!("");
+        record(
+            state,
+            key,
+            if app.is_some() { "Started" } else { "Restored" },
+            p.epoch,
+            t,
+        );
+        w.gate.hold(false);
+        Ok(())
+    }
+    pub fn start(&mut self, a: &App, state: &mut V) -> Result<V> {
+        if self.runtime.is_none() {
+            self.runtime = Some((Driver::new()?, Policy::new()?));
+        }
+        self.park(state)?;
+        let key = catalog::binding(a)?;
+        self.grant(&key, Some(a), state)?;
+        Ok(state["instances"][&key].clone())
+    }
+    fn retire(&mut self, key: &str, state: &mut V) -> Result<()> {
+        let w = self.workers.get_mut(key).context("Worker exited.")?;
+        w.child.close()?;
+        if w.engine != w.child.0.id() {
+            let t = Instant::now();
+            while host::started(w.engine) == Some(w.created) {
+                ensure!(t.elapsed().as_secs() < 10, "Basalt engine still running.");
+                std::thread::sleep(Duration::from_millis(50))
+            }
+        }
+        if self.owner.as_deref() == Some(key) {
+            self.runtime.as_mut().unwrap().1.ack("departed", w.rank)?;
+            self.owner = None;
+            state["owner"] = V::Null;
+        }
+        self.workers.remove(key);
+        state["instances"].as_object_mut().unwrap().remove(key);
+        Ok(())
+    }
+    pub fn stop(&mut self, key: &str, state: &mut V) -> Result<()> {
+        if self.owner.as_deref() == Some(key) {
+            ensure!(
+                self.workers[key].server.idle()?,
+                "App is busy. Leave it running until its work finishes."
+            );
+        }
+        self.retire(key, state)
+    }
+    pub fn tick(&mut self, state: &mut V) -> Result<()> {
+        if self.workers.is_empty() {
+            return Ok(());
+        }
+        if self.retry.is_some_and(|time| time > Instant::now()) {
+            return Ok(());
+        }
+        self.retry = Some(Instant::now() + Duration::from_secs(1));
+        let mut waiting = vec![];
+        for key in self.workers.keys().cloned().collect::<Vec<_>>() {
+            let w = self.workers.get_mut(&key).unwrap();
+            if !w.alive() {
+                self.retire(&key, state)?;
+                continue;
+            }
+            if self.owner.is_none()
+                || (self.owner.as_ref() != Some(&key) && w.gate.count() != w.baseline)
+            {
+                let since = *w.pending.get_or_insert_with(Instant::now);
+                waiting.push((key, w.rank, since));
+            }
+        }
+        if !waiting.is_empty() {
+            waiting.sort_by_key(|t| t.2);
+            let rank = self.owner.as_ref().map_or(0, |k| self.workers[k].rank);
+            let elapsed = self.since.map_or(0, |t| t.elapsed().as_millis());
+            if rank == 0 || elapsed >= 350 {
+                let q = waiting.iter().map(|v| (v.1, v.2)).collect::<Vec<_>>();
+                if let Some(i) = self
+                    .runtime
+                    .as_mut()
+                    .unwrap()
+                    .1
+                    .pick(rank, elapsed, 250, &q)?
+                {
+                    self.park(state)?;
+                    self.grant(&waiting[i].0, None, state)?;
+                }
+            }
+        }
+        self.retry = Some(Instant::now() + Duration::from_millis(60));
+        Ok(())
+    }
+}

@@ -1,0 +1,28 @@
+{
+  "model": "deepseek",
+  "budget": 19456,
+  "passed": true,
+  "resident_gib_override": 24,
+  "engine_sha256": "912c5501a8246d5e97972636b49b6ddd35a6cccd2d1946b22bba4b005928295b",
+  "dll_sha256": "243fe4bf4fc24a8d9b435ddece40b79427e1c9c2dfa91450a31970e5a745a42b",
+  "ready_s": 17.10999999998603,
+  "first": "36c58be3956c6dad24ccd962cb856d5374cd32bb8c33815159f5fa81bcd7f46e",
+  "status": {
+    "kind": "status",
+    "epoch": 1,
+    "blocks": 1108,
+    "saved_bytes": 15070503212,
+    "charge": 16649289728,
+    "submissions": 14895,
+    "queries": 21,
+    "age_ms": 16,
+    "graphs": 229
+  },
+  "commit_left_mib": 45558,
+  "second": "36c58be3956c6dad24ccd962cb856d5374cd32bb8c33815159f5fa81bcd7f46e",
+  "bytes_verified": 15078891820,
+  "restores": 2,
+  "grants": 4,
+  "retries": 0,
+  "seconds": 29.86
+}

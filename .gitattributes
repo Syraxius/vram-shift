@@ -1,0 +1,9 @@
+# The Linux report includes the SHA-256 of the original progress bytes.
+evidence/linux-checkpoint-*.progress.jsonl text eol=lf
+# The trial manifest binds the exact workflow bytes on both platforms.
+workflows/*.json text eol=lf
+packaging/licenses/*.txt -text
+LICENSE text eol=lf
+NOTICE text eol=lf
+experiment/*.py text eol=lf
+packaging/licenses/MPL-2.0.txt whitespace=-blank-at-eol

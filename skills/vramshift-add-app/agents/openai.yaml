@@ -1,0 +1,4 @@
+interface:
+  display_name: "Add an app to VRAMShift"
+  short_description: "Add and test a local app in the VRAMShift launcher"
+  default_prompt: "Use $vramshift-add-app to add my app to VRAMShift and test it with my existing configuration."

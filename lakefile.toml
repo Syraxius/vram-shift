@@ -1,0 +1,13 @@
+name = "vramshift"
+version = "0.1.0"
+defaultTargets = ["vramshift-policy"]
+
+[leanOptions]
+warningAsError = true
+
+[[lean_lib]]
+name = "VRAMShift"
+
+[[lean_exe]]
+name = "vramshift-policy"
+root = "Main"

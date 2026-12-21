@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 466" width="1080" height="466" role="img">
+<title>GPU grants during three overlapping requests on one RTX 4090</title>
+<desc>Wan resumes after the image job. During that image job Glimmer answers in 4.125 seconds. Gaps between grants include the cost of saving and restoring.</desc>
+<rect width="1080" height="466" rx="18" fill="#101e30"/>
+<g font-family="Segoe UI, DejaVu Sans, sans-serif">
+<text x="36.00" y="42" fill="#f2f7fb" font-size="25" font-weight="700" text-anchor="start">Three apps on one RTX 4090</text>
+<text x="1040.00" y="42" fill="#71d4fe" font-size="18" font-weight="600" text-anchor="end">46.86 GiB parked at peak</text>
+<text x="36.00" y="76" fill="#bad0e2" font-size="16" font-weight="400" text-anchor="start">First 80 seconds from video submission. Bars show open GPU gates. Gaps include transfers.</text>
+<text x="194.00" y="111" fill="#bad0e2" font-size="14" font-weight="400" text-anchor="middle">0 s</text>
+<path stroke="#375064" d="M194.00 119 V262"/>
+<text x="296.75" y="111" fill="#bad0e2" font-size="14" font-weight="400" text-anchor="middle">10 s</text>
+<path stroke="#375064" d="M296.75 119 V262"/>
+<text x="399.50" y="111" fill="#bad0e2" font-size="14" font-weight="400" text-anchor="middle">20 s</text>
+<path stroke="#375064" d="M399.50 119 V262"/>
+<text x="502.25" y="111" fill="#bad0e2" font-size="14" font-weight="400" text-anchor="middle">30 s</text>
+<path stroke="#375064" d="M502.25 119 V262"/>
+<text x="605.00" y="111" fill="#bad0e2" font-size="14" font-weight="400" text-anchor="middle">40 s</text>
+<path stroke="#375064" d="M605.00 119 V262"/>
+<text x="707.75" y="111" fill="#bad0e2" font-size="14" font-weight="400" text-anchor="middle">50 s</text>
+<path stroke="#375064" d="M707.75 119 V262"/>
+<text x="810.50" y="111" fill="#bad0e2" font-size="14" font-weight="400" text-anchor="middle">60 s</text>
+<path stroke="#375064" d="M810.50 119 V262"/>
+<text x="913.25" y="111" fill="#bad0e2" font-size="14" font-weight="400" text-anchor="middle">70 s</text>
+<path stroke="#375064" d="M913.25 119 V262"/>
+<text x="1016.00" y="111" fill="#bad0e2" font-size="14" font-weight="400" text-anchor="middle">80 s</text>
+<path stroke="#375064" d="M1016.00 119 V262"/>
+<text x="36.00" y="152" fill="#71d4fe" font-size="18" font-weight="600" text-anchor="start">Wan video</text>
+<rect x="217.60" y="131" rx="2" width="278.39" height="29" fill="#71d4fe"><title>Wan video · 2.297 – 29.391 s</title></rect>
+<rect x="574.66" y="131" rx="2" width="21.03" height="29" fill="#71d4fe"><title>Wan video · 37.047 – 39.094 s</title></rect>
+<rect x="692.34" y="131" rx="2" width="21.67" height="29" fill="#71d4fe"><title>Wan video · 48.500 – 50.609 s</title></rect>
+<rect x="972.81" y="131" rx="2" width="43.19" height="29" fill="#71d4fe"><title>Wan video · 75.797 – 80.000 s</title></rect>
+<text x="36.00" y="200" fill="#60dfb9" font-size="18" font-weight="600" text-anchor="start">Qwen image</text>
+<rect x="505.94" y="179" rx="2" width="43.03" height="29" fill="#60dfb9"><title>Qwen image · 30.359 – 34.547 s</title></rect>
+<rect x="614.47" y="179" rx="2" width="42.87" height="29" fill="#60dfb9"><title>Qwen image · 40.922 – 45.094 s</title></rect>
+<rect x="745.00" y="179" rx="2" width="10.76" height="29" fill="#60dfb9"><title>Qwen image · 53.625 – 54.672 s</title></rect>
+<rect x="835.22" y="179" rx="2" width="25.53" height="29" fill="#60dfb9"><title>Qwen image · 62.406 – 64.891 s</title></rect>
+<rect x="939.10" y="179" rx="2" width="2.57" height="29" fill="#60dfb9"><title>Qwen image · 72.516 – 72.766 s</title></rect>
+<text x="36.00" y="248" fill="#ffcc82" font-size="18" font-weight="600" text-anchor="start">Glimmer</text>
+<rect x="194.00" y="227" rx="2" width="7.54" height="29" fill="#ffcc82"><title>Glimmer · 0.000 – 0.734 s</title></rect>
+<rect x="792.52" y="227" rx="2" width="7.87" height="29" fill="#ffcc82"><title>Glimmer · 58.250 – 59.016 s</title></rect>
+<rect x="896.39" y="227" rx="2" width="7.55" height="29" fill="#ffcc82"><title>Glimmer · 68.359 – 69.094 s</title></rect>
+<path stroke="#fff" d="M755.59 119 V274"/>
+<text x="755.59" y="293" fill="#fff" font-size="15" font-weight="600" text-anchor="middle">Glimmer request</text>
+<path stroke="#375064" d="M36 315 H1044"/>
+<text x="36.00" y="353" fill="#f2f7fb" font-size="19" font-weight="600" text-anchor="start">After image step 2</text>
+<text x="390.00" y="351" fill="#bad0e2" font-size="16" font-weight="400" text-anchor="start">First token</text>
+<text x="390.00" y="385" fill="#f2f7fb" font-size="22" font-weight="600" text-anchor="start">+3.672 s</text>
+<text x="614.00" y="351" fill="#bad0e2" font-size="16" font-weight="400" text-anchor="start">Answer complete</text>
+<text x="614.00" y="385" fill="#f2f7fb" font-size="22" font-weight="600" text-anchor="start">+4.125 s</text>
+<text x="838.00" y="351" fill="#bad0e2" font-size="16" font-weight="400" text-anchor="start">Image step 3</text>
+<text x="838.00" y="385" fill="#f2f7fb" font-size="22" font-weight="600" text-anchor="start">+8.047 s</text>
+<text x="36.00" y="435" fill="#bad0e2" font-size="16" font-weight="400" text-anchor="start">Video completed at 211.11 s. One Windows run, 16K context, 33 frames. All outputs matched controls.</text>
+</g></svg>

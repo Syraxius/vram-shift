@@ -1,0 +1,40 @@
+# VRAMShift documentation
+
+[Project overview](../README.md) · [Supported configurations](../compatibility.json) · [Troubleshooting](troubleshooting.md)
+
+## Get started
+
+| Goal | Guide |
+| --- | --- |
+| Let a local LLM orchestrate image and video generation on one GPU | [Local agent workflow](local-agent.md) |
+| Run a local LLM while ComfyUI renders | [Quick start](../README.md#quick-start) and [desktop controls](../tray/README.md) |
+| Install or configure with a coding agent | [Setup and verification](agents.md) |
+| Manage apps without the tray | [JSON CLI](cli.md) and [operations skill](../skills/vramshift-operate/SKILL.md) |
+| Run on a Linux workstation or laptop | [Native Linux prerequisites and tests](linux.md) |
+| Choose between a model proxy, a GPU queue and CUDA memory sharing | [Compare approaches](choosing.md) |
+| See what moves between VRAM and RAM | [Animated walkthrough](walkthrough.md) and [Windows architecture](../README.md#how-vramshift-shares-gpu-memory) |
+
+## Validate a workload
+
+- [Measurements and trade-offs](qualification.md) cover time to first token, extra render time and output equality.
+- [Benchmark overview](benchmarks.md) covers the RTX 4090, the 8 GiB RTX 4070 Laptop and tested Basalt configurations.
+- [Evidence replay](../evidence/README.md) checks the saved samples without starting GPU work.
+- [Experiment reports](experiments/README.md) include failed attempts and reproduction instructions.
+- [Verification](verification.md) separates the scheduler properties proved in Lean from the native behaviors tested on hardware.
+
+## Repository map
+
+| Path | Purpose |
+| --- | --- |
+| [VRAMShift](../VRAMShift), [Main.lean](../Main.lean) | Scheduling, allocation, handoff proofs and the executable policy |
+| [desktop](../desktop) | Windows and Linux Tauri application, interface tests and media renderer |
+| [runtime](../runtime) | Rust CLI, app catalog, session supervisor, server readiness and hardware checks |
+| [experiment](../experiment) | CUDA interception, Basalt app integration, reference controllers and workload harnesses |
+| [packaging](../packaging) | Portable builds, installers, notices and isolated process tests |
+| [skills](../skills), [AGENTS.md](../AGENTS.md) | Reusable setup and operations instructions |
+| [tests](../tests), [check.sh](../check.sh) | Offline checks and regressions |
+| [tools](../tools) | Evidence analysis, package preparation and release review |
+| [tray](../tray) | Desktop user guide, legacy Windows launcher and maintainer fixtures |
+| [workflows](../workflows), [evidence](../evidence) | Test graphs, model hashes and recorded outcomes |
+
+[Build the desktop](alpha.md#reproduce-the-desktop) · [Contribute](../CONTRIBUTING.md) · [Report a problem](support.md) · [Release checks](release.md) · [Roadmap](roadmap.md) · [Identity](identity.md)

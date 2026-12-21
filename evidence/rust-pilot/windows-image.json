@@ -1,0 +1,120 @@
+{
+  "passed": true,
+  "revision": "f58ec1f-watch-dev",
+  "workload": "qwen",
+  "manifest_sha256": "defbdc0f455ad51de3b51a256e9d1859e807bef057e9028a160c0153b545853c",
+  "context": 131072,
+  "catalog_idempotent": true,
+  "budgets_mib": {
+    "llama": 19905,
+    "comfy": 19793
+  },
+  "frames": 1,
+  "busy_stop_refused": true,
+  "pixels_sha256": "21e7b81c3a089a47014cca599a5b8ee4333565925850e8a819c4a5d1cb3a491e",
+  "token_digest": "16f706d7c89fa68b22eedf269fb671b764b491c719971d3014a2d89a9240ddaa",
+  "reply_digest": "e2d5573ee8500b7ca6912c8c296d0a71017215b0eecda5aa7361ab493bd40d46",
+  "prompt_tokens": 65548,
+  "cached": 65538,
+  "generated_tokens": 24,
+  "decode_tps": 47.58968586669095,
+  "watch": [
+    "timeout",
+    "completed"
+  ],
+  "events": [
+    {
+      "event": "submitted",
+      "ms": 141.0,
+      "prompt_id": "b77a23a0-6337-409c-aaef-d7ec0276c2b5"
+    },
+    {
+      "event": "execution_start",
+      "ms": 157.0,
+      "prompt_id": "b77a23a0-6337-409c-aaef-d7ec0276c2b5"
+    },
+    {
+      "event": "step",
+      "ms": 13094.0,
+      "prompt_id": "b77a23a0-6337-409c-aaef-d7ec0276c2b5",
+      "value": 1
+    },
+    {
+      "event": "step",
+      "ms": 13375.0,
+      "prompt_id": "b77a23a0-6337-409c-aaef-d7ec0276c2b5",
+      "value": 2
+    },
+    {
+      "event": "request",
+      "ms": 13375.0
+    },
+    {
+      "event": "sent",
+      "ms": 13375.0
+    },
+    {
+      "event": "first_token",
+      "ms": 18250.0
+    },
+    {
+      "event": "response",
+      "ms": 18735.0
+    },
+    {
+      "event": "step",
+      "ms": 22875.0,
+      "prompt_id": "b77a23a0-6337-409c-aaef-d7ec0276c2b5",
+      "value": 3
+    },
+    {
+      "event": "step",
+      "ms": 23188.0,
+      "prompt_id": "b77a23a0-6337-409c-aaef-d7ec0276c2b5",
+      "value": 4
+    },
+    {
+      "event": "step",
+      "ms": 23500.0,
+      "prompt_id": "b77a23a0-6337-409c-aaef-d7ec0276c2b5",
+      "value": 5
+    },
+    {
+      "event": "step",
+      "ms": 23813.0,
+      "prompt_id": "b77a23a0-6337-409c-aaef-d7ec0276c2b5",
+      "value": 6
+    },
+    {
+      "event": "step",
+      "ms": 24125.0,
+      "prompt_id": "b77a23a0-6337-409c-aaef-d7ec0276c2b5",
+      "value": 7
+    },
+    {
+      "event": "step",
+      "ms": 24438.0,
+      "prompt_id": "b77a23a0-6337-409c-aaef-d7ec0276c2b5",
+      "value": 8
+    },
+    {
+      "event": "execution_success",
+      "ms": 24813.0,
+      "prompt_id": "b77a23a0-6337-409c-aaef-d7ec0276c2b5"
+    },
+    {
+      "event": "followup",
+      "ms": 29219.0
+    }
+  ],
+  "telemetry": {
+    "epoch": 5,
+    "max_wait_ms": 9182,
+    "restarts": 0,
+    "restored": 54955718404,
+    "retries": 0
+  },
+  "same_instances": true,
+  "independent_stop": true,
+  "followup": true
+}

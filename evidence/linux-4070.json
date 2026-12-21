@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "os": "Linux",
+  "kernel": "7.0.0-44-generic",
+  "test": "linux-arena",
+  "passed": true,
+  "revision": "7b2c0835db619db1b0109b5237185b5b8b8548cc",
+  "manifest_sha256": "0acd1a6aa18333d5103bffad41ad41bb37628d4d903c6087f6ee135da884f477",
+  "hardware": {
+    "device": "NVIDIA GeForce RTX 4070 Laptop GPU",
+    "driver": "595.112.07",
+    "vram_mib": 8188,
+    "free_mib": 7593
+  },
+  "result": {
+    "grants": 1005,
+    "switches": 1004,
+    "checkpoints": 1002,
+    "bytes": 8405385216
+  },
+  "seconds": 8.022
+}

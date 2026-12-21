@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "If you use VRAMShift in your work, please cite the project and identify the tested revision."
+title: VRAMShift
+type: software
+authors:
+  - family-names: Syraxius
+    website: https://github.com/Syraxius
+repository-code: https://github.com/Syraxius/vram-shift
+license: Apache-2.0
+abstract: "Single-GPU scheduling and verified memory restoration for selected local AI workloads."
+keywords:
+  - GPU scheduling
+  - CUDA
+  - machine learning
+  - Lean

@@ -1,0 +1,27 @@
+{
+  "name": "VRAMShift trusted builds",
+  "target": "branch",
+  "enforcement": "active",
+  "conditions": {
+    "ref_name": {
+      "include": ["refs/heads/main", "refs/heads/release/alpha-1"],
+      "exclude": []
+    }
+  },
+  "rules": [
+    {"type": "deletion"},
+    {"type": "non_fast_forward"},
+    {
+      "type": "required_status_checks",
+      "parameters": {
+        "strict_required_status_checks_policy": true,
+        "required_status_checks": [
+          {"context": "verify", "integration_id": 15368},
+          {"context": "tray", "integration_id": 15368},
+          {"context": "windows-native", "integration_id": 15368},
+          {"context": "windows-package", "integration_id": 15368}
+        ]
+      }
+    }
+  ]
+}

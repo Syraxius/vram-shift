@@ -1,0 +1,50 @@
+[
+  {
+    "workload": "Glimmer + Qwen Image",
+    "mode": "managed",
+    "budget_mib": 20480,
+    "dll_sha256": "f7593258fa6b349926a6f0edea81e2943a1585312c7a505082960d87c517df4c",
+    "failure": "RuntimeError",
+    "observation": "Requested 20480 MiB, short by 122 MiB"
+  },
+  {
+    "workload": "Glimmer + Qwen Image",
+    "mode": "deferred",
+    "budget_mib": 19456,
+    "dll_sha256": "f7593258fa6b349926a6f0edea81e2943a1585312c7a505082960d87c517df4c",
+    "failure": "RuntimeError",
+    "observation": "Unsupported cuMemCreate before handoff"
+  },
+  {
+    "workload": "Basalt Qwen",
+    "budget_mib": 19456,
+    "dll_sha256": "468434a21a9de6073ec0eeea60825eff0a5c81dcb257d126c1c7e5f42a923eb7",
+    "failure": "RuntimeError",
+    "status": "blocked",
+    "observation": "Host allocation refused by VMM guard"
+  },
+  {
+    "workload": "Basalt Qwen",
+    "budget_mib": 19456,
+    "dll_sha256": "db88e356bfba939ef641c78399c6bf71f11b306eae7de93b8e1c7eaed7207505",
+    "failure": "RuntimeError",
+    "status": "blocked",
+    "observation": "Host NUMA location 3, 2147483648 bytes"
+  },
+  {
+    "workload": "Basalt Qwen",
+    "budget_mib": 19456,
+    "dll_sha256": "67c48c5a0feff754acb1cf0fb6b1d3b4c8f0a74867601252292c346abdcf8d44",
+    "failure": "RuntimeError",
+    "status": "blocked",
+    "observation": "Unmap before handle release"
+  },
+  {
+    "workload": "Basalt Qwen",
+    "budget_mib": 19456,
+    "dll_sha256": "63eefad9510ed045fa3f483591e38b043df923bb439f45b9095101914d3f30cc",
+    "failure": "TimeoutError",
+    "status": "status",
+    "observation": "Live handle prevented the worker from parking"
+  }
+]

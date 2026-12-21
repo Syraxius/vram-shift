@@ -1,0 +1,30 @@
+[package]
+name = "vramshiftctl"
+version = "0.1.0-alpha.1"
+edition = "2021"
+rust-version = "1.91"
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+anyhow = "1"
+getrandom = "0.4"
+libloading = "0.9"
+quick-xml = {version="0.42", features=["serialize"]}
+regex = "1"
+serde = { version="1", features=["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+tempfile = "3"
+url = "2"
+uuid = {version="1",features=["v4"]}
+
+[target.'cfg(unix)'.dependencies]
+shlex = "2"
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = {version="0.61",features=["Win32_Foundation","Win32_Security","Win32_System_Threading","Win32_System_IO","Win32_System_ProcessStatus","Win32_System_Diagnostics_ToolHelp","Win32_System_SystemInformation","Win32_System_JobObjects","Win32_NetworkManagement_IpHelper","Win32_Networking_WinSock","Win32_Storage_FileSystem"]}
+
+[profile.release]
+strip = true

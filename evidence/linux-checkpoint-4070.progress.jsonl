@@ -1,0 +1,8 @@
+{"job": "llm", "round": 0, "epoch": 1, "save_ms": 1297.448, "freed_mib": 4797, "free_mib": 7593, "temperature_c": 45, "rss": 6075359232, "fds": 39, "available_mib": 23745}
+{"job": "image", "round": 0, "epoch": 2, "save_ms": 1283.083, "freed_mib": 4797, "free_mib": 7593, "temperature_c": 46, "rss": 12141613056, "fds": 68, "available_mib": 18393}
+{"job": "llm", "round": 1, "epoch": 3, "save_ms": 1330.729, "freed_mib": 4925, "free_mib": 7593, "temperature_c": 46, "rss": 12319010816, "fds": 68, "available_mib": 18111, "restore_ms": 761.02, "elapsed_s": 7.346}
+{"job": "image", "round": 1, "epoch": 4, "save_ms": 1320.479, "freed_mib": 4925, "free_mib": 7593, "temperature_c": 47, "rss": 12496400384, "fds": 68, "available_mib": 17965, "restore_ms": 726.599, "elapsed_s": 14.615}
+{"job": "llm", "round": 2, "epoch": 5, "save_ms": 1329.819, "freed_mib": 4925, "free_mib": 7593, "temperature_c": 47, "rss": 12496416768, "fds": 68, "available_mib": 17952, "restore_ms": 787.839, "elapsed_s": 32.415}
+{"job": "image", "round": 2, "epoch": 6, "save_ms": 1314.712, "freed_mib": 4925, "free_mib": 7593, "temperature_c": 48, "rss": 12496424960, "fds": 68, "available_mib": 17969, "restore_ms": 741.748, "elapsed_s": 39.766}
+{"job": "llm", "round": 3, "epoch": 7, "save_ms": 1327.197, "freed_mib": 4925, "free_mib": 7593, "temperature_c": 48, "rss": 12496424960, "fds": 68, "available_mib": 17987, "restore_ms": 783.531, "elapsed_s": 57.355}
+{"job": "image", "round": 3, "epoch": 8, "save_ms": 1312.802, "freed_mib": 4925, "free_mib": 7593, "temperature_c": 48, "rss": 12496429056, "fds": 68, "available_mib": 17963, "restore_ms": 736.19, "elapsed_s": 64.558}

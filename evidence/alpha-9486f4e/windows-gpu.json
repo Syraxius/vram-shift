@@ -1,0 +1,9 @@
+{
+  "result": {
+    "switches": 7,
+    "bytes": 50331648,
+    "test": "windows-live",
+    "revision": "9486f4e174c1f0a2d736bf8e38dac7441f93e9e0",
+    "manifest_sha256": "75801404f0e2f018e6074c8cf6f38c25f7e46fd267f6ac83b2990dbd659fbf6e"
+  }
+}

@@ -1,0 +1,23 @@
+[package]
+name = "vramshift-desktop"
+version = "0.1.0-alpha.1"
+edition = "2021"
+publish = false
+license = "Apache-2.0"
+
+[build-dependencies]
+tauri-build = "2"
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon","image-png"] }
+serde_json = "1"
+tauri-plugin-single-instance = "2"
+rfd = { version = "0.15", default-features = false, features = ["gtk3"] }
+open = "5"
+url = "2"
+
+[profile.dev]
+debug = 0
+
+[profile.release]
+strip = true

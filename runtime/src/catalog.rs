@@ -1,0 +1,349 @@
+//! v1 is shared with the legacy launcher. A revision is the digest of Python's
+//! sorted, ASCII-only JSON including its separators, not the on-disk bytes.
+use crate::*;
+use serde::Deserialize;
+use std::collections::BTreeMap;
+use std::io::Write;
+use std::path::Path;
+
+pub type App = BTreeMap<String, String>;
+const DEFAULTS: [(&str, &str); 12] = [
+    ("Name", ""),
+    ("File", ""),
+    ("Folder", ""),
+    ("Rank", "2"),
+    ("Adapter", "cuda"),
+    ("Arguments", ""),
+    ("Variables", ""),
+    ("Url", ""),
+    ("Standalone", "false"),
+    ("AutoPin", "false"),
+    ("BudgetMiB", "0"),
+    ("CopyUrl", "false"),
+];
+
+pub fn revision(rows: &[App]) -> String {
+    use std::fmt::Write;
+    let mut text = String::from("[");
+    for (i, row) in rows.iter().enumerate() {
+        if i > 0 {
+            text.push_str(", ")
+        }
+        text.push('{');
+        for (j, (k, v)) in row.iter().enumerate() {
+            if j > 0 {
+                text.push_str(", ")
+            }
+            write!(text, "\"{k}\": ").unwrap();
+            for code in serde_json::to_string(v).unwrap().encode_utf16() {
+                if code < 127 {
+                    text.push(code as u8 as char)
+                } else {
+                    write!(text, "\\u{code:04x}").unwrap()
+                }
+            }
+        }
+        text.push('}');
+    }
+    text.push(']');
+    sha(text.as_bytes())
+}
+
+pub fn normalize(mut a: App) -> Result<App> {
+    ensure!(
+        a.keys()
+            .all(|k| k == "Id" || DEFAULTS.iter().any(|(key, _)| key == k)),
+        "Unknown field in app definition."
+    );
+    for (key, val) in DEFAULTS {
+        a.entry(key.to_string()).or_insert_with(|| val.into());
+    }
+    ensure!(
+        a.get("Id").is_some_and(|id| valid_id(id)),
+        "Invalid app ID."
+    );
+    ensure!(
+        (1..=64).contains(&a["Name"].trim().chars().count())
+            && a.iter()
+                .all(|(k, v)| !v.contains('\0') && (k == "Variables" || !v.contains(['\r', '\n']))),
+        "Use a name up to 64 characters and single-line arguments."
+    );
+    ensure!(
+        matches!(a["Rank"].as_str(), "1" | "2" | "3")
+            && matches!(a["Adapter"].as_str(), "llama" | "comfy" | "basalt" | "cuda"),
+        "Invalid priority or integration."
+    );
+    ensure!(
+        ["Standalone", "AutoPin", "CopyUrl"]
+            .iter()
+            .all(|k| matches!(a[*k].as_str(), "true" | "false")),
+        "Invalid toggle."
+    );
+    ensure!(
+        a["BudgetMiB"] == "0" || matches!(a["BudgetMiB"].parse::<u32>(), Ok(256..=20480)),
+        "Choose Auto (0) or a budget of 256 to 20480 MiB."
+    );
+    if !a["Url"].is_empty() {
+        let url = url::Url::parse(&a["Url"]).context("Invalid URL.")?;
+        ensure!(
+            matches!(url.scheme(), "http" | "https")
+                && url.host().is_some()
+                && url.username().is_empty()
+                && url.password().is_none(),
+            "Use an HTTP or HTTPS URL without credentials."
+        );
+    }
+    ensure!(
+        !a["File"].is_empty() && !a["Folder"].is_empty(),
+        "Choose an executable and working folder."
+    );
+    Ok(a)
+}
+pub fn valid_id(id: &str) -> bool {
+    (1..=64).contains(&id.len())
+        && id
+            .bytes()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_')
+}
+pub fn port(a: &App) -> Result<u16> {
+    static RE: std::sync::LazyLock<Regex> = std::sync::LazyLock::new(|| {
+        Regex::new(r#"(?:^|\s)--port(?:=|\s+)"?([0-9]{1,5})"?(?:\s|$)"#).unwrap()
+    });
+    if let Some(c) = RE.captures(&a["Arguments"]) {
+        let n = c[1].parse().context("Invalid --port")?;
+        ensure!(n != 0, "Invalid --port");
+        Ok(n)
+    } else {
+        Ok(0)
+    }
+}
+pub fn binding(a: &App) -> Result<String> {
+    Ok(match port(a)? {
+        0 => a["Id"].clone(),
+        n => format!("port{n}"),
+    })
+}
+pub fn env_vars(a: &App, expand: bool) -> Result<App> {
+    let mut out = App::new();
+    if a["Variables"].is_empty() {
+        return Ok(out);
+    }
+    let key_pattern = Regex::new("^[A-Z_][A-Z_0-9]*$")?;
+    let secret_pattern = Regex::new("KEY|TOKEN|SECRET|PASSWORD")?;
+    let re = if cfg!(windows) {
+        r"%([^%]+)%|\$\{([^}]+)\}|\$(\w+)"
+    } else {
+        r"\$\{([^}]+)\}|\$(\w+)"
+    };
+    let vars = Regex::new(re)?;
+    for line in a["Variables"].lines().filter(|s| !s.trim().is_empty()) {
+        let (k, v) = line.split_once('=').context("Expected NAME=value")?;
+        let k = k.trim().to_ascii_uppercase();
+        if k == "NVSB_PINNED_MIB" && expand {
+            ensure!(
+                v.eq_ignore_ascii_case("auto") || matches!(v.parse::<u32>(), Ok(0..=20480)),
+                "Invalid pin limit"
+            );
+            out.insert(k, v.to_lowercase());
+            continue;
+        }
+        ensure!(
+            key_pattern.is_match(&k)
+                && !["NVSB_", "CUDA_INJECTION", "LD_PRELOAD"]
+                    .iter()
+                    .any(|prefix| k.starts_with(prefix)),
+            "Unsupported environment setting."
+        );
+        if !expand {
+            ensure!(
+                !secret_pattern.is_match(&k) || v.starts_with("@file:"),
+                "Use @file: for credentials."
+            );
+            continue;
+        }
+        let v = vars.replace_all(v, |caps: &regex::Captures| {
+            caps.iter()
+                .skip(1)
+                .flatten()
+                .find_map(|c| env::var(c.as_str()).ok())
+                .unwrap_or_else(|| caps[0].to_owned())
+        });
+        let val = if let Some(path) = v.strip_prefix("@file:") {
+            ensure!(
+                Path::new(path).is_absolute(),
+                "Use an absolute @file: path."
+            );
+            let val = String::from_utf8(read_limited(path.as_ref())?)
+                .context("Invalid variable file")?
+                .trim()
+                .to_owned();
+            ensure!(!val.is_empty(), "Empty variable file");
+            val
+        } else {
+            v.into_owned()
+        };
+        ensure!(!val.contains('\0'), "Invalid environment setting.");
+        out.insert(k, val);
+    }
+    Ok(out)
+}
+pub fn validate(a: &App, strict: bool) -> Result<()> {
+    let exe = Path::new(&a["File"]);
+    let dir = Path::new(&a["Folder"]);
+    ensure!(
+        exe.is_absolute() && exe.is_file() && dir.is_absolute() && dir.is_dir(),
+        "Choose a local executable and working folder with absolute paths."
+    );
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        ensure!(
+            exe.metadata()?.permissions().mode() & 0o111 != 0,
+            "Program is not executable."
+        );
+    }
+    #[cfg(windows)]
+    ensure!(
+        a["File"].to_lowercase().ends_with(".exe"),
+        "Select an .exe program."
+    );
+    let p = port(a)?;
+    if a["Standalone"] == "false" {
+        ensure!(
+            cfg!(windows) || a["Adapter"] != "cuda",
+            "Linux sharing requires a supported server."
+        );
+        if a["Adapter"] != "cuda" {
+            ensure!(
+                p > 0
+                    && Regex::new(r"(?:^|\s)--port(?:=|\s)")?
+                        .find_iter(&a["Arguments"])
+                        .count()
+                        == 1,
+                "Use a single explicit --port."
+            );
+        }
+        ensure!(
+            !cfg!(windows) || a["Adapter"] != "basalt" || p == 8090,
+            "The Windows Basalt bridge uses port 8090."
+        );
+    }
+    if strict {
+        ensure!(
+            !Regex::new(r"(?i)--(?:api[-_]key|token|password)(?:=|\s)")?.is_match(&a["Arguments"]),
+            "Keep secrets out of arguments."
+        );
+        env_vars(a, false)?;
+    }
+    Ok(())
+}
+
+pub fn atomic(path: &Path, data: &[u8]) -> Result<()> {
+    let mut f = tempfile::NamedTempFile::new_in(path.parent().context("Missing parent")?)?;
+    f.write_all(data)?;
+    f.as_file().sync_all()?;
+    for _ in 0..10 {
+        match f.persist(path) {
+            Ok(_) => return Ok(()),
+            Err(e) if e.error.kind() == std::io::ErrorKind::PermissionDenied => {
+                f = e.file;
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            Err(e) => return Err(e.error.into()),
+        }
+    }
+    bail!("Cannot replace a locked file.")
+}
+
+pub fn checked(rows: Vec<App>) -> Result<Vec<App>> {
+    ensure!(rows.len() <= 256, "Catalog must contain up to 256 apps.");
+    let mut ids = std::collections::HashSet::new();
+    let rows = rows
+        .into_iter()
+        .map(normalize)
+        .collect::<Result<Vec<_>>>()?;
+    for a in &rows {
+        ensure!(ids.insert(&a["Id"]), "Duplicate app ID");
+    }
+    Ok(rows)
+}
+pub fn load(home: &Path, migrate: bool) -> Result<Vec<App>> {
+    let path = home.join("apps.v1.json");
+    if path.try_exists()? {
+        #[derive(Deserialize)]
+        struct Data {
+            schema: u32,
+            apps: Vec<App>,
+        }
+        let data: Data =
+            serde_json::from_slice(&read_limited(&path)?).context("Invalid catalog")?;
+        ensure!(data.schema == 1, "Unsupported catalog version.");
+        return checked(data.apps);
+    }
+    let xml = home.join("apps.xml");
+    if !xml.try_exists()? {
+        return Ok(vec![]);
+    }
+    ensure!(migrate, "Run status once to migrate the XML catalog.");
+    let bytes = read_limited(&xml)?;
+    let s = std::str::from_utf8(&bytes)?.trim_start_matches('\u{feff}');
+    let mut reader = quick_xml::Reader::from_str(s);
+    let mut rows = vec![];
+    let mut row = App::new();
+    let mut depth = 0;
+    let mut seen = false;
+    use quick_xml::events::Event;
+    reader.config_mut().expand_empty_elements = true;
+    loop {
+        match reader.read_event()? {
+            Event::Start(e) => {
+                let key = e.name().as_ref().to_owned();
+                match depth {
+                    0 => {
+                        ensure!(key == "ArrayOfPreset" && !seen, "Invalid XML catalog");
+                        seen = true;
+                        depth = 1
+                    }
+                    1 => {
+                        ensure!(key == "Preset", "Invalid XML row");
+                        row.clear();
+                        depth = 2
+                    }
+                    2 => {
+                        let value = reader.read_text(e.name())?;
+                        ensure!(
+                            row.insert(key, quick_xml::escape::unescape(&value)?.into_owned())
+                                .is_none(),
+                            "Duplicate field"
+                        );
+                    }
+                    _ => unreachable!(),
+                }
+            }
+            Event::End(_) => {
+                if depth == 2 {
+                    rows.push(std::mem::take(&mut row));
+                }
+                depth -= 1
+            }
+            Event::Eof => break,
+            Event::Decl(_) | Event::Comment(_) => (),
+            Event::Text(e) if e.as_ref().trim().is_empty() => (),
+            _ => bail!("Unexpected XML content"),
+        }
+    }
+    ensure!(seen && depth == 0, "Incomplete XML catalog.");
+    let rows = checked(rows)?;
+    save(home, &rows)?;
+    Ok(rows)
+}
+pub fn save(home: &Path, rows: &[App]) -> Result<()> {
+    let bytes = serde_json::to_vec_pretty(&json!({"schema":1,"apps":checked(rows.to_vec())?}))?;
+    ensure!(bytes.len() <= LIMIT, "Catalog exceeds 1 MiB.");
+    atomic(&home.join("apps.v1.json"), &bytes)
+}
+pub fn get<'a>(rows: &'a [App], id: &str) -> Result<&'a App> {
+    rows.iter()
+        .find(|a| a["Id"] == id)
+        .context("Unknown app ID. Refresh status.")
+}

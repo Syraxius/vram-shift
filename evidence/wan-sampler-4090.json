@@ -1,0 +1,517 @@
+{
+ "20480": {
+  "pixels_sha256": "ab51419822a38b291fe1570d6085505cb42a1c39475d59748af75d0f442da0d2",
+  "samples": [
+   {
+    "chunks": 1,
+    "free": 6761560064,
+    "latent": "c89eaecd95ca7b240bbe46d7fdf61ba9d5dec0176e27ec84bb651a8bb18041d5"
+   },
+   {
+    "chunks": 1,
+    "free": 6749127680,
+    "latent": "c89eaecd95ca7b240bbe46d7fdf61ba9d5dec0176e27ec84bb651a8bb18041d5"
+   },
+   {
+    "chunks": 1,
+    "free": 6745526784,
+    "latent": "93b373988baa205767952fca31765e19a75aa6044af7809f76ee164a0dd624a7"
+   },
+   {
+    "chunks": 1,
+    "free": 6738337280,
+    "latent": "93b373988baa205767952fca31765e19a75aa6044af7809f76ee164a0dd624a7"
+   },
+   {
+    "chunks": 1,
+    "free": 6676319232,
+    "latent": "67c258a35bb335d045658a117ace112c8e2bff1bfc113c40826b34ed27d5cb67"
+   },
+   {
+    "chunks": 1,
+    "free": 6669129728,
+    "latent": "67c258a35bb335d045658a117ace112c8e2bff1bfc113c40826b34ed27d5cb67"
+   },
+   {
+    "chunks": 1,
+    "free": 6669130752,
+    "latent": "4d1250ad5c6e4267f491407492865a060969c7de3c0c0a78c787b34dd0494a2e"
+   },
+   {
+    "chunks": 1,
+    "free": 6661941248,
+    "latent": "4d1250ad5c6e4267f491407492865a060969c7de3c0c0a78c787b34dd0494a2e"
+   },
+   {
+    "chunks": 1,
+    "free": 6669130752,
+    "latent": "83547c1809a79eb7195df8e13b6866c66db5720bea411cc0a2245587b324cc13"
+   },
+   {
+    "chunks": 1,
+    "free": 6661941248,
+    "latent": "83547c1809a79eb7195df8e13b6866c66db5720bea411cc0a2245587b324cc13"
+   },
+   {
+    "chunks": 1,
+    "free": 6669130752,
+    "latent": "ba49624f4bc76d934cfc1ec32d9f7c65149021f082cd271e869c3faa55177066"
+   },
+   {
+    "chunks": 1,
+    "free": 6661941248,
+    "latent": "ba49624f4bc76d934cfc1ec32d9f7c65149021f082cd271e869c3faa55177066"
+   },
+   {
+    "chunks": 1,
+    "free": 6669130752,
+    "latent": "842eab91657cf8c3c4e44997ede6fc4791a1adef185eed4b8f127161978dd4c4"
+   },
+   {
+    "chunks": 1,
+    "free": 6661941248,
+    "latent": "842eab91657cf8c3c4e44997ede6fc4791a1adef185eed4b8f127161978dd4c4"
+   },
+   {
+    "chunks": 1,
+    "free": 6669130752,
+    "latent": "0c39ca416e73ed5883c48e05fda6cca931f9d629af3df204f1fdc65fe4a887c6"
+   },
+   {
+    "chunks": 1,
+    "free": 6661941248,
+    "latent": "0c39ca416e73ed5883c48e05fda6cca931f9d629af3df204f1fdc65fe4a887c6"
+   },
+   {
+    "chunks": 1,
+    "free": 6669130752,
+    "latent": "7a84d1b837db12a0841a4f9ea06420e288f1e4acfbced68e85749950af44decb"
+   },
+   {
+    "chunks": 1,
+    "free": 6661941248,
+    "latent": "7a84d1b837db12a0841a4f9ea06420e288f1e4acfbced68e85749950af44decb"
+   },
+   {
+    "chunks": 1,
+    "free": 6669130752,
+    "latent": "9da4f993db46117e726cd9a39d36155a21872a9afdfc7b40f150ec5d44a9a02d"
+   },
+   {
+    "chunks": 1,
+    "free": 6661941248,
+    "latent": "9da4f993db46117e726cd9a39d36155a21872a9afdfc7b40f150ec5d44a9a02d"
+   },
+   {
+    "chunks": 1,
+    "free": 6669433856,
+    "latent": "109181d3ff94c9f262dcfe6c4224a333006f12421c017d9ab20ae3dbb180b164"
+   },
+   {
+    "chunks": 1,
+    "free": 6662244352,
+    "latent": "109181d3ff94c9f262dcfe6c4224a333006f12421c017d9ab20ae3dbb180b164"
+   },
+   {
+    "chunks": 1,
+    "free": 6669130752,
+    "latent": "96aa67cfe8291a10afb088b0f0e76c30350e6edf591e8de5e5de4927ff85ad2b"
+   },
+   {
+    "chunks": 1,
+    "free": 6661941248,
+    "latent": "96aa67cfe8291a10afb088b0f0e76c30350e6edf591e8de5e5de4927ff85ad2b"
+   },
+   {
+    "chunks": 1,
+    "free": 6669433856,
+    "latent": "4ba1aff30f0b3f94ef18a5d3e1e8d40f6202117cea562ea88725d8e0b01ab85c"
+   },
+   {
+    "chunks": 1,
+    "free": 6662244352,
+    "latent": "4ba1aff30f0b3f94ef18a5d3e1e8d40f6202117cea562ea88725d8e0b01ab85c"
+   },
+   {
+    "chunks": 1,
+    "free": 6669433856,
+    "latent": "637cfc8871ec2e9289ffce6b59ee3cd88212d3ee4e5d747d898928b701616370"
+   },
+   {
+    "chunks": 1,
+    "free": 6662244352,
+    "latent": "637cfc8871ec2e9289ffce6b59ee3cd88212d3ee4e5d747d898928b701616370"
+   },
+   {
+    "chunks": 1,
+    "free": 6669433856,
+    "latent": "17f5743f9e5413c939fe08e9dbbbbd451008ffa047cfa40cf8ed7339cffcc477"
+   },
+   {
+    "chunks": 1,
+    "free": 6662244352,
+    "latent": "17f5743f9e5413c939fe08e9dbbbbd451008ffa047cfa40cf8ed7339cffcc477"
+   },
+   {
+    "chunks": 1,
+    "free": 6669130752,
+    "latent": "6c81f82649597ef77c7d90cb960622ed86b8851dbc2b1bc435a9811806df8372"
+   },
+   {
+    "chunks": 1,
+    "free": 6661941248,
+    "latent": "6c81f82649597ef77c7d90cb960622ed86b8851dbc2b1bc435a9811806df8372"
+   },
+   {
+    "chunks": 1,
+    "free": 6669433856,
+    "latent": "0c92b27064e1a2a0ffd38730d7f9a108131fc0e9d20f77cc03d9dde9e3cc57ff"
+   },
+   {
+    "chunks": 1,
+    "free": 6662244352,
+    "latent": "0c92b27064e1a2a0ffd38730d7f9a108131fc0e9d20f77cc03d9dde9e3cc57ff"
+   },
+   {
+    "chunks": 1,
+    "free": 6669433856,
+    "latent": "63f92b56a133b17ac3cbbdfcbe8da06f054c7eeab30311f97c31d9669d799b3f"
+   },
+   {
+    "chunks": 1,
+    "free": 6662244352,
+    "latent": "63f92b56a133b17ac3cbbdfcbe8da06f054c7eeab30311f97c31d9669d799b3f"
+   },
+   {
+    "chunks": 1,
+    "free": 6669433856,
+    "latent": "1eee716a58fa7ab7789795983161ed5dea892ea80c6973d1c50edad6e32a5883"
+   },
+   {
+    "chunks": 1,
+    "free": 6662244352,
+    "latent": "1eee716a58fa7ab7789795983161ed5dea892ea80c6973d1c50edad6e32a5883"
+   },
+   {
+    "chunks": 1,
+    "free": 6672724992,
+    "latent": "fd6ff307b03b6d4e9522aeb26aad24aacc8e25e97be84e91e59e661c862adeeb"
+   },
+   {
+    "chunks": 1,
+    "free": 6665535488,
+    "latent": "fd6ff307b03b6d4e9522aeb26aad24aacc8e25e97be84e91e59e661c862adeeb"
+   }
+  ]
+ },
+ "solo": {
+  "pixels_sha256": "bee46a96abd29aeede1cd72645b72d1edcc9c0ac1be15dc6c9566cb760e67ac8",
+  "samples": [
+   {
+    "chunks": 2,
+    "free": 9374610944,
+    "latent": "c89eaecd95ca7b240bbe46d7fdf61ba9d5dec0176e27ec84bb651a8bb18041d5"
+   },
+   {
+    "chunks": 2,
+    "free": 8542687232,
+    "latent": "34b0020ebd46f83c534dcdb301ff5f3175cf1cb9fc64ec31707de1c1b356c0ac"
+   },
+   {
+    "chunks": 2,
+    "free": 8689990144,
+    "latent": "4da86a26956c11d2396f0ac11749df45251ee7912df2d95441e9cba7723ed2a2"
+   },
+   {
+    "chunks": 2,
+    "free": 8587782656,
+    "latent": "bcbeca9b469b4ae230f9f0c4c956d048f958610f7082944b18356ad53b45cee3"
+   },
+   {
+    "chunks": 2,
+    "free": 8594663936,
+    "latent": "e05922169b1fc97e46c7ab863e643f7650ed377e4ee617e5dee23088391d8adb"
+   },
+   {
+    "chunks": 2,
+    "free": 8648239616,
+    "latent": "801defbedb90ae46c6a6c5fd1d1c741535e300e19e73327860f4827db63881b8"
+   },
+   {
+    "chunks": 2,
+    "free": 8591567360,
+    "latent": "e676558335ba5006911dbdd57e3027d3c3ec21fd9bc57f3f62bea81643a26cb2"
+   },
+   {
+    "chunks": 2,
+    "free": 8588827136,
+    "latent": "1163edd3de1841f63c3b5d8a4a8486edd3cc9a0d15342b999f85b968cee0f19f"
+   },
+   {
+    "chunks": 2,
+    "free": 8583518720,
+    "latent": "7f3c5265e272404adae3c645855fda5c49598729f9e3cd0d9f4f645472c5aeac"
+   },
+   {
+    "chunks": 2,
+    "free": 8583518720,
+    "latent": "1b58b3afae334798d09ccda7cfac5abc8ef9d577f4a733b9dff4ce968014fedd"
+   },
+   {
+    "chunks": 2,
+    "free": 8631171584,
+    "latent": "0a641b5c31fd730de4ba043893b850c90282dcf4f5de20daab974ccf5da2be44"
+   },
+   {
+    "chunks": 2,
+    "free": 8630868480,
+    "latent": "a52c92370efd523ff1bb294554924cfaaa3219a9fc9ffb3d56849a4b81e00548"
+   },
+   {
+    "chunks": 2,
+    "free": 8636152320,
+    "latent": "2e8fe2b0d5f82e70e4f4e112de541f0bbd82b34103a2c836e306e29d6dcf9ef8"
+   },
+   {
+    "chunks": 2,
+    "free": 8636152320,
+    "latent": "a0b88f744c13994af943f09cc8dc74df5f10e824214348897a4586718123dc9e"
+   },
+   {
+    "chunks": 2,
+    "free": 8631958016,
+    "latent": "d36ebd88bc424b8704295242c19aa471edc8775238228bcad897682b8f64e371"
+   },
+   {
+    "chunks": 2,
+    "free": 8631892480,
+    "latent": "f68dc7efc4f9da3831211e5e88097bf5f4624513854d8655585e6d8c953e5f42"
+   },
+   {
+    "chunks": 2,
+    "free": 8576309760,
+    "latent": "99115f25df708d001764b96846bffb72a58220c86f0a1d9f11a401fbbc73526f"
+   },
+   {
+    "chunks": 2,
+    "free": 8627829248,
+    "latent": "cf7e16534c48fca95f84f92a48a34a904f77e505ba4538cff5b39ab424f0a978"
+   },
+   {
+    "chunks": 2,
+    "free": 8631630336,
+    "latent": "47e2f32b8a5d48b1e45e0360937eec1f6a52399bc45d1e984be234743a396204"
+   },
+   {
+    "chunks": 2,
+    "free": 8635814400,
+    "latent": "0c28d30beed5a414940439bdee34459f24282d105715852b64849207599a87bf"
+   }
+  ]
+ },
+ "19456": {
+  "pixels_sha256": "ab51419822a38b291fe1570d6085505cb42a1c39475d59748af75d0f442da0d2",
+  "samples": [
+   {
+    "chunks": 1,
+    "free": 5687818240,
+    "latent": "c89eaecd95ca7b240bbe46d7fdf61ba9d5dec0176e27ec84bb651a8bb18041d5"
+   },
+   {
+    "chunks": 1,
+    "free": 5675385856,
+    "latent": "c89eaecd95ca7b240bbe46d7fdf61ba9d5dec0176e27ec84bb651a8bb18041d5"
+   },
+   {
+    "chunks": 1,
+    "free": 5671784960,
+    "latent": "93b373988baa205767952fca31765e19a75aa6044af7809f76ee164a0dd624a7"
+   },
+   {
+    "chunks": 1,
+    "free": 5664595456,
+    "latent": "93b373988baa205767952fca31765e19a75aa6044af7809f76ee164a0dd624a7"
+   },
+   {
+    "chunks": 1,
+    "free": 5602577408,
+    "latent": "67c258a35bb335d045658a117ace112c8e2bff1bfc113c40826b34ed27d5cb67"
+   },
+   {
+    "chunks": 1,
+    "free": 5595387904,
+    "latent": "67c258a35bb335d045658a117ace112c8e2bff1bfc113c40826b34ed27d5cb67"
+   },
+   {
+    "chunks": 1,
+    "free": 5595388928,
+    "latent": "4d1250ad5c6e4267f491407492865a060969c7de3c0c0a78c787b34dd0494a2e"
+   },
+   {
+    "chunks": 1,
+    "free": 5588199424,
+    "latent": "4d1250ad5c6e4267f491407492865a060969c7de3c0c0a78c787b34dd0494a2e"
+   },
+   {
+    "chunks": 1,
+    "free": 5595388928,
+    "latent": "83547c1809a79eb7195df8e13b6866c66db5720bea411cc0a2245587b324cc13"
+   },
+   {
+    "chunks": 1,
+    "free": 5588199424,
+    "latent": "83547c1809a79eb7195df8e13b6866c66db5720bea411cc0a2245587b324cc13"
+   },
+   {
+    "chunks": 1,
+    "free": 5595388928,
+    "latent": "ba49624f4bc76d934cfc1ec32d9f7c65149021f082cd271e869c3faa55177066"
+   },
+   {
+    "chunks": 1,
+    "free": 5588199424,
+    "latent": "ba49624f4bc76d934cfc1ec32d9f7c65149021f082cd271e869c3faa55177066"
+   },
+   {
+    "chunks": 1,
+    "free": 5595388928,
+    "latent": "842eab91657cf8c3c4e44997ede6fc4791a1adef185eed4b8f127161978dd4c4"
+   },
+   {
+    "chunks": 1,
+    "free": 5588199424,
+    "latent": "842eab91657cf8c3c4e44997ede6fc4791a1adef185eed4b8f127161978dd4c4"
+   },
+   {
+    "chunks": 1,
+    "free": 5595388928,
+    "latent": "0c39ca416e73ed5883c48e05fda6cca931f9d629af3df204f1fdc65fe4a887c6"
+   },
+   {
+    "chunks": 1,
+    "free": 5588199424,
+    "latent": "0c39ca416e73ed5883c48e05fda6cca931f9d629af3df204f1fdc65fe4a887c6"
+   },
+   {
+    "chunks": 1,
+    "free": 5595388928,
+    "latent": "7a84d1b837db12a0841a4f9ea06420e288f1e4acfbced68e85749950af44decb"
+   },
+   {
+    "chunks": 1,
+    "free": 5588199424,
+    "latent": "7a84d1b837db12a0841a4f9ea06420e288f1e4acfbced68e85749950af44decb"
+   },
+   {
+    "chunks": 1,
+    "free": 5595388928,
+    "latent": "9da4f993db46117e726cd9a39d36155a21872a9afdfc7b40f150ec5d44a9a02d"
+   },
+   {
+    "chunks": 1,
+    "free": 5588199424,
+    "latent": "9da4f993db46117e726cd9a39d36155a21872a9afdfc7b40f150ec5d44a9a02d"
+   },
+   {
+    "chunks": 1,
+    "free": 5595692032,
+    "latent": "109181d3ff94c9f262dcfe6c4224a333006f12421c017d9ab20ae3dbb180b164"
+   },
+   {
+    "chunks": 1,
+    "free": 5588502528,
+    "latent": "109181d3ff94c9f262dcfe6c4224a333006f12421c017d9ab20ae3dbb180b164"
+   },
+   {
+    "chunks": 1,
+    "free": 5595388928,
+    "latent": "96aa67cfe8291a10afb088b0f0e76c30350e6edf591e8de5e5de4927ff85ad2b"
+   },
+   {
+    "chunks": 1,
+    "free": 5588199424,
+    "latent": "96aa67cfe8291a10afb088b0f0e76c30350e6edf591e8de5e5de4927ff85ad2b"
+   },
+   {
+    "chunks": 1,
+    "free": 5595692032,
+    "latent": "4ba1aff30f0b3f94ef18a5d3e1e8d40f6202117cea562ea88725d8e0b01ab85c"
+   },
+   {
+    "chunks": 1,
+    "free": 5588502528,
+    "latent": "4ba1aff30f0b3f94ef18a5d3e1e8d40f6202117cea562ea88725d8e0b01ab85c"
+   },
+   {
+    "chunks": 1,
+    "free": 5595692032,
+    "latent": "637cfc8871ec2e9289ffce6b59ee3cd88212d3ee4e5d747d898928b701616370"
+   },
+   {
+    "chunks": 1,
+    "free": 5588502528,
+    "latent": "637cfc8871ec2e9289ffce6b59ee3cd88212d3ee4e5d747d898928b701616370"
+   },
+   {
+    "chunks": 1,
+    "free": 5595692032,
+    "latent": "17f5743f9e5413c939fe08e9dbbbbd451008ffa047cfa40cf8ed7339cffcc477"
+   },
+   {
+    "chunks": 1,
+    "free": 5588502528,
+    "latent": "17f5743f9e5413c939fe08e9dbbbbd451008ffa047cfa40cf8ed7339cffcc477"
+   },
+   {
+    "chunks": 1,
+    "free": 5595388928,
+    "latent": "6c81f82649597ef77c7d90cb960622ed86b8851dbc2b1bc435a9811806df8372"
+   },
+   {
+    "chunks": 1,
+    "free": 5588199424,
+    "latent": "6c81f82649597ef77c7d90cb960622ed86b8851dbc2b1bc435a9811806df8372"
+   },
+   {
+    "chunks": 1,
+    "free": 5595692032,
+    "latent": "0c92b27064e1a2a0ffd38730d7f9a108131fc0e9d20f77cc03d9dde9e3cc57ff"
+   },
+   {
+    "chunks": 1,
+    "free": 5588502528,
+    "latent": "0c92b27064e1a2a0ffd38730d7f9a108131fc0e9d20f77cc03d9dde9e3cc57ff"
+   },
+   {
+    "chunks": 1,
+    "free": 5595692032,
+    "latent": "63f92b56a133b17ac3cbbdfcbe8da06f054c7eeab30311f97c31d9669d799b3f"
+   },
+   {
+    "chunks": 1,
+    "free": 5588502528,
+    "latent": "63f92b56a133b17ac3cbbdfcbe8da06f054c7eeab30311f97c31d9669d799b3f"
+   },
+   {
+    "chunks": 1,
+    "free": 5595692032,
+    "latent": "1eee716a58fa7ab7789795983161ed5dea892ea80c6973d1c50edad6e32a5883"
+   },
+   {
+    "chunks": 1,
+    "free": 5588502528,
+    "latent": "1eee716a58fa7ab7789795983161ed5dea892ea80c6973d1c50edad6e32a5883"
+   },
+   {
+    "chunks": 1,
+    "free": 5598983168,
+    "latent": "fd6ff307b03b6d4e9522aeb26aad24aacc8e25e97be84e91e59e661c862adeeb"
+   },
+   {
+    "chunks": 1,
+    "free": 5591793664,
+    "latent": "fd6ff307b03b6d4e9522aeb26aad24aacc8e25e97be84e91e59e661c862adeeb"
+   }
+  ]
+ }
+}

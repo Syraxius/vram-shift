@@ -1,0 +1,346 @@
+"""Offline evidence lookup. No network, GPU, third-party packages or app launches."""
+import argparse
+import json
+from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from experiment.checkpoint_report import summarize as checkpoint_summary
+from experiment.interrupt_evidence import validate
+from experiment.qualification import check_three_way, check_transfers, load_archive, replay
+from experiment.restore_metrics import records, summarize
+
+
+def windows_checks():
+    evidence = ROOT / "evidence"
+    tray = json.loads((evidence / "tray-131k-4090.json").read_bytes())
+    steps = [e for e in tray["events"] if e["event"] == "step"]
+    answer, = [e["ms"] for e in tray["events"] if e["event"] == "response"]
+    image = load_archive(evidence / "windows/qwen-16k")[0]
+    if (not tray["passed"] or not tray["busy_stop_refused"] or
+            tray["pixels_sha256"] != image["pixels_sha256"] or
+            tray["prompt_tokens"] < 60000 or not 50000 <= tray["cached"] <= tray["prompt_tokens"] or
+            [s["value"] for s in steps] != list(range(1,9)) or
+            not steps[1]["ms"] <= answer <= steps[2]["ms"] or tray["telemetry"]["restored"] <= 0):
+        raise ValueError("Incomplete tray handoff")
+    verified = {}
+    for profile in ("qwen", "deepseek"):
+        report = json.loads((evidence / f"basalt-{profile}-4090.json").read_bytes())
+        if (not report["passed"] or report["first"] != report["second"] or not report["first"] or
+                report["restores"] != 2 or report["grants"] != 4 or report["status"]["saved_bytes"] <= 0 or
+                report["bytes_verified"] != report["status"]["saved_bytes"] + 8 * 1024 * 1024):
+            raise ValueError("Incomplete Basalt handoff")
+        verified[profile] = report["status"]["saved_bytes"]
+    refused = json.loads((evidence / "basalt-deepseek-refused-4090.json").read_bytes())
+    if refused["passed"] or refused["failure"] != "CapacityError":
+        raise ValueError("Missing negative control")
+    full = json.loads((evidence / "basalt-deepseek-comfy-4090.json").read_bytes())
+    check_transfers(dict(full, mode="interrupt", restored_bytes=full["bytes_verified"]))
+    seq = full["events"]
+    steps = [e for e in seq if e["event"] == "step"]
+    response, = [e["ms"] for e in seq if e["event"] == "response"]
+    prompt, = [e["prompt_id"] for e in seq if e["event"] == "submitted"]
+    if (not full["passed"] or full["pixels_sha256"] != image["pixels_sha256"] or
+            full["first"] != full["second"] or full["resident_gib_override"] != 24 or
+            [s["value"] for s in steps] != list(range(1,9)) or
+            not steps[1]["ms"] <= response <= steps[2]["ms"] or
+            not any(e["event"] == "queue_check" and e["running"] == [prompt] and not e["pending"]
+                    and steps[1]["ms"] <= e["ms"] <= response for e in seq)):
+        raise ValueError("Incomplete Basalt and ComfyUI trial")
+    return dict(tray_cached_tokens=tray["cached"], basalt_restored_bytes=verified,
+                deepseek_comfy_verified_bytes=full["bytes_verified"])
+
+
+def windows_development():
+    evidence = ROOT / "evidence"
+    elastic = json.loads((evidence / "basalt-elastic-4090.json").read_bytes())
+    rates = json.loads((evidence / "basalt-elastic-context-4090.json").read_bytes())
+    check_transfers(dict(elastic, mode="interrupt", restored_bytes=elastic["bytes_verified"]))
+    qwen = load_archive(evidence / "windows/qwen-16k")
+    if (not elastic["passed"] or not rates["passed"] or elastic["first"] != elastic["second"]
+            or elastic["pixels_sha256"] != qwen[0]["pixels_sha256"] or not elastic["reset_free_mib"]
+            or elastic["elastic"]["18432"]["delta_free_mib"] <= 0
+            or len(rates["rates"]) != 3 or len({r["answer"] for r in rates["rates"]}) != 1
+            or not all(r["generated"] == 96 for r in rates["rates"])
+            or rates["elastic"]["None"]["delta_free_mib"] >= 0
+            or rates["context_test"]["prompt"] < 130000):
+        raise ValueError("Invalid Basalt elastic control")
+    recovery = json.loads((evidence / "windows-recovery-4090.json").read_bytes())
+    checks = recovery["checks"]
+    if (len(set(checks)) != 22 or not all(check.startswith("PASS ") for check in checks)
+            or not recovery["upgrade_rollback_uninstall"] or
+            not any("five transition stages" in check for check in checks)):
+        raise ValueError("Missing hardware recovery checks")
+    late = json.loads((evidence / "qwen-near-limit-late-4090/observations.jsonl").read_bytes())
+    check_transfers(late)
+    controls = json.loads((evidence / "qwen-near-limit-late-4090/controls.json").read_bytes())
+    step3 = next(e["ms"] for e in late["events"] if e["event"] == "step" and e["value"] == 3)
+    sent = next(e["ms"] for e in late["events"] if e["event"] == "sent")
+    need = next(e["ms"] for e in late["events"] if e["event"] == "need" and e["job"] == "llm" and e["ms"] > sent)
+    if (late["failure"] != "ValueError" or late["cached"] < 130000 or not sent < step3 < need
+            or late["pixels_sha256"] != qwen[0]["pixels_sha256"] or
+            any(c["reply_digest"] != late["reply_digest"] for c in controls.values())):
+        raise ValueError("Expected the late request from the near-limit text control")
+    prepared, = load_archive(evidence / "qwen-130k-ids-4090")
+    if (prepared["cached"] != late["cached"] or prepared["prompt_tokens"] != late["prompt_tokens"] or
+            prepared["pixels_sha256"] != late["pixels_sha256"] or prepared["reply_digest"] != late["reply_digest"]
+            or prepared["generated_tokens"] != 24 or not prepared["token_digest"]):
+        raise ValueError("Near-limit control mismatch")
+    fixture = json.loads((evidence / "windows-w4-4090.json").read_bytes())
+    if (not fixture["passed"] or fixture["manifest_sha256"] != recovery["manifest_sha256"]
+            or fixture["result"]["restores"] != 10 or fixture["result"]["bytes"] != (80 << 20)):
+        raise ValueError("Invalid Windows package fixture")
+    traces = json.loads((evidence / "wan-sampler-4090.json").read_bytes())
+    solo = traces["solo"]["samples"]
+    if len(solo) != 20 or any(s["chunks"] != 2 for s in solo):
+        raise ValueError("Unexpected baseline batches")
+    for budget in ("19456", "20480"):
+        samples = traces[budget]["samples"]
+        if (len(samples) != 40 or any(s["chunks"] != 1 for s in samples) or
+                samples[0]["latent"] != solo[0]["latent"] or samples[2]["latent"] == solo[1]["latent"]):
+            raise ValueError("Unexpected Wan sampler decisions")
+    rows = list(records([evidence / "windows-transfer-4090.jsonl"]))
+    groups = list(summarize(rows))
+    if len(groups) != 12 or len(rows) != 36 or any(t[1] != 3 or t[0][-1] for t in groups):
+        raise ValueError("Incomplete save and restore sweep")
+    cycles = {g[2]: round(cycle, 2) for g, _, _, _, cycle, _, _ in groups
+              if g[0] == 16384 and g[3] == 4096}
+    triple = json.loads((evidence / "three-way-4090.json").read_bytes())
+    early = json.loads((evidence / "three-way-late-4090.json").read_bytes())
+    check_transfers(early)
+    if early["passed"] or early["failure"] != "ValueError":
+        raise ValueError("Missing early scheduling failure")
+    peak = check_three_way(triple)
+    wan = next(r for r in load_archive(evidence / "wan-4090") if r["mode"] == "solo")
+    if (not triple["passed"] or triple["image"]["reply_digest"] != qwen[0]["reply_digest"]
+            or triple["image"]["pixels_sha256"] != qwen[0]["pixels_sha256"]
+            or triple["video"]["pixels_sha256"] != wan["pixels_sha256"]):
+        raise ValueError("Mismatch against archived controls")
+    for job in ("image", "video"):
+        inputs = triple["inputs"][job]["sha256"]
+        if (inputs["nvsb.exe"] != recovery["policy_sha256"] or
+                inputs["nvsb-apps.dll"] != recovery["dll_sha256"]):
+            raise ValueError("Mismatched Windows build")
+    timeline = {e["event"]:e["ms"] for e in triple["events"]}
+    first, = replay(evidence / "windows-first-set-4090")
+    if first["n"] != 1 or first["timing_pass"]:
+        raise ValueError("Single comparison cannot establish timing")
+    return dict(first_set=first, three_way=dict(parked_mib=peak >> 20, restored_bytes=triple["restored_bytes"],
+                               ttft_ms=timeline["first_token"]-timeline["sent"],
+                               completion_ms=timeline["response"]-timeline["sent"]),
+                near_limit_token_ids=prepared["metrics"], reused=prepared["cached"],
+                checks=len(checks), late_text_before_gpu_ms=need-sent, cycle_16gib_ms=cycles, basalt_lab_released_mib=elastic["elastic"]["18432"]["delta_free_mib"],
+                basalt_context_after_reset=rates["context_test"]["prompt"])
+
+
+def verify_linux_pair(normal, reverse):
+    for run, order in ((normal, ["q", "img"]), (reverse, ["img", "q"])):
+        if (run.get("passed") is not True or run.get("same_instances") is not True or
+                run.get("order") != order or len(run.get("wan", [])) != 9 or
+                len(run.get("qwen", [])) != 1 or len(run.get("replies", [])) != 5 or
+                len(set(run["replies"])) != 1):
+            raise ValueError("Incomplete Linux app run")
+        for field in ("wan", "qwen", "replies"):
+            for digest in run[field]:
+                if len(digest) != 64 or len(bytes.fromhex(digest)) != 32:
+                    raise ValueError("Expected SHA-256 result")
+        if [e["row"] for e in run["events"] if e["action"] == "Started"] != order:
+            raise ValueError("Mixed Linux session histories")
+        if {e["row"] for e in run["events"] if e["action"] == "Restored"} != set(order):
+            raise ValueError("Missing Linux restore")
+    if any(normal[key] != reverse[key] for key in ("wan", "qwen", "replies", "revision")):
+        raise ValueError("Linux pair diverged")
+
+
+def verify_linux_basalt(data):
+    events = [(e["row"],e["action"]) for e in data["events"]]
+    if (not data.get("passed") or data.get("first") != data.get("second") or
+            len(bytes.fromhex(data["first"])) != 32 or
+            events != [("b","Started"), ("b","Saved"), ("q","Started"), ("q","Saved"), ("b","Restored")]):
+        raise ValueError("Invalid Basalt handoff evidence")
+
+
+def verify_wan_replay(report, runs, reference):
+    """Keep the original failure separate from the two controlled reproductions."""
+    if (report["original_rgba"] != {m: r["pixels_sha256"] for m, r in runs.items()} or
+            {report["original_manifest"]} != {r["manifest"] for r in runs.values()} or
+            report["original_restored_bytes"]["managed"] != 0 or
+            reference["pixels_sha256"] != runs["managed"]["pixels_sha256"]):
+        raise ValueError("Different Wan reference")
+    split, pressure, reserve, interrupted = report["replays"]
+    paired = [s["latent"] for s in reference["samples"]]
+    changed = [s["step"] for s in split["samples"] if s["chunks"] < s["natural"]]
+    affected = [s for s in pressure["samples"] if s["held_mib"]]
+    if (split["probe"] != "split:3,6,15" or pressure["probe"] != "pressure:768:3,6,15" or
+            changed != [3, 6, 15] or changed != [s["step"] for s in affected] or
+            any(s["held_mib"] != 768 or s["free"] >= s["threshold"] for s in affected) or
+            any(s["natural"] != s["chunks"] for s in pressure["samples"]) or
+            any(r["mode"] != "solo" or r["reserve_gib"] != report["reserve_gib"] or
+                r["pixels_sha256"] != runs["solo"]["pixels_sha256"] for r in (split, pressure)) or
+            [s["latent"] for s in split["samples"]] != [s["latent"] for s in pressure["samples"]]):
+        raise ValueError("Inconsistent Wan pressure replay")
+    if (reserve["mode"] != "solo" or reserve["probe"] != pressure["probe"] or
+            reserve["reserve_gib"] <= pressure["reserve_gib"] or
+            [s["step"] for s in reserve["samples"] if s["held_mib"] == 768] != changed or
+            any(s["natural"] != 2 or s["chunks"] != 2 or s["free"] <= s["threshold"] for s in reserve["samples"]) or
+            [s["latent"] for s in reserve["samples"]] != paired or
+            reserve["pixels_sha256"] != reference["pixels_sha256"]):
+        raise ValueError("Inconsistent Wan reserve replay")
+    if (interrupted["mode"] != "interrupt" or interrupted["probe"] is not None or
+            interrupted["reserve_gib"] != reserve["reserve_gib"] or
+            interrupted["restored_bytes"] <= 0 or interrupted["retries"] != 0 or
+            any(interrupted[key] != runs["interrupt"][key]
+                for key in ("pixels_sha256", "reply_digest", "token_digest"))):
+        raise ValueError("Inconsistent Wan interruption at larger reserve")
+    return dict(split_steps=changed, temporary_mib=768, reproduced_solo=True,
+                reserve_gib=reserve["reserve_gib"], matched_paired_reference=True,
+                interruption_matches=True, original_comparison_passed=False)
+
+
+def verify_short_wan(data):
+    solo = data["original_rgba"]["solo"]
+    paired = data["original_rgba"]["managed"]
+    split, pressure, reserve = data["replays"]
+    if (data["context"], data["order"], data["trial"]) != (16384, "image-llm", 2):
+        raise ValueError("Different failed group")
+    if (solo == paired or any(data["original_rgba"][k] != paired for k in ("deferred","interrupt"))
+            or data["original_restored_bytes"]["managed"] or data["difference"]["changed"] <= 0
+            or split["probe"] != "split:18" or split["pixels_sha256"] != solo
+            or [s["step"] for s in split["samples"] if s["chunks"] < s["natural"]] != [18]
+            or pressure["probe"] != "pressure:768:18" or pressure["reserve_gib"] != 6.5
+            or {s["step"] for s in pressure["samples"] if s["chunks"] == 1} != set(range(9,19))
+            or pressure["pixels_sha256"] in (paired,solo) or reserve["probe"] != pressure["probe"]
+            or reserve["reserve_gib"] != 8.5 or reserve["pixels_sha256"] != paired
+            or any(s["chunks"] != 2 for s in reserve["samples"])
+            or any({s["step"] for s in r["samples"] if s["held_mib"] == 768} != {18}
+                   for r in (pressure, reserve))):
+        raise ValueError("Inconsistent 16K replay")
+    return dict(split_steps=[18], reproduced_solo=True, pressure_split_steps=list(range(9,19)),
+                reserve_gib=8.5, matched_paired_reference=True, original_comparison_passed=False)
+
+
+def repeated_windows():
+    from tools.matrix_report import report
+    folder = ROOT / "evidence/matrix-9486f4e"
+    plan = json.loads((folder / "plan.json").read_bytes())
+    data = report(folder)
+    if (data["observed"] != 320 or not data["complete"] or not data["timing_pass"]
+            or plan["wan_reserve"] != 8.5 or plan["pins"] != 0 or plan["repeats"] != 10
+            or plan["candidate"]["revision"] != "9486f4e174c1f0a2d736bf8e38dac7441f93e9e0"):
+        raise ValueError("Archived Windows comparison changed")
+    return dict(data, candidate=plan["candidate"], wan_reserve_gib=plan["wan_reserve"],
+                controller="development harness", wait_origin="request after sampling step 2")
+
+
+def verify():
+    verify_linux_basalt(json.loads((ROOT / "evidence/linux-basalt-4070.json").read_bytes()))
+    verify_linux_pair(*(json.loads((ROOT / f"evidence/linux-pair-{order}-4070.json").read_bytes())
+                        for order in ("normal", "reverse")))
+    overlap = json.loads((ROOT / "evidence/linux-overlap-4070.json").read_bytes())
+    reference = json.loads((ROOT / "evidence/linux-pair-normal-4070.json").read_bytes())
+    solo = json.loads((ROOT / "evidence/linux-solo-4070.json").read_bytes())
+    if (solo["mode"] != "standalone" or solo["reply"] != reference["replies"][0] or
+            any(solo[key] != reference[key] for key in ("revision", "qwen", "wan"))):
+        raise ValueError("Standalone Linux results differ from shared runs")
+    if (overlap["passed"] is not True or overlap["same_instances"] is not True or
+            overlap["revision"] != reference["revision"] or
+            overlap["frames"] != reference["wan"] or overlap["reply"] != reference["replies"][0] or
+            not 1000 <= overlap["request_ms"] < overlap["answer_ms"] or
+            not any(e["action"] == "Restored" and e["row"] == "q" for e in overlap["events"])):
+        raise ValueError("Invalid overlapping request on Linux")
+    recent = json.loads((ROOT / "evidence/windows-wan-131k-mismatch.json").read_bytes())
+    runs = {r["mode"]:r for r in recent["runs"]}
+    if (recent.get("passed") is not False or len(runs) != 4 or
+            len({runs[m]["pixels_sha256"] for m in ("managed", "interrupt", "deferred")}) != 1 or
+            runs["solo"]["pixels_sha256"] == runs["managed"]["pixels_sha256"] or
+            runs["deferred"]["token_digest"] != runs["interrupt"]["token_digest"] or
+            runs["solo"]["loads"][1]["offloaded_mib"] != 0 or
+            runs["managed"]["loads"][1]["offloaded_mib"] <= 0):
+        raise ValueError("Inconsistent 131K mismatch report")
+    diagnostic = verify_wan_replay(json.loads((ROOT / "evidence/windows-wan-replay.json").read_bytes()),
+                                   runs, json.loads((ROOT / "evidence/wan-sampler-4090.json").read_bytes())["solo"])
+    short = verify_short_wan(json.loads((ROOT / "evidence/windows-wan-16k-replay.json").read_bytes()))
+    solo, interrupted = load_archive(ROOT / "evidence/pageable-wan")
+    if (solo["mode"] != "solo" or interrupted["mode"] != "interrupt"
+            or solo["pixels_sha256"] != interrupted["pixels_sha256"]
+            or interrupted["pixels_sha256"] != runs["managed"]["pixels_sha256"]):
+        raise ValueError("Incorrect pageable comparison")
+    support = json.loads((ROOT / "compatibility.json").read_bytes())
+    seen = set()
+    for item in support["profiles"]:
+        if item["id"] in seen or item["status"] not in {"historical-trial","fixture-tested","pilot","pending","blocked"}:
+            raise ValueError("Invalid compatibility profile")
+        seen.add(item["id"])
+        if item["status"] == "pending" and item["supports"]:
+            raise ValueError("Unobserved capability")
+        for name in item["evidence"]:
+            file = (ROOT / name).resolve()
+            if not file.is_relative_to(ROOT) or not file.is_file():
+                raise ValueError(f"Missing evidence {name}")
+    pair = json.loads((ROOT / "evidence/interruption-4090.json").read_bytes())
+    times = {}
+    for key in ("solo", "managed"):
+        trial = pair[key]
+        validate(trial, managed=key == "managed")
+        events = {e["event"]:e["ms"] for e in trial["events"]}
+        times[key] = round((events["execution_success"]-events["execution_start"]) / 1000, 3)
+    if (pair["managed"]["rgba_sha256"] != pair["solo"]["rgba_sha256"]
+            or pair["comparison"]["changed_pixels"] != 0):
+        raise ValueError("Mismatched archived render")
+    rows = records([ROOT / "evidence/restore-4090.jsonl"])
+    transfers = {key[2]:dict(n=n, seconds=round(restore / 1000, 4))
+                 for key,n,park,restore,*rest in summarize(rows)
+                 if key[:2] == (16384,10) and not key[-1]}
+    kits = {}
+    for name, kind, card in (("windows","windows-live","4090"),("wsl2","linux-arena","4090"),
+                             ("linux","linux-arena","4070")):
+        doc = json.loads((ROOT / f"evidence/{name}-{card}.json").read_bytes())
+        result = doc["result"]
+        if (not doc["passed"] or doc["test"] != kind or result["switches"] < 1000 or
+                result["bytes"] != result.get("restores", result.get("checkpoints")) * (8 << 20)):
+            raise ValueError("Hardware smoke evidence incomplete")
+        if kind == "linux-arena" and (doc["os"] != "Linux" or
+                ("microsoft" in doc["kernel"].lower()) != (name == "wsl2") or
+                result["grants"] != result["switches"] + 1 or
+                result["grants"] != result["checkpoints"] + 3):
+            raise ValueError("Inconsistent Linux arena report")
+        kits[name] = result["switches"]
+    paired = [result for folder in sorted((ROOT / "evidence/windows").iterdir()) if folder.is_dir()
+              for result in replay(folder)]
+    video = {r["mode"]: r for r in load_archive(ROOT / "evidence/wan-4090")}
+    frames = {name: r["pixels_sha256"] for name, r in video.items()}
+    if (len(video) != 4 or len({frames[m] for m in ("managed","interrupt","deferred")}) != 1 or
+            video["interrupt"]["reply_digest"] != video["deferred"]["reply_digest"]):
+        raise ValueError("Inconsistent managed Wan controls")
+    pressure, = load_archive(ROOT / "evidence/wan-pressure-4090")
+    if pressure["mode"] != "solo" or pressure["held_mib"] != 3328:
+        raise ValueError("Missing independent VRAM control")
+    long_video, = load_archive(ROOT / "evidence/wan-131k-4090")
+    controls = json.loads((ROOT / "evidence/windows/qwen-131k/controls.json").read_bytes())
+    if (long_video["context"] != 131072 or long_video["order"] != "image-llm" or
+            long_video["mode"] != "interrupt" or long_video["pixels_sha256"] != frames["managed"] or
+            long_video["reply_digest"] != controls["solo"]["reply_digest"]):
+        raise ValueError("Long video interruption mismatch")
+    return dict(schema=1, name=support["name"], repository=support["repository"], license=support["license"],
+                agent_setup=support["agent_setup"], channel=support["channel"], production_ready=support["production_ready"],
+                linux_checkpoint=checkpoint_summary(ROOT / "evidence/linux-checkpoint-4070.json"),
+                windows_repeated=repeated_windows(), windows_pilot=paired, windows_checks=windows_checks(), windows_development=windows_development(),
+                wan=dict(managed_pixels_match=True, solo_pixels_match=frames["solo"] == frames["interrupt"],
+                         external_pressure_match=pressure["pixels_sha256"] == frames["interrupt"],
+                         standalone_replay=diagnostic, short_context_replay=short,
+                         pageable_131k=interrupted["metrics"],
+                         long_context_interruption=long_video["metrics"],
+                         timing_pass=False, observations={m:r["metrics"] for m,r in video.items()}),
+                archived_render_seconds=times, verified_fixture_switches=kits,
+                synthetic_restore_16gib=transfers, profiles=support["profiles"])
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--os", choices=("windows", "wsl2", "linux"))
+    args = parser.parse_args()
+    result = verify()
+    if args.os:
+        result["profiles"] = [p for p in result["profiles"] if p["os"] == args.os]
+    print(json.dumps(result, indent=2))

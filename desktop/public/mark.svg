@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="VRAMShift">
+  <rect x="1" y="1" width="62" height="62" rx="15" fill="#0a1d31"/>
+  <path d="M6 14H20L31 34 24 48Z" fill="#71a9ff"/>
+  <path d="M25 53L40 24 33 21 58 11 57 36 51 30 40 53Z" fill="#54efce"/>
+</svg>

@@ -1,0 +1,111 @@
+{
+  "schema": 1,
+  "passed": true,
+  "replies": [
+    "28725e1b03756d9b393efdcb28ff3e6e7cdef8a84f47c72caaffb5580e2782f6",
+    "28725e1b03756d9b393efdcb28ff3e6e7cdef8a84f47c72caaffb5580e2782f6",
+    "28725e1b03756d9b393efdcb28ff3e6e7cdef8a84f47c72caaffb5580e2782f6",
+    "28725e1b03756d9b393efdcb28ff3e6e7cdef8a84f47c72caaffb5580e2782f6",
+    "28725e1b03756d9b393efdcb28ff3e6e7cdef8a84f47c72caaffb5580e2782f6"
+  ],
+  "order": [
+    "q",
+    "img"
+  ],
+  "revision": "43ed77007073f1711ebb574014088280140a85de",
+  "wan": [
+    "275a593caa7ad8356d61a3c57c79243cc78ed938c9b088a5c5f483c2b549cd30",
+    "21c16496663339f1a3c4ca75b0c05646f64fab08fba3459f347826b83fbd900c",
+    "f3ca05bd380371c41a48074adda16517536919dca8e8fce73cc1da6609d5321b",
+    "6de458f5775b6c0df7e0fe54ab85ffb1d1fac432736e8c9aa8a41c8ca393bed6",
+    "516c444af8bc3c6855c58101b9e7d4aad53cddaf367352c29a282159537ce8ea",
+    "1226710d43090e94cb0a1a33e6e42f7244100c7edd2b76db05cb3b04e7d0927c",
+    "185f2be9fb0e886e4e3ce2092e52478ba159b1b3b258a0eb380fef3ed5e7ecff",
+    "1361552994b8f90bd3871cd6ed03ce26fe8da55fe09a36dd49dd6d47b42367e7",
+    "40d84637283040b53b3d70f78ef51297da3f0ee7f1bffb92d466db0510baf2f1"
+  ],
+  "qwen": [
+    "65274dc43bec84bd27e43f0db8b896fdce92385ffbcd12d217560ecbc65f36e1"
+  ],
+  "events": [
+    {
+      "row": "q",
+      "action": "Started",
+      "epoch": 1,
+      "ms": 1029
+    },
+    {
+      "row": "q",
+      "action": "Saved",
+      "epoch": 1,
+      "ms": 818
+    },
+    {
+      "row": "img",
+      "action": "Started",
+      "epoch": 2,
+      "ms": 6293
+    },
+    {
+      "row": "img",
+      "action": "Saved",
+      "epoch": 2,
+      "ms": 95
+    },
+    {
+      "row": "q",
+      "action": "Restored",
+      "epoch": 3,
+      "ms": 479
+    },
+    {
+      "row": "q",
+      "action": "Saved",
+      "epoch": 3,
+      "ms": 806
+    },
+    {
+      "row": "img",
+      "action": "Restored",
+      "epoch": 4,
+      "ms": 136
+    },
+    {
+      "row": "img",
+      "action": "Saved",
+      "epoch": 4,
+      "ms": 1857
+    },
+    {
+      "row": "q",
+      "action": "Restored",
+      "epoch": 5,
+      "ms": 584
+    },
+    {
+      "row": "q",
+      "action": "Saved",
+      "epoch": 5,
+      "ms": 814
+    },
+    {
+      "row": "img",
+      "action": "Restored",
+      "epoch": 6,
+      "ms": 1110
+    },
+    {
+      "row": "img",
+      "action": "Saved",
+      "epoch": 6,
+      "ms": 1365
+    },
+    {
+      "row": "q",
+      "action": "Restored",
+      "epoch": 7,
+      "ms": 539
+    }
+  ],
+  "same_instances": true
+}

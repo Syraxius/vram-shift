@@ -1,0 +1,122 @@
+{
+  "schema": 1,
+  "workload": "wan",
+  "context": 131072,
+  "device": "RTX 4090",
+  "passed": false,
+  "reason": "Different pixels",
+  "runs": [
+    {
+      "trial": 0,
+      "mode": "solo",
+      "order": "llm-image",
+      "manifest": "206ad2d9b0f986802773b6d16d6ecfe07eabd2dc4371d2982d11814e302c223d",
+      "pixels_sha256": "d01ff998c24e3abbdd74236e7dce2aa2246a71c71459c726e4dd707e7c34c165",
+      "loads": [
+        {
+          "load": "completely",
+          "usable_mib": 15560.8,
+          "loaded_mib": 6419.48,
+          "offloaded_mib": 0.0
+        },
+        {
+          "load": "completely",
+          "usable_mib": 13707.76,
+          "loaded_mib": 13629.87,
+          "offloaded_mib": 0.0
+        },
+        {
+          "load": "completely",
+          "usable_mib": 1439.27,
+          "loaded_mib": 242.03,
+          "offloaded_mib": 0.0
+        }
+      ]
+    },
+    {
+      "trial": 0,
+      "mode": "managed",
+      "order": "llm-image",
+      "manifest": "206ad2d9b0f986802773b6d16d6ecfe07eabd2dc4371d2982d11814e302c223d",
+      "pixels_sha256": "bee46a96abd29aeede1cd72645b72d1edcc9c0ac1be15dc6c9566cb760e67ac8",
+      "loads": [
+        {
+          "load": "completely",
+          "usable_mib": 11980.8,
+          "loaded_mib": 6419.48,
+          "offloaded_mib": 0.0
+        },
+        {
+          "load": "partially",
+          "usable_mib": 10191.76,
+          "loaded_mib": 10108.48,
+          "offloaded_mib": 3521.39
+        },
+        {
+          "load": "completely",
+          "usable_mib": 1573.08,
+          "loaded_mib": 242.03,
+          "offloaded_mib": 0.0
+        }
+      ]
+    },
+    {
+      "trial": 0,
+      "mode": "deferred",
+      "order": "llm-image",
+      "manifest": "206ad2d9b0f986802773b6d16d6ecfe07eabd2dc4371d2982d11814e302c223d",
+      "pixels_sha256": "bee46a96abd29aeede1cd72645b72d1edcc9c0ac1be15dc6c9566cb760e67ac8",
+      "token_digest": "16f706d7c89fa68b22eedf269fb671b764b491c719971d3014a2d89a9240ddaa",
+      "reply_digest": "e2d5573ee8500b7ca6912c8c296d0a71017215b0eecda5aa7361ab493bd40d46",
+      "loads": [
+        {
+          "load": "completely",
+          "usable_mib": 11980.8,
+          "loaded_mib": 6419.48,
+          "offloaded_mib": 0.0
+        },
+        {
+          "load": "partially",
+          "usable_mib": 10191.76,
+          "loaded_mib": 10108.48,
+          "offloaded_mib": 3521.39
+        },
+        {
+          "load": "completely",
+          "usable_mib": 1573.08,
+          "loaded_mib": 242.03,
+          "offloaded_mib": 0.0
+        }
+      ]
+    },
+    {
+      "trial": 0,
+      "mode": "interrupt",
+      "order": "llm-image",
+      "manifest": "206ad2d9b0f986802773b6d16d6ecfe07eabd2dc4371d2982d11814e302c223d",
+      "pixels_sha256": "bee46a96abd29aeede1cd72645b72d1edcc9c0ac1be15dc6c9566cb760e67ac8",
+      "token_digest": "16f706d7c89fa68b22eedf269fb671b764b491c719971d3014a2d89a9240ddaa",
+      "reply_digest": "e2d5573ee8500b7ca6912c8c296d0a71017215b0eecda5aa7361ab493bd40d46",
+      "loads": [
+        {
+          "load": "completely",
+          "usable_mib": 11980.8,
+          "loaded_mib": 6419.48,
+          "offloaded_mib": 0.0
+        },
+        {
+          "load": "partially",
+          "usable_mib": 10191.76,
+          "loaded_mib": 10108.48,
+          "offloaded_mib": 3521.39
+        },
+        {
+          "load": "completely",
+          "usable_mib": 1573.08,
+          "loaded_mib": 242.03,
+          "offloaded_mib": 0.0
+        }
+      ]
+    }
+  ]
+}

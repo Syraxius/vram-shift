@@ -1,0 +1,119 @@
+# Linux desktop and hardware check
+
+## Launch local servers
+
+From the same environment that will run the launcher, run the intended `llama-server --list-devices`. Confirm that it lists the expected CUDA device. A server can answer on CPU even when `nvidia-smi` works. If the list is empty or startup reports `CUDA GetState failed (3)`, check the CUDA backend library dependencies and the original launcher’s `LD_LIBRARY_PATH`. Restore only trusted library directories for that app. A desktop shortcut may have a different environment from your shell. Repeat the device check and verify an actual GPU handoff.
+
+Use a native x86-64 Linux desktop with a working NVIDIA driver, GTK 3, WebKitGTK 4.1, Ayatana AppIndicator and nvidia-smi. The tested desktop runtime was built on Ubuntu 22.04. Check dynamic libraries with `ldd ./VRAMShift` on a trusted extracted kit. Use the checksums below before running it.
+
+Run `./VRAMShift` in the extracted directory or `./install` to create a per-user Applications shortcut. Reopen the launcher to show the window on desktops without a tray indicator. Exit the launcher and stop the test apps before changing versions. Run `./install rollback` to return to the previous version or `./install unlink` to remove the menu entry. The version folders remain under ~/.local/share/vramshift by default. Catalog and diagnostics stay in ~/.config/vramshift.
+
+Click **Add app** for each server. Choose its actual executable and working folder. Use your own absolute paths and unused loopback ports. A minimal pair follows.
+
+| Integration | Executable | Example arguments |
+| --- | --- | --- |
+| llama.cpp | llama-server | -m /models/qwen.gguf --host 127.0.0.1 --port 28453 -ngl 99 -c 2048 -np 1 --slots |
+| ComfyUI | The ComfyUI virtual environment's Python | main.py --listen 127.0.0.1 --port 28454 --disable-all-custom-nodes --disable-async-offload --disable-pinned-memory --preview-method none |
+
+Set the ComfyUI working folder to the directory containing main.py. Isolate tests with separate --user-directory, --temp-directory and --output-directory arguments. Use --extra-model-paths-config to reference local model files. Configure any required runtime library paths on the row. No models or CUDA toolkit are distributed in the kit.
+
+The guardian starts the server with a small child-only shared library. The library counts completed socket reads on the configured port and waits before returning a read to a parked server. It never inspects the bytes. The client keeps its usual URL. Any request, including a health poll, can trigger a restore. Avoid constant polling. The guardian checks /slots or /queue before checkpointing an idle worker. Linux waits for the current work to finish and can refuse a new launch while busy. This is a narrower guarantee than Windows CUDA preemption. Clients still need sufficient timeouts.
+
+A direct request to an unguarded parked llama.cpp process failed on the test driver. The launcher therefore requires a successful readiness read through the gate. Static linking, alternative receive APIs, worker replacement, multiple CUDA children, profiler injection and direct attachment to existing processes are outside this pilot. An idle check cannot make every future receive path safe. Use a disposable session.
+
+### Reproduce the laptop comparison
+
+The test used llama.cpp b13533, Qwen3 4B Q4_K_M with a 2,048-token context, Qwen Image 2.1 at 640×512 with eight steps, and Wan 2.1 1.3B FP16 at 320×192 with nine frames and five steps. The [test](../tools/linux_pair.py) reads the two workflow files and hashes decoded RGB bytes. It checks the original worker IDs, short deterministic completions and an independent stop. The [two reports](../evidence/linux-pair-normal-4070.json) cover both [start orders](../evidence/linux-pair-reverse-4070.json). For the separate [standalone reference](../evidence/linux-solo-4070.json), the same two rows ran one at a time with Standalone enabled in a separate profile. The short reply and decoded RGB hashes matched both shared runs. This comparison covers these small workflows and this device only.
+
+Use a dedicated XDG_CONFIG_HOME for the test. Make a separate copy of a two-row catalog and give the llama and ComfyUI rows IDs q and img inside that copy. Start with both rows stopped. Use Python with Pillow for this harness.
+
+~~~sh
+export XDG_CONFIG_HOME="$PWD/test-profile"
+python3 -B tools/linux_pair.py --kit /path/to/vramshift-linux-x64 --out linux-pair-normal.json
+python3 -B tools/linux_pair.py --kit /path/to/vramshift-linux-x64 --out linux-pair-reverse.json --reverse
+~~~
+
+For a larger card, follow the [native Linux continuation](alpha.md#native-linux-continuation-on-the-larger-desktop).
+
+### Incoming work during generation
+
+The [overlap test](../tools/linux_overlap.py) observed an active ComfyUI queue twice, one second apart, then sent a completion request directly to parked llama.cpp. The [response arrived 14.471 seconds later](../evidence/linux-overlap-4070.json), including a 592 ms llama.cpp restore. Both server instances survived. All nine frames and the completion matched the two-order run. This is a single wait measurement. A longer render can exceed a client's timeout. Run with the same isolated profile, --kit, --reference linux-pair-normal.json and a new --out path.
+
+### Native Basalt pilot
+
+One [Basalt to llama.cpp round trip](../evidence/linux-basalt-4070.json) passed on the same laptop. The tested binary was Basalt RTX40 v0.3.10 for Linux x64 with CUDA 13 runtime libraries. The local Qwen4 35B A3B Unbound NVFP4 file had SHA-256 5cbfb2aba314fc95888a42e55f51942cabee3f11578f1cbbf7d2b26c0bf7f6ec. The engine reported 5.3 GiB on CUDA, 4.5 GiB in RAM and 9.8 GiB of experts on SSD. The test used a 23 GiB memory limit for its process group.
+
+Select **Basalt bridge**, choose a Python interpreter with the upstream server dependencies and set the working folder to the extracted engine directory. The tested launch arguments were
+
+~~~sh
+-B serve/server.py --engine-bin /absolute/engine/bin/basalt --model /models/qwen.basalt --host 127.0.0.1 --port 28455 --alias test --resident-budget-gib 4 --max-context 1024 --vram-reserve-mib 768
+~~~
+
+Use a dedicated profile containing only this server with ID b and the llama.cpp server with ID q. Use distinct ports. Run the [Basalt harness](../tools/linux_basalt_pair.py) with --kit and --out as above. The guardian confirms that the configured server owns its port and has exactly one direct child matching bin/basalt --serve. The receive gate is on the server. The CUDA checkpoint belongs to that child. The test checks server instance tokens, a successful peer completion, a recorded Basalt restore and the same greedy completion digest before and after. It does not measure throughput or test DeepSeek. No automatic cache resizing is enabled.
+
+## Synthetic hardware test
+
+Use this kit to test one NVIDIA GPU with CUDA virtual memory management on x86-64 Linux. It runs the compiled Lean allocator, three isolated clients and a CUDA kernel. Each client gets four allocations in an 8 MiB arena. The test compares every byte after each checkpoint, then frees and reallocates a block. It uses the driver through process-global symbols. Linux llama.cpp and PyTorch may resolve CUDA functions differently.
+
+## Run the packaged test
+
+Download the Linux development artifact from a successful private Actions run. Extract the outer GitHub ZIP if present. Keep the tarball and checksum together. On dual boot, copy both to a Linux home directory so the binary and shell script can execute.
+
+Use the Linux build on a compatible glibc system with the NVIDIA driver with nvidia-smi and libcuda.so.1. This kit needs no root access, CUDA toolkit, WSL or model files. The GPU test checks GPU 0 for at least 1,500 MiB free and at most 20% utilization.
+
+```sh
+sha256sum -c vramshift-linux-x64.tar.gz.sha256
+tar -xzf vramshift-linux-x64.tar.gz
+cd vramshift-linux-x64
+./check
+./check --gpu --report native-linux.json
+```
+
+The first command inside the directory verifies package hashes, loads the library and exercises policy recovery without GPU work. The second runs the CUDA test. For a longer run, use `./check --gpu --rounds 334 --report native-stress.json`. Reports refuse to overwrite an existing file. Inspect the JSON locally before sharing it. No data is uploaded. Keep WSL2 reports separate from native Linux results.
+
+If the offline check fails, verify the checksum and extraction location. If the GPU test fails, check `nvidia-smi`, the driver, capacity, CUDA VMM support and additional preload settings. Remove the extracted directory to uninstall. The wrapper sets LD_PRELOAD only in test children. Never export it system-wide.
+
+## Build from source
+
+With the pinned Lean version, Python, pip and a C compiler, run `./check.sh`, build the [shared desktop](alpha.md) and run `./packaging/native.sh`. The latter downloads pinned CUDA headers, Zig and MinHook and builds the Linux kit plus the Windows native components. A local build with existing Zig and CUDA headers can instead run `bash experiment/build.sh` then `./packaging/linux.sh`.
+
+## Native results
+
+On 20 December 2026, Linux Mint 22.3 with kernel 7.0.0-44-generic, NVIDIA 595.112.07 and an RTX 4070 Laptop GPU reported 8,188 MiB total and 7,593 MiB free at startup. The host had 31,708 MiB RAM and no swap. The [arena test](../evidence/linux-4070.json) passed 1,004 switches with 1,002 verified 8 MiB checkpoints. The [PyTorch test](../evidence/linux-checkpoint-4070.json) used a separate process checkpoint mechanism. Both used the Lean executable built from `7b2c083`. The second report identifies the added test script and executable by SHA-256.
+
+| Measurement | PyTorch 2.11.0+cu128 |
+|---|---:|
+| Simultaneous live workers | 2 |
+| Synthetic FP16 weights per worker | 4,608 MiB |
+| Restore count across three rounds | 6 |
+| Weight bytes checked across restores | 27 GiB |
+| Median checkpoint / restore | 1,324 ms / 751 ms |
+| Free VRAM after every checkpoint | 7,593 MiB |
+| Minimum VRAM released after a resumed turn | 4,925 MiB |
+
+Each child creates 72 independent linear layers and records reference outputs. Lean gives the LLM class the first turn when both request service, followed by the image class. Those names identify priorities. Both workers use synthetic weights. The supervisor uses [NVIDIA's process checkpoint API](https://docs.nvidia.com/cuda/cuda-driver-api/group__CUDA__CHECKPOINT.html) on its own children. After each turn both can remain alive with their CUDA state parked in host memory.
+
+On each resume the worker starts a CUDA counter update while parked. The controller waits 100 ms for unexpected progress, then restores and unlocks it. The worker checks its counter, original addresses, every weight byte against a regenerated reference, and the linear outputs. Weight signs alternate to detect stale restores. [Per-grant timings](../evidence/linux-checkpoint-4070.progress.jsonl) include the driver operations, state checks and policy acknowledgements. The restore interval ends before the full readback and inference checks finish. These numbers do not predict model serving latency.
+
+A separate stop test left an incomplete report and released the workers. A request for 8,192 MiB was refused before launching either worker. An existing idle ComfyUI process stayed outside the test. This exercise uses scripted turns and known pause points. Linux llama.cpp, real image workflows, dynamic demand detection and recovery from driver failure remain unqualified.
+
+## Optional PyTorch test
+
+Use native Linux, one idle NVIDIA GPU, a CUDA-enabled PyTorch environment and a driver exposing the CUDA process checkpoint functions. Run the offline package check first. Run the following commands from the matching source checkout with its compiled Lean executable. The optional PyTorch fixture is a separate development benchmark. Use new report names. Start small and keep the machine on AC power.
+
+```sh
+python3 -B experiment/linux_checkpoint.py --mib 256 --rounds 2 --report small.json
+python3 -B experiment/linux_checkpoint.py --mib 4608 --rounds 3 --duration-seconds 50 --report paired.json
+python3 -B experiment/checkpoint_report.py paired.json
+```
+
+The larger test checks for 6,144 MiB free VRAM and 13,312 MiB available host RAM before **each** turn, including when both host snapshots exist. Allow extra RAM for the two snapshots, PyTorch and driver overhead. The test stops on a sampled GPU temperature of 80 °C or above, insufficient resources, a failed check or loss of AC at a turn boundary. Workers are disposable and discarded at exit. No system CUDA settings change.
+
+For a timed stability run, keep the machine awake. This command spans 721 pairs of restores at two-minute intervals. It records one line per grant, including both startup grants. It takes slightly over 24 hours including startup and the last pair.
+
+```sh
+python3 -B experiment/linux_checkpoint.py --mib 4608 --rounds 721 --duration-seconds 86400 --report soak.json
+python3 -B experiment/checkpoint_report.py soak.json
+```
+
+Create `soak.stop` next to the report to end the run early. Inspect `soak.progress.jsonl` during the run. Cancellation, suspension or a missed interval cannot satisfy the timed test. A completed report still requires review of RAM, file descriptors and latency over time. This fixture is separate from the real application and Windows release checks.

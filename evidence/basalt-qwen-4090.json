@@ -1,0 +1,26 @@
+{
+  "model": "unbound",
+  "budget": 19456,
+  "passed": true,
+  "engine_sha256": "912c5501a8246d5e97972636b49b6ddd35a6cccd2d1946b22bba4b005928295b",
+  "dll_sha256": "243fe4bf4fc24a8d9b435ddece40b79427e1c9c2dfa91450a31970e5a745a42b",
+  "ready_s": 23.406000000075437,
+  "first": "36c58be3956c6dad24ccd962cb856d5374cd32bb8c33815159f5fa81bcd7f46e",
+  "status": {
+    "kind": "status",
+    "epoch": 1,
+    "blocks": 149,
+    "saved_bytes": 3442543100,
+    "charge": 3701473280,
+    "submissions": 55803,
+    "queries": 313,
+    "age_ms": 16,
+    "graphs": 13
+  },
+  "second": "36c58be3956c6dad24ccd962cb856d5374cd32bb8c33815159f5fa81bcd7f46e",
+  "bytes_verified": 3450931708,
+  "restores": 2,
+  "grants": 4,
+  "retries": 0,
+  "seconds": 26.64
+}

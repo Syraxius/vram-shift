@@ -1,0 +1,233 @@
+//! Launch a child with only its two CUDA control pipe ends and stdio.
+//! Windows' default handle inheritance would leak sibling pipe ends.
+use super::*;
+use catalog::App;
+use std::{
+    io::{BufRead, BufReader, PipeWriter},
+    os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle},
+    ptr::{null, null_mut},
+    sync::mpsc::{self, Receiver},
+};
+use windows_sys::Win32::{Foundation::*, System::Threading::*};
+
+pub struct Process {
+    pub pid: u32,
+    handle: OwnedHandle,
+    pub events: Receiver<String>,
+    pub send: PipeWriter,
+}
+fn ok(value: i32) -> Result<()> {
+    if value == 0 {
+        return Err(std::io::Error::last_os_error().into());
+    }
+    Ok(())
+}
+impl Process {
+    pub fn alive(&self) -> bool {
+        unsafe { WaitForSingleObject(self.handle.as_raw_handle(), 0) == WAIT_TIMEOUT }
+    }
+    pub fn close(&self) -> Result<()> {
+        let handle = self.handle.as_raw_handle();
+        unsafe {
+            if self.alive() && TerminateProcess(handle, 1) == 0 && self.alive() {
+                bail!("Could not stop child.")
+            }
+            ensure!(
+                WaitForSingleObject(handle, 10000) == WAIT_OBJECT_0,
+                "App did not exit."
+            );
+        }
+        Ok(())
+    }
+    pub fn sample(&self) -> Result<(u64, u64)> {
+        sample(self.handle.as_raw_handle())
+    }
+}
+impl Drop for Process {
+    fn drop(&mut self) {
+        let _ = self.close();
+    }
+}
+pub fn current_sample() -> Result<(u64, u64)> {
+    sample(unsafe { GetCurrentProcess() })
+}
+fn sample(handle: HANDLE) -> Result<(u64, u64)> {
+    use windows_sys::Win32::System::ProcessStatus::*;
+    let mut info = PROCESS_MEMORY_COUNTERS::default();
+    let mut count = 0;
+    unsafe {
+        ok(GetProcessMemoryInfo(
+            handle,
+            &mut info,
+            size_of_val(&info) as u32,
+        ))?;
+        ok(GetProcessHandleCount(handle, &mut count))?;
+    }
+    Ok((count.into(), info.WorkingSetSize as u64))
+}
+fn wide(s: &str) -> Vec<u16> {
+    s.encode_utf16().chain([0]).collect()
+}
+fn environment(a: &App, read: HANDLE, write: HANDLE, cap: u64, pins: u64) -> Result<Vec<u16>> {
+    let mut vars = App::new();
+    for (key, v) in env::vars() {
+        let key = key.to_uppercase();
+        ensure!(
+            key != "CUDA_INJECTION64_PATH" || v.is_empty(),
+            "A CUDA tool is already configured."
+        );
+        if !key.starts_with("NVSB_") && !matches!(key.as_str(), "PYTHONPATH" | "PYTHONNOUSERSITE") {
+            vars.insert(key, v);
+        }
+    }
+    let mut target = PathBuf::from(&a["File"]);
+    let forward = a["Adapter"] == "basalt";
+    if forward {
+        let base = Path::new(&a["Folder"]);
+        let tf = base
+            .ancestors()
+            .nth(2)
+            .context("Missing Basalt installation")?;
+        target = base.join("bin/basalt.exe");
+        let pkgs = if tf.join("runtime/python312/.ready").is_file() {
+            tf.join("runtime/python312/packages")
+        } else {
+            base.join(".venv/Lib/site-packages")
+        };
+        vars.insert("PYTHONPATH".into(), pkgs.display().to_string());
+        vars.insert("PYTHONNOUSERSITE".into(), "1".into());
+        vars.insert("PYTHONUTF8".into(), "1".into());
+        vars.insert(
+            "PATH".into(),
+            format!(
+                "{};{}",
+                tf.join("runtime/cuda13").display(),
+                env::var("PATH")?
+            ),
+        );
+    }
+    vars.extend(catalog::env_vars(a, true)?);
+    let dll = root()?.join("build/nvsb-apps.dll");
+    ensure!(
+        target.is_file() && dll.is_file(),
+        "Missing executable or CUDA component."
+    );
+    for (key, v) in [
+        ("NVSB_READ", (read as usize).to_string()),
+        ("NVSB_WRITE", (write as usize).to_string()),
+        ("NVSB_APP_TARGET", target.display().to_string()),
+        ("NVSB_CAP_MIB", cap.to_string()),
+        ("NVSB_PINNED_MIB", pins.to_string()),
+        ("NVSB_REPORT_V2", "1".to_string()),
+        ("NVSB_LAB_SAVE", "1".to_string()),
+        (
+            if forward {
+                "NVSB_TOOL"
+            } else {
+                "CUDA_INJECTION64_PATH"
+            },
+            dll.display().to_string(),
+        ),
+    ] {
+        vars.insert(key.into(), v);
+    }
+    Ok(vars
+        .into_iter()
+        .flat_map(|(k, v)| wide(&format!("{k}={v}")))
+        .chain([0])
+        .collect())
+}
+struct Attributes(LPPROC_THREAD_ATTRIBUTE_LIST);
+impl Drop for Attributes {
+    fn drop(&mut self) {
+        unsafe { DeleteProcThreadAttributeList(self.0) }
+    }
+}
+pub fn launch(a: &App, cap: u64, pins: u64) -> Result<Process> {
+    let (input, send) = std::io::pipe()?;
+    let (reader, output) = std::io::pipe()?;
+    let log = session::log(data()?.join(format!("{}.log", a["Id"])))?;
+    let stdin = fs::File::open("NUL")?;
+    let handles = [
+        input.as_raw_handle(),
+        output.as_raw_handle(),
+        log.as_raw_handle(),
+        stdin.as_raw_handle(),
+    ];
+    let env = environment(a, handles[0], handles[1], cap, pins)?;
+    let file = wide(&a["File"]);
+    let cwd = wide(&a["Folder"]);
+    let mut line = wide(&format!("\"{}\" {}", a["File"], a["Arguments"]));
+    let mut pi = PROCESS_INFORMATION::default();
+    // All four temporary handles and the backing attribute memory remain
+    // alive until CreateProcessW returns. Their owners close them on all paths.
+    let handle = unsafe {
+        for h in handles {
+            ok(SetHandleInformation(
+                h,
+                HANDLE_FLAG_INHERIT,
+                HANDLE_FLAG_INHERIT,
+            ))?;
+        }
+        let mut bytes = 0;
+        InitializeProcThreadAttributeList(null_mut(), 1, 0, &mut bytes);
+        ensure!(bytes > 0, "No handle list.");
+        let mut buf = vec![0usize; bytes.div_ceil(size_of::<usize>())];
+        let list = buf.as_mut_ptr().cast();
+        ok(InitializeProcThreadAttributeList(list, 1, 0, &mut bytes))?;
+        let _attrs = Attributes(list);
+        ok(UpdateProcThreadAttribute(
+            list,
+            0,
+            PROC_THREAD_ATTRIBUTE_HANDLE_LIST as usize,
+            handles.as_ptr().cast(),
+            size_of_val(&handles),
+            null_mut(),
+            null(),
+        ))?;
+        let mut si = STARTUPINFOEXW {
+            lpAttributeList: list,
+            ..Default::default()
+        };
+        si.StartupInfo.cb = size_of_val(&si) as u32;
+        si.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+        si.StartupInfo.hStdInput = handles[3];
+        si.StartupInfo.hStdOutput = handles[2];
+        si.StartupInfo.hStdError = handles[2];
+        ok(CreateProcessW(
+            file.as_ptr(),
+            line.as_mut_ptr(),
+            null(),
+            null(),
+            1,
+            EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT | CREATE_NO_WINDOW,
+            env.as_ptr().cast(),
+            cwd.as_ptr(),
+            &si.StartupInfo,
+            &mut pi,
+        ))?;
+        CloseHandle(pi.hThread);
+        OwnedHandle::from_raw_handle(pi.hProcess)
+    };
+    let (tx, events) = mpsc::sync_channel(128);
+    let child = Process {
+        pid: pi.dwProcessId,
+        handle,
+        send,
+        events,
+    };
+    std::thread::Builder::new().spawn(move || {
+        let mut r = BufReader::new(reader);
+        loop {
+            let mut line = String::new();
+            if r.by_ref().take(257).read_line(&mut line).is_err()
+                || line.len() > 256
+                || !line.ends_with('\n')
+                || tx.send(line.trim_end().to_string()).is_err()
+            {
+                break;
+            }
+        }
+    })?;
+    Ok(child)
+}

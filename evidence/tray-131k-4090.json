@@ -1,0 +1,107 @@
+{
+  "passed": true,
+  "revision": "95d7e1e8ae4fd896d25ffb8ef56640afda08ec05",
+  "budgets_mib": {
+    "llama": 20480,
+    "comfy": 20241
+  },
+  "busy_stop_refused": true,
+  "pixels_sha256": "21e7b81c3a089a47014cca599a5b8ee4333565925850e8a819c4a5d1cb3a491e",
+  "reply_digest": "e2d5573ee8500b7ca6912c8c296d0a71017215b0eecda5aa7361ab493bd40d46",
+  "prompt_tokens": 65548,
+  "cached": 65538,
+  "generated_tokens": 24,
+  "decode_tps": 47.1165684388642,
+  "events": [
+    {
+      "event": "submitted",
+      "ms": 125.0,
+      "prompt_id": "d4a2c021-9fc1-4db3-9229-c74e600b8a8d"
+    },
+    {
+      "event": "execution_start",
+      "ms": 125.0,
+      "prompt_id": "d4a2c021-9fc1-4db3-9229-c74e600b8a8d"
+    },
+    {
+      "event": "step",
+      "ms": 13078.0,
+      "prompt_id": "d4a2c021-9fc1-4db3-9229-c74e600b8a8d",
+      "value": 1
+    },
+    {
+      "event": "step",
+      "ms": 13375.0,
+      "prompt_id": "d4a2c021-9fc1-4db3-9229-c74e600b8a8d",
+      "value": 2
+    },
+    {
+      "event": "request",
+      "ms": 13375.0
+    },
+    {
+      "event": "sent",
+      "ms": 13375.0
+    },
+    {
+      "event": "first_token",
+      "ms": 19062.0
+    },
+    {
+      "event": "response",
+      "ms": 19562.0
+    },
+    {
+      "event": "step",
+      "ms": 24000.0,
+      "prompt_id": "d4a2c021-9fc1-4db3-9229-c74e600b8a8d",
+      "value": 3
+    },
+    {
+      "event": "step",
+      "ms": 24312.0,
+      "prompt_id": "d4a2c021-9fc1-4db3-9229-c74e600b8a8d",
+      "value": 4
+    },
+    {
+      "event": "step",
+      "ms": 24625.0,
+      "prompt_id": "d4a2c021-9fc1-4db3-9229-c74e600b8a8d",
+      "value": 5
+    },
+    {
+      "event": "step",
+      "ms": 24937.0,
+      "prompt_id": "d4a2c021-9fc1-4db3-9229-c74e600b8a8d",
+      "value": 6
+    },
+    {
+      "event": "step",
+      "ms": 25250.0,
+      "prompt_id": "d4a2c021-9fc1-4db3-9229-c74e600b8a8d",
+      "value": 7
+    },
+    {
+      "event": "step",
+      "ms": 25562.0,
+      "prompt_id": "d4a2c021-9fc1-4db3-9229-c74e600b8a8d",
+      "value": 8
+    },
+    {
+      "event": "execution_success",
+      "ms": 25937.0,
+      "prompt_id": "d4a2c021-9fc1-4db3-9229-c74e600b8a8d"
+    },
+    {
+      "event": "followup",
+      "ms": 30937.0
+    }
+  ],
+  "telemetry": {
+    "epoch": 5,
+    "retries": 0,
+    "restored": 54955718404,
+    "restarts": 0,
+    "max_wait_ms": 10297
+  }
+}

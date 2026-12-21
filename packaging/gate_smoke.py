@@ -1,0 +1,149 @@
+"""Windows CPU fixture. Real packaged controller, pipes and Lean, simulated CUDA events."""
+import json
+from http.server import BaseHTTPRequestHandler, HTTPServer
+import socket
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+
+
+def gate():
+    import msvcrt
+    source = msvcrt.open_osfhandle(int(os.environ["NVSB_READ"]), os.O_RDONLY | os.O_BINARY)
+    sink = msvcrt.open_osfhandle(int(os.environ["NVSB_WRITE"]), os.O_WRONLY | os.O_BINARY)
+    assert os.environ["NVSB_CAP_MIB"] == "256" and os.environ["NVSB_REPORT_V2"] == "1"
+    assert Path(os.environ["NVSB_APP_TARGET"]).samefile(sys.executable)
+
+    def send(line):
+        os.write(sink, (line + "\n").encode("ascii"))
+
+    def demand():
+        while True:
+            try:
+                Path("request").unlink()
+            except FileNotFoundError:
+                time.sleep(.02)
+            else:
+                send("need")
+
+    if "--port" in sys.argv:
+        class Probe(BaseHTTPRequestHandler):
+            def do_GET(self):
+                if self.headers.get("Authorization") != "Bearer fixture":
+                    self.send_error(401)
+                    return
+                result = {"/health": {"status": "ok"},
+                          "/props": {"default_generation_settings": {"n_ctx": 131072},
+                                     "modalities": {"vision": True}},
+                          "/slots": [{"is_processing": Path("busy").exists()}]}[self.path]
+                body = json.dumps(result).encode()
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+        server = HTTPServer(("127.0.0.1", int(sys.argv[sys.argv.index("--port") + 1])), Probe)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+    send("ready")
+    send("need")
+    threading.Thread(target=demand, daemon=True).start()
+    size = 0
+    for line in os.fdopen(source):
+        action, epoch = line.split()
+        answer = {"restore":"restored", "open":"opened", "status":"status", "pause":"drained",
+                  "copy":"copied", "unmap":"parked"}[action]
+        if action == "restore" and size and Path("pressure").exists():
+            Path("pressure").unlink()
+            answer = "pressure"
+        if action == "copy" and Path("stale").exists():
+            epoch = "0"
+        send(f"{answer} {epoch} {int(size>0)} {size} {size} 1 1 5000 0 {size} 0 {size if action == 'copy' else 0}")
+        if action == "open":
+            size = 8 << 20
+
+
+def exercise(kit, folder):
+    cli = folder / "vramshiftctl.exe"
+    shutil.copy2(kit / cli.name, cli)
+    shutil.copytree(kit / 'build', folder / 'build')
+    compiler = Path(os.environ["WINDIR"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
+    # A private search path keeps this independent of drivers and GPU load.
+    source = folder / "fixture.cs"
+    source.write_text('class Probe{static void Main(){System.Console.WriteLine("CPU fixture,0,8192,8192,0");}}')
+    subprocess.run([compiler, "/nologo", "/out:"+str(folder/"nvidia-smi.exe"), source], check=True)
+    env = dict(os.environ, LOCALAPPDATA=str(folder), PATH=str(folder)+os.pathsep+os.environ["PATH"])
+    state = folder / "VRAMShift/runtime.json"
+
+    def cmd(ok=True, **request):
+        p = subprocess.run([cli, "--desktop"], cwd=folder, env=env, timeout=20,
+                           input=json.dumps(request).encode(), capture_output=True)
+        reply = json.loads(p.stdout)
+        assert (p.returncode == 0) == ok, reply.get("error")
+        if not ok:
+            return reply["error"]
+        return reply["result"]
+
+    def wait(predicate):
+        for _ in range(250):
+            snapshot = json.loads(state.read_bytes())
+            if predicate(snapshot):
+                return snapshot
+            time.sleep(.05)
+        raise AssertionError(snapshot["warning"] or snapshot["owner"])
+
+    assert cmd(op="list")["device"]["device"] == "CPU fixture"
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        port = listener.getsockname()[1]
+    (folder / "access").write_text("fixture")
+    for name, rank in [("first", "2"), ("second", "3")]:
+        path = folder/name
+        path.mkdir()
+        app = dict(Name=name, Rank=rank, File=sys._base_executable, Adapter="cuda",
+                   Folder=str(path), Arguments=f'-B "{Path(__file__).resolve()}" --gate', BudgetMiB="256")
+        if name == "second":
+            app.update(Adapter="llama", Variables="LLAMA_API_KEY=@file:" + str(folder/"access"))
+            app["Arguments"] += f" --port {port} --ctx-size 131072 --mmproj file"
+        cmd(op="save", app=app, revision=cmd(op="list")["revision"])
+    board = cmd(op="list")
+    ids = [row["app"]["Id"] for row in board["rows"]]
+    a, b = ids[0], f"port{port}"
+    try:
+        for row, key in zip(ids, (a,b)):
+            cmd(op="start", id=row, revision=board["revision"])
+            wait(lambda s: s["owner"] == key)
+        both = wait(lambda s: s["instances"][a]["snapshot"] == 8)
+        (folder/"second/busy").touch()
+        assert "busy" in cmd(False, op="stop", id=ids[1], token=both["instances"][b]["token"])
+        (folder/"second/busy").unlink()
+        (folder/"first/pressure").touch()
+        (folder/"first/request").touch()
+        wait(lambda s: s["telemetry"]["retries"] == 1 and s["owner"] is None)
+        after = wait(lambda s: s["owner"] == a and s["telemetry"]["restored"] == 8 << 20)
+        assert all(after["instances"][k]["pid"] == both["instances"][k]["pid"] for k in (a,b))
+        # A bad epoch during copy must retire only the failing instance.
+        (folder/"first/stale").touch()
+        (folder/"second/request").touch()
+        final = wait(lambda s: s["owner"] == b and a not in s["instances"])
+        assert final["instances"][b]["pid"] == both["instances"][b]["pid"]
+        print("PASS simulated Windows handoff, authenticated readiness, busy stop, pressure rollback, stale reply isolation and same-PID resume")
+    finally:
+        for row in cmd(op="list")["rows"]:
+            if row["instance"]:
+                cmd(op="stop", id=row["app"]["Id"], token=row["instance"]["token"])
+        for _ in range(120):
+            if not state.exists():
+                break
+            time.sleep(.05)
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "--gate":
+        gate()
+    else:
+        with tempfile.TemporaryDirectory(prefix="gate smoke ") as path:
+            exercise(Path(sys.argv[1]).resolve(), Path(path))

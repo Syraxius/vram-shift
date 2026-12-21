@@ -1,0 +1,25 @@
+{
+  "passed": true,
+  "revision": "64a1800-dirty",
+  "manifest_sha256": "dc7cecaee40bd90d6802a1d87990892c188b0557e556fcb3f94983f6fb918742",
+  "controller": "rust-v1",
+  "model": "deepseek",
+  "resident_gib_override": 24,
+  "engine_sha256": "912c5501a8246d5e97972636b49b6ddd35a6cccd2d1946b22bba4b005928295b",
+  "dll_sha256": "413b708aa75287a828c92bf5542a409fbce9605a05d9eb5e19fa2a496db16fc8",
+  "first": "36c58be3956c6dad24ccd962cb856d5374cd32bb8c33815159f5fa81bcd7f46e",
+  "second": "36c58be3956c6dad24ccd962cb856d5374cd32bb8c33815159f5fa81bcd7f46e",
+  "grants": 4,
+  "retries": 0,
+  "bytes_verified": 15139709228,
+  "restores": 2,
+  "restored_rows": [
+    "model",
+    "tensor"
+  ],
+  "same_instances": true,
+  "restored_mib": [
+    14372,
+    66
+  ]
+}

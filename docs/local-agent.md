@@ -1,0 +1,80 @@
+# Let a local LLM use ComfyUI on the same GPU
+
+Your local LLM can write an image prompt, but keeping it open leaves too little VRAM for the renderer. You could close the LLM, render the image, then start the LLM again to inspect it. With VRAMShift, your agent can do the whole loop while both servers stay open.
+
+> Render a red ceramic teapot and an ivory cup in a rainy harbor. Look at the finished image and tell me whether the steam is coming from the teapot or the cup. Keep everything on this computer.
+
+## One job, two wake-ups
+
+<img src="../evidence/rust-pilot/teapot.png" width="384" alt="Qwen rendered a red enamel teapot, an ivory cup and wisps of steam in front of a greenhouse">
+
+**One local run on Windows 11, RTX 4090, 131K Muse Glimmer 1.5.** Both servers were ready when timing began. The host gave Glimmer a choice of camera angle, medium, lighting and setting. Only validated choices could affect the graph. The model never supplied shell commands.
+
+| Elapsed | What happened |
+| ---: | --- |
+| 5.94 s | Glimmer returned its plan. The host submitted one Qwen Image graph and kept its prompt ID. |
+| 6.98 s | A deliberately early one-second alarm fired. The host confirmed the job was still queued or running and asked Glimmer whether to wait or alert the operator. |
+| 13.33 s | Glimmer chose to wait. The host resumed watching the same job. |
+| 29.36 s | Completion woke the host. It checked the PNG dimensions and embedded graph, then sent the actual image to Glimmer. |
+| 43.39 s | Glimmer finished its [visual review](../evidence/rust-pilot/review.txt). Both server instances survived. |
+
+[Recorded events and hashes](../evidence/rust-pilot/agent-loop.json) · [Host implementation](../experiment/agent_loop.py) · [Qwen workflow](../workflows/qwen.json)
+
+This used a local Windows GNU development kit and one image. The alarm tests the decision path while the renderer is busy. It does not demonstrate a real hang or automatic recovery. The [developer fixture](../experiment/tray_check.py) uses an isolated catalog and local model paths. On a provisioned test host run `python experiment/tray_check.py --package KIT --agent-loop`. For your own models follow the workflow below.
+
+## What the agent needs
+
+- A local LLM endpoint such as llama.cpp and a vision-capable model for image review. A text-only model can still plan the shot and read job status.
+- A way to run a known local ComfyUI workflow, for example a tool in your existing project or a client for the ComfyUI API. VRAMShift handles GPU access. Your agent chooses when to call each tool.
+- One supported NVIDIA GPU. Test each workload on its own. Their combined VRAM demand can exceed the card’s capacity if each fits in turn and the computer has enough free RAM for the others.
+
+[Set up the two apps](agents.md) through VRAMShift on different ports. Make sure the LLM and the renderer both point to this computer. A managed local ComfyUI instance cannot redirect a tool that still targets a remote server.
+
+## Follow one request
+
+| Step | What your agent does | What happens on the GPU |
+| --- | --- | --- |
+| Plan | Ask the local LLM for the composition, then let the response finish. | The LLM uses the GPU. |
+| Render | Submit one workflow to the local ComfyUI server. Keep its prompt ID. | VRAMShift parks tracked LLM data in system RAM so the renderer can use the GPU. |
+| Inspect | Wait for that prompt to finish and pass its actual image to the vision model. | ComfyUI gives up the GPU and the LLM resumes. |
+| Continue | Ask for a revision or send the selected image to an installed image-to-video workflow. | The next worker gets a turn. Existing processes stay open. |
+
+Use [the workflow skill](../skills/vramshift-workflow/SKILL.md) to run the loop with your own tools. On Windows, a higher-priority LLM can also answer during supported sampling jobs. The Linux pilot waits for idle, so let each stage finish before requesting the next. Avoid keeping an inference request open while it waits for another app to use the GPU.
+
+## Wait for a job or an alarm
+
+A parked LLM cannot wake itself. The **agent host** is the program that runs tools and starts the next model turn. Let it wait on the CPU while ComfyUI has the GPU. The host can subscribe to other alarms at the same time.
+
+1. Save the ComfyUI row ID and its current `instance_id` from `vramshiftctl status`. Submit the approved graph **once** through the usual ComfyUI endpoint. Persist the returned `prompt_id` alongside the two IDs and the next step.
+2. End the planning turn. Have the host run this command as a background tool and use its return as a wake-up event. The example sets a ten-minute alarm. On Windows use `vramshiftctl.exe`.
+
+```sh
+./vramshiftctl watch "$row" --instance "$instance" --prompt "$prompt_id" --timeout 600
+```
+
+3. Check the exit code and match all three IDs. Pass the event to the agent as tool output. Let the agent choose the next action.
+
+| `result.event` | Next action |
+| --- | --- |
+| `completed` | Read that prompt’s output metadata. Fetch and check the actual image or video before starting the next stage. |
+| `failed` | Inspect the job error locally. Preserve the original job ID and report what needs attention. |
+| `timeout` | Check the queue and last progress for this ID. If it’s still advancing, watch the same ID again. If it appears stuck, alert the user or ask the LLM to diagnose. |
+
+A timeout means the deadline passed without a confirmed outcome. It does **not** prove a hang. On a nonzero exit, check the server, connection and instance identity. Never resubmit, cancel, or restart a job solely because of an alarm or a watcher error. A restarted host can resume watching the saved IDs. Deduplicate any subsequent action by instance and prompt ID.
+
+The watcher reads only the managed loopback server’s `/history/PROMPT_ID` about every two seconds. Its JSON contains the event and identifiers. It neither runs commands from a workflow nor makes an inference call. Choose 1–86,400 seconds. Linux pauses these checks while the renderer is parked to avoid waking it with a health probe. The deadline still runs. For step-level inactivity alarms, let the submitting client track progress on its existing ComfyUI WebSocket and reset a separate timer only for that prompt’s events.
+
+## What we measured
+
+In [the local Glimmer test](experiments/05-local-inference.md), Muse Glimmer 1.5 30B planned the scene. A fresh managed Glimmer process stayed alive while ComfyUI rendered with Qwen Image 2.1. Glimmer then inspected the actual PNG and flagged ambiguity about the steam.
+
+| App on a 24 GiB RTX 4090 | GPU mappings released at its handoff |
+| --- | ---: |
+| llama.cpp with Glimmer before the render | 15.95 GiB |
+| ComfyUI before Glimmer reviewed the image | 16.21 GiB |
+
+These readings come from different moments. Each app had a 20 GiB tracked budget. [See the exact bytes saved and restored](experiments/05-local-inference.md#tracked-cuda-allocations).
+
+A [separate three-process test](experiments/09-three-workers.md) ran Glimmer, Qwen Image and Wan video generation. Both ComfyUI jobs kept their original IDs. The [walkthrough](walkthrough.md) shows how an agent could chain the tools. The repository’s [Wan test graph](../workflows/wan.json) uses text-to-video. To animate a specific PNG, supply an image-to-video workflow that consumes that image.
+
+[Check a real handoff](agents.md#verify-a-real-handoff) · [Diagnose a memory shortage](choosing.md#can-this-help-with-cuda-out-of-memory) · [Control apps without the tray](cli.md)

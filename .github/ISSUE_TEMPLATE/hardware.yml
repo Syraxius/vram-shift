@@ -1,0 +1,39 @@
+name: Hardware or compatibility report
+description: Record a successful run, failure or unexpected wait with reproducible inputs
+title: "[hardware] "
+body:
+  - type: input
+    id: revision
+    attributes:
+      label: Commit or package SHA-256
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Windows
+        - Native Linux
+        - WSL2
+    validations:
+      required: true
+  - type: input
+    id: hardware
+    attributes:
+      label: GPU model, VRAM, driver and OS build
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Workflow, app versions, launch order and expected result
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Actual outcome and redacted report
+      description: Inspect locally. Exclude raw logs, prompts, user paths, keys, tokens and model data.
+    validations:
+      required: true

@@ -1,0 +1,133 @@
+{
+  "3": {
+    "class_type": "CLIPLoader",
+    "inputs": {
+      "clip_name": "qwen3vl_8b_int8_convrot.safetensors",
+      "type": "qwen_image",
+      "device": "default"
+    }
+  },
+  "4": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "qwen_image_2.1_vae_bf16.safetensors"
+    }
+  },
+  "5": {
+    "class_type": "TextEncodeQwenImage21",
+    "inputs": {
+      "clip": [
+        "3",
+        0
+      ],
+      "prompt": "Create a cinematic still-life photograph of one round red enamel teapot with a curved black handle and a single matching lid, beside one small ivory ceramic cup. The spout faces the cup. Both rest on a honey-colored wooden table, with a rain-streaked window looking across a blue harbor behind them. Frame the entire teapot and cup from a slightly elevated three-quarter view. Show fine wisps of steam, glossy highlights on the enamel and soft contact shadows. Use late afternoon sunlight from the left against a cool muted blue-green background. A quiet object-only composition, no people or text.",
+      "negative_prompt": "",
+      "resolution": 1024,
+      "vae": [
+        "4",
+        0
+      ]
+    }
+  },
+  "9": {
+    "class_type": "EmptyLatentImage",
+    "inputs": {
+      "width": 640,
+      "height": 512,
+      "batch_size": 1
+    }
+  },
+  "10": {
+    "class_type": "UNETLoader",
+    "inputs": {
+      "unet_name": "qwen-image-2.1-step90000-INT8-ConvRot-comfy.safetensors",
+      "weight_dtype": "default"
+    }
+  },
+  "11": {
+    "class_type": "LoraLoaderModelOnly",
+    "inputs": {
+      "model": [
+        "10",
+        0
+      ],
+      "lora_name": "chatrlabs-omni-turbo-8step-fp32.safetensors",
+      "strength_model": 1.0
+    }
+  },
+  "12": {
+    "class_type": "QwenImage21Cache",
+    "inputs": {
+      "model": [
+        "11",
+        0
+      ],
+      "device": "cpu",
+      "dtype": "default"
+    }
+  },
+  "13": {
+    "class_type": "ModelSamplingFlux",
+    "inputs": {
+      "model": [
+        "12",
+        0
+      ],
+      "max_shift": 0.6935483870967742,
+      "base_shift": 0.5,
+      "width": 640,
+      "height": 512
+    }
+  },
+  "14": {
+    "class_type": "KSampler",
+    "inputs": {
+      "model": [
+        "13",
+        0
+      ],
+      "positive": [
+        "5",
+        0
+      ],
+      "negative": [
+        "5",
+        1
+      ],
+      "latent_image": [
+        "9",
+        0
+      ],
+      "seed": 42,
+      "controls": "fixed",
+      "steps": 8,
+      "cfg": 1.0,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "denoise": 1.0
+    }
+  },
+  "15": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": [
+        "14",
+        0
+      ],
+      "vae": [
+        "4",
+        0
+      ]
+    }
+  },
+  "16": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "images": [
+        "15",
+        0
+      ],
+      "filename_prefix": "nvsb/teapot"
+    }
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "passed": true,
+  "revision": "843f8f835c9b3d398b05f029ce23c22cb9773be5",
+  "manifest_sha256": "09690e26d39d42ccc6701ca7a3e5a584d3d7706f0ad04cdc6bac81af88849f95",
+  "first": "2d8bd7d9bb5f85ba643f0110d50cb506a1fe439e769a22503193ea6046bb87f7",
+  "second": "2d8bd7d9bb5f85ba643f0110d50cb506a1fe439e769a22503193ea6046bb87f7",
+  "events": [
+    {
+      "action": "Started",
+      "epoch": 1,
+      "ms": 10040,
+      "row": "b"
+    },
+    {
+      "action": "Saved",
+      "epoch": 1,
+      "ms": 1889,
+      "row": "b"
+    },
+    {
+      "action": "Started",
+      "epoch": 2,
+      "ms": 929,
+      "row": "q"
+    },
+    {
+      "action": "Saved",
+      "epoch": 2,
+      "ms": 817,
+      "row": "q"
+    },
+    {
+      "action": "Restored",
+      "epoch": 3,
+      "ms": 1076,
+      "row": "b"
+    }
+  ]
+}

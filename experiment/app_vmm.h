@@ -1,0 +1,249 @@
+/* Application-owned virtual addresses. Only a complete, local, non-exportable
+ * mapping with one released handle and read or read/write access can join the snapshot set.
+ * MinHook's real_* trampolines keep the broker's own driver calls separate. */
+#include "eligible.h"
+
+/* The gate is held and calls == 0. Inspect the actual table rather than
+   relying on a second count of in-progress mappings. */
+static unsigned disposition(const Block *b) {
+    unsigned index = !!b->direct + 2 * !!b->ptr + 4 * !!b->released + 8 * !!b->accessible;
+    return eligible[index];
+}
+
+static int incomplete_mapping(void) {
+    for (size_t i = 0; i < count; i++)
+        if (!disposition(&blocks[i])) return 1;
+    return 0;
+}
+
+/* Keep an application's live VMM handles and mappings intact. The prefix is
+   the only input to save, unmap, rollback and restore. charge always includes
+   the tail so even concurrent memory queries see the full allocation cost. */
+static size_t held;
+static void split_backing(void) {
+    size_t all = count;
+    for (size_t i = 0; i < count;) {
+        if (disposition(&blocks[i]) == 1) { i++; continue; }
+        Block b = blocks[i];
+        blocks[i] = blocks[--count];
+        blocks[count] = b;
+    }
+    held = all - count;
+}
+
+/* The excluded suffix stays mapped for the entire closed lease. Select
+   whole blocks, so an allocation is never half-backed. Prioritize the
+   largest fitting spans. All outstanding handles remain in the suffix. */
+static void retain_backing(size_t room) {
+    while (room && count) {
+        size_t best = count;
+        for (size_t i = 0; i < count; ++i)
+            if (blocks[i].span <= room && (best == count || blocks[i].span > blocks[best].span)) best = i;
+        if (best == count) break;
+        Block item = blocks[best];
+        blocks[best] = blocks[--count];
+        blocks[count] = item;
+        held++;
+        room -= item.span;
+    }
+}
+
+static void join_backing(void) {
+    count += held;
+    held = 0;
+}
+
+static void reclaimable(size_t *num, size_t *saved, size_t *span) {
+    *num = *saved = *span = 0;
+    for (size_t i = 0; i < count; i++) {
+        if (disposition(&blocks[i]) != 1) continue;
+        (*num)++;
+        *saved += blocks[i].request;
+        *span += blocks[i].span;
+    }
+}
+
+static void vmm_enter(void) {
+    enter();
+    AcquireSRWLockExclusive(&heap);
+}
+
+static CUresult vmm_leave(CUresult rc) {
+    ReleaseSRWLockExclusive(&heap);
+    leave();
+    return rc;
+}
+
+static Block *by_handle(CUmemGenericAllocationHandle h) {
+    for (size_t i = 0; i < count; i++)
+        if (blocks[i].direct && !blocks[i].released && blocks[i].handle == h) return &blocks[i];
+    return NULL;
+}
+
+/* A CPU NUMA allocation never moves or consumes GPU backing. Keep enough
+   ownership information to distinguish its map, access and release calls
+   from unknown device handles. As with cuMemHostAlloc, this RAM belongs
+   to the application, outside the broker's snapshot pin allowance. */
+typedef struct {
+    CUmemGenericAllocationHandle handle;
+    CUdeviceptr ptr;
+    size_t span;
+    int released;
+} HostMapping;
+static HostMapping hosts[MAX_BLOCKS];
+static size_t host_count;
+
+static HostMapping *host_handle(CUmemGenericAllocationHandle h) {
+    for (size_t i = 0; i < host_count; i++)
+        if (!hosts[i].released && hosts[i].handle == h) return &hosts[i];
+    return NULL;
+}
+
+static HostMapping *host_range(CUdeviceptr ptr, size_t n) {
+    for (size_t i = 0; i < host_count; i++) {
+        HostMapping *h = &hosts[i];
+        if (h->ptr && ptr >= h->ptr && ptr-h->ptr < h->span && n <= h->span-(ptr-h->ptr)) return h;
+    }
+    return NULL;
+}
+
+static CUresult CUDAAPI track_MemCreate(CUmemGenericAllocationHandle *handle, size_t n,
+                                         const CUmemAllocationProp *p, U64 flags) {
+    vmm_enter();
+    CUcontext current = NULL;
+    int local = p && !flags && !p->requestedHandleTypes && !p->win32HandleMetaData &&
+        !p->allocFlags.compressionType && !p->allocFlags.gpuDirectRDMACapable && !p->allocFlags.usage &&
+        p->type == prop.type;
+    int ordinary = local && p->location.type == prop.location.type && p->location.id == 0 &&
+        real_CtxGetCurrent(&current) == CUDA_SUCCESS && current && (!context || context == current);
+    if (!ordinary || incompatible) {
+        CUresult rc = real_MemCreate(handle, n, p, flags);
+        if (rc == CUDA_SUCCESS && !incompatible) {
+            if (local && p->location.type == CU_MEM_LOCATION_TYPE_HOST_NUMA && host_count < MAX_BLOCKS)
+                hosts[host_count++] = (HostMapping){ .handle = *handle, .span = n };
+            else hold_residency("unsupported cuMemCreate");
+        }
+        return vmm_leave(rc);
+    }
+    if (!n || n > CAP - charge || count == MAX_BLOCKS) return vmm_leave(CUDA_ERROR_OUT_OF_MEMORY);
+    Block b = { .request = n, .span = n, .direct = 1 };
+    CUresult rc = make_snapshot(&b);
+    if (rc != CUDA_SUCCESS) return vmm_leave(rc);
+    rc = real_MemCreate(handle, n, p, flags);
+    if (rc != CUDA_SUCCESS) {
+        drop_snapshot(&b);
+        return vmm_leave(rc);
+    }
+    context = current;
+    b.handle = *handle;
+    blocks[count++] = b;
+    charge += n;
+    bytes += n;
+    return vmm_leave(rc);
+}
+
+static CUresult CUDAAPI track_MemMap(CUdeviceptr ptr, size_t n, size_t offset,
+                                      CUmemGenericAllocationHandle handle, U64 flags) {
+    vmm_enter();
+    Block *b = by_handle(handle);
+    HostMapping *h = host_handle(handle);
+    CUresult rc = real_MemMap(ptr, n, offset, handle, flags);
+    if (rc == CUDA_SUCCESS) {
+        if (!ptr || offset || flags) hold_residency("nonstandard cuMemMap");
+        else if (h && !b && !h->ptr && h->span == n) h->ptr = ptr;
+        else if (b && !h && !b->ptr && b->span == n) b->ptr = ptr;
+        else hold_residency("aliased cuMemMap");
+    }
+    return vmm_leave(rc);
+}
+
+static CUresult CUDAAPI track_MemRelease(CUmemGenericAllocationHandle handle) {
+    vmm_enter();
+    Block *b = by_handle(handle);
+    HostMapping *h = host_handle(handle);
+    CUresult rc = real_MemRelease(handle);
+    if (rc == CUDA_SUCCESS) {
+        if (h && !b) {
+            if (h->ptr) h->released = 1;
+            else *h = hosts[--host_count];
+        } else if (!b || h) hold_residency("unmatched cuMemRelease");
+        else if (!b->ptr) {
+            drop_snapshot(b);
+            charge -= b->span;
+            bytes -= b->request;
+            *b = blocks[--count];
+        } else b->released = 1;
+    }
+    return vmm_leave(rc);
+}
+
+static CUresult CUDAAPI track_MemSetAccess(CUdeviceptr ptr, size_t n,
+                                           const CUmemAccessDesc *access, size_t len) {
+    vmm_enter();
+    CUresult rc = real_MemSetAccess(ptr, n, access, len);
+    if (rc == CUDA_SUCCESS && !host_range(ptr, n)) {
+        size_t i = 0;
+        while (i < count && blocks[i].ptr != ptr) i++;
+        if (i == count || !blocks[i].direct || blocks[i].span != n || len != 1 ||
+            access->location.type != prop.location.type || access->location.id != 0 ||
+            (access->flags != CU_MEM_ACCESS_FLAGS_PROT_READWRITE &&
+             access->flags != CU_MEM_ACCESS_FLAGS_PROT_READ)) hold_residency("unsupported cuMemSetAccess");
+        else {
+            blocks[i].accessible = 1;
+            blocks[i].valid = 0;
+            blocks[i].readonly = access->flags == CU_MEM_ACCESS_FLAGS_PROT_READ;
+        }
+    }
+    return vmm_leave(rc);
+}
+
+static CUresult CUDAAPI track_MemRetainAllocationHandle(CUmemGenericAllocationHandle *h, void *ptr) {
+    vmm_enter();
+    CUresult rc = real_MemRetainAllocationHandle(h, ptr);
+    if (rc == CUDA_SUCCESS) hold_residency("retained allocation handle");
+    return vmm_leave(rc);
+}
+
+static CUresult CUDAAPI track_MemUnmap(CUdeviceptr ptr, size_t n) {
+    vmm_enter();
+    CUresult rc = real_MemUnmap(ptr, n);
+    if (rc == CUDA_SUCCESS) {
+        /* llama.cpp may free the entire grown pool in one call. The caller
+           retains ownership of its virtual reservation after unmapping. */
+        size_t removed = 0;
+        for (size_t i = 0; i < host_count;) {
+            HostMapping *h = &hosts[i];
+            if (h->ptr < ptr || h->ptr - ptr >= n) { i++; continue; }
+            if (h->span > n - (h->ptr - ptr)) {
+                hold_residency("partial host cuMemUnmap");
+                break;
+            }
+            removed += h->span;
+            if (h->released) *h = hosts[--host_count];
+            else { h->ptr = 0; i++; }
+        }
+        for (size_t i = 0; i < count;) {
+            Block b = blocks[i];
+            if (b.ptr < ptr || b.ptr - ptr >= n) { i++; continue; }
+            if (!b.direct || b.span > n - (b.ptr - ptr)) {
+                hold_residency("partial cuMemUnmap");
+                break;
+            }
+            removed += b.span;
+            if (!b.released) {
+                /* Unmap-before-release leaves the handle live. The gate blocks
+                   parking until release or a complete, newly authorized map. */
+                blocks[i].ptr = 0;
+                blocks[i].accessible = 0;
+                i++;
+                continue;
+            }
+            drop_snapshot(&b);
+            charge -= b.span;
+            bytes -= b.request;
+            blocks[i] = blocks[--count];
+        }
+        if (removed != n) hold_residency("untracked cuMemUnmap");
+    }
+    return vmm_leave(rc);
+}

@@ -1,0 +1,62 @@
+{
+  "alloc-stdlib-0.3.0": {
+    "file": "alloc-stdlib.txt",
+    "notice_url": "https://raw.githubusercontent.com/dropbox/rust-alloc-no-stdlib/0a81fd6928ea3b33c8cd484aa4575d50ffb98012/LICENSE",
+    "sha256": "c0c56f26d9c051cac4d200c34c84e7ae9aaa853e01a982a1df08b09931e518ae",
+    "source": "https://crates.io/api/v1/crates/alloc-stdlib/0.3.0/download"
+  },
+  "dlopen2-0.8.2": {
+    "file": "dlopen2.txt",
+    "notice_url": "https://raw.githubusercontent.com/OpenByteDev/dlopen2/cc80e4a0a90d499b677fdf7743699b4b3a43a989/LICENSE",
+    "sha256": "39fa265207450e77c62e90c5594a06c085b655d8374c7ced4bf7894b6bd95dd2",
+    "source": "https://crates.io/api/v1/crates/dlopen2/0.8.2/download"
+  },
+  "dlopen2_derive-0.4.3": {
+    "file": "dlopen2.txt",
+    "notice_url": "https://raw.githubusercontent.com/OpenByteDev/dlopen2/cc80e4a0a90d499b677fdf7743699b4b3a43a989/LICENSE",
+    "sha256": "39fa265207450e77c62e90c5594a06c085b655d8374c7ced4bf7894b6bd95dd2",
+    "source": "https://crates.io/api/v1/crates/dlopen2_derive/0.4.3/download"
+  },
+  "libappindicator-sys-0.9.0": {
+    "file": "libappindicator-sys.txt",
+    "notice_url": "https://raw.githubusercontent.com/tauri-apps/libappindicator-rs/eafd1e3682a1247f595410266091e9684021cb6f/LICENSE-MIT",
+    "sha256": "eb227437252b2a7a9c1fc342c93ade1f3d7ce38cc6dd754f613db07d53ceff0b",
+    "source": "https://crates.io/api/v1/crates/libappindicator-sys/0.9.0/download"
+  },
+  "plist-1.10.5": {
+    "file": "plist.txt",
+    "notice_url": "https://raw.githubusercontent.com/ebarnard/rust-plist/b98a163129bbbbb428baf635fd5868fa9e3e6080/LICENCE",
+    "sha256": "5b0ae40d1a35f7ae6591a28e44771240e6a88cb03a66c9189a45b9681639b466",
+    "source": "https://crates.io/api/v1/crates/plist/1.10.5/download"
+  },
+  "selectors-0.38.0": {
+    "file": "MPL-2.0.txt",
+    "notice_url": "https://www.mozilla.org/MPL/2.0/",
+    "sha256": "fab3dd6bdab226f1c08630b1dd917e11fcb4ec5e1e020e2c16f83a0a13863e85",
+    "source": "https://crates.io/api/v1/crates/selectors/0.38.0/download"
+  },
+  "selectors-0.41.0": {
+    "file": "MPL-2.0.txt",
+    "notice_url": "https://www.mozilla.org/MPL/2.0/",
+    "sha256": "fab3dd6bdab226f1c08630b1dd917e11fcb4ec5e1e020e2c16f83a0a13863e85",
+    "source": "https://crates.io/api/v1/crates/selectors/0.41.0/download"
+  },
+  "webview2-com-0.39.1": {
+    "file": "webview2-com.txt",
+    "notice_url": "https://raw.githubusercontent.com/wravery/webview2-rs/edc2caf886175ccaebe86078c9cfe1ae2a187328/LICENSE",
+    "sha256": "0dcf41516e608bbcb6cdc5229feb7b86fe4a643b85e7df251133c93408fdac73",
+    "source": "https://crates.io/api/v1/crates/webview2-com/0.39.1/download"
+  },
+  "webview2-com-macros-0.8.1": {
+    "file": "webview2-com.txt",
+    "notice_url": "https://raw.githubusercontent.com/wravery/webview2-rs/dffa41a8a46d3f5565eefbff2de57d38d399f158/LICENSE",
+    "sha256": "0dcf41516e608bbcb6cdc5229feb7b86fe4a643b85e7df251133c93408fdac73",
+    "source": "https://crates.io/api/v1/crates/webview2-com-macros/0.8.1/download"
+  },
+  "webview2-com-sys-0.39.1": {
+    "file": "webview2-com.txt",
+    "notice_url": "https://raw.githubusercontent.com/wravery/webview2-rs/edc2caf886175ccaebe86078c9cfe1ae2a187328/LICENSE",
+    "sha256": "0dcf41516e608bbcb6cdc5229feb7b86fe4a643b85e7df251133c93408fdac73",
+    "source": "https://crates.io/api/v1/crates/webview2-com-sys/0.39.1/download"
+  }
+}

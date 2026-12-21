@@ -1,0 +1,4 @@
+interface:
+  display_name: "Set up VRAMShift"
+  short_description: "Install VRAMShift and test local GPU sharing"
+  default_prompt: "Use $vramshift-setup to set up VRAMShift for my local apps and verify a GPU handoff."

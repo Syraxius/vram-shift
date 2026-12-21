@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 528" width="1080" height="528" fill="#f5f9ff" role="img" aria-labelledby="title description">
+  <title id="title">Where VRAMShift runs on Windows</title>
+  <desc id="description">Clients talk directly to their apps. VRAMShift handles supported CUDA calls inside llama.cpp, Basalt and ComfyUI. One app at a time uses the GPU. Tracked memory can move from VRAM to system RAM and back.</desc>
+  <style>
+    text { font-family: "Segoe UI", "DejaVu Sans", sans-serif; text-anchor: middle }
+    .client { font-size: 21px; font-weight: 600; fill: #cfdef0 }
+    .app { font-size: 27px; font-weight: 700 }
+    .detail { font-size: 19px; fill: #c3d5ea }
+    .icon { stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; fill: none }
+  </style>
+  <rect width="1080" height="528" rx="20" fill="#091525"/>
+
+  <!-- Requests go straight to the application's own server. -->
+  <g class="icon" stroke="#b6cae3">
+    <path d="M134 34l-9 8 9 8m18-16 9 8-9 8m-6-20-7 24"/>
+    <path d="M468 29h24q4 0 4 4v15q0 4-4 4h-13l-10 7v-7h-1q-4 0-4-4V33q0-4 4-4zm4 8h16m-16 7h10"/>
+    <rect x="807" y="29" width="34" height="26" rx="4"/>
+    <path d="M807 37h34m-28-4h1m5 0h1"/>
+  </g>
+  <text class="client" x="225" y="49">VS Code</text>
+  <text class="client" x="564" y="49">Chat app</text>
+  <text class="client" x="904" y="49">Browser</text>
+  <g stroke="#89a7c6" stroke-width="2.5" fill="#89a7c6" stroke-linejoin="round">
+    <path d="M200 69v23m-6-6 6 8 6-8z"/>
+    <path d="M540 69v23m-6-6 6 8 6-8z"/>
+    <path d="M880 69v23m-6-6 6 8 6-8z"/>
+  </g>
+
+  <!-- Example apps, each with its own CUDA interception layer. -->
+  <g stroke-width="2">
+    <rect x="44" y="106" width="312" height="96" rx="15" fill="#102c30" stroke="#3abca6"/>
+    <rect x="384" y="106" width="312" height="96" rx="15" fill="#10273f" stroke="#599bfa"/>
+    <rect x="724" y="106" width="312" height="96" rx="15" fill="#29243d" stroke="#a28adf"/>
+  </g>
+  <text class="app" x="200" y="148" style="fill:#63efd0">llama.cpp</text>
+  <text class="app" x="540" y="148" style="fill:#92c3ff">Basalt</text>
+  <text class="app" x="880" y="148" style="fill:#cbb4ff">ComfyUI</text>
+  <g class="detail">
+    <text x="200" y="179">Muse Glimmer 1.5 30B</text>
+    <text x="540" y="179">Qwen4-35B-A3B</text>
+    <text x="880" y="179">Qwen Image 2.1 · Wan 2.1</text>
+  </g>
+  <g stroke-width="3" stroke-linejoin="round">
+    <path d="M200 202v35m-6-6 6 8 6-8z" stroke="#50dfc1" fill="#50dfc1"/>
+    <path d="M540 202v35m-6-6 6 8 6-8z" stroke="#80b9ff" fill="#80b9ff"/>
+    <path d="M880 202v35m-6-6 6 8 6-8z" stroke="#c4a8ff" fill="#c4a8ff"/>
+  </g>
+  <rect x="44" y="251" width="992" height="96" rx="16" fill="#132c47" stroke="#5187b2" stroke-width="2"/>
+  <g transform="translate(94 267)">
+    <path d="M6 14H20L31 34 24 48Z" fill="#71a9ff"/>
+    <path d="M25 53L40 24 33 21 58 11 57 36 51 30 40 53Z" fill="#54efce"/>
+  </g>
+  <text x="271" y="311" font-size="35" font-weight="700">VRAMShift</text>
+  <path d="M432 274v50" stroke="#4a6a89" stroke-width="2"/>
+  <text x="734" y="307" font-size="23" font-weight="600">One app gets the GPU at a time</text>
+  <path d="M222 347v40m-6-6 6 8 6-8z" stroke="#61e4c8" fill="#61e4c8" stroke-width="3" stroke-linejoin="round"/>
+
+  <!-- Active mappings and saved memory are distinct from the request path. -->
+  <rect x="44" y="402" width="356" height="94" rx="15" fill="#102333" stroke="#3a6272" stroke-width="2"/>
+  <rect x="680" y="402" width="356" height="94" rx="15" fill="#102333" stroke="#3a6272" stroke-width="2"/>
+  <g class="icon" stroke="#62e6cb" transform="translate(111 449)">
+    <rect x="-18" y="-18" width="36" height="36" rx="5"/>
+    <rect x="-9" y="-9" width="18" height="18" rx="2"/>
+    <path d="M-10-24v6m10-6v6m10-6v6m-20 36v6m10-6v6m10-6v6M-24-10h6m-6 10h6m-6 10h6m36-20h6m-6 10h6m-6 10h6"/>
+  </g>
+  <g class="icon" stroke="#98c1f2" transform="translate(746 449)">
+    <rect x="-26" y="-15" width="52" height="30" rx="4"/>
+    <path d="M-26 7h52M-16-7v7m11-7v7M5-7v7m11-7v7M-16 11v4m11-4v4m10-4v4m11-4v4"/>
+  </g>
+  <text class="app" x="264" y="443">CUDA</text>
+  <text class="app" x="899" y="443">System RAM</text>
+  <text class="detail" x="264" y="474">Active app in VRAM</text>
+  <text class="detail" x="899" y="474">Parked app memory</text>
+  <path class="icon" d="M428 439h223m-10-8 10 8-10 8" stroke="#98c1f2"/>
+  <path class="icon" d="M652 459H429m10-8-10 8 10 8" stroke="#62e6cb"/>
+  <text class="detail" x="540" y="425">Save</text>
+  <text class="detail" x="540" y="487">Restore</text>
+</svg>

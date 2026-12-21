@@ -1,0 +1,22 @@
+{
+  "solo": {
+    "reply_digest": "e2d5573ee8500b7ca6912c8c296d0a71017215b0eecda5aa7361ab493bd40d46",
+    "prompt_tokens": 65548,
+    "cached": 65538,
+    "generated_tokens": 24,
+    "decode_tps": 47.13153386503168,
+    "warm_ms": 20813.0,
+    "ttft_ms": 281.0,
+    "completion_ms": 765.0
+  },
+  "managed": {
+    "reply_digest": "e2d5573ee8500b7ca6912c8c296d0a71017215b0eecda5aa7361ab493bd40d46",
+    "prompt_tokens": 65548,
+    "cached": 65538,
+    "generated_tokens": 24,
+    "decode_tps": 47.41798749814451,
+    "warm_ms": 20937.0,
+    "ttft_ms": 266.0,
+    "completion_ms": 750.0
+  }
+}

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Local AI workflows with VRAMShift"
+  short_description: "Run a local LLM and ComfyUI together on one GPU"
+  default_prompt: "Use $vramshift-workflow to have my local LLM plan a shot, render it in ComfyUI on this GPU, then review the saved image."

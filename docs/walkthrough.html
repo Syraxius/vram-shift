@@ -1,0 +1,1560 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>VRAMShift · Multiple AI workloads. One GPU. Zero restarts.</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      color: #e0edff;
+      background: #060d19;
+      font:
+        16px system-ui,
+        sans-serif;
+    }
+    main {
+      max-width: 1440px;
+      margin: auto;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      cursor: pointer;
+    }
+    footer {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1em;
+      padding: 1em 3%;
+      align-items: center;
+    }
+    input {
+      flex: 1;
+      accent-color: #5fe3ca;
+    }
+    button {
+      background: #19304c;
+      color: inherit;
+      border: 0;
+      padding: 0.5em 1em;
+      border-radius: 0.5em;
+      font: inherit;
+    }
+    p {
+      margin: 0 3% 1.5em;
+      color: #bccce0;
+      line-height: 1.55;
+    }
+  </style>
+  <main>
+    <canvas
+      width="1440"
+      height="1200"
+      aria-label="The user asks an agent. It calls llama.cpp or either ComfyUI worker. VRAMShift sits between these apps and CUDA. A language model, an image renderer and a video renderer take turns on one GPU. Their tracked allocations move between system memory and GPU memory. The video pauses for a question and resumes. The finished balloon video fills the screen. Multiple AI workloads. One GPU. Zero restarts."
+    ></canvas>
+    <footer>
+      <button>Pause</button
+      ><input
+        type="range"
+        min="0"
+        step=".01"
+        value="0"
+        aria-label="Playback position"
+      /><output></output>
+    </footer>
+    <p>
+      Each card groups a worker’s tracked allocations by component. VRAMShift
+      moves memory and schedules workers. The apps choose the models and run the
+      workflow. This walkthrough uses simulated timings.
+    </p>
+  </main>
+  <script>
+    const screenCanvas = document.querySelector("canvas");
+    const art = document.createElement("canvas");
+    art.width = 1280;
+    art.height = 720;
+    const sample = document.createElement("canvas");
+    let g;
+    const TAU = Math.PI * 2,
+      clamp = (x) => Math.max(0, Math.min(1, x));
+    const ease = (x) => ((x = clamp(x)), x * x * (3 - 2 * x));
+    const lerp = (x, y, a) => x + (y - x) * a;
+    function rect(x, y, w, h, r, fill, stroke, line = 1.5) {
+      g.beginPath();
+      g.roundRect(x, y, w, h, r);
+      if (fill) {
+        g.fillStyle = fill;
+        g.fill();
+      }
+      if (stroke) {
+        g.strokeStyle = stroke;
+        g.lineWidth = line;
+        g.stroke();
+      }
+    }
+    function circle(x, y, r, fill) {
+      g.fillStyle = fill;
+      g.beginPath();
+      g.arc(x, y, r, 0, TAU);
+      g.fill();
+    }
+    function line(x, y, X, Y, stroke, width = 2) {
+      g.strokeStyle = stroke;
+      g.lineWidth = width;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(X, Y);
+      g.stroke();
+    }
+    function path(d, fill, stroke, width = 2) {
+      const p = new Path2D(d);
+      if (fill) {
+        g.fillStyle = fill;
+        g.fill(p);
+      }
+      if (stroke) {
+        g.lineWidth = width;
+        g.strokeStyle = stroke;
+        g.stroke(p);
+      }
+    }
+    function gradient(a, b, ...colors) {
+      const grad = g.createLinearGradient(0, a, 0, b);
+      colors.forEach((c, i) => grad.addColorStop(i / (colors.length - 1), c));
+      return grad;
+    }
+    function typeset(size, weight, align = "left") {
+      g.font = weight + " " + size + "px Lato, Arial, sans-serif";
+      g.fontKerning = "normal";
+      g.letterSpacing = size >= 44 ? "-0.55px" : size <= 23 ? "0.12px" : "0px";
+      g.textAlign = align;
+      g.textBaseline = "middle";
+    }
+    function inkWidth(s, size, weight) {
+      typeset(size, weight);
+      const m = g.measureText(s);
+      return m.actualBoundingBoxLeft + m.actualBoundingBoxRight;
+    }
+    function fit(s, size, weight, available) {
+      // The stand-alone player can use wider system fonts than the exports.
+      return Math.min(
+        size,
+        Math.floor((size * available) / inkWidth(s, size, weight)),
+      );
+    }
+    function text(
+      s,
+      x,
+      y,
+      size,
+      color = "#f4f8ff",
+      weight = 700,
+      align = "left",
+    ) {
+      typeset(size, weight, align);
+      // Center the visible glyphs inside controls. Prose and changing text
+      // share a stable baseline so that descenders never move the line.
+      if (align === "center") {
+        const m = g.measureText(s);
+        x += (m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2;
+        y += (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2;
+      }
+      g.fillStyle = color;
+      g.fillText(s, x, y);
+    }
+    function iconLabel(
+      cx,
+      cy,
+      symbolWidth,
+      gap,
+      label,
+      size,
+      color,
+      weight,
+      symbol,
+    ) {
+      const width = inkWidth(label, size, weight);
+      place(cx - (gap + width) / 2, cy, 1, symbol);
+      text(
+        label,
+        cx + (symbolWidth + gap) / 2,
+        cy,
+        size,
+        color,
+        weight,
+        "center",
+      );
+    }
+    function place(x, y, scale, fn) {
+      g.save();
+      g.translate(x, y);
+      g.scale(scale, scale);
+      fn();
+      g.restore();
+    }
+    function pine(x, y, h, color) {
+      place(x, y, h / 100, () => {
+        rect(-1.7, -30, 3.4, 30, 0, color);
+        path(
+          "M0 -100 L-12 -66 -7 -69 -19 -45 -11 -49 -25 -16 -11 -20 -22 -8 0 -12 22 -8 11 -20 25 -16 11 -49 19 -45 7 -69 12 -66Z",
+          color,
+        );
+      });
+    }
+    function balloon(x, y, s, angle) {
+      place(x, y, s, () => {
+        g.rotate(angle);
+        line(-27, 54, -15, 103, "#552d39", 3);
+        line(27, 54, 15, 103, "#552d39", 3);
+        path("M-17 97 H17 L13 120 Q0 125 -13 120Z", "#613038");
+        rect(-19, 96, 38, 8, 2, "#db643c");
+        path(
+          "M-21 76 C-40 46 -96 10 -96 -50 C-96 -165 96 -165 96 -50 C96 10 40 46 21 76Z",
+          "#b93333",
+        );
+        path(
+          "M-15 76 C-44 23 -87 7 -87 -59 C-87 -159 65 -162 65 -50 C65 5 31 47 14 76Z",
+          "#ff6a34",
+        );
+        path(
+          "M-13 76 C-37 20 -71 3 -71 -60 C-71 -117 -36 -132 -16 -134 C-51 -124 -54 -23 -6 76Z",
+          "#ffdf89",
+        );
+        path("M3 76 C27 -7 35 -111 4 -136 C64 -125 74 -30 9 76Z", "#ffc05e");
+        path("M-92 -19 Q-2 -2 92 -19 L87 -4 Q0 14 -87 -4Z", "#ffe3a4");
+        rect(-20, 71, 40, 9, 3, "#923438");
+      });
+    }
+    // Original vector landscape. The balloon, camera planes, clouds, birds and
+    // reflections have their own periodic motion. Frame zero is also the PNG.
+    const clipSeconds = 6;
+    function landscape(t) {
+      g = art.getContext("2d");
+      g.lineJoin = g.lineCap = "round";
+      const a = (t * TAU) / clipSeconds,
+        dx = Math.sin(a),
+        dy = 1 - Math.cos(a);
+      rect(
+        0,
+        0,
+        1280,
+        720,
+        0,
+        gradient(0, 468, "#5999ac", "#ffbe8d", "#ffecaf"),
+      );
+      circle(884, 239, 112, "#fff1b8");
+      for (const [x, y, w, s] of [
+        [-48, 123, 243, 12],
+        [191, 142, 136, 7],
+        [772, 94, 193, 11],
+        [947, 113, 163, 6],
+        [1097, 198, 238, 6],
+        [656, 196, 110, 5],
+      ]) {
+        const xx = x + dx * 26;
+        rect(xx, y, w, s, s / 2, "#fff2cfad");
+        rect(xx + w * 0.26, y - s * 0.65, w * 0.48, s, s / 2, "#fff2cfad");
+      }
+      place(dx * 5, 0, 1, () => {
+        path(
+          "M-40 322 L196 163 295 260 391 201 621 361 795 231 896 313 1101 140 1350 241 V496 H-40Z",
+          "#b78483",
+        );
+        path(
+          "M138 202 L196 163 295 260 229 218 208 221 194 194 180 209 178 196Z M743 270 L795 231 870 293 801 257 770 270 781 251Z",
+          "#ffdeb1",
+        );
+        path(
+          "M-30 381 L144 313 341 160 443 264 484 248 672 412 790 308 854 362 1062 176 1117 215 1215 137 1350 255 V487 H-30Z",
+          "#596389",
+        );
+        path(
+          "M-23 409 L341 160 306 252 259 277 210 359 163 348 97 409Z M671 411 L790 308 752 390Z M854 362 L1062 176 1030 270 1001 283 959 363Z",
+          "#888097",
+        );
+        path(
+          "M215 258 L341 160 437 258 369 216 349 233 334 188 304 243 283 235Z M951 274 L1062 176 1118 216 1088 211 1063 199 1031 253 1027 225Z M1122 211 L1215 137 1268 183 1212 165 1180 205 1171 189Z",
+          "#fff0c7",
+        );
+      });
+      place(dx * 13, 0, 1, () => {
+        path(
+          "M-45 260 Q83 303 251 383 L343 349 673 439 Q785 421 964 338 L1038 363 1320 201 V469 H-45Z",
+          "#306381",
+        );
+        path(
+          "M-36 292 L238 421 387 397 678 452 940 404 1048 345 1176 321 1316 231 V469 H-36Z",
+          "#234765",
+        );
+      });
+      const bx = 526 + 81 * dx + 68 * dy,
+        by = 268 - 39 * dy - 8 * Math.sin(2 * a);
+      balloon(bx, by, 0.99, dx * 0.054);
+      for (let i = 0; i < 3; i++) {
+        const flap = 6 + 4 * Math.cos(4 * a + i);
+        place(
+          722 + dx * 55 + i * 38,
+          125 + Math.sin(a + i) * 8 + (i === 1 ? -18 : i * 6),
+          1 - i * 0.11,
+          () => {
+            path(
+              "M-17 " + -flap + " Q-5 -6 0 2 Q4 -6 17 " + -flap,
+              null,
+              "#173959",
+              4,
+            );
+          },
+        );
+      }
+      rect(
+        0,
+        455,
+        1280,
+        265,
+        0,
+        gradient(455, 720, "#9ed6c8", "#4199a5", "#0b526b"),
+      );
+      path(
+        "M145 455 L486 455 371 506 327 494 210 537Z M732 455 H1224 L1120 522 1056 501 1001 547Z",
+        "#598f9f",
+      );
+      for (let i = 0; i < 48; i++) {
+        const y = 458 + i * 5.3,
+          w = 6 + Math.pow(Math.sin(i * 215.41), 2) * 100;
+        const cx = 880 + Math.cos(i * 18.7 + a) * i * 2.4;
+        rect(cx - w / 2, y, w, 3.4, 1, "#fff1acb0");
+        if (i > 9 && i < 41)
+          rect(
+            bx + Math.sin(a * 3 + i) * 20 - w * 0.4,
+            y + dy * 10,
+            w * 0.75,
+            3,
+            1,
+            "#ffa773a6",
+          );
+        rect(
+          ((i * 181) % 1280) + dx * 16,
+          y + 3,
+          65 + 20 * Math.cos(i),
+          2.6,
+          1,
+          "#bfefe178",
+        );
+      }
+      for (const dir of [1, -1]) {
+        g.save();
+        if (dir < 0) {
+          g.translate(1280, 28);
+          g.scale(-1, 1);
+        }
+        place(21 * dx * dir, 0, 1, () => {
+          path(
+            "M-42 408 Q136 440 457 475 L468 484 225 490 103 515 -60 542Z",
+            "#0e364c",
+          );
+          for (let i = 0; i < 43; i++) {
+            const h =
+              (1 - i / 46) *
+              (64 + 46 * Math.cos(i * 130) + 20 * Math.sin(5 * i));
+            pine(i * 10, 441 + i, Math.max(h, 20), "#0e364c");
+            rect(
+              3 * i,
+              503 + i * 2,
+              80 + 100 * Math.cos(i * 62),
+              2,
+              1,
+              "#1b5d6f92",
+            );
+          }
+        });
+        place(dx * dir * 42, 0, 1, () => {
+          path("M-95 509 Q41 576 181 618 L370 685 468 730 H-95Z", "#092d40");
+          for (let i = 0; i < 14; i++) {
+            const h = (1 - i / 15) * (271 + 108 * Math.cos(i * 148 + dir));
+            pine(i * 29 - 32, 601 + 10 * i, h, "#092d40");
+          }
+        });
+        g.restore();
+      }
+      return art;
+    }
+    const ink = "#081320",
+      panel = "#102135",
+      border = "#2a4059",
+      muted = "#a5bdd3";
+    const apps = [
+      {
+        name: "LLM",
+        color: "#69e4c6",
+        dark: "#153f40",
+        parts: ["Weights", "KV cache"],
+      },
+      {
+        name: "Image",
+        color: "#ffb068",
+        dark: "#49322c",
+        parts: ["CLIP", "U-Net", "VAE"],
+      },
+      {
+        name: "Video",
+        color: "#bdabff",
+        dark: "#332e56",
+        parts: ["T5", "DiT", "VAE"],
+      },
+    ];
+    const video = {
+      start: 16.25,
+      pause: 18.5,
+      resume: 24.2,
+      finish: 27.6,
+      interruptedAt: 0.53,
+      tickSeconds: 0.55,
+    };
+    const beats = [
+      [
+        0,
+        0,
+        "The LLM plans the shot",
+        "It sends a prompt to the image workflow.",
+      ],
+      [
+        4.2,
+        1,
+        "The image workflow paints the scene",
+        "CLIP encodes the prompt. The U-Net removes noise. The VAE decodes the image.",
+      ],
+      [
+        10.2,
+        0,
+        "The LLM picks up the image",
+        "It sends the PNG and a motion prompt to the video workflow.",
+      ],
+      [
+        14.2,
+        2,
+        "The video workflow starts",
+        "T5 encodes the prompt. The VAE encodes the still. The DiT builds motion.",
+      ],
+      [
+        20.1,
+        0,
+        "The LLM answers mid-render",
+        "The video job waits in RAM with its progress intact.",
+      ],
+      [
+        video.resume,
+        2,
+        "The same video job resumes",
+        "The DiT finishes sampling. The VAE decodes the frames.",
+      ],
+      [
+        29.2,
+        0,
+        "Both files are ready",
+        "The agent returns the still and the clip. All apps stayed open.",
+      ],
+    ];
+    const duration = 33.4,
+      move = 1.6;
+    function state(t) {
+      let k = 0;
+      while (k + 1 < beats.length && t >= beats[k + 1][0]) k++;
+      const next = beats[k + 1],
+        u = next ? clamp((t - next[0] + move) / move) : 0;
+      const from = beats[k][1],
+        to = next?.[1] ?? 0;
+      const positions = [0, 0, 0];
+      positions[from] = 1 - ease(u * 2);
+      if (u > 0.5) positions[to] = ease(2 * u - 1);
+      const active = u > 0 ? -1 : from;
+      return { k, u, from, to, positions, active };
+    }
+    function icon(id, x, y, c, s = 1) {
+      place(x, y, s, () => {
+        const stroke = (d) => path(d, null, c, 2.8);
+        if (id === 0)
+          stroke("M-13 -10 H13 V7 H-1 L-9 14 V7 H-13Z M-7 -3 H7 M-7 2 H1");
+        if (id === 1) {
+          rect(-14, -11, 28, 22, 4, null, c, 2.6);
+          stroke("M-13 7 L-3 -2 3 4 7 0 13 6");
+          circle(6, -5, 2.6, c);
+        }
+        if (id === 2) {
+          rect(-14, -11, 28, 22, 4, null, c, 2.6);
+          path("M-3 -6L7 0 -3 6Z", c);
+        }
+        if (id === 3) {
+          rect(-12, -12, 24, 24, 4, null, c, 2.6);
+          rect(-6, -6, 12, 12, 2, null, c, 2);
+          for (let i = 0; i < 4; i++) {
+            for (let j = -6; j < 10; j += 6) line(j, -16, j, -12, c, 2.5);
+            g.rotate(Math.PI / 2);
+          }
+        }
+        if (id === 4) {
+          rect(-17, -9, 34, 18, 3, null, c, 2.5);
+          for (let j = -11; j < 16; j += 7) line(j, -3, j, 2, c, 3);
+          line(-13, 13, 12, 13, c, 2);
+        }
+        if (id === 5) {
+          circle(0, -6, 6.4, c);
+          path("M-12 11 C-12 -2 12 -2 12 11Z", c);
+        }
+        if (id === 6) stroke("M-9.5 0.5 L-2.5 7.5 9.5 -7.5");
+      });
+    }
+    const markPaths = [
+      ["M6 14H20L31 34 24 48Z", "#71a9ff"],
+      ["M25 53L40 24 33 21 58 11 57 36 51 30 40 53Z", "#54efce"],
+    ];
+    function logo(cx, cy, s) {
+      place(cx - 32 * s, cy - 32 * s, s, () => {
+        for (const [d, color] of markPaths) path(d, color);
+      });
+    }
+    function hotPart(t, id) {
+      if (id === 0) return -1;
+      if (id === 1) return t < 5.5 ? 0 : t < 7.7 ? 1 : 2;
+      return t < 15.2 ? 0 : t < video.start ? 2 : t < 26.4 ? 1 : 2;
+    }
+    function interrupted(t) {
+      return t >= video.pause && t < video.resume;
+    }
+    function videoBadge(x, y, t) {
+      const paused = interrupted(t),
+        resumed = t >= video.resume,
+        progress = rendering(t);
+      const label = paused
+        ? "Interrupted"
+        : progress === 1
+          ? "Done"
+          : resumed
+            ? "Resumed"
+            : "Rendering";
+      const color = paused ? "#ffce80" : resumed ? "#69e4c6" : apps[2].color;
+      const since = t - (paused ? video.pause : video.resume);
+      if (since >= 0 && since < 0.9) {
+        const wave = ease(since / 0.9);
+        g.save();
+        g.globalAlpha = 1 - wave;
+        const pad = 2 + 9 * wave;
+        rect(
+          x - pad,
+          y - pad,
+          377 + 2 * pad,
+          116 + 2 * pad,
+          15 + pad,
+          null,
+          color,
+          4,
+        );
+        g.restore();
+      }
+      const status = label + " · " + Math.round(100 * progress) + "%";
+      rect(x + 141, y + 10, 222, 38, 10, color);
+      iconLabel(
+        x + 252,
+        y + 29,
+        resumed ? 25 : 14,
+        10,
+        status,
+        fit(status, 21, 900, resumed ? 166 : 176),
+        ink,
+        900,
+        () => {
+          if (paused) {
+            for (const dx of [-7, 2]) rect(dx, -9, 5, 18, 2, ink);
+          } else if (resumed) {
+            const down = ease(since / 0.19);
+            const up = ease((since - 0.19) / (video.tickSeconds - 0.19));
+            g.translate(-0.5, 0.5);
+            line(-10, 0, -10 + 7 * down, 7 * down, ink, 4);
+            if (up > 0) line(-3, 7, -3 + 14 * up, 7 - 15 * up, ink, 4);
+          } else path("M-7 -9L7 0 -7 9Z", ink);
+        },
+      );
+      rect(x + 16, y + 105, 345, 5, 2.5, "#091627");
+      if (progress) rect(x + 16, y + 105, 345 * progress, 5, 2.5, color);
+    }
+    function card(id, level, t, on) {
+      const { color, dark, name, parts } = apps[id],
+        x = 219 + id * 394,
+        y = lerp(922, 736, level);
+      rect(
+        x,
+        y,
+        377,
+        116,
+        15,
+        on ? dark : "#13263b",
+        on ? color : level > 0 ? color : border,
+        on ? 2.8 : 1.6,
+      );
+      icon(id, x + 29, y + (id === 0 ? 27 : 29), color, 0.88);
+      text(name, x + 54, y + 30, fit(name, 26, 900, 77), color, 900);
+      const lit = hotPart(t, id);
+      if (id === 2 && t >= video.start && t < playAt) videoBadge(x, y, t);
+      else if (on)
+        for (let j = 0; j < 4; j++) {
+          const h = 12 + 11 * Math.pow(Math.sin(t * 6 + j), 2);
+          rect(x + 326 + j * 8, y + 30 - h / 2, 4, h, 2, color);
+        }
+      const dx = 356 / parts.length;
+      parts.forEach((p, j) => {
+        const active = on && (lit === -1 || lit === j),
+          px = x + 15 + j * dx;
+        rect(
+          px,
+          y + 56,
+          dx - 9,
+          44,
+          8,
+          active ? color : on ? "#091c28b8" : dark,
+        );
+        text(
+          p,
+          px + (dx - 9) / 2,
+          y + 78,
+          23,
+          active ? ink : color,
+          active ? 900 : 700,
+          "center",
+        );
+      });
+    }
+    function memory(t, st) {
+      for (const [y, id, title, sub] of [
+        [720, 3, "VRAM", "GPU"],
+        [906, 4, "RAM", "System"],
+      ]) {
+        rect(36, y, 1368, 148, 21, panel, border);
+        icon(id, 127.5, y + (id === 4 ? 35 : 37), "#c7d9eb", 1);
+        text(title, 127.5, y + 80, 30, "#f3f9ff", 900, "center");
+        text(sub, 127.5, y + 116, 22, muted, 600, "center");
+        for (let i = 0; i < 3; i++) {
+          g.setLineDash([7, 7]);
+          rect(219 + i * 394, y + 16, 377, 116, 15, "#0b192a", "#294059");
+          g.setLineDash([]);
+        }
+      }
+      for (let i = 0; i < 3; i++) {
+        const x = 407 + i * 394,
+          direction =
+            st.u > 0 && st.u <= 0.5 && i === st.from
+              ? 1
+              : st.u > 0.5 && i === st.to
+                ? -1
+                : 0;
+        const c = direction ? apps[i].color : "#58748f";
+        for (let d of [-1, 1]) {
+          if (direction && direction !== d) continue;
+          const X = x + (direction ? 0 : d * 9);
+          line(X, 887 - 10 * d, X, 887 + 10 * d, c, 3);
+          line(X, 887 + 10 * d, X - 6, 887 + 4 * d, c, 3);
+          line(X, 887 + 10 * d, X + 6, 887 + 4 * d, c, 3);
+        }
+      }
+      st.positions.forEach((level, i) => card(i, level, t, i === st.active));
+    }
+    function rendering(t) {
+      const { start, pause, resume, finish, interruptedAt, tickSeconds } =
+        video;
+      // Keep the saved percentage visible while the resume checkmark draws.
+      const advance = resume + tickSeconds;
+      if (t < advance)
+        return interruptedAt * clamp((t - start) / (pause - start));
+      return lerp(interruptedAt, 1, clamp((t - advance) / (finish - advance)));
+    }
+    const previewBox = { x: 895, y: 110, w: 488, h: 236 };
+    const playAt = 29.35;
+    // The clip keeps playing as the preview expands and uncrops to 16:9.
+    function playClip(t, zoom) {
+      const elapsed = t - playAt;
+      const raw = landscape(elapsed);
+      g = screenCanvas.getContext("2d");
+      const x = lerp(previewBox.x, 48, zoom),
+        y = lerp(previewBox.y, 164, zoom),
+        w = lerp(previewBox.w, 1344, zoom),
+        h = lerp(previewBox.h, 756, zoom),
+        fullHeight = (w * 9) / 16;
+      g.save();
+      rect(x, y, w, h, lerp(14, 28, zoom), ink);
+      g.clip();
+      g.drawImage(raw, x, y + (h - fullHeight) / 2, w, fullHeight);
+      if (zoom < 0.3) {
+        g.globalAlpha = 1 - zoom / 0.3;
+        rect(x + 14, y + 15, 142, 40, 8, "#09121eee");
+        iconLabel(x + 85, y + 35, 16, 14, "Playing", 21, "#fff", 800, () =>
+          path("M-8 -9L8 0 -8 9Z", apps[2].color),
+        );
+        rect(
+          x,
+          y + h - 5,
+          w * ((elapsed / clipSeconds) % 1),
+          5,
+          1,
+          apps[2].color,
+        );
+      }
+      g.restore();
+    }
+    function preview(t) {
+      rect(874, 96, 530, 319, 23, panel, border);
+      const clip = t >= video.finish,
+        image = t >= 8.55;
+      const { x } = previewBox;
+      if (t < playAt) previewFrame(t, clip, image);
+      else if (t < duration) playClip(t, 0);
+      for (let id = 1; id < 3; id++) {
+        const ready = id === 1 ? image : clip,
+          c = ready ? apps[id].color : muted;
+        const X = x + (id - 1) * 250;
+        rect(
+          X,
+          356,
+          238,
+          46,
+          10,
+          ready ? apps[id].dark : "#0d1b2c",
+          ready ? c : border,
+        );
+        icon(id, X + 27, 379, c, 0.9);
+        text(
+          id === 1 ? "alpine.png" : "alpine.mp4",
+          X + 119,
+          379,
+          23,
+          c,
+          800,
+          "center",
+        );
+        if (ready) icon(6, X + 213, 379, c, 0.8);
+      }
+    }
+    function previewFrame(t, clip, image) {
+      const raw = landscape(0);
+      g = screenCanvas.getContext("2d");
+      const { x, y, w, h } = previewBox;
+      g.save();
+      rect(x, y, w, h, 14, "#122b3f");
+      g.clip();
+      if (t < 4.9) {
+        g.save();
+        g.globalAlpha = 0.44;
+        g.filter = "grayscale(100%)";
+        g.drawImage(raw, x, y - 19, w, h + 38);
+        g.restore();
+        for (let j = 0; j < 14; j++)
+          line(x + j * 39, y, x + j * 39, y + h, "#98d8ff1f", 1);
+        for (let j = 0; j < 8; j++)
+          line(x, y + j * 39, x + w, y + j * 39, "#98d8ff1f", 1);
+        rect(x + 15, y + 16, 142, 39, 9, "#081320d8");
+        text("Shot plan", x + 86, y + 35.5, 21, "#e1f1ff", 800, "center");
+      } else if (!image) {
+        const visible = ease((t - 4.9) / 3.6);
+        const cols = 10 + Math.floor(visible ** 3 * 141);
+        sample.width = cols;
+        sample.height = Math.round((cols * 9) / 16);
+        const small = sample.getContext("2d");
+        small.drawImage(raw, 0, 0, cols, sample.height);
+        g.imageSmoothingEnabled = false;
+        g.drawImage(sample, x, y - 19, w, h + 38);
+        g.imageSmoothingEnabled = true;
+        g.globalAlpha = ease((t - 7.2) / 1.25);
+        g.drawImage(raw, x, y - 19, w, h + 38);
+        g.globalAlpha = 1;
+      } else g.drawImage(raw, x, y - 19, w, h + 38);
+      if (t >= 14.2 && !clip) {
+        const label = interrupted(t)
+          ? "Paused"
+          : t < video.start
+            ? "Input frame"
+            : "Rendering";
+        rect(x + 14, y + 15, 164, 41, 9, "#09121eee");
+        text(label, x + 96, y + 35.5, 21, "#f2efff", 800, "center");
+        if (t >= video.start) {
+          const p = rendering(t);
+          rect(x, y + h - 48, w, 48, 0, "#071423ea");
+          rect(x + 20, y + h - 27, 366, 7, 4, "#435379");
+          rect(x + 20, y + h - 27, 366 * p, 7, 4, apps[2].color);
+          text(
+            Math.round(p * 100) + "%",
+            x + w - 22,
+            y + h - 23,
+            21,
+            "#fff",
+            800,
+            "right",
+          );
+        }
+      }
+      g.restore();
+    }
+    // Each tool entry stays in the transcript while it runs. A pause preserves the
+    // video invocation, so answering the second question adds no second render.
+    const reply = "Here’s the video you requested.";
+    const conversation = [
+      [
+        0,
+        "You",
+        [
+          "Paint a hot air balloon over a lake,",
+          "then turn the image into a video.",
+        ],
+      ],
+      [2, "Agent", ["I’ll start with the still."]],
+      [2.72, "tool", "Invoke ComfyUI Image Workflow", 1, 8.55],
+      [9.38, "tool", "View image", 1, 11.1],
+      [11.32, "Agent", ["I’ll animate the balloon."]],
+      [12.78, "tool", "Invoke ComfyUI Video Workflow", 2, video.finish],
+      [17.8, "You", ["How’s the video coming along?"]],
+      [
+        21.98,
+        "Agent",
+        [
+          "It’s " +
+            Math.round(100 * video.interruptedAt) +
+            "% done. I’ll let it finish.",
+        ],
+      ],
+      [playAt, "tool", "View video", 2, 30.98],
+      [31.72, "Agent", [reply]],
+    ];
+
+    function typing(s, t, start, period) {
+      // A few longer pauses at word breaks keep the cursor from looking mechanical.
+      const widths = Array.from(s, (ch, i) =>
+        ch === "," ? 3.2 : ch === " " ? 1.5 : 1 + 0.31 * Math.cos(i * 74.9),
+      );
+      let elapsed = ((t - start) / period) * widths.reduce((a, b) => a + b, 0);
+      let n = 0;
+      while (n < s.length && elapsed >= widths[n]) elapsed -= widths[n++];
+      return s.slice(0, n);
+    }
+    function sendArrow(x, y, scale, active, press) {
+      place(x, y, scale * (1 - 0.12 * press), () => {
+        rect(-24, -24, 48, 48, 15, active ? apps[0].color : "#284056");
+        path("M0 10V-10M-10 0L0 -10 10 0", null, active ? ink : "#90a8bf", 3);
+      });
+    }
+    function chat(t) {
+      const height = ([, role, msg]) =>
+        role === "tool" ? 45 : msg.length === 2 ? 73 : 43;
+      const shown = conversation.filter(([at]) => at <= t),
+        last = shown.at(-1);
+      const appear = last[0] === 0 ? 1 : ease((t - last[0]) / 0.28);
+      // As the next item arrives, scroll just enough to keep completed calls visible.
+      const scroll = (rows) => {
+        let total = rows.reduce((a, row) => a + height(row), 0),
+          delta = 0;
+        for (const row of rows) {
+          if (total <= 224) break;
+          total -= height(row);
+          delta += height(row);
+        }
+        return delta;
+      };
+      const offset = lerp(scroll(shown.slice(0, -1)), scroll(shown), appear);
+      g.save();
+      g.beginPath();
+      g.rect(54, 107, 780, 227);
+      g.clip();
+      let y = 110 - offset;
+      for (const row of shown) {
+        const [at, role, content, app, done] = row,
+          h = height(row);
+        if (row === last) g.globalAlpha = appear;
+        if (role === "tool") {
+          const { color, dark } = apps[app];
+          const complete = t >= done,
+            paused = done === video.finish && interrupted(t);
+          const viewing = content.startsWith("View");
+          rect(
+            161,
+            y + 2,
+            658,
+            39,
+            10,
+            complete ? "#152941" : dark,
+            complete ? border : color,
+            1.5,
+          );
+          place(110, y + 19, 1, () =>
+            path("M-11 -8V6 H12 M6 0L12 6 6 12", null, "#6986a3", 2.7),
+          );
+          if (viewing) {
+            place(187, y + 21, 0.84, () => {
+              path("M-16 0 Q0 -20 16 0 Q0 20 -16 0Z", null, color, 2.6);
+              circle(0, 0, 5, color);
+            });
+          } else icon(app, 187, y + 21, color, 0.79);
+          text(content, 214, y + 22, 23, complete ? "#c2d6ea" : color, 800);
+          text(
+            complete ? "Done" : paused ? "Paused" : "Running",
+            763,
+            y + 22,
+            20,
+            color,
+            700,
+            "right",
+          );
+          if (complete) icon(6, 791, y + 21, color, 0.8);
+          else if (paused) {
+            for (const x of [784, 794]) rect(x, y + 13, 5, 17, 2, color);
+          } else {
+            g.lineWidth = 3;
+            g.strokeStyle = color;
+            g.beginPath();
+            g.arc(791, y + 21, 9, t * 5, t * 5 + 4.4);
+            g.stroke();
+          }
+        } else {
+          text(
+            role,
+            63,
+            y + 21,
+            24,
+            role === "You" ? "#96bcff" : apps[0].color,
+            900,
+          );
+          content.forEach((s, j) =>
+            text(s, 161, y + 21 + j * 29, 24, "#eef6ff", 700),
+          );
+        }
+        y += h;
+      }
+      if (t >= 0.53 && t < 2) {
+        text("Agent", 63, y + 21, 24, apps[0].color, 900);
+        for (let i = 0; i < 3; i++)
+          circle(167 + 15 * i, y + 21 - 3 * Math.sin(t * 8 - i), 4, muted);
+      }
+      g.restore();
+    }
+    function compactComposer(t) {
+      const writing = t >= 16 && t < 17.8;
+      const typed = typing(conversation[6][2][0], t, 16, 1.55);
+      rect(
+        55,
+        347,
+        779,
+        53,
+        14,
+        "#0b1929",
+        writing ? "#85b9fe" : "#38516c",
+        1.6,
+      );
+      line(77, 374, 97, 374, muted, 2.7);
+      line(87, 364, 87, 384, muted, 2.7);
+      text(
+        writing ? typed : "Ask a follow-up…",
+        118,
+        374,
+        23,
+        writing ? "#fff" : "#839db7",
+        600,
+      );
+      if (writing)
+        rect(120 + g.measureText(typed).width, 362, 2, 23, 1, apps[0].color);
+      sendArrow(805, 374, 0.84, writing, ease((t - 17.65) / 0.13));
+    }
+
+    // The agent always calls the app's normal endpoint. Only the lower-level CUDA
+    // calls cross the scheduler. The return path for a reply ends at the agent.
+    function flow(t, st) {
+      const { k, u, from, to } = st;
+      const time = t - beats[k][0],
+        until = (beats[k + 1]?.[0] ?? duration) - t;
+      let worker = u > 0 ? to : from;
+      let focus = "worker",
+        reply = false,
+        message = false,
+        progress = 0,
+        command = false;
+      if (t < 1.12) {
+        message = t < 0.53;
+        focus = message ? "user" : "agent";
+        command = !message;
+        progress = message ? t / 0.53 : (t - 0.53) / 0.59;
+      } else if (t >= 17.8 && t < video.pause) {
+        focus = "user";
+        message = true;
+        progress = (t - 17.8) / 0.7;
+      } else if (u > 0) {
+        command = u < 0.33 && k !== 4;
+        focus = command ? "agent" : "shift";
+        progress = command
+          ? u / 0.33
+          : u > 0.5
+            ? 2 * u - 1
+            : k === 4
+              ? 2 * u
+              : (u - 0.33) / 0.17;
+      } else if ((k === 4 || k === 6) && time > 1.04) {
+        reply = true;
+        message = time > 1.74;
+        command = !message;
+        progress = clamp((time - (message ? 1.74 : 1.04)) / 0.76);
+        focus = message ? (progress < 0.72 ? "agent" : "user") : "worker";
+      } else if (k !== 3 && until < move + 0.56) {
+        reply = command = true;
+        progress = clamp(1 - (until - move) / 0.56);
+        focus = progress < 0.7 ? "worker" : "agent";
+      }
+      if (focus === "shift" && u < 0.5) worker = from;
+      return { worker, focus, reply, message, command, progress };
+    }
+    function route(points, color, progress, reverse = false) {
+      const pts = reverse ? [...points].reverse() : points;
+      const [x, y] = pts.at(-1);
+      const sign = reverse ? -1 : 1;
+      const active = progress != null;
+      g.strokeStyle = active ? color : "#3b526c";
+      g.lineWidth = active ? 3.8 : 2.2;
+      g.beginPath();
+      g.moveTo(...pts[0]);
+      for (let i = 1; i < pts.length; i++) g.lineTo(...pts[i]);
+      g.stroke();
+      path(
+        "M" + x + " " + y + " l" + -10 * sign + " -6 v12Z",
+        active ? color : "#536983",
+      );
+      if (!active) return;
+      const lengths = pts
+        .slice(1)
+        .map(([X, Y], i) => Math.hypot(X - pts[i][0], Y - pts[i][1]));
+      let distance = clamp(progress) * lengths.reduce((a, b) => a + b);
+      for (let i = 0; i < lengths.length; i++) {
+        if (distance <= lengths[i]) {
+          const a = distance / lengths[i],
+            px = lerp(pts[i][0], pts[i + 1][0], a),
+            py = lerp(pts[i][1], pts[i + 1][1], a);
+          circle(px, py, 9, color + "55");
+          circle(px, py, 5.3, "#fff");
+          break;
+        }
+        distance -= lengths[i];
+      }
+    }
+    function architecture(t, st) {
+      const { worker, focus, reply, message, command, progress } = flow(t, st);
+      const active = apps[worker],
+        c = active.color;
+      const blue = "#95c2ff",
+        main = "#ecf5ff",
+        mid = 328;
+      rect(36, 195, 1368, 266, 23, "#0f2033", border);
+      function node(x, y, w, h, highlight, accent = blue, on = false) {
+        if (highlight) {
+          const d = 4.5 + 1.5 * Math.sin(t * 6);
+          rect(x - d, y - d, w + 2 * d, h + 2 * d, 16, null, accent + "53", 3);
+        }
+        rect(
+          x,
+          y,
+          w,
+          h,
+          13,
+          highlight ? accent : on ? active.dark : "#152a41",
+          highlight ? accent : on ? accent : "#39536e",
+          highlight || on ? 2.5 : 1.6,
+        );
+        return highlight ? ink : main;
+      }
+      route(
+        [
+          [189, mid],
+          [258, mid],
+        ],
+        blue,
+        message ? progress : null,
+        reply && message,
+      );
+      const you = node(61, 287, 128, 82, focus === "user");
+      iconLabel(125, mid, 23, 14, "You", 25, you, 800, () =>
+        icon(5, 0, 0.7, you, 0.95),
+      );
+      const agent = node(260, 287, 160, 82, focus === "agent");
+      iconLabel(340, mid, 32, 14, "Agent", 26, agent, 900, () => {
+        g.translate(0, 3);
+        rect(-15, -10, 30, 23, 6, null, agent, 2.6);
+        line(0, -16, 0, -11, agent);
+        circle(0, -17, 3.2, agent);
+        circle(-6, 1, 2.6, agent);
+        circle(6, 1, 2.6, agent);
+      });
+      const compute = st.u === 0 && focus === "worker" && !command;
+      const phase = (t * 1.25) % 1;
+      apps.forEach(({ color, name }, i) => {
+        const y = mid + (i - 1) * 77,
+          chosen = i === worker;
+        const taking = chosen && command;
+        const branch = mid + (i - 1) * 20;
+        route(
+          [
+            [420, branch],
+            [452, branch],
+            [472, y],
+            [500, y],
+          ],
+          color,
+          taking ? progress : null,
+          reply && taking,
+        );
+        const lit = chosen && focus === "worker";
+        const heading = node(
+          502,
+          y - 30,
+          319,
+          60,
+          lit,
+          color,
+          chosen && !lit && focus !== "user",
+        );
+        iconLabel(
+          599,
+          y,
+          27,
+          14,
+          i === 0 ? "llama.cpp" : "ComfyUI",
+          24,
+          heading,
+          800,
+          () => icon(i, 0, i === 0 ? -1.5 : 0, lit ? ink : color, 0.88),
+        );
+        line(696, y - 14, 696, y + 14, lit ? ink + "55" : "#475c74");
+        text(name, 758.5, y, 23, lit ? ink : color, 800, "center");
+        const sending = chosen && (compute || focus === "shift");
+        route(
+          [
+            [822, y],
+            [916, y],
+          ],
+          color,
+          sending ? (compute ? phase : progress) : null,
+          focus === "shift" && st.u >= 0.5,
+        );
+      });
+      const shift = focus === "shift";
+      const fg = node(918, 221, 229, 214, shift, c, compute);
+      if (shift) circle(1033, 264, 31, ink);
+      logo(1033, 264, shift ? 0.76 : 0.96);
+      text("VRAMShift", 1033, 319, 30, fg, 900, "center");
+      text("GPU scheduler", 1033, 355, 22, shift ? ink : muted, 700, "center");
+      const label = shift
+        ? st.u < 0.5
+          ? "Parking"
+          : "Restoring"
+        : compute
+          ? "GPU active"
+          : "Ready";
+      rect(953, 383, 160, 34, 9, shift ? ink : compute ? c : "#203950");
+      text(
+        label,
+        1033,
+        400,
+        20,
+        shift ? c : compute ? ink : muted,
+        800,
+        "center",
+      );
+      route(
+        [
+          [1148, mid],
+          [1219, mid],
+        ],
+        c,
+        compute ? (phase + 0.5) % 1 : null,
+      );
+      const gpu = node(1221, 250, 158, 156, false, c, compute);
+      icon(3, 1300, 288, compute ? c : muted, 1);
+      text("CUDA", 1300, 336, 28, gpu, 900, "center");
+      text(
+        "NVIDIA GPU",
+        1300,
+        375,
+        fit("NVIDIA GPU", 20, 700, 137),
+        compute ? c : muted,
+        700,
+        "center",
+      );
+    }
+
+    const introSeconds = 6,
+      zoomSeconds = 1.2,
+      fadeSeconds = 1.4,
+      cycle =
+        introSeconds + duration + zoomSeconds + 2 * clipSeconds + fadeSeconds;
+    function caption(y, size, centered = false) {
+      const lead = "Multiple AI workloads. One GPU.",
+        end = "Zero restarts.";
+      const weight = centered ? 900 : 800;
+      size = fit(lead + " " + end, size, weight, centered ? 1320 : 585);
+      typeset(size, weight);
+      const bounds = g.measureText(lead + " " + end);
+      const left = centered
+        ? 720 +
+          (bounds.actualBoundingBoxLeft - bounds.actualBoundingBoxRight) / 2
+        : 355;
+      if (centered)
+        y +=
+          (bounds.actualBoundingBoxAscent - bounds.actualBoundingBoxDescent) /
+          2;
+      text(lead, left, y, size, centered ? "#f5f9ff" : "#d1e4f7", weight);
+      text(
+        end,
+        left + g.measureText(lead + " ").width,
+        y,
+        size,
+        apps[0].color,
+        weight,
+      );
+    }
+    function header() {
+      logo(65, 48, 1.1);
+      text(
+        "VRAMShift",
+        108,
+        50,
+        fit("VRAMShift", 38, 900, 200),
+        "#f7fbff",
+        900,
+      );
+      line(329, 30, 329, 66, border);
+      caption(50, 29);
+      let right = 1404;
+      for (let id = apps.length - 1; id >= 0; id--) {
+        const { color, name } = apps[id];
+        const w = inkWidth(name, 25, 800);
+        text(name, right - w / 2, 48, 25, color, 800, "center");
+        icon(id, right - w - 28, id === 0 ? 46 : 48, color, 0.93);
+        right -= w + 98;
+      }
+    }
+    function intro(t) {
+      const sent = t >= 4.9,
+        go = ease((t - 4.9) / 1.1),
+        settle = ease((t - 5.13) / 0.87);
+      const lines = conversation[0][2];
+      const typed = typing(lines.join(" "), t, 0.42, 3.93);
+      const shown = [
+        typed.slice(0, lines[0].length),
+        typed.slice(lines[0].length + 1),
+      ];
+      const press = ease((t - 4.54) / 0.17) * (1 - ease((t - 4.8) / 0.16));
+      rect(0, 0, 1440, 1200, 0, ink);
+      g.save();
+      g.globalAlpha = 1 - go;
+      const glow = g.createRadialGradient(720, 580, 30, 720, 580, 820);
+      glow.addColorStop(0, "#15344a");
+      glow.addColorStop(1, ink);
+      rect(0, 0, 1440, 1200, 0, glow);
+      g.restore();
+      header();
+      // Fade in the actual first dashboard behind the moving message.
+      if (settle > 0) {
+        g.save();
+        g.globalAlpha = settle;
+        g.drawImage(
+          underlay,
+          0,
+          95,
+          1440,
+          1105,
+          0,
+          95 + (1 - settle) * 70,
+          1440,
+          1105,
+        );
+        g.restore();
+      }
+      g.save();
+      g.globalAlpha = 1 - ease((t - 4.87) / 0.35);
+      g.translate(0, -52 * go);
+      circle(720, 392, 63, "#0a1d31");
+      logo(720, 392, 1.62);
+      text(
+        "What would you like to create?",
+        720,
+        522,
+        56,
+        "#f5f9ff",
+        900,
+        "center",
+      );
+      g.restore();
+      const x = lerp(204, 55, go),
+        y = lerp(608, 347, go),
+        w = lerp(1032, 779, go),
+        h = lerp(256, 53, go);
+      g.save();
+      const morph = ease((go - 0.7) / 0.29);
+      g.globalAlpha = 1 - morph;
+      g.save();
+      g.shadowColor = "#06101d88";
+      g.shadowBlur = 38 * (1 - go);
+      g.shadowOffsetY = 14 * (1 - go);
+      rect(
+        x,
+        y,
+        w,
+        h,
+        lerp(32, 14, go),
+        sent ? "#0b1929" : "#102136",
+        sent ? "#38516c" : typed ? "#6f9bbe" : "#415e79",
+        2,
+      );
+      g.restore();
+      const by = y + h - lerp(58, 26, go);
+      g.save();
+      g.globalAlpha *= 1 - go;
+      circle(x + 68, by, 27, "#223b54");
+      line(x + 56, by, x + 80, by, "#edf7ff", 3);
+      line(x + 68, by - 12, x + 68, by + 12, "#edf7ff", 3);
+      icon(0, x + 148, by - 2, apps[0].color, 0.98);
+      text("Agent", x + 177, by, 26, "#dce7f6", 800);
+      line(x + 276, by - 17, x + 276, by + 17, "#38516b");
+      text("llama.cpp", x + 302, by, 25, muted, 600);
+      place(x + 319 + g.measureText("llama.cpp").width, by, 1, () =>
+        path("M0 -4l8 8 8-8", null, muted, 2.6),
+      );
+      place(x + w - 190, by, 1 - 0.08 * press, () => {
+        rect(
+          -77,
+          -28,
+          154,
+          56,
+          12,
+          press > 0.25 ? apps[0].color : "#192d45",
+          "#526b82",
+          1.8,
+        );
+        text(
+          "Enter",
+          -20,
+          0,
+          25,
+          press > 0.25 ? ink : "#c2d7e8",
+          800,
+          "center",
+        );
+        place(inkWidth("Enter", 25, 800) / 2 + 7, 0, 1, () =>
+          path(
+            "M12 -12V4H-12M-4 -4L-12 4 -4 12",
+            null,
+            press > 0.25 ? ink : "#c2d7e8",
+            3,
+          ),
+        );
+      });
+      g.restore();
+      sendArrow(
+        x + w - lerp(64, 29, go),
+        by,
+        lerp(1.45, 0.84, go),
+        Boolean(typed) && !sent,
+        press,
+      );
+      g.restore();
+      if (morph > 0) {
+        g.save();
+        g.globalAlpha = morph;
+        text("You", 63, lerp(670, 131, go), 24, "#96bcff", 900);
+        compactComposer(0);
+        g.restore();
+      }
+      const tx = lerp(250, 161, go),
+        ty = lerp(670, 131, go),
+        dy = lerp(52, 29, go),
+        size = lerp(39, 24, go);
+      if (!typed) text("Message your agent…", tx, ty, size, "#8199b2", 600);
+      for (let j = 0; j < 2; j++)
+        if (shown[j]) text(shown[j], tx, ty + j * dy, size, "#eef6ff", 700);
+      if (!sent) {
+        const i = shown[1] ? 1 : 0;
+        const width = typed ? g.measureText(shown[i]).width : 0;
+        if (t > 0.42 || Math.cos(t * 10) > 0)
+          rect(
+            tx + width + (typed ? 4 : -5),
+            ty + i * dy - 20,
+            3,
+            41,
+            1,
+            apps[0].color,
+          );
+      }
+    }
+    function dashboard(t, empty = false) {
+      const st = state(t);
+      rect(0, 0, 1440, 1200, 0, ink);
+      header();
+      rect(36, 96, 817, 319, 23, panel, border);
+      if (!empty) {
+        chat(t);
+        compactComposer(t);
+      }
+      preview(t);
+      g.save();
+      g.translate(0, 237);
+      architecture(t, st);
+      g.restore();
+      memory(t, st);
+      g.save();
+      g.translate(0, 358);
+      const { k, from, to, u } = st;
+      let [, id, title, detail] = beats[k];
+      if (u > 0) {
+        id = u <= 0.5 ? from : to;
+        title = apps[id].name + (u <= 0.5 ? "  →  RAM" : "  →  VRAM");
+        detail = "All apps stay open. Only the active app needs the GPU.";
+      }
+      const c = apps[id].color;
+      rect(37, 724, 6, 77, 3, c);
+      text(title, 68, 742, 34, c, 900);
+      text(detail, 68, 787, 24, "#d2deeb", 600);
+      text("Phase", 1356, 742, 21, muted, 600, "center");
+      text("0" + (k + 1) + "  /  07", 1356, 785, 24, "#e4effa", 800, "center");
+      beats.forEach(([at, id], i) => {
+        const gap = 12,
+          w = (1368 - (beats.length - 1) * gap) / beats.length,
+          x = 36 + i * (w + gap),
+          progress = clamp((t - at) / ((beats[i + 1]?.[0] ?? duration) - at));
+        rect(x, 819, w, 6, 3, "#23374f");
+        if (progress > 0) rect(x, 819, w * progress, 6, 3, apps[id].color);
+      });
+      g.restore();
+    }
+    function finale(t) {
+      const elapsed = t - duration;
+      const zoom = ease(elapsed / zoomSeconds);
+      if (zoom < 1) dashboard(duration);
+      g.save();
+      g.globalAlpha = ease(elapsed / 0.88);
+      rect(0, 0, 1440, 1200, 0, ink);
+      g.restore();
+      playClip(t, zoom);
+      g.save();
+      const delivered = ease((elapsed - 0.7) / 0.6);
+      g.globalAlpha = delivered;
+      const y = 85 + (1 - delivered) * 15;
+      iconLabel(720, y, 54, 27, reply, 52, "#f5f9ff", 800, () => {
+        circle(0, 0, 27, apps[0].color);
+        icon(6, 0, 0, ink, 1.6);
+      });
+      const reveal = ease((elapsed - zoomSeconds - 0.45) / 0.8);
+      g.globalAlpha = reveal;
+      g.translate(0, (1 - reveal) * 22);
+      caption(1018, 61, true);
+      iconLabel(720, 1116, 72.8, 17, "VRAMShift", 42, "#d1e4f7", 900, () =>
+        logo(0, 0, 1.4),
+      );
+      g.restore();
+    }
+    function draw(t, loopStart = opening) {
+      t = t % cycle;
+      g = screenCanvas.getContext("2d");
+      g.lineCap = g.lineJoin = "round";
+      if (t < introSeconds) {
+        intro(t);
+        return;
+      }
+      const time = t - introSeconds;
+      if (time < duration) dashboard(time);
+      else finale(time);
+      if (t > cycle - fadeSeconds) {
+        g.save();
+        // Fade through the page color so the two headlines never overlap.
+        const phase = (t - cycle + fadeSeconds) / fadeSeconds;
+        g.globalAlpha = ease(2 * phase);
+        rect(0, 0, 1440, 1200, 0, ink);
+        g.globalAlpha = ease(2 * phase - 1);
+        g.drawImage(loopStart, 0, 0);
+        g.restore();
+      }
+    }
+    function snapshot() {
+      const c = document.createElement("canvas");
+      c.width = screenCanvas.width;
+      c.height = screenCanvas.height;
+      c.getContext("2d").drawImage(screenCanvas, 0, 0);
+      return c;
+    }
+    g = screenCanvas.getContext("2d");
+    g.lineCap = g.lineJoin = "round";
+    dashboard(0, true);
+    const underlay = snapshot();
+    intro(0);
+    const opening = snapshot();
+    // Glimmer has the GPU and both ComfyUI workers are still in memory.
+    const previewTime = 26.7;
+    let poster;
+    function playCover() {
+      if (poster) return poster;
+      draw(previewTime);
+      g.save();
+      g.translate(screenCanvas.width / 2, screenCanvas.height / 2);
+      g.shadowColor = "#000c";
+      g.shadowBlur = 32;
+      g.shadowOffsetY = 7;
+      rect(-110, -77, 220, 154, 38, "#ff0033");
+      g.shadowColor = "transparent";
+      path("M-27 -44 L48 0 L-27 44 Z", "#fff");
+      g.restore();
+      poster = snapshot();
+      return poster;
+    }
+    // GIF viewers can freeze the first frame. Fade the cover away before
+    // typing starts, without adding time to the loop or changing the MP4.
+    function drawGif(t) {
+      const cover = playCover();
+      draw(t, cover);
+      if (t < 0.4) {
+        g.save();
+        g.globalAlpha = 1 - ease(t / 0.4);
+        g.drawImage(cover, 0, 0);
+        g.restore();
+      }
+    }
+    const button = document.querySelector("button"),
+      scrub = document.querySelector("input");
+    scrub.max = cycle;
+    const exporting = location.search.includes("render");
+    let showPoster =
+      !exporting && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let playing = !exporting && !showPoster;
+    let t = 0,
+      last = performance.now();
+    function ui() {
+      if (showPoster) g.drawImage(playCover(), 0, 0);
+      else draw(t);
+      scrub.value = t;
+      button.textContent = playing ? "Pause" : "Play";
+      document.querySelector("output").textContent =
+        Math.floor(t) + " / " + cycle + " s";
+    }
+    function animate(now) {
+      if (playing) {
+        t = (t + (now - last) / 1000) % cycle;
+        ui();
+      }
+      last = now;
+      requestAnimationFrame(animate);
+    }
+    button.onclick = () => {
+      showPoster = false;
+      playing = !playing;
+      ui();
+    };
+    screenCanvas.onclick = () => button.click();
+    scrub.oninput = () => {
+      showPoster = false;
+      playing = false;
+      t = Number(scrub.value);
+      ui();
+    };
+    ui();
+    requestAnimationFrame(animate);
+  </script>
+</html>

@@ -1,5 +1,5 @@
 import VRAMShift.Desktop
-import VRAMShift.Transfer
+import VRAMShift.TransferProofs
 import VRAMShift.Managed
 import VRAMShift.Residency
 open VRAMShift VRAMShift.Job
@@ -10,6 +10,13 @@ example : Transfer.tileAction false true true true = 2 := by decide
 example : Transfer.tileAction true true true true = 1 := by decide
 example : Transfer.preload 0 64 = 0 := by decide
 example : Transfer.preload 128 256 = 128 := by decide
+
+-- A sign bit moves between adjacent words in one 64 KiB stripe.
+-- The plain sums match. The position-weighted sums must differ.
+example :
+    let original := Transfer.moments [(64516, 2147483648), (64520, 0)]
+    let changed := Transfer.moments [(64516, 0), (64520, 2147483648)]
+    original.1 = changed.1 ∧ original.2 ≠ changed.2 := by decide
 
 -- Clients have different stale host data. Video has updated its active copy.
 def initial : State Nat := ⟨(fun | llm => 42 | image => 7 | video => 13), some (video, 99)⟩

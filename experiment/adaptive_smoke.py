@@ -139,6 +139,9 @@ def tile_worker():
     expected[0] = 41
     expected[2 << 20:4 << 20] = random.Random(7).randbytes(2 << 20)
     expected[-1] = 99
+    # One isolated 64 KiB region in the third 2 MiB tile. Moving the sign
+    # bit between these words preserved all three original tag fields.
+    pair = (4 << 20) + 64519
     host = (c.c_ubyte * size).from_buffer(expected)
     check(d.cuMemcpyHtoD_v2, device, host, c.c_size_t(size))
     out = c.create_string_buffer(size)
@@ -150,7 +153,13 @@ def tile_worker():
         check(d.cuMemcpyDtoH_v2, out, device, c.c_size_t(size))
         require(out.raw == expected, "Changed tile, zero fill or partial tail was lost")
         mode = marker.read_text()
+        if mode == "pair":
+            for i in (pair, pair+4):
+                expected[i] ^= 0x80
+                check(d.cuMemsetD8_v2, c.c_uint64(device.value+i), expected[i], c.c_size_t(1))
         if mode == "change":
+            expected[pair] = 0x80
+            check(d.cuMemsetD8_v2, c.c_uint64(device.value+pair), expected[pair], c.c_size_t(1))
             for i in (0, (6 << 20)-1, size-1):
                 expected[i] ^= 0x5a
                 check(d.cuMemsetD8_v2, c.c_uint64(device.value+i), expected[i], c.c_size_t(1))
@@ -197,7 +206,15 @@ def exercise(kit, root, tiles=False, disk=False):
         return response["result"]
 
     def state():
-        return json.loads((data / "runtime.json").read_bytes())
+        # A Windows replace can briefly deny opening the old state file.
+        # Keep persistent access errors and malformed snapshots visible.
+        for attempt in range(6):
+            try:
+                return json.loads((data / "runtime.json").read_bytes())
+            except PermissionError:
+                if attempt == 5:
+                    raise
+                time.sleep(.02)
 
     def start(name):
         op("start", id=name, revision=op("list")["revision"])
@@ -266,9 +283,16 @@ def exercise(kit, root, tiles=False, disk=False):
                 print("PASS locked file, exact matching, changed final byte and fallback to RAM")
             else:
                 require(loads[-1]["preloaded_bytes"] >= SIZE, "No prefix restored")
+            work("model", "pair")
+            work("peer")
+            pair_save = next(e for e in reversed(state()["transfers"])
+                             if e["kind"] == "copied" and e["row"] == "model")
+            require(pair_save["bytes"] == 2 << 20, "Paired change did not save exactly one tile")
+            work("model")
+            print("PASS paired change detected and restored byte for byte")
             require(started == {k: (v["pid"], v["token"]) for k, v in state()["instances"].items()},
                     "Unexpected process replacement")
-            print(json.dumps(dict(changed=saves[-2], clean=saves[-1], returned=loads[-1])))
+            print(json.dumps(dict(changed=saves[-2], clean=saves[-1], returned=loads[-1], pair=pair_save)))
             work("peer", "free")
             work("model", "free")
             print("PASS 3 processes, same addresses, 1-byte writes, every output byte, split free")

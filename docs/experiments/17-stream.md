@@ -4,6 +4,8 @@
 
 [All 16 runs, settings and output hashes](../../evidence/windows-stream-4090.json) · [Offline replay](../../tools/evaluate.py) · [Transfer settings](../cli.md) · [Design review](../transfer-plan.md)
 
+The fingerprint timing here predates the [additional word checks in Experiment 18](18-word-check.md). Exact verification remains the default.
+
 ## Three required replies
 
 Every method ran the same four two-step ComfyUI jobs. The client saved and reloaded the intermediate latent and waited for the same expected short answer after steps 2, 4 and 6. Elapsed time starts at the first submission and ends when the last output is ready. It includes the three round trips and any server replacements. Initial launch and warmup are excluded.

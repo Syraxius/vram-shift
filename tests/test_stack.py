@@ -222,6 +222,32 @@ class StackTests(unittest.TestCase):
             with patch.dict(row, change):
                 self.assertRaises(ValueError, stream_results, archive)
 
+    def test_word_checks_against_matching_build_controls(self):
+        archive = json.loads((ROOT / "evidence/windows-word-check-4090.json").read_bytes())
+        old = json.loads((ROOT / "evidence/windows-stream-4090.json").read_bytes())["runs"]
+        runs = archive["runs"]
+        self.assertEqual(list(runs), archive["order"])
+        self.assertEqual(archive["old"]["vramshiftctl.exe"], archive["new"]["vramshiftctl.exe"])
+        self.assertNotEqual(archive["old"]["build/nvsb-apps.dll"], archive["new"]["build/nvsb-apps.dll"])
+        self.assertEqual(archive["transfer"], "split,zero,gpu-check,delta,overlap,stream")
+        for mode in ("ram", "disk"):
+            event = archive["paired_change"][mode]
+            self.assertEqual(event["bytes"], 2 << 20)
+            self.assertEqual(event["logical_bytes"] - event["unchanged_bytes"], 2 << 20)
+        for prefix, ref, n in (("staged-", "staged-native", 4), ("", "control", 2)):
+            for field in ("hardware", "graph_sha256", "warmup_sha256", "frame_sha256", "reply_sha256"):
+                self.assertEqual(old[ref][field], runs[ref][field])
+            for build, control in (("old", old[ref]), ("new", runs[ref])):
+                for i in range(1, n+1):
+                    run = runs[f"{prefix}{build}{i}"]
+                    self.assertTrue(run["matches_control"])
+                    stats = comparison({"interrupt": run, control["mode"]: control}, bool(prefix), control)
+                    self.assertEqual(stats["interrupt"]["total_ms"], run["total_ms"])
+                    if not prefix:
+                        restores = [e for e in run["transfer_bytes"] if e["kind"] == "restored"]
+                        self.assertEqual(len(restores), 6)
+                        self.assertTrue(all(e["gpu_checked_bytes"] > 0 for e in restores))
+
     def test_deferred_total_includes_the_final_reply(self):
         folder = ROOT / "evidence/agent-4090"
         runs = {name: json.loads((folder / f"{name}.json").read_bytes())

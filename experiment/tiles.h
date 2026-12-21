@@ -2,11 +2,9 @@
  * across table permutations and fresh physical mappings. */
 #include "eligible.h"
 #include "tile_scan.h"
-#define SCAN_UNIT 65536u
+_Static_assert(sizeof(Tag) == 28, "PTX result stride");
 #define TILE_BYTES (2u << 20)
 #define MAX_TAGS ((20ull << 30) / SCAN_UNIT)
-typedef struct { unsigned a, b, any; } Tag;
-_Static_assert(sizeof(Tag) == 12, "PTX result stride");
 typedef struct {
     U64 compared, unchanged, zeros, filled, delta, checked, early;
 } TileStats;

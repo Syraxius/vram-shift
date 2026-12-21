@@ -110,7 +110,9 @@ This example keeps byte-for-byte verification. The setting is per row. Use `over
 | `delta` | Skip saves of chunks with matching GPU fingerprints and a valid prior backup. | **Probabilistic reuse.** A collision could reuse stale data even with full readback. |
 | `gpu-check` | Compare device fingerprints after upload for tagged blocks. | **Probabilistic verification.** A collision could hide a restore error. |
 
-Keep `delta` and `gpu-check` off for work that requires exact checks. The two options are independent. Fingerprints are local integrity checks for accidental changes. They provide no authentication. The [experiment report](experiments/15-tiles.md) covers the test cases and limitations.
+Keep `delta` and `gpu-check` off for work that requires exact checks. You can select either independently. Both use the **same** fingerprint, so a missed change on save can also pass the restore check.
+
+The [strengthened GPU scan](experiments/18-word-check.md) detects any one or two changed 32-bit words within a 64 KiB region, assuming correct reads and stable metadata. Larger changes can still match. This protects against accidental changes and provides no authentication. The [original transfer comparison](experiments/15-tiles.md) used the previous checks.
 
 In the `transfers` history returned by `status`, `logical_bytes` is the logical snapshot size after retention and `bytes` is the primary copy payload. A zero-payload event can still represent a complete handoff. For a payload estimate, add `bytes` across both event types and `readback_bytes` on restores. Exclude the initial park for an interruption-only comparison. Metadata and driver traffic are outside these counters.
 

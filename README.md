@@ -17,7 +17,9 @@
 
 > “Generate a hot air balloon over a lake, then turn the image into a video.”
 
-Your agent uses a **local LLM** to direct a **local image model**, review the still and pass it to a **local video model**. Ask a question halfway through a long render and the LLM can answer. **ComfyUI resumes the same job.**
+Your agent uses a **local LLM** to direct a **local image model**, review the still and pass it to a **local video model**.
+
+Your LLM server stays running throughout the render. If you have a question or your agent spots a problem halfway through, the LLM can respond. **ComfyUI then resumes the same job.**
 
 VRAMShift moves data between VRAM and system RAM **at the CUDA layer**. [Supported apps](#will-it-work-on-my-gpu) like llama.cpp, ComfyUI and Basalt keep their usual APIs. No code changes or API proxy required.
 

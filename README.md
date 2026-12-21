@@ -7,13 +7,15 @@
   &nbsp; <a href="LICENSE">Apache 2.0</a> &nbsp;·&nbsp; <a href="docs/alpha.md">Experimental alpha</a> &nbsp;·&nbsp; <a href="docs/verification.md">Lean proofs</a>
 </p>
 
-**Let your local LLM run an entire ComfyUI workflow on one NVIDIA GPU, even when the models won’t fit in VRAM together.** Ask your agent to plan a shot, render it, inspect the result and decide what to do next. Its host can [wake the agent when a job finishes, fails or runs too long](docs/local-agent.md#wait-for-a-job-or-an-alarm).
+**Oversubscribe your VRAM.** Run a local LLM alongside image and video models on one NVIDIA GPU, even when they won’t all fit in VRAM at once. Let your agent orchestrate the whole workflow. No more unloading models or restarting apps by hand.
 
-VRAMShift works **at the CUDA layer**. It moves tracked memory between VRAM and system RAM so llama.cpp and ComfyUI can stay open with their usual APIs. Your apps need no code changes. On Windows, the LLM can even take a turn mid-render. On Linux, it waits for idle.
+Keep chatting in [Open WebUI](https://docs.openwebui.com/getting-started/quick-start/connect-a-provider/starting-with-openai-compatible/) or [SillyTavern](https://docs.sillytavern.app/usage/api-connections/) while your agent runs a ComfyUI workflow. Your apps stay open and your agents keep using the same APIs. Requests can take longer while another model has the GPU.
 
-[**See a real agent run**](docs/local-agent.md#one-job-two-wake-ups) · Glimmer planned the shot, woke on an alarm, let the same render finish and reviewed the PNG in **43 seconds** on one RTX 4090.
+VRAMShift works **at the CUDA layer**, moving data between VRAM and system RAM as [supported apps](#will-it-work-on-my-gpu) like llama.cpp, Basalt and ComfyUI take turns. No code changes or API proxy required.
 
-**[161 seconds → 4.2 seconds](docs/qualification.md#320-trials-on-one-rtx-4090)** to the first token during a Wan video render. The render took 8 seconds longer. These are medians for one Windows RTX 4090 test with a 131K context, comparing two scheduling modes in the historical development harness.
+**[One 24 GiB RTX 4090, three live workloads](docs/experiments/09-three-workers.md)** · In a Windows test, the LLM answered mid-render. Both the image and video jobs resumed and finished with their original IDs. VRAMShift parked **46.9 GiB** of GPU data in system RAM at peak. Linux currently switches when idle.
+
+**[Follow a real agent run](docs/local-agent.md#one-job-two-wake-ups)** · Glimmer planned a shot, [woke on a timer](docs/local-agent.md#wait-for-a-job-or-an-alarm), decided to let the render continue and reviewed the finished image. The whole workflow took **43 seconds**.
 
 **[Set up with an agent](#setup-with-an-agent)** · [Quick start](#quick-start) · [Compatibility](#will-it-work-on-my-gpu) · [Benchmarks](docs/benchmarks.md) · [Docs](docs/README.md)
 
@@ -57,6 +59,12 @@ If each model runs on its own but launching both causes a [CUDA out of memory er
 | [Basalt RTX40](docs/benchmarks.md#should-i-try-it) | Separate trials covered Qwen and DeepSeek on Windows and Qwen on Linux. The amount of VRAM reclaimed depends on the cache configuration. |
 
 This alpha covers selected CUDA paths. Start with disposable work. [Check limits and failure modes](docs/release.md#known-failure-boundaries) before running long jobs.
+
+**[161 seconds → 4.2 seconds](docs/qualification.md#320-trials-on-one-rtx-4090)** to the first token during a Wan video render. The render took 8 seconds longer. These are medians for one Windows RTX 4090 test with a 131K context, comparing two scheduling modes in the historical development harness.
+
+### Can I use two LLMs or add an audio model?
+
+The launcher accepts additional CUDA applications. Give each server its own port and priority. The [tested configurations](compatibility.json) cover specific models and runtimes. For a new combination, [check a round trip](docs/agents.md#verify-a-real-handoff) with your own apps before relying on it.
 
 ## How VRAMShift shares GPU memory
 

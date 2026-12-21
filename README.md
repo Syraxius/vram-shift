@@ -88,21 +88,21 @@ python tools/prepare_kit.py ../VRAMShift-portable --main --revision "$(git rev-p
 
 ### When your agent needs an answer before it can continue
 
-**41 seconds for three LLM replies and a finished image on one GPU.** We split an eight-step Qwen Image render into four stages. Every method had to return the same reply after steps 2, 4 and 6 before continuing. All three produced the same decoded image.
+**Three LLM replies and one finished image in 29.18 seconds on one RTX 4090.** ComfyUI rendered Qwen Image in four stages. At steps 2, 4 and 6, the next stage had to wait for Muse Glimmer to reply. Every method produced the same three replies and the same image pixels.
 
-| Method | Mean time to finish | Both original servers stayed alive |
-| --- | ---: | --- |
-| VRAMShift with full byte verification | **41.02 s** | Yes |
-| Native llama.cpp sleep and ComfyUI unload | 73.53 s | Yes |
-| llama-swap v285 | 88.70 s | No |
+![Mean workflow time on Windows. VRAMShift with GPU checks took 29.18 seconds, VRAMShift with exact verification 41.02, native llama.cpp sleep and ComfyUI unload 73.53, and llama-swap v285 88.70.](docs/media/workflow-time.svg)
 
-Two runs per method on a Windows RTX 4090, 24 GiB, after warmup. An optional mode averaged **28.21 s** using fingerprints that can miss changes. [See all runs, settings and output checks](docs/experiments/17-stream.md).
+The first row averages four runs with [opt-in GPU checks](docs/experiments/18-word-check.md). Both servers stayed running. Exact verification is the default. The [other rows](docs/benchmarks.md#three-replies-and-one-image) each average two earlier runs on the same 24 GiB card under Windows. All timings start after warmup.
 
 ### When a question comes in mid-render
 
-On a single continuous Qwen Image job, VRAMShift answered three times during sampling and finished in **41.19 s** with full verification. If the answers could wait, serving them after rendering finished all the work in **20.63 s**. [Compare the two workflows](docs/experiments/17-stream.md#three-interruptions-during-a-single-render).
+**Glimmer started answering in 1.91–3.41 seconds** on average, depending on when we asked. In this test, ComfyUI ran one continuous job. It resumed the same render after each reply and matched the control image pixel for pixel.
 
-On a longer Wan video render, interrupting for one reply cut the median wait for the first token from **161 seconds to 4.2 seconds**. The render took **8 seconds longer**. [10 runs per mode on an earlier build](docs/qualification.md#320-trials-on-one-rtx-4090) · Windows RTX 4090 · Glimmer at 131K context
+![Mean time to first token at steps 2, 4 and 6 was 3.41, 1.93 and 1.91 seconds during rendering. Queuing the questions until the render finished took 7.63, 7.16 and 6.69 seconds.](docs/media/first-token.svg)
+
+With GPU checks, all three replies and the image took **28.44 s** on average over two runs. Queuing the replies until the render finished took **20.72 s** in one control run. [See the timings for each request](docs/benchmarks.md#three-questions-during-one-render).
+
+On a longer Wan video render, one interruption cut the median wait for the first token from **161 seconds to 4.2 seconds** and added **8 seconds** to the render. [10 runs per mode on an earlier build](docs/qualification.md#320-trials-on-one-rtx-4090) · Windows RTX 4090 · Glimmer at 131K context
 
 ### What ran on one GPU?
 

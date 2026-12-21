@@ -20,7 +20,7 @@ from tools.check_stack import (
     transfers,
     validate_graph,
 )
-from tools.evaluate import comparison, for_platform, linux_interrupt, stream_results, verify
+from tools.evaluate import comparison, for_platform, linux_interrupt, stream_results, verify, word_results
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -226,27 +226,25 @@ class StackTests(unittest.TestCase):
         archive = json.loads((ROOT / "evidence/windows-word-check-4090.json").read_bytes())
         old = json.loads((ROOT / "evidence/windows-stream-4090.json").read_bytes())["runs"]
         runs = archive["runs"]
-        self.assertEqual(list(runs), archive["order"])
-        self.assertEqual(archive["old"]["vramshiftctl.exe"], archive["new"]["vramshiftctl.exe"])
-        self.assertNotEqual(archive["old"]["build/nvsb-apps.dll"], archive["new"]["build/nvsb-apps.dll"])
-        self.assertEqual(archive["transfer"], "split,zero,gpu-check,delta,overlap,stream")
+        stats = word_results(archive, old)
+        self.assertEqual(stats["staged-new"]["mean_ms"], 29175.75)
+        self.assertEqual(stats["new"]["mean_ms"], 28438)
+        self.assertEqual(stats["new"]["mean_wait_ms"], [3414, 1929.5, 1907])
+        self.assertEqual(stats["control"]["wait_ms"], [7625, 7156, 6687])
         for mode in ("ram", "disk"):
             event = archive["paired_change"][mode]
             self.assertEqual(event["bytes"], 2 << 20)
             self.assertEqual(event["logical_bytes"] - event["unchanged_bytes"], 2 << 20)
-        for prefix, ref, n in (("staged-", "staged-native", 4), ("", "control", 2)):
-            for field in ("hardware", "graph_sha256", "warmup_sha256", "frame_sha256", "reply_sha256"):
-                self.assertEqual(old[ref][field], runs[ref][field])
-            for build, control in (("old", old[ref]), ("new", runs[ref])):
-                for i in range(1, n+1):
-                    run = runs[f"{prefix}{build}{i}"]
-                    self.assertTrue(run["matches_control"])
-                    stats = comparison({"interrupt": run, control["mode"]: control}, bool(prefix), control)
-                    self.assertEqual(stats["interrupt"]["total_ms"], run["total_ms"])
-                    if not prefix:
-                        restores = [e for e in run["transfer_bytes"] if e["kind"] == "restored"]
-                        self.assertEqual(len(restores), 6)
-                        self.assertTrue(all(e["gpu_checked_bytes"] > 0 for e in restores))
+        for target, change in (
+            (runs["staged-new4"], {"matches_control": False}),
+            (runs["new1"]["transfer_bytes"][2], {"gpu_checked_bytes": 1}),
+            (runs["new2"], {"total_ms": 1}),
+            (runs["control"], {"frame_sha256": ["other"]}),
+            (runs["staged-native"]["segments"][0], {"graph_sha256": "other"}),
+            (archive, {"order": archive["order"][:-1]}),
+        ):
+            with patch.dict(target, change):
+                self.assertRaises(ValueError, word_results, archive, old)
 
     def test_deferred_total_includes_the_final_reply(self):
         folder = ROOT / "evidence/agent-4090"

@@ -341,6 +341,49 @@ def stream_results(archive):
     return {name: dict(samples_ms=values, mean_ms=sum(values)/len(values)) for name, values in times.items()}
 
 
+def word_results(archive, previous):
+    """Validate the strengthened check against its controls and the earlier benchmark inputs."""
+    runs = archive["runs"]
+    expected = {"control", "staged-native"}
+    for version in ("old", "new"):
+        expected.update(f"{version}{i}" for i in range(1, 3))
+        expected.update(f"staged-{version}{i}" for i in range(1, 5))
+    if (archive["schema"] != 1 or set(runs) != expected or list(runs) != archive["order"]
+            or archive["transfer"] != "split,zero,gpu-check,delta,overlap,stream"
+            or archive["old"]["vramshiftctl.exe"] != archive["new"]["vramshiftctl.exe"]
+            or archive["old"]["build/nvsb-apps.dll"] == archive["new"]["build/nvsb-apps.dll"]):
+        raise ValueError("Incomplete word check comparison")
+
+    def sample(run, mode, staged, control):
+        row = comparison({mode: run}, staged, control)[mode]
+        if (row["total_ms"] != run["total_ms"] or run["gpu_check"] != "passed"
+                or (mode == "interrupt" and not run["matches_control"])):
+            raise ValueError("Inconsistent word check result")
+        if not staged and mode == "interrupt":
+            restores = [e for e in run["transfer_bytes"] if e["kind"] == "restored"]
+            if len(restores) != 6 or any(e["gpu_checked_bytes"] <= 0 or
+                    e["readback_bytes"] + e["gpu_checked_bytes"] != e["logical_bytes"] for e in restores):
+                raise ValueError("Incomplete GPU verification")
+        return row
+
+    results = {}
+    for prefix, ref, mode, n in (("staged-", "staged-native", "native", 4), ("", "control", "sequential", 2)):
+        before, current = previous[ref], runs[ref]
+        for key in ("hardware", "graph_sha256", "warmup_sha256", "frame_sha256", "reply_sha256"):
+            if before[key] != current[key]:
+                raise ValueError("Different benchmark inputs or outputs")
+        if prefix and [s["graph_sha256"] for s in before["segments"]] != [s["graph_sha256"] for s in current["segments"]]:
+            raise ValueError("Different benchmark stages")
+        results[ref] = sample(current, mode, bool(prefix), current)
+        for version, control in (("old", before), ("new", current)):
+            name = prefix + version
+            rows = [sample(runs[f"{name}{i}"], "interrupt", bool(prefix), control) for i in range(1, n+1)]
+            times = [row["total_ms"] for row in rows]
+            results[name] = dict(samples_ms=times, mean_ms=sum(times)/n,
+                                 mean_wait_ms=[sum(values)/n for values in zip(*(row["wait_ms"] for row in rows))])
+    return results
+
+
 def stack_results():
     folder = ROOT / "evidence/agent-4090"
     def load(prefix, names):
@@ -348,8 +391,10 @@ def stack_results():
     names = ["native","llama-swap","interrupt"]
     direct = load("",names+["sequential"])
     staged = load("staged-",names)
+    streaming = json.loads((ROOT / "evidence/windows-stream-4090.json").read_bytes())
+    word_check = json.loads((ROOT / "evidence/windows-word-check-4090.json").read_bytes())
     return dict(samples_per_mode=1, uninterrupted_or_preempted=comparison(direct,False),
-                streaming=stream_results(json.loads((ROOT / "evidence/windows-stream-4090.json").read_bytes())),
+                streaming=stream_results(streaming), word_check=word_results(word_check, streaming["runs"]),
                 answer_required=comparison(staged,True),
                 segmented_pixels_match_original=staged["native"]["frame_sha256"]==direct["native"]["frame_sha256"])
 

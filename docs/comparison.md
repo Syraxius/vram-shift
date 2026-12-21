@@ -2,7 +2,7 @@
 
 **If every reply determines what happens next, measure the time to finish the entire workflow.** If the replies can wait, batching them after rendering saves work. We tested both cases on one Windows RTX 4090 with llama.cpp, ComfyUI and the same eight-step Qwen Image workflow.
 
-**New comparison** · [Experiment 17](experiments/17-stream.md) repeats the required-reply test with streaming restores, native coordination and llama-swap. The tables below preserve the earlier baseline.
+**Latest results** · [Three replies and one image](benchmarks.md#three-replies-and-one-image) took **29.18 s** on average with the strengthened GPU checks. See [per-request waits](benchmarks.md#three-questions-during-one-render) for the continuous job. The tables below preserve the earlier baseline.
 
 Each row is **one observation**. These tests compare scheduling choices for a particular workload. Startup, initial warmup and installation are excluded. All times below are seconds.
 

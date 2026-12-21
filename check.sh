@@ -19,6 +19,7 @@ cargo fmt --manifest-path runtime/Cargo.toml --check
 VRAMSHIFT_TEST_LEAN=1 cargo test --locked --manifest-path runtime/Cargo.toml
 python3 -B tests/protocol.py
 python3 -B tools/three_way_chart.py | diff -u docs/media/three-way.svg -
+python3 -B tools/benchmark_charts.py --check
 python3 -B tools/evaluate.py --os windows >/dev/null
 python3 -B -m unittest discover -s tests -v
 if [[ ${1:-} == --live ]]; then

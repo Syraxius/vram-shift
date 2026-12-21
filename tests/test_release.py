@@ -95,9 +95,18 @@ class Release(unittest.TestCase):
             self.assertEqual([call.args[0] for call in gh.call_args_list],["api","api"])
             self.assertTrue(all(len(call.args)==2 for call in gh.call_args_list))
         rule=json.loads(settings.RULESET.read_bytes())
-        checks=rule["rules"][-1]["parameters"]["required_status_checks"]
+        params=rule["rules"][-1]["parameters"]
+        self.assertIs(params["do_not_enforce_on_create"], False)
+        self.assertIs(params["strict_required_status_checks_policy"], True)
+        checks=params["required_status_checks"]
         self.assertEqual({r["context"] for r in checks},{"verify","tray","windows-package","windows-native"})
         existing=[[dict(id=1,name=rule["name"])]]
+        relaxed=json.loads(settings.RULESET.read_bytes())
+        relaxed["rules"][-1]["parameters"]["do_not_enforce_on_create"]=True
+        items=[PUBLIC,dict(enabled=True),existing,relaxed]
+        with patch.object(kit,"gh",side_effect=list(map(json.dumps,items))) as gh:
+            self.assertEqual(settings.check(True)["branch_protection"],"review existing ruleset")
+            self.assertFalse(any("--method" in c.args for c in gh.call_args_list))
         items=[PUBLIC,dict(enabled=True),existing,dict(rule,enforcement="disabled")]
         with patch.object(kit,"gh",side_effect=list(map(json.dumps,items))) as gh:
             self.assertEqual(settings.check(True)["branch_protection"],"review existing ruleset")

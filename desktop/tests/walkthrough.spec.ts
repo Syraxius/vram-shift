@@ -73,7 +73,7 @@ test("Enter moves the typed request into the upper-left chat before the first ha
     });
   });
   const lines = frames.map((rows) =>
-    rows.find((row) => row.text.startsWith("Paint")),
+    rows.find((row) => row.text.startsWith("Generate")),
   );
   for (const frame of frames) {
     const header = frame.filter((row) => row.y <= 55).map((row) => row.text);
@@ -91,6 +91,7 @@ test("Enter moves the typed request into the upper-left chat before the first ha
   expect(frames[4].some((row) => row.text === note)).toBeFalsy();
   expect(frames[4].some((row) => row.text === "Phase")).toBeTruthy();
   expect(lines[1]!.text.length).toBeLessThan(lines[2]!.text.length);
+  expect(lines[2]!.text).toBe("Generate a hot air balloon over a lake,");
   expect(frames[2].some((row) => row.text === "Enter")).toBeTruthy();
   expect(lines[2]!.y).toBeGreaterThan(lines[3]!.y);
   expect(lines[3]!.y).toBeGreaterThan(lines[4]!.y);

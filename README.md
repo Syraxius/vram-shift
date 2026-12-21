@@ -15,7 +15,7 @@
 
 **Oversubscribe your VRAM.** Run multiple AI apps on one NVIDIA GPU. When the models won’t fit in VRAM together, they take turns automatically. Your apps stay open.
 
-> “Paint a hot air balloon over a lake. Check the image, then turn it into a video.”
+> “Generate a hot air balloon over a lake, then turn the image into a video.”
 
 Your agent runs on a **local LLM**. It directs a **local image model**, reviews the still and sends it to a **local video model**. **All on your machine, on the same GPU.**
 

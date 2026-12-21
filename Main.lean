@@ -75,6 +75,9 @@ def serve {α : Type} (start : α) (process : α → List String → Option (α 
 
 def liveStep (s : Residency.Session) (cmd : List String) : Option (Residency.Session × String) := do
   match cmd with
+  | ["interrupt", name, id, requester, enabled] =>
+    let allow := Desktop.interrupt s (← parseJob name) (← id.toNat?) (← parseJob requester) (enabled == "1")
+    return (s, if allow then "ok" else "denied")
   | ["admit", name, id, running, observed] =>
     let allow := Desktop.admit s (← parseJob name) (← id.toNat?) (running == "1") (observed == "1")
     return (s, if allow then "ok" else "denied")

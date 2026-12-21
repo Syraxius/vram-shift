@@ -97,6 +97,24 @@ theorem admit_iff (s : Residency.Session) (job : Job) (epoch : Nat)
         s.lease = some ⟨job, .running⟩ := by
   simp [admit, and_assoc]
 
+/-- The host checks the two server types and the owner's explicit opt-in.
+    Even an aged request cannot interrupt an equal or higher priority owner. -/
+def interrupt (s : Residency.Session) (owner : Job) (epoch : Nat)
+    (request : Job) (enabled : Bool) : Bool :=
+  admit s owner epoch true enabled && decide (priority owner < priority request)
+
+theorem interrupt_iff (s : Residency.Session) (owner request : Job) (epoch : Nat)
+    (enabled : Bool) :
+    interrupt s owner epoch request enabled = true ↔
+      enabled = true ∧ s.epoch = epoch ∧ s.lease = some ⟨owner, .running⟩ ∧
+        priority owner < priority request := by
+  simp [interrupt, admit_iff, and_assoc]
+
+theorem interrupt_stale (s : Residency.Session) (owner request : Job) (epoch : Nat)
+    (enabled : Bool) (stale : s.epoch ≠ epoch) :
+    interrupt s owner epoch request enabled = false := by
+  simp [interrupt, admit, stale]
+
 theorem no_stale_admission (s : Residency.Session) (j : Job) (e : Nat)
     (running observed : Bool) (stale : s.epoch ≠ e) :
     admit s j e running observed = false := by

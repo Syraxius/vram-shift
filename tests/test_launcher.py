@@ -81,6 +81,22 @@ class Desktop(unittest.TestCase):
         with self.assertRaises(ValueError):
             catalog.read(catalog.migrate(self.xml))
 
+    def test_interrupt_requires_live_eligible_owner_after_replay(self):
+        with ExitStack() as stack:
+            c = Controller(stack, SCHEDULER)
+            request = "interrupt image 1 llm 1"
+            self.assertEqual(c("claim image"), "image 1")
+            self.assertEqual(c(request), "denied")
+            self.assertEqual(c("restored image 1"), "ok")
+            for args in ("image 1 llm 0", "image 1 llm yes", "image 1 image 1",
+                         "image 1 video 1", "video 1 llm 1", "image 2 llm 1"):
+                self.assertEqual(c("interrupt " + args), "denied")
+            c.process.kill()
+            c.process.wait()
+            self.assertEqual(c(request), "ok")
+            self.assertEqual(c("pause image 1"), "ok")
+            self.assertEqual(c(request), "denied")
+
     def test_admit_checks_driver_epoch_and_phase_even_after_controller_loss(self):
         with ExitStack() as stack:
             c = Controller(stack, SCHEDULER)

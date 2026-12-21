@@ -1,0 +1,127 @@
+{
+  "passed": true,
+  "revision": "824614544701c730c4d78e071f4b0831d815d49d",
+  "workload": "qwen",
+  "manifest_sha256": "937cd64e00a9401f6e82445e137f4863caabf0877be865149bf783dade93ef03",
+  "context": 131072,
+  "catalog_idempotent": true,
+  "budgets_mib": {
+    "llama": 20466,
+    "comfy": 20054
+  },
+  "frames": 1,
+  "agent_events": [
+    {
+      "event": "planned",
+      "ms": 5735
+    },
+    {
+      "event": "submitted",
+      "ms": 5750
+    },
+    {
+      "event": "alarm",
+      "ms": 6766
+    },
+    {
+      "event": "model_chose_wait",
+      "ms": 13235
+    },
+    {
+      "event": "completed",
+      "ms": 29266
+    },
+    {
+      "event": "verified_png",
+      "ms": 29266
+    },
+    {
+      "event": "reviewed_image",
+      "ms": 42625
+    },
+    {
+      "event": "planned_video",
+      "ms": 46031
+    },
+    {
+      "event": "video_submitted",
+      "ms": 46031
+    },
+    {
+      "event": "alarm",
+      "ms": 47047
+    },
+    {
+      "event": "model_chose_wait",
+      "ms": 49016
+    },
+    {
+      "event": "video_completed",
+      "ms": 78031
+    },
+    {
+      "event": "verified_frames",
+      "ms": 78281
+    },
+    {
+      "event": "reviewed_last_frame",
+      "ms": 83360
+    }
+  ],
+  "image_sha256": "f8bf3f3a0f2f759730a648e7010dff614951a66d588030d814733e8e7a0375cb",
+  "review_sha256": "c9eb6b433a30baf5b55c85eba27b636992e3a105e7548fab95b5966db76d70b8",
+  "conditioning_sha256": "f8bf3f3a0f2f759730a648e7010dff614951a66d588030d814733e8e7a0375cb",
+  "frame_rgb_sha256": [
+    "7e0191e2bf5f60c9c6d2e681bdcd9587b3123a939c415dd174feb01213969495",
+    "61656d8349a8b2fbcc181a1e98e7853ec3ae85eeb3001d234b54e88754f04f89",
+    "2b44a5cb3825c25f5e525bff86afefa02b65017468beca0935b93c799f9833ad",
+    "c2e3c56812771589c5234478927be6b36d26c203f90a2f83a2956d837e83adf5",
+    "8e91b8ec44f04dbf5c3507a666a8230900a56e953a03f67c9c773df1b399af0c",
+    "54552e683c96d38f699e621c27f06f49f1aee0f22fc166f8cc74b72496d9ab47",
+    "fc382dd14df03443ca9e6295c8eea117a7a375453c01a85419334ed73934b351",
+    "dd13224f9883864e0fac25b5b97563ce4a2bf76ff002db2c92d7e2a74ca4b3d6",
+    "9c33ebc4dbcb315f2aff609e9393923da6c57c9f38a982c2f94a23bc07b0b713",
+    "307f322783c917415a4c17caae8bf499db9a361eaec8e50a445e7beacb8a4bba",
+    "3ec0f44b50cc304d9e67caefb1d17205783a0048f2c25e2ca84ad48cc80c1923",
+    "15b841d3cef78579181d0a3633c516c90b5f38f447c91f600c772a66db8fc91e",
+    "1c6e73c16c264146e22ac2b9d5e9ec15c1078fd389abe38e599bba115d5d5b45",
+    "6cc6c9b1beba09fddd9c8f5cade39e2ec96ee2e91ddf9e5553d56a9af108d23d",
+    "512bb6b87ef769478a354f085ab1c98b392db8e09224a48b1cb729131051c58a",
+    "d513c4a4ab1a24c9394a8bc068cedac95607812e1360714bab2917c6ef085853",
+    "0c9fc24309e4e3723aa1ff37024c9a41f35802b55f483f78868d9c7f1d1eeece",
+    "8dfca2cad6bf35e571254f56a005cd897a448374394969f93bfea5ea8b5beaa5",
+    "76c4abed0bbc71776fa6d91c6d33fd89269adb63a7d9dbc3b2dd5c6ad6c989a2",
+    "ee0bf544bccc2c133a80dbc890433c5f6c302b50d166e079a5d33d58f146d145",
+    "c0571000d3ae47afd0a8e78e1dfb846e9c006cd1e88c373fce17f9b93ee611d7",
+    "de914875e2ea1853d951cd6abdd674cc0ee6b041d153cd51df0d7d67684bd764",
+    "058fb2312e14eed2c2566fa3588e11e745c569b58b96e81655bc08e5d6a1b3cf",
+    "6b3bda4803772983aa81cc08aa869080d144e28884c4581ab81412a47d2dbd5c",
+    "f301c126fab896decb1e2aa710c5649732b220150abe33df1e418b7a6780f978",
+    "1feb3027b490ef2430f520e7c5bd7e4f97db18ddc03df4c5c7254b85716f5cd5",
+    "b303364e5e57fa8bff328c74430f05ee393351e001ad9dbbcecfd3a01c3363e1",
+    "7b98ecfb307a059c5ef7c7d4829ce024f43438ca4f01dc6122c3faa01642d3e2",
+    "02ad4f792824a35af22553872ce2585822b72e86f156e2d2f90ba8c417847f4a",
+    "76f11357edb0f03e400efcb9d911289d63136c57b8e7b879322340a6529f4f96",
+    "eabd2b7920a812a6069444177f5b5ef8ad27d5834028f2fb036319906e3e6e18",
+    "1555fc8450ac39d1df9ce2218b2153120cfffa8287ddc34de3f4e9ba0ddcdb50",
+    "9b9d36f5f0338a7e74ba3a180d8e2214fdb909d2c3836230ac04b2eb0fceb5fc"
+  ],
+  "last_frame_review_sha256": "0391b861a51f8518986fd61ee13318afb61f6e5aa6d098e3a2189d356ef09086",
+  "telemetry": {
+    "epoch": 7,
+    "max_wait_ms": 6180,
+    "restarts": 0,
+    "restored": 68439008644,
+    "retries": 0
+  },
+  "same_instances": true,
+  "clip_sha256": "11324709a9fee58128b2b30934cd71211e191c7ba8e543de6e570d8322d1aa18",
+  "distinct_job_ids": true,
+  "verified_loadimage_frames": 33,
+  "hardware": {
+    "gpu": "NVIDIA GeForce RTX 4090",
+    "driver": "621.47",
+    "os": "Windows 11"
+  },
+  "first_attempt": "33 frames rendered. Verifier rejected ComfyUI LoadImage is_changed metadata. Rerun checked the embedded hash."
+}

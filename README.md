@@ -29,7 +29,9 @@ VRAMShift works **at the CUDA layer**, moving data between VRAM and system RAM s
 
 [**Play the 54-second demo**](docs/media/walkthrough.gif?raw=true) · [Full-size video](docs/media/walkthrough.mp4) · [Still](docs/media/walkthrough.png) · [How the animation works](docs/walkthrough.md) · [Recorded GPU handoff](docs/media/handoff-4090.webm)
 
-**Measured on one 24 GiB RTX 4090 running Windows** · In one [three-process test](docs/experiments/09-three-workers.md), VRAMShift parked **46.9 GiB** in system RAM. The LLM answered while both renders were in progress. Each job resumed and finished with its original ID. In a [separate 43-second run](docs/local-agent.md#one-job-two-wake-ups), Glimmer planned a shot, woke on a timer and reviewed the finished image. Linux currently switches when idle.
+**Measured on one 24 GiB RTX 4090 running Windows** · In one [three-process test](docs/experiments/09-three-workers.md), VRAMShift parked **46.9 GiB** in system RAM. The LLM answered while both renders were in progress. Each job resumed and finished with its original ID. In a [separate 83-second run](docs/local-agent.md#from-a-still-to-a-video), Glimmer directed Qwen Image, reviewed the PNG and used it to animate the scene with Wan. [Watch the result](docs/media/teapot.mp4). Linux switches at idle by default.
+
+**When does switching pay off?** In [one matched test](docs/comparison.md), an agent needed three replies to finish an image. The full workflow took **41.48 s** with VRAMShift, **73.14 s** with native offloading and **90.84 s** with llama-swap. When replies could wait until the end, batching them finished sooner.
 
 ## Setup with an agent
 
@@ -38,6 +40,8 @@ Paste this into a coding agent with access to your machine.
 ```text
 Clone https://github.com/Syraxius/vram-shift at the latest published alpha tag or, if none exists, on release/alpha-1. Follow AGENTS.md to set up my local LLM and ComfyUI on one GPU. Run a small local render, watch its job ID with a timeout, then have the LLM review the result. Verify the GPU handoff and explain rollback. Preserve running jobs and settings.
 ```
+
+**[Test your own apps](docs/test-your-stack.md)** · [Three required replies vs. three questions that can wait](docs/comparison.md)
 
 Once set up, try [a local image generation and review workflow](docs/local-agent.md). Your agent needs a way to call ComfyUI and a vision model to inspect the image.
 
@@ -63,7 +67,7 @@ If each model runs on its own but launching both causes a [CUDA out of memory er
 | --- | --- |
 | [Windows 11 · RTX 4090 · 24 GiB](docs/qualification.md) | In one mid-render test, Glimmer returned its first token in **4.31 seconds**. ComfyUI resumed at the next step. The image matched the solo render pixel for pixel. |
 | [Windows · LLM, image and video](docs/experiments/09-three-workers.md) | In one run, both ComfyUI jobs kept their prompt IDs. The Qwen image and all 33 Wan frames matched their solo outputs. [Wan can change pixels under memory pressure.](docs/experiments/10-wan-pixels.md) |
-| [Native Linux · RTX 4070 Laptop · 8 GiB](docs/linux.md) | Qwen3 4B and ComfyUI shared the GPU in both launch orders. Linux currently waits for idle before switching. |
+| [Native Linux · RTX 4070 Laptop · 8 GiB](docs/linux.md) | Qwen3 4B and ComfyUI shared the GPU in both launch orders. The alpha.1 candidate waits for idle. [Source-only interruption](docs/linux.md#experimental-render-interruption) awaits hardware checks. |
 | [Basalt RTX40](docs/benchmarks.md#should-i-try-it) | Separate trials covered Qwen and DeepSeek on Windows and Qwen on Linux. The amount of VRAM reclaimed depends on the cache configuration. |
 
 This alpha covers selected CUDA paths. Start with disposable work. [Check limits and failure modes](docs/release.md#known-failure-boundaries) before running long jobs.

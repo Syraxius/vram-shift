@@ -30,7 +30,7 @@ class LocalRenderer(Renderer):
         self.port, self.out = port, out
 
 
-def main(package, workload, agent_loop=False):
+def main(package, workload, agent_loop=False, video_models=None):
     # The packaged controller uses Windows byte-range locks. Keep control
     # files on a local Windows volume even when the checkout lives on WSL.
     root = Path(os.environ["LOCALAPPDATA"]) / "VRAMShift-Dev" / ("tray-trial-" + uuid4().hex)
@@ -63,9 +63,12 @@ def main(package, workload, agent_loop=False):
             entry["Arguments"] += " " + subprocess.list2cmdline([
                 "--output-directory", str(root), "--user-directory", str(root / "user"),
                 "--temp-directory", str(root / "temp")])
-            if workload == "wan":
+            if workload == "wan" or video_models:
+                if video_models:
+                    (root / "input").mkdir()
+                    entry["Arguments"] += " " + subprocess.list2cmdline(["--input-directory", str(root / "input")])
                 paths = root / "paths.yaml"
-                paths.write_text(json.dumps({"wan": {"base_path": str(WAN), "diffusion_models": "diffusion_models",
+                paths.write_text(json.dumps({"wan": {"base_path": str(video_models or WAN), "diffusion_models": "diffusion_models",
                     "text_encoders": "text_encoders", "vae": "vae"}}))
                 entry["Arguments"] += " " + subprocess.list2cmdline(["--reserve-vram", "8.5",
                                                                     "--extra-model-paths-config", str(paths)])
@@ -121,7 +124,8 @@ def main(package, workload, agent_loop=False):
                 require(event["prompt_id"] == job and event["instance_id"] == renderer_id, "Unexpected job")
                 return event["event"]
 
-            run(llm, server, graph, watch, result)
+            video = json.loads((GRAPHS / "i2v.json").read_bytes()) if video_models else None
+            run(llm, server, graph, watch, result, video)
             after = instances()
             require(all(before[r]["token"] == after[r]["token"] and before[r]["pid"] == after[r]["pid"]
                         for r in (a,b)), "Replaced worker")
@@ -200,7 +204,15 @@ if __name__ == "__main__":
     parser.add_argument("--package", required=True, type=Path)
     parser.add_argument("--workload", choices=("qwen", "wan"), default="qwen")
     parser.add_argument("--agent-loop", action="store_true")
+    parser.add_argument("--video-models", type=Path, help="Continue the agent demo with local Wan 2.2 weights")
     args = parser.parse_args()
+    if args.video_models:
+        args.agent_loop = True
+        args.video_models = args.video_models.resolve(strict=True)
+        from pilot import digest
+        for name, size, sha in json.loads((GRAPHS / "i2v-models.json").read_bytes())["files"]:
+            path = args.video_models / name
+            require(path.stat().st_size == size and digest(path) == sha, "Wrong video model " + name)
     if args.agent_loop and args.workload != "qwen":
         parser.error("The agent demo requires the Qwen image graph.")
-    main(args.package.resolve(), args.workload, args.agent_loop)
+    main(args.package.resolve(), args.workload, args.agent_loop, args.video_models)

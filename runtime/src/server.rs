@@ -268,9 +268,13 @@ impl Server {
                 .is_some_and(|v| !v.is_empty() && v.iter().all(|s| s["is_processing"] == false)),
             "comfy" => {
                 let q = self.api("/queue", None)?;
-                ["queue_running", "queue_pending"]
-                    .iter()
-                    .all(|k| q[*k].as_array().is_some_and(Vec::is_empty))
+                let running = q["queue_running"]
+                    .as_array()
+                    .context("Invalid running queue.")?;
+                let pending = q["queue_pending"]
+                    .as_array()
+                    .context("Invalid pending queue.")?;
+                running.is_empty() && pending.is_empty()
             }
             "basalt" => {
                 let v = self.api("/status", None)?;

@@ -1,3 +1,4 @@
+import VRAMShift.Desktop
 import VRAMShift.Managed
 import VRAMShift.Residency
 open VRAMShift VRAMShift.Job
@@ -65,3 +66,9 @@ example (n : Nat) :
       let s ← accept s image (n+2) .copied
       accept s image (n+2) .parked) = some ⟨none, n+2⟩ := by
   simp [handoff, accept, guard, next, claim, choose]
+
+def rendering : VRAMShift.Residency.Session := ⟨some ⟨.image, .running⟩, 5⟩
+example : VRAMShift.Desktop.interrupt rendering .image 5 .llm true = true := by decide
+example : VRAMShift.Desktop.interrupt rendering .image 4 .llm true = false := by decide
+example : VRAMShift.Desktop.interrupt rendering .image 5 .image true = false := by decide
+example : VRAMShift.Desktop.interrupt rendering .image 5 .llm false = false := by decide

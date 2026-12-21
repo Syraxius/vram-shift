@@ -1,5 +1,6 @@
 """Offline evidence lookup. No network, GPU, third-party packages or app launches."""
 import argparse
+import hashlib
 import json
 from pathlib import Path
 import sys
@@ -233,6 +234,77 @@ def repeated_windows():
                 controller="development harness", wait_origin="request after sampling step 2")
 
 
+def verify_agent_run():
+    evidence = ROOT / "evidence/agent-4090"
+    video = json.loads((evidence / "image-to-video.json").read_bytes())
+    def digest(path):
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+    events = video["agent_events"]
+    times = [e["ms"] for e in events]
+    if (not video["passed"] or not video["same_instances"] or not video["distinct_job_ids"]
+            or video["image_sha256"] != digest(ROOT / "evidence/rust-pilot/teapot.png")
+            or video["conditioning_sha256"] != video["image_sha256"]
+            or video["last_frame_review_sha256"] != digest(evidence / "final.txt")
+            or digest(ROOT / "docs/media/teapot.mp4") != video["clip_sha256"]
+            or video["verified_loadimage_frames"] != 33 or len(video["frame_rgb_sha256"]) != 33
+            or len(set(video["frame_rgb_sha256"])) <= 1 or video["telemetry"]["restored"] <= 0
+            or times != sorted(times) or [e["event"] for e in events] != [
+                "planned","submitted","alarm","model_chose_wait","completed","verified_png",
+                "reviewed_image","planned_video","video_submitted","alarm","model_chose_wait",
+                "video_completed","verified_frames","reviewed_last_frame"]):
+        raise ValueError("Incomplete image-to-video run")
+    return dict(revision=video["revision"],elapsed_ms=times[-1],frames=33,
+                input_sha256=video["image_sha256"],restored_bytes=video["telemetry"]["restored"])
+
+
+def comparison(runs, segmented):
+    control = runs["native"]
+    reference = ("hardware", "graph_sha256", "steps", "node", "frame_sha256", "reply_sha256", "warmup_sha256")
+    results = {}
+    for name,r in runs.items():
+        if (r["mode"] != name or r["steps"] != [2,4,6] or not r["passed"] or r["cache_prompt"]
+                or len(r["frame_sha256"]) != 1 or r["reply_sha256"] != [r["warmup_sha256"]]*3
+                or any(r[k] != control[k] for k in reference)
+                or (name != "llama-swap" and (not r["same_instances"] or not r["cleanup_complete"]
+                    or r["revision"] != control["revision"]))
+                or (name == "llama-swap" and (r["same_instances"] or r["version"] != "v285"))
+                or (name == "interrupt" and r["round_trips"] != 3)):
+            raise ValueError("Inconsistent stack comparison")
+        if segmented:
+            stages = r["segments"]
+            if (r["protocol"] != "checkpoint-v1" or [s["step"] for s in stages] != [2,4,6,8]
+                    or r["total_ms"] != stages[-1]["ready_ms"]
+                    or [s["graph_sha256"] for s in stages] != [s["graph_sha256"] for s in control["segments"]]
+                    or any(s["submitted_ms"] >= s["ready_ms"] for s in stages)
+                    or any(not 0 < s["first_token_ms"] <= s["completion_ms"] <= t["submitted_ms"]-s["ready_ms"]
+                           for s,t in zip(stages,stages[1:]))):
+                raise ValueError("Missing reply between segments")
+            results[name] = dict(total_ms=r["total_ms"], wait_ms=[s["first_token_ms"] for s in stages[:-1]])
+        else:
+            req = r["requests"]
+            if ([e["step"] for e in req] != [2,4,6]
+                    or any(not 0 < e["first_token_ms"] <= e["completion_ms"]
+                        or e["before_finish"] != (name == "interrupt")
+                        or (e["sent_ms"] + e["completion_ms"] < r["render_ms"]) != e["before_finish"]
+                        for e in req)):
+                raise ValueError("Inconsistent interruption timing")
+            results[name] = dict(render_ms=r["render_ms"], wait_ms=[e["first_token_ms"] for e in req],
+                    total_ms=max(r["render_ms"],max(e["sent_ms"]+e["completion_ms"] for e in req)))
+    return results
+
+
+def stack_results():
+    folder = ROOT / "evidence/agent-4090"
+    def load(prefix, names):
+        return {n:json.loads((folder/(prefix+n+".json")).read_bytes()) for n in names}
+    names = ["native","llama-swap","interrupt"]
+    direct = load("",names+["sequential"])
+    staged = load("staged-",names)
+    return dict(samples_per_mode=1, uninterrupted_or_preempted=comparison(direct,False),
+                answer_required=comparison(staged,True),
+                segmented_pixels_match_original=staged["native"]["frame_sha256"]==direct["native"]["frame_sha256"])
+
+
 def verify():
     verify_linux_basalt(json.loads((ROOT / "evidence/linux-basalt-4070.json").read_bytes()))
     verify_linux_pair(*(json.loads((ROOT / f"evidence/linux-pair-{order}-4070.json").read_bytes())
@@ -322,11 +394,17 @@ def verify():
             long_video["mode"] != "interrupt" or long_video["pixels_sha256"] != frames["managed"] or
             long_video["reply_digest"] != controls["solo"]["reply_digest"]):
         raise ValueError("Long video interruption mismatch")
-    return dict(schema=1, name=support["name"], repository=support["repository"], license=support["license"],
+    if set(support["platforms"]) != set(kits):
+        raise ValueError("Missing platform guidance")
+    return dict(windows_image_to_video=verify_agent_run(), windows_stack=stack_results(),
+                platforms=support["platforms"], device_scope=support["device_scope"],
+                unsupported=support["unsupported"], design=support["design"],
+                evidence_scope="archived observations, not a local hardware or release check",
+                schema=1, name=support["name"], repository=support["repository"], license=support["license"],
                 agent_setup=support["agent_setup"], channel=support["channel"], production_ready=support["production_ready"],
                 linux_checkpoint=checkpoint_summary(ROOT / "evidence/linux-checkpoint-4070.json"),
                 windows_repeated=repeated_windows(), windows_pilot=paired, windows_checks=windows_checks(), windows_development=windows_development(),
-                wan=dict(managed_pixels_match=True, solo_pixels_match=frames["solo"] == frames["interrupt"],
+                wan=dict(scope="historical 6.5 GiB reserve", managed_pixels_match=True, solo_pixels_match=frames["solo"] == frames["interrupt"],
                          external_pressure_match=pressure["pixels_sha256"] == frames["interrupt"],
                          standalone_replay=diagnostic, short_context_replay=short,
                          pageable_131k=interrupted["metrics"],
@@ -336,11 +414,32 @@ def verify():
                 synthetic_restore_16gib=transfers, profiles=support["profiles"])
 
 
+def for_platform(report, platform):
+    """Keep evidence from distinct driver paths out of each other's results."""
+    common = ("schema", "name", "license", "repository", "agent_setup", "channel",
+              "production_ready", "unsupported", "evidence_scope")
+    result = {k:report[k] for k in common}
+    result["os"] = platform
+    result["platform"] = report["platforms"][platform]
+    result["device_scope"] = {k:v for k,v in report["device_scope"].items() if k != "vmm_required"}
+    result["design"] = {k:report["design"][k] for k in
+                        ("proxy_required","client_endpoints","resident_workers","backing","process_attach")}
+    result["profiles"] = [p for p in report["profiles"] if p["os"] == platform]
+    result["verified_fixture_switches"] = {platform:report["verified_fixture_switches"][platform]}
+    if platform == "windows":
+        for key in ("windows_image_to_video", "windows_stack", "windows_repeated", "windows_pilot", "windows_checks", "windows_development",
+                    "wan", "archived_render_seconds", "synthetic_restore_16gib"):
+            result[key] = report[key]
+    if platform == "linux":
+        result["linux_checkpoint"] = report["linux_checkpoint"]
+    return result
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--os", choices=("windows", "wsl2", "linux"))
     args = parser.parse_args()
     result = verify()
     if args.os:
-        result["profiles"] = [p for p in result["profiles"] if p["os"] == args.os]
+        result = for_platform(result, args.os)
     print(json.dumps(result, indent=2))

@@ -38,6 +38,8 @@ Run these after the executable above. Each operation returns one JSON object on 
 
 **REV** is the catalog revision returned by `status` or `get`. Read it again after writes. If it changes unexpectedly, compare the new row with the intended change before retrying. The **instance ID** identifies a particular launch. A stale stop must never be retried against a new instance without checking intent. A busy refusal means leave the app running.
 
+The Linux source build accepts the optional `LinuxPreempt` field on shared ComfyUI rows. See [scope and rollback](linux.md#experimental-render-interruption). Status reports `linux_preempt` for the catalog setting and `resume_pending` for an interrupted live job. Leave a pending render running.
+
 ## Example with an existing app
 
 Run from a prepared kit in a POSIX shell with `jq`. Replace `APP_ID` with a stopped row from `./vramshiftctl status`. This example raises its priority for the next launch. Use the application's regular client to issue work.
@@ -79,6 +81,7 @@ See the [sample llama.cpp and ComfyUI definitions](agents.md#add-apps-from-a-fil
 | `BudgetMiB`, `AutoPin` | `0` for automatic sizing or `256` through `20480`. Automatic pinning is opt-in. |
 | `Variables` | Newline-separated `KEY=value` entries. Use `@file:ABSOLUTE_PATH` for supported private values. |
 | `Url`, `CopyUrl` | Desktop shortcut and copy behavior. The URL does not reserve a port. |
+| `LinuxPreempt` | Optional on shared Linux ComfyUI. Defaults to `false`. See [experimental interruption](linux.md#experimental-render-interruption). |
 | `Standalone` | Defaults to `false`. Setting it to `true` explicitly opts out of sharing. |
 
 `status` and `get` omit command lines, environment values and raw tokens. `shared` describes configuration. `owner` and `instance_id` describe the running process. Check `tracked_mib` and `parked_mib` where available. A missing reading is unknown. Device memory is in MiB. Transfers are recent history, so compare against the pre-test snapshot and check the same process IDs and job IDs. [Verify a real handoff](agents.md#verify-a-real-handoff) before counting a setup as working.

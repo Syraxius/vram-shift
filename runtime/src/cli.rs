@@ -148,8 +148,18 @@ fn list(rows: &[App], state: &V, desktop: bool) -> Result<V> {
         };
         let owner =
             !live.is_null() && state["owner"] == live["binding"] && !state["owner"].is_null();
-        result.push(if desktop{json!({"app":a,"port":p,"instance":live,"owner":owner,"status":status})}
-        else{json!({"id":a["Id"],"name":a["Name"],"adapter":a["Adapter"],"rank":a["Rank"].parse::<u32>()?,"shared":a["Standalone"]=="false","budget_mib":a["BudgetMiB"].parse::<u32>()?,"auto_pin":a["AutoPin"]=="true","port":p,"status":status,"pid":live["pid"],"owner":owner,"instance_id":instance_id(live),"tracked_mib":live["tracked"],"parked_mib":live["snapshot"]})});
+        result.push(if desktop {
+            json!({"app":a,"port":p,"instance":live,"owner":owner,"status":status})
+        } else {
+            json!({
+                "id":a["Id"], "name":a["Name"], "adapter":a["Adapter"],
+                "rank":a["Rank"].parse::<u32>()?, "shared":a["Standalone"]=="false",
+                "budget_mib":a["BudgetMiB"].parse::<u32>()?, "auto_pin":a["AutoPin"]=="true",
+                "linux_preempt":a.contains_key("LinuxPreempt"), "resume_pending":live["resume_pending"]==true,
+                "port":p, "status":status, "pid":live["pid"], "owner":owner, "instance_id":instance_id(live),
+                "tracked_mib":live["tracked"], "parked_mib":live["snapshot"]
+            })
+        });
     }
     let mut events = state["transfers"].as_array().cloned().unwrap_or_default();
     events.drain(..events.len().saturating_sub(32));

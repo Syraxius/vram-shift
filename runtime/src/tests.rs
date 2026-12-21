@@ -211,3 +211,20 @@ fn lean_recovery_preserves_authorized_phase() -> Result<()> {
     assert!(p.ack("restored", 3).is_err());
     p.ack("departed", 1)
 }
+
+#[test]
+fn linux_preemption_is_specific_to_shared_comfy_and_does_not_migrate_defaults() {
+    let original = row();
+    let mut a = original.clone();
+    a.insert("LinuxPreempt".into(), "false".into());
+    assert_eq!(normalize(a.clone()).unwrap(), original);
+    a.insert("LinuxPreempt".into(), "true".into());
+    assert!(normalize(a.clone()).is_err());
+    a.insert("Adapter".into(), "comfy".into());
+    assert_eq!(normalize(a.clone()).is_ok(), cfg!(target_os = "linux"));
+    a.insert("Standalone".into(), "true".into());
+    assert!(normalize(a.clone()).is_err());
+    a.insert("Standalone".into(), "false".into());
+    a.insert("LinuxPreempt".into(), "yes".into());
+    assert!(normalize(a).is_err());
+}

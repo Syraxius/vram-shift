@@ -38,3 +38,5 @@
 | [workflows](../workflows), [evidence](../evidence) | Test graphs, model hashes and recorded outcomes |
 
 [Build the desktop](alpha.md#reproduce-the-desktop) · [Contribute](../CONTRIBUTING.md) · [Report a problem](support.md) · [Release checks](release.md) · [Roadmap](roadmap.md) · [Identity](identity.md)
+
+[Check an existing pair](test-your-stack.md) · [Compare three required handoffs with deferred replies](comparison.md)

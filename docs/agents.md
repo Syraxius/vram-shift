@@ -90,6 +90,8 @@ Windows Basalt currently needs the matching local RTX40 integration, its Python 
 
 ## Verify a real handoff
 
+For existing llama.cpp and ComfyUI rows, [preview and run the stack checker](test-your-stack.md). It can compare the user's own workflow with an uninterrupted control. For other integrations or manual verification follow these steps.
+
 1. Inspect the gpu_check field of status and wait for any running test. On an idle GPU, require a successful `check-gpu` result with positive `switches` and `bytes`. This tests small workers only. Start with disposable inputs and a workflow the user has approved. Leave unrelated apps alone.
 2. Run `status` and then `start ID --revision REVISION` using the first row. Keep the resulting PID and instance ID in local memory. Send a small deterministic request directly to its loopback server. For llama.cpp, POST `{"prompt":"Hello","n_predict":6,"temperature":0}` to `/completion`. Require a nonempty reply and retain its hash. Use existing authentication without printing the key.
 3. Start the ComfyUI row using fresh status. POST an approved API graph wrapped in `{"prompt": GRAPH}` to `/prompt`. Keep its returned prompt ID. Have the host [watch this job](local-agent.md#wait-for-a-job-or-an-alarm) with a bounded deadline. Wait for `/history/ID` to report success for that exact ID. Verify the output files and expected dimensions. A queue acknowledgement is insufficient. Use small inputs and adequate client timeouts. Avoid repeated health polling of parked servers.

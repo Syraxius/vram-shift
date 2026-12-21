@@ -25,7 +25,7 @@ test.beforeEach(async ({ page }) => {
       }),
     ) as any[];
     const scenario = location.search.slice(1);
-    if (scenario) rows.length = 0;
+    if (scenario && scenario !== "linux") rows.length = 0;
     const result = {
       workers: 3,
       switches: 11,
@@ -38,7 +38,7 @@ test.beforeEach(async ({ page }) => {
       gpu_check: scenario === "agent" ? result : null,
       lab: { state: "Complete", label: "Maintainer trial" },
       rows,
-      platform: "Windows",
+      platform: scenario === "linux" ? "Linux" : "Windows",
       revision: "1",
       device: {
         device: "NVIDIA GeForce RTX 4090",
@@ -254,4 +254,30 @@ test("a parked row stays live with an independent stop action", async ({
   await expect(
     page.getByRole("button", { name: "Edit Image studio" }),
   ).toBeEnabled();
+});
+
+test("only shared Linux ComfyUI can opt in to render interruption", async ({
+  page,
+}) => {
+  await page.goto("/?linux");
+  await page.getByRole("button", { name: "Edit Image studio" }).click();
+  const preempt = page.getByRole("checkbox", { name: /pause and resume/ });
+  await expect(preempt).toHaveCount(0);
+  const adapter = page.getByLabel("Integration");
+  await adapter.selectOption("comfy");
+  await expect(preempt).not.toBeChecked();
+  await preempt.check();
+  await page.getByText("Save app").click();
+  await page.getByRole("button", { name: "Edit Image studio" }).click();
+  await expect(preempt).toBeChecked();
+  const mode = page.getByLabel("Launch mode");
+  await mode.selectOption("true");
+  await expect(preempt).toHaveCount(0);
+  await mode.selectOption("false");
+  await expect(preempt).not.toBeChecked();
+  await preempt.check();
+  await adapter.selectOption("llama");
+  await expect(preempt).toHaveCount(0);
+  await adapter.selectOption("comfy");
+  await expect(preempt).not.toBeChecked();
 });

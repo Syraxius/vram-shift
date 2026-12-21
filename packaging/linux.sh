@@ -32,6 +32,7 @@ python3 packaging/manifest.py "$stage" "$rev"
 python3 -B packaging/installation_test.py "$stage"
 python3 -B packaging/agent_smoke.py "$stage"
 python3 -B packaging/controller_smoke.py "$stage"
+python3 -B packaging/linux_resume_smoke.py "$stage"
 XDG_CONFIG_HOME="$work/test-profile" "$stage/VRAMShift" --check-controller
 tar -czf build/vramshift-linux-x64.tar.gz -C "$work" vramshift-linux-x64
 (cd build && sha256sum vramshift-linux-x64.tar.gz > vramshift-linux-x64.tar.gz.sha256)

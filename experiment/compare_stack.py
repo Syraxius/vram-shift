@@ -1,0 +1,103 @@
+"""Developer Windows fixture for the user-facing stack checker. Uses an isolated catalog."""
+
+import argparse
+import json
+import os
+import secrets
+import subprocess
+import sys
+from pathlib import Path
+from uuid import uuid4
+
+from recipes import defaults
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--package", type=Path, required=True)
+    parser.add_argument("--mode", choices=("native", "sequential", "interrupt"), required=True)
+    parser.add_argument("--steps", type=int, nargs="+", default=[2])
+    parser.add_argument("--reference", type=Path)
+    parser.add_argument("--barriers", action="store_true")
+    args = parser.parse_args()
+    root = Path(os.environ["LOCALAPPDATA"]) / "VRAMShift-Dev" / ("pair-" + uuid4().hex)
+    root.mkdir(parents=True)
+    print("Local trial", root, flush=True)
+    ctl = args.package.resolve() / "vramshiftctl.exe"
+    env = dict(os.environ, LOCALAPPDATA=str(root))
+    key = root / "pair.key"
+    rows = []
+    for adapter in ("llama", "comfy"):
+        row = next(r for r in defaults() if r["Adapter"] == adapter)
+        row.pop("Id", None)
+        row["Standalone"] = args.mode == "native"
+        if adapter == "llama":
+            row["Variables"] = "\n".join(
+                "LLAMA_API_KEY=@file:" + str(key) if line.startswith("LLAMA_API_KEY=") else line
+                for line in row["Variables"].splitlines()
+            )
+            if row["Standalone"]:
+                row["Arguments"] += " --sleep-idle-seconds 2"
+        else:
+            (root / "user").mkdir()
+            row["Arguments"] += " " + subprocess.list2cmdline(
+                [
+                    "--output-directory",
+                    str(root),
+                    "--user-directory",
+                    str(root / "user"),
+                    "--temp-directory",
+                    str(root / "temp"),
+                ]
+            )
+        rows.append({k: str(v).lower() if isinstance(v, bool) else str(v) for k, v in row.items()})
+
+    def configure(*options):
+        call = subprocess.run(
+            [ctl, *options],
+            env=env,
+            check=True,
+            capture_output=True,
+            input=json.dumps(rows).encode(),
+            timeout=60,
+        )
+        return json.loads(call.stdout)["result"]
+
+    key.write_text(secrets.token_hex(24))
+    try:
+        preview = configure("preview", "-")
+        changes = configure("apply", "-", "--preview", preview["preview"])["changes"]
+        a, b = [r["id"] for r in changes]
+        tool = "experiment/step_barriers.py" if args.barriers else "tools/check_stack.py"
+        cmd = [
+            sys.executable,
+            "-B",
+            ROOT / tool,
+            "--ctl",
+            ctl,
+            "--llm",
+            a,
+            "--comfy",
+            b,
+            "--mode",
+            args.mode,
+            "--workflow",
+            ROOT / "workflows/qwen.json",
+            "--key-file",
+            key,
+            "--steps",
+            *map(str, args.steps),
+        ]
+        if args.reference:
+            cmd += ["--reference", args.reference]
+        subprocess.run(cmd, env=env, check=True)
+        run = subprocess.run(cmd + ["--run", "--report", root / "report.json"], env=env)
+        sys.exit(run.returncode)
+    finally:
+        key.unlink(missing_ok=True)
+
+
+if __name__ == "__main__":
+    main()

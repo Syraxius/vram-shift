@@ -52,9 +52,13 @@ pub fn revision(rows: &[App]) -> String {
 pub fn normalize(mut a: App) -> Result<App> {
     ensure!(
         a.keys()
-            .all(|k| k == "Id" || DEFAULTS.iter().any(|(key, _)| key == k)),
+            .all(|k| k == "Id" || k == "LinuxPreempt" || DEFAULTS.iter().any(|(key, _)| key == k)),
         "Unknown field in app definition."
     );
+    // Omit the default so existing catalog revisions remain valid.
+    if a.get("LinuxPreempt").is_some_and(|v| v == "false") {
+        a.remove("LinuxPreempt");
+    }
     for (key, val) in DEFAULTS {
         a.entry(key.to_string()).or_insert_with(|| val.into());
     }
@@ -83,6 +87,15 @@ pub fn normalize(mut a: App) -> Result<App> {
         a["BudgetMiB"] == "0" || matches!(a["BudgetMiB"].parse::<u32>(), Ok(256..=20480)),
         "Choose Auto (0) or a budget of 256 to 20480 MiB."
     );
+    if let Some(opt) = a.get("LinuxPreempt") {
+        ensure!(
+            opt == "true"
+                && cfg!(target_os = "linux")
+                && a["Adapter"] == "comfy"
+                && a["Standalone"] == "false",
+            "LinuxPreempt requires shared ComfyUI on Linux."
+        );
+    }
     if !a["Url"].is_empty() {
         let url = url::Url::parse(&a["Url"]).context("Invalid URL.")?;
         ensure!(

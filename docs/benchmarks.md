@@ -1,6 +1,6 @@
 # GPU sharing benchmarks for local AI
 
-**[Watch a 35-second handoff](media/handoff-4090.webm)** · [Raw events and timings](qualification.md) · [Compare approaches](choosing.md)
+**[Watch a 35-second handoff](media/handoff-4090.webm)** · [Raw events and timings](qualification.md) · [Compare approaches](choosing.md) · [Three LLM requests during one image](comparison.md)
 
 On an RTX 4090, the packaged launcher started Glimmer with a 131K context and ComfyUI. After image step 2, Glimmer returned its first token in 4.31 seconds. The same render resumed at step 3 and matched the solo pixels. The recording shows live test telemetry from both servers being ready through the final checks. It captures one run.
 

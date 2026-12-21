@@ -18,7 +18,7 @@ const blank = {
   Url: "",
   CopyUrl: "false",
 };
-type Preset = typeof blank;
+type Preset = typeof blank & { LinuxPreempt?: string };
 type Row = {
   app: Preset;
   status: string;
@@ -97,7 +97,12 @@ function Editor({
     dialog.current?.showModal();
   }, []);
   const change = (key: keyof Preset, value: string) =>
-    set((p) => ({ ...p, [key]: value }));
+    set((p) => {
+      const next = { ...p, [key]: value };
+      if (next.Adapter !== "comfy" || next.Standalone !== "false")
+        delete next.LinuxPreempt;
+      return next;
+    });
   const field = (key: keyof Preset) => ({
     value: app[key],
     onChange: (e: { target: { value: string } }) => change(key, e.target.value),
@@ -192,9 +197,16 @@ function Editor({
           {app.Standalone === "true"
             ? "Runs independently and manages its own GPU memory."
             : linux
-              ? "Sharing requires a supported server process listening on 127.0.0.1 with --port. Switches wait for idle."
+              ? "Sharing requires a supported server process listening on 127.0.0.1 with --port. By default, switches wait for idle."
               : "Sharing requires a compatible CUDA executable. Server integrations use the --port argument."}
         </p>
+        {linux && app.Adapter === "comfy" && app.Standalone === "false" && (
+          <label className="check">
+            <input {...toggle("LinuxPreempt")} />
+            Let higher-priority llama.cpp requests pause and resume this render
+            (experimental)
+          </label>
+        )}
         <details>
           <summary>Memory, address and environment</summary>
           {!linux && (
@@ -749,7 +761,7 @@ function Dashboard() {
             {active} running · {rows.length} configured
           </span>
           <span>
-            {linux ? "Linux · switches when idle" : "Windows"} ·{" "}
+            {linux ? "Linux · idle switching by default" : "Windows"} ·{" "}
             {gib(device?.ram)} RAM free
           </span>
         </footer>

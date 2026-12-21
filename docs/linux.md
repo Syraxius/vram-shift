@@ -17,9 +17,21 @@ Click **Add app** for each server. Choose its actual executable and working fold
 
 Set the ComfyUI working folder to the directory containing main.py. Isolate tests with separate --user-directory, --temp-directory and --output-directory arguments. Use --extra-model-paths-config to reference local model files. Configure any required runtime library paths on the row. No models or CUDA toolkit are distributed in the kit.
 
-The guardian starts the server with a small child-only shared library. The library counts completed socket reads on the configured port and waits before returning a read to a parked server. It never inspects the bytes. The client keeps its usual URL. Any request, including a health poll, can trigger a restore. Avoid constant polling. The guardian checks /slots or /queue before checkpointing an idle worker. Linux waits for the current work to finish and can refuse a new launch while busy. This is a narrower guarantee than Windows CUDA preemption. Clients still need sufficient timeouts.
+The guardian starts the server with a small child-only shared library. The library counts completed socket reads on the configured port and waits before returning a read to a parked server. It never inspects the bytes. The client keeps its usual URL. Any request, including a health poll, can trigger a restore. Avoid constant polling. The guardian checks /slots or /queue before checkpointing. The default and the alpha.1 candidate wait for current work to finish. A busy server can refuse a new launch. Clients still need sufficient timeouts.
 
 A direct request to an unguarded parked llama.cpp process failed on the test driver. The launcher therefore requires a successful readiness read through the gate. Static linking, alternative receive APIs, worker replacement, multiple CUDA children, profiler injection and direct attachment to existing processes are outside this pilot. An idle check cannot make every future receive path safe. Use a disposable session.
+
+## Experimental render interruption
+
+The source build has an optional setting for a shared **ComfyUI** row. The **alpha.1 candidate** lacks this setting. Keep it off for ordinary use until a native run qualifies your GPU and driver.
+
+With a disposable profile, enable **Let higher-priority llama.cpp requests pause and resume this render** in Edit. For a CLI update use `{"LinuxPreempt":"true"}` on that row. Set it to `"false"` to remove the setting before using the same profile with an older build. Changes take effect on next launch. Start both rows before submitting work.
+
+When the selected request comes from a higher-priority llama.cpp server, the guardian checks the running grant and epoch with [Lean](../VRAMShift/Desktop.lean). It closes the receive gate before requesting a CUDA checkpoint. The 1.8 second timeout covers [driver lock acquisition](https://docs.nvidia.com/cuda/cuda-driver-api/structCUcheckpointLockArgs.html) only. Work already submitted can take time to drain. The guardian marks the interrupted job as waiting to resume, even with no new network reads. A busy stop is refused. It reopens the gate after a verified restore and admission or after a failed save with a verified running state. Unknown driver states keep the gate closed.
+
+The [package test](../packaging/linux_resume_smoke.py) uses a simulated driver, real loopback sockets, the Rust guardian and the compiled Lean policy. It exercises a timeout, three consecutive interruptions, automatic resume without client polls, and stop refusals. This build still needs native CUDA qualification. Lean checks the decision given host observations. It cannot establish the accuracy of those observations or guarantee driver progress.
+
+For native qualification use [the stack checker](test-your-stack.md) on one disposable pair. For the small Wan test use the parameters below with 50 steps and milestones 5, 20 and 35. Compare a sequential run with the interrupt run. Require unchanged instances, three full handoffs and equal hashes for all nine frames. Repeat on a second driver and under memory pressure before enabling by default.
 
 ### Reproduce the laptop comparison
 

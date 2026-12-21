@@ -4,6 +4,27 @@ Your local LLM can write an image prompt, but keeping it open leaves too little 
 
 > Render a red ceramic teapot and an ivory cup in a rainy harbor. Look at the finished image and tell me whether the steam is coming from the teapot or the cup. Keep everything on this computer.
 
+## From a still to a video
+
+[![The still Glimmer reviewed before animating it](../evidence/rust-pilot/teapot.png)](media/teapot.mp4)
+
+[Watch the two-second result](media/teapot.mp4) · [Review the run](../evidence/agent-4090/image-to-video.json) · [See the video graph](../workflows/i2v.json)
+
+On a Windows RTX 4090, two servers stayed open for three models. Muse Glimmer 1.5 30B ran in llama.cpp at 131K context. A single ComfyUI server ran Qwen Image 2.1 and Wan 2.2 TI2V 5B. The Windows kit was built from `8246145`. Timing began after both servers were ready.
+
+| Elapsed | Event |
+| ---: | --- |
+| 5.75 s | Glimmer chose the scene. The host submitted one Qwen job. |
+| 29.27 s | The host verified the 640 × 512 PNG. |
+| 42.63 s | Glimmer finished reviewing the still. |
+| 46.03 s | Glimmer chose the motion. The host submitted a Wan job using the reviewed file as its start image. |
+| 78.28 s | All 33 frames passed the graph and input checks. |
+| 83.36 s | Glimmer returned a [description of the last frame](../evidence/agent-4090/final.txt). |
+
+Each job triggered an early alarm. Both times the model chose to keep waiting. The host only accepted predefined choices. It checked the input SHA-256 against ComfyUI's embedded LoadImage hash in **every frame**. The initial verifier rejected this extra metadata, so the rerun required it explicitly. The MP4 was encoded separately at 16 fps. The final review used the last frame.
+
+The [maintainer fixture](../experiment/tray_check.py) requires the same provisioned Windows stack as the test below. To add video, use `--video-models DIRECTORY` pointing to the [pinned Wan 2.2 files](../workflows/i2v-models.json). The optional `python workflows/fetch.py DIRECTORY --i2v` downloads and verifies missing weights. Review the [model requirements](https://docs.comfy.org/tutorials/video/wan/wan2_2) and budget about 18 GB for a new directory. The fixture saves private PNGs and does not download models automatically.
+
 ## One job, two wake-ups
 
 <img src="../evidence/rust-pilot/teapot.png" width="384" alt="Qwen rendered a red enamel teapot, an ivory cup and wisps of steam in front of a greenhouse">
@@ -75,6 +96,6 @@ In [the local Glimmer test](experiments/05-local-inference.md), Muse Glimmer 1.5
 
 These readings come from different moments. Each app had a 20 GiB tracked budget. [See the exact bytes saved and restored](experiments/05-local-inference.md#tracked-cuda-allocations).
 
-A [separate three-process test](experiments/09-three-workers.md) ran Glimmer, Qwen Image and Wan video generation. Both ComfyUI jobs kept their original IDs. The [walkthrough](walkthrough.md) shows how an agent could chain the tools. The repository’s [Wan test graph](../workflows/wan.json) uses text-to-video. To animate a specific PNG, supply an image-to-video workflow that consumes that image.
+A [separate three-process test](experiments/09-three-workers.md) ran Glimmer, Qwen Image and Wan video generation. Both ComfyUI jobs kept their original IDs. The [walkthrough](walkthrough.md) shows how an agent could chain the tools. The repository’s [Wan test graph](../workflows/wan.json) uses text-to-video. To animate a specific PNG, use [the image-conditioned example](#from-a-still-to-a-video).
 
 [Check a real handoff](agents.md#verify-a-real-handoff) · [Diagnose a memory shortage](choosing.md#can-this-help-with-cuda-out-of-memory) · [Control apps without the tray](cli.md)

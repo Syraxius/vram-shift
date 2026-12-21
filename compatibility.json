@@ -22,6 +22,7 @@
     },
     "requires_fresh_launch": true,
     "prepare": "tools/prepare_kit.py",
+    "stack_test": "tools/check_stack.py",
     "releases": "https://github.com/Syraxius/vram-shift/releases",
     "public_github_attestation_required": true,
     "private_preview_attested": false,
@@ -41,7 +42,42 @@
     "max_tracked_allocations_per_app":4096,
     "process_attach":false
   },
+  "platforms": {
+    "windows": {
+      "app_sharing": "pilot", "mid_render": "tested_selected_workloads",
+      "handoff": "CUDA safe point", "driver_interface": "CUDA VMM",
+      "evidence": "docs/qualification.md", "test": "interrupt",
+      "limits": ["Active working set must fit", "Model and sampler settings can affect output"]
+    },
+    "linux": {
+      "app_sharing": "pilot", "mid_render": "unqualified_source_opt_in",
+      "handoff": "idle by default", "driver_interface": "CUDA process checkpoint",
+      "evidence": "docs/linux.md", "test": "sequential",
+      "limits": ["Native Linux only", "The alpha.1 candidate waits for idle", "Experimental interruption requires an opted-in ComfyUI owner and higher priority llama.cpp"]
+    },
+    "wsl2": {
+      "app_sharing": "unverified", "mid_render": "unverified",
+      "handoff": "synthetic arena only", "driver_interface": "CUDA VMM",
+      "evidence": "docs/linux.md", "test": null,
+      "limits": ["No real app pair verified"]
+    }
+  },
   "profiles": [
+    {"id":"windows-agent-video","os":"windows","gpu":"RTX 4090","status":"pilot",
+     "supports":["Glimmer 131K","Qwen Image 2.1","PNG-conditioned Wan 2.2 TI2V 5B","two alarms","last-frame review"],
+     "limits":["one 33-frame clip","two server processes","one device and driver"],
+     "evidence":["evidence/agent-4090/image-to-video.json","docs/local-agent.md","workflows/i2v.json","docs/media/teapot.mp4"]},
+    {"id":"windows-three-requests","os":"windows","gpu":"RTX 4090","status":"pilot",
+     "supports":["three replies during one Qwen image job","three coordinated handoffs with explicit checkpoints"],
+     "limits":["one trial per mode","single-job and four-segment image hashes differ","no prompt caching"],
+     "evidence":["docs/comparison.md","evidence/agent-4090/interrupt.json","evidence/agent-4090/staged-interrupt.json","tools/check_stack.py"]},
+    {"id":"linux-render-interrupt","os":"linux","gpu":"unqualified","status":"pending",
+     "supports":[],"limits":["source opt-in","simulated checkpoint driver only for this build","native CUDA qualification pending"],
+     "evidence":["docs/linux.md","packaging/linux_resume_smoke.py"]},
+    {"id":"windows-repeated-8g5","os":"windows","gpu":"RTX 4090","status":"historical-trial",
+     "supports":["320 observations on 9486f4e","8.5 GiB Wan reserve","paired timing and pixel checks"],
+     "limits":["development harness","one GPU","not release qualification"],
+     "evidence":["evidence/matrix-9486f4e/plan.json","docs/qualification.md"]},
     {"id":"windows-agent-supervision","os":"windows","gpu":"RTX 4090","status":"pilot",
      "supports":["131K Glimmer scene planning","one Qwen render","alarm and model decision","completion and PNG review"],
      "limits":["one local run","Windows development kit","trusted host required","image only","early timer is not proof of a hang"],
@@ -96,7 +132,7 @@
      "evidence":["evidence/basalt-deepseek-4090.json","evidence/basalt-deepseek-refused-4090.json","evidence/basalt-qwen-4090.json","evidence/basalt-deepseek-comfy-4090.json","experiment/basalt_check.py","docs/experiments/08-handoff-cost.md"]},
     {"id":"windows-wan","os":"windows","gpu":"RTX 4090","status":"blocked",
      "supports":["same job resumed","33 decoded frames identical across managed modes","16K LLM first","131K renderer first"],
-     "limits":["VRAM-dependent sampling can change standalone pixels","6.5 GiB reserve failed strict 16K and 131K comparisons","full matched qualification pending"],
+     "limits":["VRAM-dependent sampling can change standalone pixels","6.5 GiB reserve failed strict 16K and 131K comparisons","historical 6.5 GiB configuration only, see windows-repeated-8g5 for 8.5 GiB"],
      "evidence":["docs/experiments/10-wan-pixels.md","evidence/windows-wan-16k-replay.json","evidence/windows-wan-131k-mismatch.json","evidence/windows-wan-replay.json","evidence/wan-sampler-4090.json","evidence/wan-4090/observations.jsonl","evidence/wan-pressure-4090/observations.jsonl","evidence/wan-131k-4090/observations.jsonl","workflows/wan.json","docs/experiments/08-handoff-cost.md"]},
     {"id":"wsl2-arena","os":"wsl2","gpu":"RTX 4090","status":"fixture-tested",
      "supports":["three processes","CUDA kernel","LD_PRELOAD","multi-buffer restore"],

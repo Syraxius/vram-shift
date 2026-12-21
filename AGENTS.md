@@ -1,6 +1,6 @@
 # Working with VRAMShift
 
-VRAMShift lets supported local AI apps take turns on a single NVIDIA GPU. On Windows, selected CUDA workloads can pause mid-render. The native Linux pilot waits for idle. Applications keep their normal clients. Check [compatibility.json](compatibility.json) for tested hardware, limitations and the evidence for each profile.
+VRAMShift lets supported local AI apps take turns on a single NVIDIA GPU. On Windows, selected CUDA workloads can pause mid-render. Native Linux waits for idle by default. [Experimental interruption](docs/linux.md#experimental-render-interruption) is source-only and unqualified on hardware. Applications keep their normal clients. Check [compatibility.json](compatibility.json) for tested hardware, limitations and the evidence for each profile.
 
 ## Operate a user's installation
 
@@ -12,6 +12,8 @@ VRAMShift lets supported local AI apps take turns on a single NVIDIA GPU. On Win
 | Inspect, edit, start, stop or remove | [Operations skill](skills/vramshift-operate/SKILL.md) and [JSON CLI](docs/cli.md). No tray interaction is needed. |
 
 From a verified portable kit, run `.\vramshiftctl.exe status` on Windows or `./vramshiftctl status` on Linux. Parse `result` only on success. Use the current revision for writes and the observed instance ID for a stop. Prefer partial updates. Keep secrets and local settings private.
+
+For a trusted API graph and two stopped llama.cpp and ComfyUI entries, [preview the stack test](docs/test-your-stack.md) before launching. Keep the prompt ID if the outcome is uncertain. A preview or synthetic GPU check alone cannot establish compatibility.
 
 For long workflows, [wait on the exact ComfyUI job](docs/local-agent.md#wait-for-a-job-or-an-alarm) with `vramshiftctl watch`. Return completion, failure or a time alarm to the agent. Keep job IDs across tool calls and never retry a generation just because the watcher timed out.
 

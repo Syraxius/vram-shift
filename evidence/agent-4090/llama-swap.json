@@ -1,0 +1,56 @@
+{
+  "passed": true,
+  "mode": "llama-swap",
+  "binary_sha256": "a61ff2042be657db94ef5de4be27d4b1df83c6c6e88bf89032d8f574f7997225",
+  "graph_sha256": "85cd5480810b56615bfebdaf708fc4d0b7f5e5230a8ad4b606bfb666ac428f7a",
+  "cache_prompt": false,
+  "hardware": {
+    "platform": "Windows",
+    "gpu": "NVIDIA GeForce RTX 4090",
+    "driver": "621.47",
+    "total_mib": 24564
+  },
+  "node": "14",
+  "steps": [
+    2,
+    4,
+    6
+  ],
+  "requests": [
+    {
+      "step": 2,
+      "sent_ms": 9812,
+      "first_token_ms": 9735,
+      "completion_ms": 9875,
+      "before_finish": false
+    },
+    {
+      "step": 4,
+      "sent_ms": 10437,
+      "first_token_ms": 9297,
+      "completion_ms": 9438,
+      "before_finish": false
+    },
+    {
+      "step": 6,
+      "sent_ms": 11062,
+      "first_token_ms": 8875,
+      "completion_ms": 9016,
+      "before_finish": false
+    }
+  ],
+  "render_ms": 12047,
+  "warmup_sha256": "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+  "reply_sha256": [
+    "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+    "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+    "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748"
+  ],
+  "matches_warmup": true,
+  "frame_sha256": [
+    "a5d36fdea34c4653a14eec83673c16f57cb4733ad0c76ce67a670509b5a3489e"
+  ],
+  "same_instances": false,
+  "matches_control": true,
+  "version": "v285"
+}

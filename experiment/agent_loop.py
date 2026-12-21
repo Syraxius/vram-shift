@@ -21,7 +21,7 @@ def follow(job, watch, advise):
         raise RuntimeError("Check the original job before continuing")
 
 
-def run(model, renderer, graph, watch, report):
+def run(model, renderer, graph, watch, report, video=None):
     from PIL import Image
 
     start = time.monotonic()
@@ -49,12 +49,12 @@ def run(model, renderer, graph, watch, report):
     report["prompt_id"] = job
     mark("submitted")
 
-    def advise():
+    def advise(active_job=job):
         mark("alarm")
         queue = renderer.api("/queue")
-        if not any(r[1] == job for field in ("queue_running", "queue_pending") for r in queue[field]):
+        if not any(r[1] == active_job for field in ("queue_running", "queue_pending") for r in queue[field]):
             return "wait"  # it may have completed between the alarm and queue probe
-        question = ("Your requested image is queued or rendering. An early timer fired. "
+        question = ("Your requested job is queued or rendering. An early timer fired. "
                     "There is no evidence of a failure. Choose wait to continue watching or "
                     "alert to ask the operator for help. Do not restart the job.")
         choice = chat(messages=[{"role":"user","content":question}], temperature=0, max_tokens=256,
@@ -86,3 +86,72 @@ def run(model, renderer, graph, watch, report):
     report["review_sha256"] = sha256(review.encode()).hexdigest()
     (renderer.out / "review.txt").write_text(review, encoding="utf-8")
     mark("reviewed_image")
+    if video is None:
+        return
+    # Use a private input directory belonging only to this disposable server.
+    motion = ("Steam rises in soft spirals above the red teapot.",
+              "Thin wisps of steam drift slowly to the left above the red teapot.")
+    choice = json.loads(chat(messages=[{"role":"user","content":f"Your review: {review}\n"
+        "Choose subtle motion for this still. Keep the camera fixed."}], temperature=0,
+        max_tokens=256, response_format={"type":"json_schema","json_schema":{"name":"motion","strict":True,
+            "schema":{"type":"object","properties":{"motion":{"type":"string","enum":list(motion)}},
+                      "required":["motion"],"additionalProperties":False}}}))
+    if choice.get("motion") not in motion:
+        raise ValueError("Unexpected motion")
+    video["5"]["inputs"]["text"] = choice["motion"] + " Locked camera. Keep the original scene and lighting."
+    target = renderer.out / "input" / "still.png"
+    with target.open("xb") as f:
+        f.write(raw)
+    report["conditioning_sha256"] = verify_input(video, target, report["image_sha256"])
+    mark("planned_video")
+    vid = renderer.api("/prompt", {"prompt": video})["prompt_id"]
+    if not vid or vid == job:
+        raise RuntimeError("Expected a new video job")
+    report["video_prompt_id"] = vid
+    mark("video_submitted")
+    follow(vid, watch, lambda: advise(vid))
+    mark("video_completed")
+    history = renderer.api("/history/" + vid)[vid]
+    if history["status"]["status_str"] != "success" or not history["status"]["completed"]:
+        raise RuntimeError("Video did not complete")
+    verify_input(video, target, report["image_sha256"])
+    frames = history["outputs"]["16"]["images"]
+    if len(frames) != video["9"]["inputs"]["length"]:
+        raise ValueError("Unexpected video length")
+    # ComfyUI records LoadImage IS_CHANGED as the SHA-256 of the file it read.
+    # Require that independent receipt in every saved frame.
+    embedded = {**video, "8":dict(video["8"], is_changed=[report["conditioning_sha256"]])}
+    hashes = []
+    for index, entry in enumerate(frames):
+        path = (renderer.out / entry["subfolder"] / entry["filename"]).resolve()
+        if entry["type"] != "output" or not path.is_relative_to(renderer.out) or path.suffix.lower() != ".png":
+            raise ValueError("Unexpected video output path")
+        with Image.open(path) as frame:
+            verify_render(frame, embedded)
+        with Image.open(path) as frame:
+            hashes.append(sha256(frame.convert("RGB").tobytes()).hexdigest())
+        if index == len(frames) - 1:
+            last = path.read_bytes()
+    if len(set(hashes)) < 2:
+        raise ValueError("Static video")
+    report["frame_rgb_sha256"] = hashes
+    mark("verified_frames")
+    contents[0]["text"] = "Describe this last frame of the animation in one short sentence."
+    contents[1]["image_url"]["url"] = "data:image/png;base64," + base64.b64encode(last).decode("ascii")
+    final = chat(messages=[{"role":"user","content":contents}], temperature=0, max_tokens=512)
+    report["last_frame_review_sha256"] = sha256(final.encode()).hexdigest()
+    (renderer.out / "final.txt").write_text(final, encoding="utf-8")
+    mark("reviewed_last_frame")
+
+
+def verify_input(video, target, expected):
+    """Require the sampled latent to use precisely the still we reviewed."""
+    digest = sha256(target.read_bytes()).hexdigest()
+    if (digest != expected or video["8"] != {"class_type":"LoadImage","inputs":{"image":target.name}}
+            or video["9"]["class_type"] != "Wan22ImageToVideoLatent"
+            or video["9"]["inputs"].get("start_image") != ["8",0]
+            or video["14"]["inputs"]["latent_image"] != ["9",0]
+            or video["15"]["inputs"]["samples"] != ["14",0]
+            or video["16"]["inputs"]["images"] != ["15",0]):
+        raise ValueError("Image conditioning is missing or changed")
+    return digest

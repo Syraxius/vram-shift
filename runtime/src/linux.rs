@@ -13,6 +13,14 @@ use std::{
     },
     sync::atomic::{AtomicU32, Ordering::SeqCst},
 };
+// CUDA CUcheckpointLockArgs. Only acquiring the lock has a driver timeout.
+#[repr(C)]
+#[derive(Default)]
+struct LockArgs {
+    timeout_ms: u32,
+    reserved0: u32,
+    reserved1: [u64; 7],
+}
 const RUNNING: i32 = 0;
 const LOCKED: i32 = 1;
 const PARKED: i32 = 2;
@@ -84,7 +92,13 @@ impl Driver {
     fn call(&self, worker: &Worker, action: &str) -> Result<i32> {
         ensure!(worker.alive(), "Worker exited.");
         let mut state = -1i32;
-        let arg = if action == "GetState" {
+        let mut lock = LockArgs {
+            timeout_ms: 1800,
+            ..Default::default()
+        };
+        let arg = if action == "Lock" {
+            std::ptr::addr_of_mut!(lock).cast()
+        } else if action == "GetState" {
             std::ptr::addr_of_mut!(state).cast()
         } else {
             std::ptr::null_mut()
@@ -121,6 +135,10 @@ struct Worker {
     created: u64,
     baseline: u32,
     pending: Option<Instant>,
+    preempt: bool,
+    // An interrupted job has no reason to send a new HTTP request. It must
+    // stay eligible even when no client polls its status.
+    resume: bool,
 }
 fn basalt(pid: u32, dir: &str) -> Result<u32> {
     let target = fs::canonicalize(Path::new(dir).join("bin/basalt"))?;
@@ -198,6 +216,10 @@ impl Worker {
             rank: a["Rank"].parse()?,
             baseline: 0,
             pending: None,
+            preempt: a.get("LinuxPreempt").is_some_and(|v| v == "true")
+                && a["Adapter"] == "comfy"
+                && a["Standalone"] == "false",
+            resume: false,
         })
     }
 }
@@ -216,11 +238,59 @@ fn record(state: &mut V, key: &str, action: &str, epoch: u64, t: Instant) {
         .push(json!({"row":id,"action":action,"epoch":epoch,"ms":t.elapsed().as_millis() as u64}));
     history.drain(..history.len().saturating_sub(64));
 }
+fn freeze(gate: &Gate, mut call: impl FnMut(&str) -> Result<i32>) -> Result<()> {
+    gate.hold(true);
+    ensure!(
+        call("GetState")? == RUNNING,
+        "Unexpected CUDA checkpoint state."
+    );
+    if let Err(e) = call("Lock") {
+        // A timeout is retryable only if the driver confirms the worker
+        // is still running. Never wake a gate in an ambiguous state.
+        ensure!(
+            call("GetState")? == RUNNING,
+            "Unexpected CUDA checkpoint state."
+        );
+        gate.hold(false);
+        return Err(e);
+    }
+    ensure!(
+        call("GetState")? == LOCKED,
+        "Unexpected CUDA checkpoint state."
+    );
+    if let Err(e) = call("Checkpoint") {
+        ensure!(
+            call("GetState")? == LOCKED,
+            "Unexpected CUDA checkpoint state."
+        );
+        call("Unlock")?;
+        ensure!(
+            call("GetState")? == RUNNING,
+            "Unexpected CUDA checkpoint state."
+        );
+        gate.hold(false);
+        return Err(e);
+    }
+    ensure!(
+        call("GetState")? == PARKED,
+        "Unexpected CUDA checkpoint state."
+    );
+    Ok(())
+}
+
+fn demand(owner: bool, resume: bool, baseline: u32, count: u32) -> bool {
+    !owner && (resume || count != baseline)
+}
+
 impl Engine {
-    fn park(&mut self, state: &mut V) -> Result<()> {
+    fn park(&mut self, state: &mut V, selected: Option<&str>) -> Result<()> {
         let Some(key) = self.owner.clone() else {
             return Ok(());
         };
+        let request = selected
+            .and_then(|k| self.workers.get(k))
+            .filter(|target| target.server.mode == "llama" && target.alive())
+            .map(|target| target.rank);
         let w = self.workers.get_mut(&key).unwrap();
         let (d, p) = self.runtime.as_mut().unwrap();
         ensure!(
@@ -228,24 +298,25 @@ impl Engine {
             "Insufficient available RAM for checkpoint."
         );
         p.permit("pause", w.rank)?;
-        ensure!(
-            w.server.idle()?,
-            "Waiting for an idle server before switching."
-        );
+        let busy = !w.server.idle()?;
+        if busy {
+            let rank = request.context("Waiting for an idle server before switching.")?;
+            ensure!(
+                p.call(&format!(
+                    "interrupt {} {} {} {}",
+                    class(w.rank),
+                    p.epoch,
+                    class(rank),
+                    u8::from(w.preempt)
+                ))? == "ok",
+                "Waiting for an idle server before switching."
+            );
+        }
         w.baseline = w.gate.count();
-        w.gate.hold(true);
         let t = Instant::now();
-        if let Err(e) = d.expect(w, RUNNING).and_then(|_| d.call(w, "Lock")) {
-            w.gate.hold(false);
-            return Err(e);
-        }
-        if let Err(e) = d.expect(w, LOCKED).and_then(|_| d.call(w, "Checkpoint")) {
-            d.call(w, "Unlock")?;
-            d.expect(w, RUNNING)?;
-            w.gate.hold(false);
-            return Err(e);
-        }
-        d.expect(w, PARKED)?;
+        freeze(&w.gate, |name| d.call(w, name))?;
+        w.resume = busy;
+        state["instances"][&key]["resume_pending"] = json!(busy);
         for op in ["pause", "drained", "copied", "parked"] {
             p.ack(op, w.rank)?
         }
@@ -281,6 +352,10 @@ impl Engine {
             Ok(())
         })();
         if let Err(e) = prepared {
+            // Roll the grant back only when another lease is safe to issue.
+            if app.is_none() {
+                d.expect(&self.workers[key], PARKED)?;
+            }
             p.ack("rollback", rank)?;
             return Err(e);
         }
@@ -303,6 +378,8 @@ impl Engine {
         );
         p.opened(rank)?;
         w.pending = None;
+        w.resume = false;
+        state["instances"][key]["resume_pending"] = json!(false);
         self.owner = Some(key.into());
         self.since = Some(Instant::now());
         state["instances"][key]["gpu"] = json!("Running");
@@ -322,7 +399,7 @@ impl Engine {
         if self.runtime.is_none() {
             self.runtime = Some((Driver::new()?, Policy::new()?));
         }
-        self.park(state)?;
+        self.park(state, None)?;
         let key = catalog::binding(a)?;
         self.grant(&key, Some(a), state)?;
         Ok(state["instances"][&key].clone())
@@ -347,6 +424,10 @@ impl Engine {
         Ok(())
     }
     pub fn stop(&mut self, key: &str, state: &mut V) -> Result<()> {
+        ensure!(
+            !self.workers[key].resume,
+            "An interrupted render is waiting to resume."
+        );
         if self.owner.as_deref() == Some(key) {
             ensure!(
                 self.workers[key].server.idle()?,
@@ -370,12 +451,23 @@ impl Engine {
                 self.retire(&key, state)?;
                 continue;
             }
-            if self.owner.is_none()
-                || (self.owner.as_ref() != Some(&key) && w.gate.count() != w.baseline)
-            {
+            if demand(
+                self.owner.as_ref() == Some(&key),
+                w.resume,
+                w.baseline,
+                w.gate.count(),
+            ) {
                 let since = *w.pending.get_or_insert_with(Instant::now);
                 waiting.push((key, w.rank, since));
             }
+        }
+        if waiting.is_empty() && self.owner.is_none() {
+            // Fall back to idle workers only in the absence of real demand.
+            waiting.extend(
+                self.workers
+                    .iter()
+                    .map(|(k, w)| (k.clone(), w.rank, Instant::now())),
+            );
         }
         if !waiting.is_empty() {
             waiting.sort_by_key(|t| t.2);
@@ -390,12 +482,64 @@ impl Engine {
                     .1
                     .pick(rank, elapsed, 250, &q)?
                 {
-                    self.park(state)?;
+                    self.park(state, Some(&waiting[i].0))?;
                     self.grant(&waiting[i].0, None, state)?;
                 }
             }
         }
         self.retry = Some(Instant::now() + Duration::from_millis(60));
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn resumed_jobs_do_not_depend_on_new_network_activity() {
+        assert!(demand(false, true, 17, 17));
+        assert!(!demand(true, true, 17, 18));
+        assert!(!demand(false, false, 17, 17));
+        assert!(demand(false, false, u32::MAX, 0));
+    }
+    #[test]
+    fn lock_layout_and_checkpoint_recovery() {
+        assert_eq!(size_of::<LockArgs>(), 64);
+        assert_eq!(std::mem::offset_of!(LockArgs, reserved1), 8);
+        let (gate, _fd) = Gate::create().unwrap();
+        let exercise = |steps: &[(&str, i32)], success: bool, held: bool| {
+            gate.hold(false);
+            let mut script = steps.iter();
+            let result = freeze(&gate, |action| {
+                let (expected, rc) = *script.next().unwrap();
+                assert_eq!(action, expected);
+                assert_eq!(gate.word(0).load(SeqCst), 1);
+                ensure!(rc >= 0, "simulated failure");
+                Ok(rc)
+            });
+            assert_eq!(result.is_ok(), success);
+            assert!(script.next().is_none());
+            assert_eq!(gate.word(0).load(SeqCst), u32::from(held));
+        };
+        let run = ("GetState", RUNNING);
+        let lock = ("Lock", 0);
+        let locked = ("GetState", LOCKED);
+        let parked = ("GetState", PARKED);
+        let failed = ("Checkpoint", -1);
+        exercise(&[run, lock, locked, ("Checkpoint", 0), parked], true, true);
+        exercise(&[run, ("Lock", -1), run], false, false);
+        exercise(&[run, ("Lock", -1), locked], false, true);
+        exercise(
+            &[run, lock, locked, failed, locked, ("Unlock", 0), run],
+            false,
+            false,
+        );
+        exercise(&[run, lock, locked, failed, parked], false, true);
+        exercise(
+            &[run, lock, locked, failed, locked, ("Unlock", -1)],
+            false,
+            true,
+        );
+        exercise(&[run, lock, locked, ("Checkpoint", 0), run], false, true);
     }
 }

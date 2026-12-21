@@ -82,7 +82,13 @@ test("Enter moves the typed request into the upper-left chat before the first ha
     );
   }
   expect(lines[0]).toBeUndefined();
-  expect(frames[0].some((row) => row.y > 820)).toBeFalsy();
+  const note = "This chat is an example. Use your own agent.";
+  for (const frame of frames.slice(0, 3)) {
+    const below = frame.filter((row) => row.y > 864);
+    expect(below.map((row) => row.text)).toEqual([note]);
+    expect(Math.abs(below[0].x - 720)).toBeLessThan(3);
+  }
+  expect(frames[4].some((row) => row.text === note)).toBeFalsy();
   expect(frames[4].some((row) => row.text === "Phase")).toBeTruthy();
   expect(lines[1]!.text.length).toBeLessThan(lines[2]!.text.length);
   expect(frames[2].some((row) => row.text === "Enter")).toBeTruthy();
@@ -266,7 +272,12 @@ test("one shared VRAM slot fills and clears without overlapping RAM cards", asyn
     return { slots, full, labels };
   });
   expect(result.labels).toEqual(
-    expect.arrayContaining(["Agent chat", "Live preview", "Request flow", "Memory handoff"]),
+    expect.arrayContaining([
+      "Agent chat",
+      "Live preview",
+      "Request flow",
+      "Memory handoff",
+    ]),
   );
   expect(result.slots).toEqual([
     [219, 789, 1165],

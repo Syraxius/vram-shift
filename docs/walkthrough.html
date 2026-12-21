@@ -53,7 +53,7 @@
     <canvas
       width="1440"
       height="1200"
-      aria-label="The user asks an agent. It calls llama.cpp or either ComfyUI worker. VRAMShift sits between these apps and CUDA. A language model, an image renderer and a video renderer take turns on one GPU. Their tracked allocations move between system memory and GPU memory. The video pauses for a question and resumes. The finished balloon video fills the screen. Multiple AI workloads. One GPU. Zero restarts."
+      aria-label="This chat is an example. Use your own agent. The agent calls llama.cpp or either ComfyUI worker. VRAMShift sits between these apps and CUDA. A language model, an image renderer and a video renderer take turns on one GPU. Their tracked allocations move between system memory and GPU memory. The video pauses for a question and resumes. The finished balloon video fills the screen. Multiple AI workloads. One GPU. Zero restarts."
     ></canvas>
     <footer>
       <button>Pause</button
@@ -653,7 +653,15 @@
         text(sub, 127.5, y + 40, 22, muted, 600, "center");
         g.setLineDash([7, 7]);
         for (let i = 0; i < (chip ? 1 : 3); i++)
-          rect(219 + i * pitch, top, chip ? vramWidth : ramWidth, 116, 15, "#0b192a", "#36516a");
+          rect(
+            219 + i * pitch,
+            top,
+            chip ? vramWidth : ramWidth,
+            116,
+            15,
+            "#0b192a",
+            "#36516a",
+          );
         g.setLineDash([]);
       }
       const direction = st.u === 0 ? 0 : st.u <= 0.5 ? 1 : -1,
@@ -1293,6 +1301,15 @@
         900,
         "center",
       );
+      text(
+        "This chat is an example. Use your own agent.",
+        720,
+        918,
+        29,
+        muted,
+        600,
+        "center",
+      );
       g.restore();
       const x = lerp(204, 55, go),
         y = lerp(608, 347 + chatOffset, go),
@@ -1430,7 +1447,8 @@
       if (u > 0) {
         id = u <= 0.5 ? from : to;
         title = apps[id].name + (u <= 0.5 ? "  →  RAM" : "  →  VRAM");
-        detail = "Only one workload fits in VRAM at a time. All three apps stay open.";
+        detail =
+          "Only one workload fits in VRAM at a time. All three apps stay open.";
       }
       const c = apps[id].color;
       rect(37, 724, 6, 77, 3, c);

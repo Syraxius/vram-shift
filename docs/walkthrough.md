@@ -2,7 +2,7 @@
 
 [Watch the loop](media/walkthrough.gif?raw=true) · [Full-size MP4](media/walkthrough.mp4) · [Still](media/walkthrough.png) · [Interactive player](walkthrough.html) · [Measured Windows run](qualification.md)
 
-The walkthrough follows one request for a balloon over an alpine lake. Open the HTML file locally for playback controls, a time slider and support for reduced motion. The player needs no server or network connection.
+The opening chat is an example. Use your own agent with [tools for calling ComfyUI](local-agent.md). The walkthrough follows one request for a balloon over an alpine lake. Open the HTML file locally for playback controls, a time slider and support for reduced motion. The player needs no server or network connection.
 
 The prompt is typed into the agent chat. When Enter is pressed, the chat moves to the top left, with the image and video on the right. Read the middle diagram from left to right. A moving dot follows each request and reply. Blue highlights the user or agent. Mint follows llama.cpp, orange follows the image instance of ComfyUI and purple follows the video instance. The filled node marks the current step. Watch VRAMShift light up during a transfer, then follow the active app’s CUDA calls to the GPU.
 

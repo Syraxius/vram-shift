@@ -11,6 +11,19 @@ Paste the [README prompt](../README.md#setup-with-an-agent) into an agent that c
 
 Agents can read the linked files directly. To reuse them in Codex, copy the desired skill directories under `$CODEX_HOME/skills` (normally `~/.codex/skills`) and start a new session. Keep the matching checkout for the linked guides. For example, ask **Use $vramshift-add-app to add my local ComfyUI using its existing environment. Keep the existing llama.cpp profile and test a round trip.** No global skill installation is required.
 
+## Which apps should I launch?
+
+Add the **local processes that use CUDA** to VRAMShift. For example, launch llama-server and the Python process running ComfyUI. Open your usual editor or chat client normally. Keep the same server addresses, models and credentials. If your client normally starts its own model server, point it at the managed server to avoid launching a second copy.
+
+| Tool | What stays connected |
+| --- | --- |
+| [Codex](https://developers.openai.com/codex/config-reference/) | Keep your configured model provider. For a local model, check that the server supports the Responses API and your tool calls. |
+| [Claude Code](https://code.claude.com/docs/en/llm-gateway) | Keep your existing provider. An agent with an authorized local tool can submit jobs to ComfyUI even when its chat model runs in the cloud. |
+| [Hermes Agent](https://github.com/NousResearch/hermes-agent/blob/main/plugins/model-providers/custom/__init__.py) | Use a compatible custom provider pointing to your local model server. Let the agent host wait for [job events](local-agent.md#wait-for-a-job-or-an-alarm). |
+| [Open WebUI](https://docs.openwebui.com/getting-started/quick-start/connect-a-provider/starting-with-openai-compatible/) or [SillyTavern](https://docs.sillytavern.app/usage/api-connections/) | Keep the existing connection to llama.cpp while ComfyUI uses the GPU. |
+
+These are client configuration examples. [Hardware results](qualification.md) name the specific servers and workflows tested. VRAMShift shares local GPU memory only. It does not translate APIs, provide a model or grant tools access to your machine. Give clients time for a restore. After a timeout, check the original job before submitting new work.
+
 ## Check a package
 
 Use Python 3.10 or newer and an authenticated, current GitHub CLI with [attestation verification](https://cli.github.com/manual/gh_attestation_verify). Choose a new portable directory under an existing user-owned folder.

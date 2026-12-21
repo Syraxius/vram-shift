@@ -9,9 +9,9 @@
 
 **Oversubscribe your VRAM.** Run a local LLM alongside image and video models on one NVIDIA GPU, even when they won’t all fit in VRAM at once. Let your agent orchestrate the whole workflow. No more unloading models or restarting apps by hand.
 
-Keep chatting in [Open WebUI](https://docs.openwebui.com/getting-started/quick-start/connect-a-provider/starting-with-openai-compatible/) or [SillyTavern](https://docs.sillytavern.app/usage/api-connections/) while your agent runs a ComfyUI workflow. Your apps stay open and your agents keep using the same APIs. Requests can take longer while another model has the GPU.
+Whether you’re coding with **Codex** or **Claude Code**, automating a workflow with **Hermes Agent**, or chatting in **SillyTavern**, you can [keep working while **ComfyUI** renders](docs/agents.md#which-apps-should-i-launch). Your apps stay open. A request may take longer when it has to wait for the GPU.
 
-VRAMShift works **at the CUDA layer**, moving data between VRAM and system RAM as [supported apps](#will-it-work-on-my-gpu) like llama.cpp, Basalt and ComfyUI take turns. No code changes or API proxy required.
+VRAMShift works **at the CUDA layer**. It moves data between VRAM and system RAM as [supported apps](#will-it-work-on-my-gpu) like llama.cpp, Basalt and ComfyUI take turns. Your agents keep using the same APIs. No app changes or API proxy required.
 
 **[One 24 GiB RTX 4090, three live workloads](docs/experiments/09-three-workers.md)** · In a Windows test, the LLM answered mid-render. Both the image and video jobs resumed and finished with their original IDs. VRAMShift parked **46.9 GiB** of GPU data in system RAM at peak. Linux currently switches when idle.
 

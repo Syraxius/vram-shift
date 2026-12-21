@@ -3,8 +3,14 @@
 <p align="center"><strong>Multiple AI workloads. One GPU. Zero restarts.</strong></p>
 
 <p align="center">
+  <a href="runtime/"><img src="https://img.shields.io/badge/Controller_%2B_CLI-100%25_Rust-b94728?logo=rust&amp;logoColor=white" alt="Controller and CLI written in 100% Rust"></a>
+  <a href="docs/verification.md#what-lean-verifies"><img src="https://img.shields.io/badge/Formal_verification-Lean_4-405db8" alt="Formal verification of scheduling and memory handoffs in Lean 4"></a>
+  <a href="docs/verification.md#run-the-checks"><img src="https://img.shields.io/badge/Unit_tests-Rust_%2B_Python-087f70" alt="Rust and Python unit tests"></a>
+</p>
+
+<p align="center">
   <a href="https://github.com/Syraxius/vram-shift/actions/workflows/check.yml?query=branch%3Arelease%2Falpha-1"><img src="https://github.com/Syraxius/vram-shift/actions/workflows/check.yml/badge.svg?branch=release%2Falpha-1" alt="Builds and tests" align="absmiddle"></a>
-  &nbsp; <a href="LICENSE">Apache 2.0</a> &nbsp;·&nbsp; <a href="docs/alpha.md">Experimental alpha</a> &nbsp;·&nbsp; <a href="docs/verification.md">Lean proofs</a>
+  &nbsp; <a href="LICENSE">Apache 2.0</a> &nbsp;·&nbsp; <a href="docs/alpha.md">Experimental alpha</a>
 </p>
 
 **Oversubscribe your VRAM.** Keep multiple AI apps running on one NVIDIA GPU. When your models don’t fit in VRAM together, they just take turns. You or your agents can orchestrate work across them without manually unloading models or restarting apps.
@@ -35,7 +41,7 @@ Clone https://github.com/Syraxius/vram-shift at the latest published alpha tag o
 
 Once set up, try [a local image generation and review workflow](docs/local-agent.md). Your agent needs a way to call ComfyUI and a vision model to inspect the image.
 
-The desktop and [JSON CLI](docs/cli.md) share a [Rust controller](runtime) on Windows and Linux. Agents can manage apps and [watch individual jobs](docs/cli.md) without opening the desktop. [Agent skills](docs/agents.md) cover setup and operation. [Compatibility data](compatibility.json) links each tested configuration to its evidence.
+The [controller](runtime) and [JSON CLI](docs/cli.md) are written entirely in Rust. Agents can manage apps and [watch individual jobs](docs/cli.md) on Windows and Linux without opening the desktop. [Agent skills](docs/agents.md) cover setup and operation. [Compatibility data](compatibility.json) links each tested configuration to its evidence.
 
 ## Quick start
 

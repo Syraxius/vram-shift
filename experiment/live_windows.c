@@ -34,22 +34,32 @@ typedef struct {
 #ifdef NVSB_APP
     CUmemGenericAllocationHandle handle;
     int direct, released, accessible;
+    CUdeviceptr allocation;
+    void *tags;
+    unsigned char *actions;
+    U64 *disk;
+    size_t cost;
 #endif
 } Block;
 static Block blocks[MAX_BLOCKS];
 static size_t count, charge, bytes, gran;
 static size_t pinned_bytes, pin_limit;
 static int extended_reports, fast_save, incremental;
+#ifdef NVSB_APP
+static int adaptive;
+#endif
 static size_t copied_bytes;
 static U64 mutations;
 enum TransferMode { SERIAL, VECTOR, STAGED, PARALLEL };
 static enum TransferMode transfer_mode = PARALLEL;
-static CUcontext context;
+static CUcontext context, submission_context;
+static SRWLOCK capture_guard = SRWLOCK_INIT;
 static HANDLE input, output;
 static SRWLOCK gate = SRWLOCK_INIT, heap = SRWLOCK_INIT;
 static CONDITION_VARIABLE changed = CONDITION_VARIABLE_INIT;
 static unsigned calls;
-static int running, requested, test_pressure;
+static int running, requested, test_pressure, probing;
+#define PROBE_MS 64
 static volatile LONG captures, incompatible;
 
 static void hold_residency(const char *reason) {
@@ -100,6 +110,7 @@ static void *entry(const char *name, int version) {
 #define PLAIN(X) \
  X(CtxGetCurrent,4000) X(CtxGetDevice,2000) X(CtxPushCurrent,4000) X(CtxPopCurrent,4000) \
  X(MemAllocHost,3020) X(MemFreeHost,2000) X(StreamCreate,2000) X(StreamQuery,2000) X(StreamDestroy,4000) X(StreamSynchronize,2000) \
+ X(EventCreate,2000) X(EventQuery,2000) \
  X(CtxSynchronize,2000) X(MemGetAllocationGranularity,10020) X(MemAddressReserve,10020) \
  X(MemAddressFree,10020) X(MemCreate,10020) X(MemMap,10020) X(MemRelease,10020) \
  X(MemSetAccess,10020) X(MemUnmap,10020) X(MemRetainAllocationHandle,11000)
@@ -107,6 +118,9 @@ static void *entry(const char *name, int version) {
  X(MemAlloc,3020) X(MemFree,3020) X(MemGetInfo,3020) \
  SUBMIT(X)
 #define SUBMIT(X) \
+ X(LaunchCooperativeKernel,9000) \
+ X(MemsetD2D8,3020) X(MemsetD2D8Async,3020) X(MemsetD2D16,3020) X(MemsetD2D16Async,3020) \
+ X(MemsetD2D32,3020) X(MemsetD2D32Async,3020) \
  X(LaunchKernel,4000) X(LaunchKernelEx,11060) X(GraphLaunch,10000) \
  X(Memcpy,4000) X(MemcpyAsync,4000) \
  X(MemcpyHtoD,3020) X(MemcpyHtoDAsync,3020) X(MemcpyDtoH,3020) X(MemcpyDtoHAsync,3020) \
@@ -144,10 +158,32 @@ static void print_costs(void) {
 #define END(var,counter) ((void)0)
 #endif
 
+/* Gate held on entry, released on return. */
+static void admit_call(int may_write) {
+    START(context_time);
+    /* The marker must cover every intercepted submission, including work
+       before the first tracked allocation and after the last free. */
+    CUcontext current = NULL;
+    if (real_CtxGetCurrent(&current) != CUDA_SUCCESS ||
+        (submission_context && current && submission_context != current))
+        hold_residency("submission context");
+    if (current && !submission_context) submission_context = current;
+    END(context_time, context);
+    calls++;
+    if (may_write && !++mutations) fault("mutation-wrap", -1);
+    if (!++submissions) fault("submission-wrap", -1);
+    ReleaseSRWLockExclusive(&gate);
+}
+
 static void begin_call(int may_write) {
     START(entry_time);
     AcquireSRWLockExclusive(&gate);
     END(entry_time, gate);
+    /* Give queued GPU work one short chance to drain. A timeout, a
+       spurious wake or a racing retry MUST let this call through if still
+       running. A graph may depend on precisely this host submission. */
+    if (running && probing)
+        SleepConditionVariableSRW(&changed, &gate, PROBE_MS + 16, 0);
     while (!running) {
         if (!requested) {
             requested = 1;
@@ -155,20 +191,7 @@ static void begin_call(int may_write) {
         }
         if (!SleepConditionVariableSRW(&changed, &gate, INFINITE, 0)) fault("wait", GetLastError());
     }
-#ifdef NVSB_APP
-    START(context_time);
-    /* Catch a context change on submissions even before a second allocator call. */
-    static CUcontext first;
-    CUcontext current = NULL;
-    if (real_CtxGetCurrent(&current) != CUDA_SUCCESS || (first && current && first != current))
-        hold_residency("submission context");
-    if (current && !first) first = current;
-    END(context_time, context);
-#endif
-    calls++;
-    if (may_write && !++mutations) fault("mutation-wrap", -1);
-    submissions++;
-    ReleaseSRWLockExclusive(&gate);
+    admit_call(may_write);
 }
 
 static void enter(void) { begin_call(1); }
@@ -177,7 +200,7 @@ static void leave(void) {
     START(exit_time);
     AcquireSRWLockExclusive(&gate);
     last = GetTickCount64();
-    if (--calls == 0) WakeAllConditionVariable(&changed);
+    --calls;
     ReleaseSRWLockExclusive(&gate);
     END(exit_time, gate);
 }
@@ -196,6 +219,8 @@ static void leave(void) {
  static CUresult CUDAAPI track_##name signature { \
      enter(); CUresult result = real_##name args; leave(); return result; \
  }
+WRAP(LaunchCooperativeKernel,(CUfunction f,unsigned x,unsigned y,unsigned z,unsigned a,unsigned b,
+                  unsigned c,unsigned m,CUstream s,void **p),(f,x,y,z,a,b,c,m,s,p))
 WRAP(LaunchKernel,(CUfunction f,unsigned x,unsigned y,unsigned z,unsigned a,unsigned b,unsigned c,
                   unsigned m,CUstream s,void **p,void **e),(f,x,y,z,a,b,c,m,s,p,e))
 WRAP(LaunchKernelEx,(const CUlaunchConfig *config,CUfunction f,void **p,void **e),(config,f,p,e))
@@ -225,6 +250,12 @@ THREAD_WRAP(MemcpyDtoHAsync,(void *d,CUdeviceptr p,size_t n,CUstream s),(d,p,n,s
 COPY(MemsetD8,CUdeviceptr,unsigned char)
 COPY(MemsetD16,CUdeviceptr,unsigned short)
 COPY(MemsetD32,CUdeviceptr,unsigned int)
+#define FILL_2D(name,t) \
+ WRAP(name,(CUdeviceptr d,size_t pitch,t value,size_t w,size_t h),(d,pitch,value,w,h)) \
+ WRAP(name##Async,(CUdeviceptr d,size_t pitch,t value,size_t w,size_t h,CUstream s),(d,pitch,value,w,h,s))
+FILL_2D(MemsetD2D8,unsigned char)
+FILL_2D(MemsetD2D16,unsigned short)
+FILL_2D(MemsetD2D32,unsigned int)
 WRAP(Memcpy2D,(const CUDA_MEMCPY2D *p),(p))
 WRAP(Memcpy2DAsync,(const CUDA_MEMCPY2D *p,CUstream s),(p,s))
 WRAP(Memcpy3D,(const CUDA_MEMCPY3D *p),(p))
@@ -249,32 +280,35 @@ HOLD(MemAllocFromPoolAsync,11020,(CUdeviceptr *p,size_t n,CUmemoryPool pool_,CUs
 HOLD(MemAllocManaged,6000,(CUdeviceptr *p,size_t n,unsigned f),(p,n,f))
 HOLD(LaunchHostFunc,10000,(CUstream s,CUhostFn f,void *p),(s,f,p))
 HOLD(StreamAddCallback,5000,(CUstream s,CUstreamCallback f,void *p,unsigned flags),(s,f,p,flags))
-/* Per-thread stream capture is held conservatively for the lifetime
-   of the process. Ordinary per-thread submissions go through the gate. */
-static PFN_cuStreamBeginCapture thread_StreamBeginCapture;
-static CUresult CUDAAPI per_thread_StreamBeginCapture(CUstream s, CUstreamCaptureMode mode) {
-    enter();
-    hold_residency("per-thread capture");
-    CUresult rc = thread_StreamBeginCapture(s, mode);
-    leave();
-    return rc;
-}
-static PFN_cuStreamBeginCapture original_StreamBeginCapture;
-static PFN_cuStreamEndCapture original_StreamEndCapture;
-static CUresult CUDAAPI hold_StreamBeginCapture(CUstream s, CUstreamCaptureMode mode) {
-    enter();
-    CUresult rc = original_StreamBeginCapture(s, mode);
-    if (rc == CUDA_SUCCESS) InterlockedIncrement(&captures);
-    leave();
-    return rc;
-}
-static CUresult CUDAAPI hold_StreamEndCapture(CUstream s, CUgraph *graph) {
-    enter();
-    CUresult rc = original_StreamEndCapture(s, graph);
-    if (rc != CUDA_SUCCESS || InterlockedDecrement(&captures) < 0) hold_residency("incomplete capture");
-    leave();
-    return rc;
-}
+#endif
+
+/* New capture starts are the only submissions serialized with the probe.
+   Counting the call before taking capture_guard also invalidates a racing
+   marker. A successful begin remains visible until its matching end. */
+#define BEGIN_CAPTURE(prefix, impl, name, signature, args) \
+ static PFN_cu##name impl##name; \
+ static CUresult CUDAAPI prefix##name signature { \
+    enter(); \
+    AcquireSRWLockShared(&capture_guard); \
+    CUresult rc = impl##name args; \
+    if (rc == CUDA_SUCCESS) InterlockedIncrement(&captures); \
+    ReleaseSRWLockShared(&capture_guard); \
+    leave(); return rc; \
+ }
+#define CAPTURE_HOOKS(prefix, impl) \
+ BEGIN_CAPTURE(prefix,impl,StreamBeginCapture,(CUstream s,CUstreamCaptureMode m),(s,m)) \
+ BEGIN_CAPTURE(prefix,impl,StreamBeginCaptureToGraph,(CUstream s,CUgraph g,const CUgraphNode *deps, \
+    const CUgraphEdgeData *edges,size_t n,CUstreamCaptureMode m),(s,g,deps,edges,n,m)) \
+ static PFN_cuStreamEndCapture impl##StreamEndCapture; \
+ static CUresult CUDAAPI prefix##StreamEndCapture(CUstream s, CUgraph *graph) { \
+    enter(); \
+    CUresult rc = impl##StreamEndCapture(s, graph); \
+    if (rc != CUDA_SUCCESS || InterlockedDecrement(&captures) < 0) hold_residency("incomplete capture"); \
+    leave(); return rc; \
+ }
+#ifndef NVSB_BENCH
+CAPTURE_HOOKS(hold_, original_)
+CAPTURE_HOOKS(per_thread_, thread_)
 #endif
 
 static CUresult map_block(Block *b) {
@@ -291,6 +325,14 @@ static CUresult map_block(Block *b) {
 }
 
 static void drop_snapshot(Block *b) {
+#ifdef NVSB_APP
+    forget_tiles(b);
+    if (b->disk) {
+        free(b->disk);
+        if (!VirtualFree(b->snapshot, 0, MEM_RELEASE)) fault("file-release", -1);
+        return;
+    }
+#endif
     if (b->pinned) {
         CUDA(real_MemFreeHost(b->snapshot));
         pinned_bytes -= b->request;
@@ -306,6 +348,17 @@ static CUresult make_snapshot(Block *b) {
             pinned_bytes += n;
         } else if (host_rc != CUDA_ERROR_OUT_OF_MEMORY) return host_rc;
     }
+#ifdef NVSB_APP
+    if (!b->pinned && backing.threshold && n >= TILE_BYTES) {
+        b->disk = calloc(n / TILE_BYTES, sizeof(U64) * 2); /* active offsets, then search hints */
+        if (b->disk) {
+            b->snapshot = VirtualAlloc(NULL, n, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+            if (b->snapshot) return CUDA_SUCCESS;
+            free(b->disk);
+            b->disk = NULL;
+        }
+    }
+#endif
     if (!b->pinned) b->snapshot = malloc(n);
     if (!b->snapshot) return CUDA_ERROR_OUT_OF_MEMORY;
     return CUDA_SUCCESS;
@@ -318,6 +371,8 @@ static CUresult make_snapshot(Block *b) {
 #define split_backing() ((void)0)
 #define join_backing() ((void)0)
 #endif
+
+#include "safe_point.h"
 
 static CUresult allocate(CUdeviceptr *ptr, size_t n) {
     if (!ptr || !n) return CUDA_ERROR_INVALID_VALUE;
@@ -333,6 +388,43 @@ static CUresult allocate(CUdeviceptr *ptr, size_t n) {
     if (!gran || gran > CAP || n > CAP - charge || count == MAX_BLOCKS) return CUDA_ERROR_OUT_OF_MEMORY;
     size_t span = ((n + gran - 1) / gran) * gran;
     if (span > CAP - charge) return CUDA_ERROR_OUT_OF_MEMORY;
+#ifdef NVSB_APP
+    /* One client reservation, many independently reclaimable mappings.
+       Never split handles created or owned by the application. */
+    size_t width = ((64ull << 20) / gran) * gran;
+    if (split_allocations && width && span > width &&
+        (span + width - 1) / width <= MAX_BLOCKS - count) {
+        CUdeviceptr base;
+        CUresult rc = real_MemAddressReserve(&base, span, 0, 0, 0);
+        if (rc != CUDA_SUCCESS) return rc;
+        size_t original = count;
+        for (size_t offset = 0; offset < span; offset += width) {
+            Block part = { .allocation = base, .ptr = base + offset,
+                .request = n - offset < width ? n - offset : width,
+                .span = span - offset < width ? span - offset : width };
+            rc = make_snapshot(&part);
+            if (rc == CUDA_SUCCESS) {
+                rc = map_block(&part);
+                if (rc != CUDA_SUCCESS) drop_snapshot(&part);
+            }
+            if (rc != CUDA_SUCCESS) {
+                while (count > original) {
+                    Block *prev = &blocks[--count];
+                    CUDA(real_MemUnmap(prev->ptr, prev->span));
+                    drop_snapshot(prev);
+                }
+                CUDA(real_MemAddressFree(base, span));
+                return rc;
+            }
+            blocks[count++] = part;
+        }
+        context = current;
+        charge += span;
+        bytes += n;
+        *ptr = base;
+        return CUDA_SUCCESS;
+    }
+#endif
     Block b = { .request = n, .span = span };
     START(snap_time);
     CUresult host = make_snapshot(&b);
@@ -371,7 +463,23 @@ static CUresult CUDAAPI track_MemFree(CUdeviceptr ptr) {
     while (i < count && blocks[i].ptr != ptr) i++;
     CUresult rc = CUDA_SUCCESS;
 #ifdef NVSB_APP
-    if (i < count && blocks[i].direct) rc = CUDA_ERROR_INVALID_VALUE;
+    if (i < count && blocks[i].allocation == ptr && ptr) {
+        CUDA(real_CtxSynchronize());
+        size_t total = 0;
+        for (size_t j = 0; j < count;) {
+            if (blocks[j].allocation != ptr) { j++; continue; }
+            Block part = blocks[j];
+            CUDA(real_MemUnmap(part.ptr, part.span));
+            total += part.span;
+            bytes -= part.request;
+            drop_snapshot(&part);
+            blocks[j] = blocks[--count];
+        }
+        charge -= total;
+        CUDA(real_MemAddressFree(ptr, total));
+        if (!count && pool.chunk) pool_destroy();
+    }
+    else if (i < count && (blocks[i].direct || blocks[i].allocation)) rc = CUDA_ERROR_INVALID_VALUE;
     else
 #endif
     if (i == count) rc = real_MemFree(ptr);
@@ -411,7 +519,15 @@ static CUresult CUDAAPI track_MemGetInfo(size_t *available, size_t *total) {
  * a matching command and a completed preceding stage. */
 static void report(const char *name) {
     char line[256];
-    AcquireSRWLockShared(&heap);
+    /* Never wait for an allocator while holding the submission gate. A
+       concurrent heap update makes the current reclaim estimate unknown. */
+    if (!running || !calls) AcquireSRWLockShared(&heap);
+    else if (!TryAcquireSRWLockShared(&heap)) {
+        snprintf(line, sizeof line, "%s %llu 0 0 0 %llu 0 %llu %llu%s\n", name, epoch,
+                 submissions, GetTickCount64() - last, (U64)graphs, extended_reports ? " 0 0 0" : "");
+        send_line(line);
+        return;
+    }
     size_t num = count, saved = bytes, span = charge;
 #ifdef NVSB_APP
     reclaimable(&num, &saved, &span);
@@ -423,6 +539,29 @@ static void report(const char *name) {
         size_t n = strlen(line) - 1;
         snprintf(line+n, sizeof(line)-n, " %zu %zu %zu\n", charge, pinned_bytes,
                  !strcmp(name, "copied") ? copied_bytes : 0);
+        if (adaptive && !strcmp(name, "copied")) {
+            n = strlen(line) - 1;
+            snprintf(line+n, sizeof(line)-n, " %llu %llu %llu %llu %llu\n",
+                     stats.compared, stats.unchanged, stats.zeros, stats.filled, stats.delta);
+        }
+        if (adaptive && !strcmp(name, "restored")) {
+            n = strlen(line) - 1;
+            snprintf(line+n, sizeof(line)-n, " %llu %llu %llu\n",
+                     stats.checked, stats.early, stats.filled);
+        }
+        if (backing.threshold && (!strcmp(name, "copied") || !strcmp(name, "restored") || !strcmp(name, "backed"))) {
+            n = strlen(line) - 1;
+            snprintf(line+n, sizeof(line)-n, " %zu\n", file_bytes());
+        }
+        /* Measure after the gate closes, bypassing our synthetic memory
+           view. Unknown headroom means zero optional retention. */
+        if (adaptive && !strcmp(name, "drained")) {
+            size_t free_vram = 0, total_vram = 0;
+            if (!num || real_MemGetInfo(&free_vram, &total_vram) != CUDA_SUCCESS ||
+                free_vram > total_vram) free_vram = total_vram = 0;
+            n = strlen(line) - 1;
+            snprintf(line+n, sizeof(line)-n, " %zu %zu\n", free_vram >> 20, total_vram >> 20);
+        }
     }
 #endif
     ReleaseSRWLockShared(&heap);
@@ -443,12 +582,17 @@ static void unmap_checked(Block *b) {
 }
 
 static void save_serial(void) {
-    for (size_t i = 0; i < count; i++)
+    size_t first = 0, end = count;
+#ifdef NVSB_APP
+    first = saving_first;
+    end = saving_end;
+#endif
+    for (size_t i = first; i < end; i++)
         if (!blocks[i].skip) CUDA(real_MemcpyDtoH(blocks[i].snapshot, blocks[i].ptr, blocks[i].request));
 }
 
-static int map_all(void) {
-    for (size_t i = 0; i < count; i++) {
+static int map_range(size_t first, size_t end) {
+    for (size_t i = first; i < end; i++) {
         CUresult rc;
         if (test_pressure && i == 1) {
             test_pressure = 0;
@@ -463,8 +607,20 @@ static int map_all(void) {
     return 1;
 }
 
+static int map_all(void) {
+    size_t first = 0;
+#ifdef NVSB_APP
+    first = preloaded;
+#endif
+    return map_range(first, count);
+}
+
 static void upload_serial(void) {
-    for (size_t i = 0; i < count; i++)
+    size_t first = 0;
+#ifdef NVSB_APP
+    first = restoring_first;
+#endif
+    for (size_t i = first; i < count; i++)
         CUDA(real_MemcpyHtoD(blocks[i].ptr, blocks[i].snapshot, blocks[i].request));
     CUDA(real_CtxSynchronize());
 }
@@ -485,7 +641,9 @@ static void parallel_copy(int saving) {
         workers[i] = CreateThreadpoolWork(copy_lane, (void *)(i + (saving ? TRANSFER_SLOTS : 0)), NULL);
         if (!workers[i]) {
             while (i) CloseThreadpoolWork(workers[--i]);
-            if (saving) save_serial(); else pipeline(TRANSFER_SLOTS);
+            if (saving) {
+                for (size_t lane = 0; lane < TRANSFER_SLOTS; ++lane) save_lane(lane);
+            } else pipeline(TRANSFER_SLOTS);
             return;
         }
     }
@@ -497,34 +655,118 @@ static void parallel_copy(int saving) {
     }
 }
 
-static void save_snapshot(void) {
-    copied_bytes = 0;
-    if (!count) return;
-    for (size_t i = 0; i < count; ++i) {
+static void save_range(size_t first, size_t end) {
+    if (first == end) return;
+#ifdef NVSB_APP
+    saving_first = first;
+    saving_end = end;
+#endif
+    for (size_t i = first; i < end; ++i) {
         Block *b = blocks+i;
 #ifdef NVSB_APP
         unsigned state = !!b->valid + 2 * !!b->readonly + 4 * (b->generation == mutations);
-        b->skip = incremental && reusable[state];
+        /* The desktop only reuses a protected direct mapping. The broader
+           generation shortcut stays isolated in the reference experiment. */
+        b->skip = reusable[state] && (incremental || (adaptive && b->direct && b->readonly));
 #else
         b->skip = 0;
 #endif
+#ifdef NVSB_APP
+        copied_bytes += plan_save(b);
+        invalidate_written_tiles(b);
+#else
         if (!b->skip) copied_bytes += b->request;
+#endif
     }
-    if (fast_save && copied_bytes >= chunk_bytes * TRANSFER_SLOTS && pool_init())
+    int lanes = fast_save && copied_bytes >= chunk_bytes * TRANSFER_SLOTS;
+#ifdef NVSB_APP
+    lanes |= inspect_tiles || skip_zero || delta_tiles || gpu_check;
+#endif
+    if (lanes && pool_init()) {
         parallel_copy(1);
-    else save_serial();
+#ifdef NVSB_APP
+        for (size_t i = 0; i < TRANSFER_SLOTS; i++) {
+            stats.compared += pool.slots[i].compared;
+            stats.unchanged += pool.slots[i].unchanged;
+            stats.zeros += pool.slots[i].zeros;
+        }
+#endif
+    } else save_serial();
     CUDA(real_CtxSynchronize());
-    for (size_t i = 0; i < count; ++i) {
+    for (size_t i = first; i < end; ++i) {
         blocks[i].valid = 1;
         blocks[i].generation = mutations;
     }
 }
 
+static void save_snapshot(void) {
+#ifdef NVSB_APP
+    save_range(spilled, count);
+#else
+    copied_bytes = 0;
+    save_range(0, count);
+#endif
+}
+
+#ifdef NVSB_APP
+/* Retained blocks are the first part of the held suffix. Only these
+   optional blocks can be reclaimed after parking. Never move live handles. */
+static void trim_parked(void) {
+    discard_prepared();
+    CUDA(real_CtxPushCurrent(context));
+    for (size_t i = count; i < count + retained; ++i) {
+        Block *b = &blocks[i];
+        if (disposition(b) != 1) fault("trim-handle", -1);
+        forget_tiles(b);
+        if (b->disk) memset(b->disk, 0, b->request / TILE_BYTES * sizeof(U64));
+        CUDA(real_MemcpyDtoH(b->snapshot, b->ptr, b->request));
+        b->valid = 1;
+        b->generation = mutations;
+    }
+    CUDA(real_CtxSynchronize());
+    for (size_t i = count; i < count + retained; ++i) unmap_checked(&blocks[i]);
+    count += retained;
+    held -= retained;
+    retained = 0;
+    CUcontext popped;
+    CUDA(real_CtxPopCurrent(&popped));
+}
+#endif
+
+static void protect_range(size_t first, size_t end) {
+    const CUmemAccessDesc access = { .location = prop.location, .flags = CU_MEM_ACCESS_FLAGS_PROT_READ };
+    for (size_t i = first; i < end; ++i)
+        if (blocks[i].readonly) CUDA(real_MemSetAccess(blocks[i].ptr, blocks[i].span, &access, 1));
+}
+
+#ifdef NVSB_APP
+#include "layer_restore.h"
+#endif
+
 static int restore(void) {
     if (!count) return 1;
     CUDA(real_CtxPushCurrent(context));
     /* Map first so a failed allocation never races an in-flight upload. */
+#ifdef NVSB_APP
+    restoring_first = preloaded;
+    restoring_end = count;
+    int allow_layers = layer_inputs && !split_allocations && !preloaded && !backing.threshold;
+    backing.failed = 0;
+    if (backing.threshold && !commit_for_next_save()) {
+        CUcontext popped;
+        CUDA(real_CtxPopCurrent(&popped));
+        return 0;
+    }
+    size_t first = allow_layers ? prioritize_layer() : 0;
+#endif
     int mapped = map_all();
+#ifdef NVSB_APP
+    preloaded = 0; /* map_range also rolls back any preloaded prefix. */
+    if (!mapped) stats.checked = stats.early = 0;
+    if (mapped && allow_layers && count > 1 && first < count && pool_init()) {
+        restore_layers(first);
+    } else
+#endif
     if (mapped) {
         if (transfer_mode >= STAGED && pool_init()) {
             if (transfer_mode == PARALLEL && bytes >= pool.chunk * TRANSFER_SLOTS) parallel_copy(0);
@@ -534,9 +776,17 @@ static int restore(void) {
             upload_serial();
             verify_serial(transfer_mode != SERIAL);
         }
-        const CUmemAccessDesc access = { .location = prop.location, .flags = CU_MEM_ACCESS_FLAGS_PROT_READ };
-        for (size_t i = 0; i < count; ++i)
-            if (blocks[i].readonly) CUDA(real_MemSetAccess(blocks[i].ptr, blocks[i].span, &access, 1));
+#ifdef NVSB_APP
+        if (backing.failed) {
+            for (size_t i = count; i; --i) unmap_checked(&blocks[i-1]);
+            stats.checked = stats.early = 0;
+            CUcontext popped;
+            CUDA(real_CtxPopCurrent(&popped));
+            return 0;
+        }
+        check_tags(restoring_first, count);
+#endif
+        protect_range(0, count);
     }
     CUcontext popped;
     CUDA(real_CtxPopCurrent(&popped));
@@ -544,19 +794,32 @@ static int restore(void) {
 }
 
 static void park(void) {
-    for (size_t i = 0; i < count; i++) unmap_checked(&blocks[i]);
+    size_t first = 0;
+#ifdef NVSB_APP
+    first = spilled;
+    spilled = 0;
+#endif
+    for (size_t i = first; i < count; i++) unmap_checked(&blocks[i]);
     if (count) {
         CUcontext popped;
         CUDA(real_CtxPopCurrent(&popped));
     }
 }
 
+#ifdef NVSB_APP
+#include "duplex.h"
+#endif
 static DWORD WINAPI control(void *arg) {
     (void)arg;
-    enum { PARKED, RETRY, RESTORED, ACTIVE, DRAINED, COPIED } phase = PARKED;
+    enum { PARKED, RETRY, RESTORED, ACTIVE, DRAINED, PARTIAL, COPIED } phase = PARKED;
     fast_save = getenv("NVSB_LAB_SAVE") != NULL;
     incremental = getenv("NVSB_LAB_DELTA") != NULL;
     extended_reports = getenv("NVSB_REPORT_V2") != NULL;
+#ifdef NVSB_APP
+    adaptive = extended_reports && getenv("NVSB_ADAPTIVE") != NULL;
+    tile_options();
+    backing_options();
+#endif
     send_line("ready\n");
     for (;;) {
         char line[80], op[16] = {0}, extra;
@@ -574,16 +837,22 @@ static DWORD WINAPI control(void *arg) {
         unsigned keep_mib = 0;
         if (strchr(line, '-')) fault("protocol", -1);
         if (sscanf(line, "%15[a-z] %llu%c", op, &id, &extra) != 2) {
-            if (!extended_reports || strcmp(op, "pause") ||
-                sscanf(line, "pause %llu %u%c", &id, &keep_mib, &extra) != 2 ||
+            if (!extended_reports || (strcmp(op, "pause") && strcmp(op, "keep") && strcmp(op, "preload") &&
+                strcmp(op, "window") && strcmp(op, "loadto")) ||
+                sscanf(line, "%15[a-z] %llu %u%c", op, &id, &keep_mib, &extra) != 3 ||
                 keep_mib > 20480) fault("protocol", -1);
         }
         AcquireSRWLockExclusive(&gate);
         if (!strcmp(op, "restore") &&
             ((phase == PARKED && id > epoch) || (phase == RETRY && id >= epoch))) {
             epoch = id;
+#ifdef NVSB_APP
+            join_matcher();
+            issued_bytes = 0;
+#endif
             START(restore_time);
             int success = restore();
+            discard_prepared();
             END(restore_time, transfer);
             if (success) {
                 phase = RESTORED;
@@ -593,10 +862,64 @@ static DWORD WINAPI control(void *arg) {
                 report("pressure");
             }
         } else if (epoch != id) fault("epoch", -1);
+#ifdef NVSB_APP
+        else if (backing.threshold && !strcmp(op, "back") && phase == PARKED && epoch && !preloaded) {
+            reclaim_host(1);
+            report("backed");
+        }
+        else if (overlap && double_buffer && !strcmp(op, "window") &&
+                 (phase == DRAINED || phase == PARTIAL) && keep_mib && count > 1) {
+            size_t released = spill_window((size_t)keep_mib << 20);
+            char reply[96];
+            snprintf(reply, sizeof reply, "windowed %llu %u %zu\n", epoch, keep_mib, released);
+            send_line(reply);
+            phase = PARTIAL;
+        } else if (overlap && double_buffer && !strcmp(op, "loadto") &&
+                   phase == PARKED && epoch && count && ((size_t)keep_mib << 20) > issued_bytes) {
+            issued_bytes = (size_t)keep_mib << 20;
+            size_t used = preload_prefix(issued_bytes);
+            char reply[96];
+            snprintf(reply, sizeof reply, "loaded %llu %u %zu\n", epoch, keep_mib, used);
+            send_line(reply);
+        } else if (overlap && !strcmp(op, "spill") && phase == DRAINED && !spilled && count > 1) {
+            size_t released = spill_prefix();
+            char reply[96];
+            snprintf(reply, sizeof reply, "spilled %llu %zu\n", epoch, released);
+            send_line(reply);
+            if (spilled) phase = PARTIAL;
+        } else if (overlap && !strcmp(op, "preload") && phase == PARKED && epoch && count && keep_mib && !preloaded) {
+            size_t used = preload_prefix((size_t)keep_mib << 20);
+            char reply[96];
+            snprintf(reply, sizeof reply, "preloaded %llu %zu\n", epoch, used);
+            send_line(reply);
+        } else if (overlap && !strcmp(op, "discard") && phase == PARKED) {
+            cancel_preload();
+            report("discarded");
+        } else if (adaptive && !strcmp(op, "prepare") && phase == PARKED && epoch && count) {
+            char prepared[80];
+            snprintf(prepared, sizeof prepared, "prepared %llu %zu\n", epoch, prepare_uploads());
+            send_line(prepared);
+        } else if (adaptive && !strcmp(op, "trim") && (phase == PARKED || phase == RETRY) && retained) {
+            join_matcher();
+            cancel_preload();
+            trim_parked();
+            report("trimmed");
+        } else if (adaptive && !strcmp(op, "keep") && phase == DRAINED && count && !retained && keep_mib) {
+            retain_backing((size_t)keep_mib << 20);
+            if (!count) {
+                CUcontext popped;
+                CUDA(real_CtxPopCurrent(&popped));
+            }
+            report("kept");
+        }
+#endif
         else if (!strcmp(op, "open") && phase == RESTORED) {
             phase = ACTIVE;
             running = 1;
             requested = 0;
+#ifdef NVSB_APP
+            layer_inputs = 0;
+#endif
             last = GetTickCount64();
             WakeAllConditionVariable(&changed);
             report("opened");
@@ -609,21 +932,12 @@ static DWORD WINAPI control(void *arg) {
             print_costs();
 #endif
         } else if (!strcmp(op, "pause") && phase == ACTIVE) {
-            running = 0;
-            U64 until = GetTickCount64() + 15000;
-            while (calls && !incompatible && !captures && GetTickCount64() < until)
-                SleepConditionVariableSRW(&changed, &gate, 50, 0);
-            if (calls || incompatible || captures || incomplete_mapping()) {
-                running = 1;
-                requested = 0;
-                WakeAllConditionVariable(&changed);
+            if (!try_pause()) {
                 report(incompatible ? "blocked" : "busy");
                 ReleaseSRWLockExclusive(&gate);
                 continue;
             }
             if (count) {
-                CUDA(real_CtxPushCurrent(context));
-                CUDA(real_CtxSynchronize());
                 split_backing();
 #ifdef NVSB_APP
                 retain_backing((size_t)keep_mib << 20);
@@ -633,11 +947,20 @@ static DWORD WINAPI control(void *arg) {
                     CUDA(real_CtxPopCurrent(&popped));
                 }
             }
+            copied_bytes = 0;
+#ifdef NVSB_APP
+            stats = (TileStats){0};
+            backing.attempted = 0;
+            spilled_bytes = 0;
+#endif
             phase = DRAINED;
             report("drained");
-        } else if (!strcmp(op, "copy") && phase == DRAINED) {
+        } else if (!strcmp(op, "copy") && (phase == DRAINED || phase == PARTIAL)) {
             START(save_time);
             save_snapshot();
+#ifdef NVSB_APP
+            reclaim_host(0);
+#endif
             END(save_time, transfer);
             phase = COPIED;
             report("copied");
@@ -645,6 +968,9 @@ static DWORD WINAPI control(void *arg) {
             park();
             phase = PARKED;
             report("parked");
+#ifdef NVSB_APP
+            if (double_buffer) reclaim_host(1);
+#endif
         } else fault("transition", -1);
         ReleaseSRWLockExclusive(&gate);
     }
@@ -727,6 +1053,7 @@ __declspec(dllexport) int InitializeInjection(void) {
     if (!query) fault("query", -1);
 #define LOAD(n,v) real_##n = (PFN_cu##n)entry("cu" #n, v);
     PLAIN(LOAD)
+    record_context = (RecordContext)(void *)GetProcAddress(GetModuleHandleW(L"nvcuda.dll"), "cuCtxRecordEvent");
     MH(MH_Initialize());
 #define OBSERVE(n,v) MH(MH_CreateHook(entry("cu" #n, v), (void *)track_##n, (void **)&real_##n));
     TRACKED(OBSERVE)
@@ -743,8 +1070,11 @@ __declspec(dllexport) int InitializeInjection(void) {
     WATCH(MemAllocFromPoolAsync,11020);
     WATCH(LaunchHostFunc,10000);
     WATCH(StreamAddCallback,5000);
-    WATCH(StreamBeginCapture,10010);
-    WATCH(StreamEndCapture,10000);
+#endif
+#define CAPTURE_WATCH(n,v) MH(MH_CreateHook(entry("cu" #n, v), (void *)hold_##n, (void **)&original_##n))
+    CAPTURE_WATCH(StreamBeginCapture,10010);
+    if (record_context) CAPTURE_WATCH(StreamBeginCaptureToGraph,12030);
+    CAPTURE_WATCH(StreamEndCapture,10000);
     /* Never replace a per-thread entry with a legacy trampoline. Some
        driver versions return one address for both modes. */
 #define THREAD_HOOK(n,v) do { \
@@ -754,12 +1084,15 @@ __declspec(dllexport) int InitializeInjection(void) {
     if (fn != entry("cu" #n, v)) \
         MH(MH_CreateHook(fn, (void *)per_thread_##n, (void **)&thread_##n)); \
 } while (0);
+    THREAD_HOOK(StreamBeginCapture,10010)
+    if (record_context) { THREAD_HOOK(StreamBeginCaptureToGraph,12030) }
+    THREAD_HOOK(StreamEndCapture,10000)
+#ifdef NVSB_APP
     SUBMIT(THREAD_HOOK)
     THREAD_HOOK(MemAllocAsync,11020)
     THREAD_HOOK(MemAllocFromPoolAsync,11020)
     THREAD_HOOK(StreamAddCallback,5000)
     THREAD_HOOK(LaunchHostFunc,10000)
-    THREAD_HOOK(StreamBeginCapture,10010)
     THREAD_HOOK(MemAllocManaged,6000)
 #endif
     MH(MH_EnableHook(MH_ALL_HOOKS));

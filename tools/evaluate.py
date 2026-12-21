@@ -258,8 +258,8 @@ def verify_agent_run():
                 input_sha256=video["image_sha256"],restored_bytes=video["telemetry"]["restored"])
 
 
-def comparison(runs, segmented):
-    control = runs["native"]
+def comparison(runs, segmented, reference_run=None):
+    control = runs["native"] if reference_run is None else reference_run
     reference = ("hardware", "graph_sha256", "steps", "node", "frame_sha256", "reply_sha256", "warmup_sha256")
     results = {}
     for name,r in runs.items():
@@ -294,6 +294,53 @@ def comparison(runs, segmented):
     return results
 
 
+def stream_results(archive):
+    """Replay the paired Windows measurements, keeping the two workflows separate."""
+    runs = archive["runs"]
+    groups = {"control": 1, "strict": 1, "disk": 1, "before": 2, "stream": 2,
+              "staged-native": 2, "staged-proxy": 2, "staged-strict": 2,
+              "staged-before": 1, "staged-stream": 2}
+    expected = {name + (str(i) if i > 1 else "") for name, n in groups.items() for i in range(1, n + 1)}
+    if (archive["schema"] != 1 or set(runs) != expected or archive["order"] != list(runs)
+            or not re.fullmatch("[0-9a-f]{64}", archive["manifest_sha256"])):
+        raise ValueError("Incomplete streaming comparison")
+    proxy = json.loads((ROOT / "evidence/agent-4090/staged-llama-swap.json").read_bytes())
+    times = {name: [] for name in groups}
+    for key, r in runs.items():
+        group = key.removesuffix("2")
+        segmented = group.startswith("staged-")
+        ref = runs["staged-native" if segmented else "control"]
+        variant = group.removeprefix("staged-")
+        mode = {"proxy": "llama-swap", "native": "native", "control": "sequential"}.get(variant, "interrupt")
+        if (r["mode"] != mode or r["hardware"] != proxy["hardware"]
+                or r["graph_sha256"] != proxy["graph_sha256"]
+                or (mode == "llama-swap" and r["binary_sha256"] != proxy["binary_sha256"])
+                or (mode != "llama-swap" and (r["revision"] != "2880aff-stream" or r["gpu_check"] != "passed"))
+                or (mode in ("interrupt", "llama-swap") and not r["matches_control"])):
+            raise ValueError("Mismatched streaming comparison")
+        stats = comparison({mode: r}, segmented, reference_run=ref)[mode]
+        if stats["total_ms"] != r["total_ms"]:
+            raise ValueError("Unaccounted response time")
+        if mode == "interrupt":
+            flags = "zero,split,overlap,stream" if variant == "strict" else "split,zero,gpu-check,delta,overlap"
+            if variant in ("stream", "disk"):
+                flags += ",stream"
+            if r["transfer"] != flags or r["file_backing"] != (variant == "disk"):
+                raise ValueError("Unexpected transfer settings")
+            if not segmented:
+                events = r["transfer_bytes"]
+                turn = [("renderer", "copied"), ("llm", "restored"), ("llm", "copied"), ("renderer", "restored")]
+                if [(t["role"], t["kind"]) for t in events] != [("llm", "copied")] + turn * 3:
+                    raise ValueError("Incomplete handoff")
+                for t in events[2::2]:
+                    if (t["readback_bytes"] + t["gpu_checked_bytes"] != t["logical_bytes"]
+                            or (t["gpu_checked_bytes"] == 0) != (variant == "strict")
+                            or (t.get("file_bytes", 0) > 0) != (variant == "disk" and t["role"] == "llm")):
+                        raise ValueError("Inconsistent restore counters")
+        times[group].append(stats["total_ms"])
+    return {name: dict(samples_ms=values, mean_ms=sum(values)/len(values)) for name, values in times.items()}
+
+
 def stack_results():
     folder = ROOT / "evidence/agent-4090"
     def load(prefix, names):
@@ -302,6 +349,7 @@ def stack_results():
     direct = load("",names+["sequential"])
     staged = load("staged-",names)
     return dict(samples_per_mode=1, uninterrupted_or_preempted=comparison(direct,False),
+                streaming=stream_results(json.loads((ROOT / "evidence/windows-stream-4090.json").read_bytes())),
                 answer_required=comparison(staged,True),
                 segmented_pixels_match_original=staged["native"]["frame_sha256"]==direct["native"]["frame_sha256"])
 

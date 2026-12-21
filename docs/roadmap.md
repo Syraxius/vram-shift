@@ -6,6 +6,8 @@ Users launch supported applications under VRAMShift once and keep using their no
 
 [Experiment 03](experiments/03-cuda-allocation.md) demonstrated three synthetic clients with four buffers each, one 8 MiB mapping at a time and known checkpoint opportunities. The test worker exits on an unrecoverable driver or pipe error. General suspension safety and recovery remain release blockers.
 
+See the [transfer optimization plan](transfer-plan.md) for a breakdown of first and later interruptions, proposed changes and release checks.
+
 ## Development history
 
 The [experimental alpha](alpha.md) adds a shared Tauri launcher and a Linux process checkpoint path for tested servers. The [Linux pilot](linux.md) covers two launch orders, [repeated render interruptions](linux.md#experimental-render-interruption) and one native Basalt handoff. Windows standalone video equality, full-size Linux qualification, longer stability runs and distribution review remain open.

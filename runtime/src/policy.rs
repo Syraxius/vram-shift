@@ -135,7 +135,7 @@ impl Policy {
             }
             "running" => action == "open",
             "restoring" => action == "restore",
-            "copying" => action == "copy",
+            "copying" => matches!(action, "copy" | "keep" | "spill"),
             "unmapping" => action == "unmap",
             _ => false,
         };

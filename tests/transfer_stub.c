@@ -112,8 +112,23 @@ static void exercise(size_t size, size_t width) {
         assert(!memcmp((void *)b->ptr, b->snapshot, b->request));
         memset((void *)b->ptr, 0, b->request);
     }
+    size_t staged = prepare_uploads();
+    assert(!count || staged > 0);
+    assert(staged <= width * pool.width);
     pipeline(TRANSFER_SLOTS);
+    for (size_t i = 0; i < pool.width; ++i) assert(!pool.slots[i].prepared);
     verify_serial(1);
+    /* A reordered dependency must never reuse an unrelated staged tile. */
+    if (count >= 3) {
+        prepare_uploads();
+        Block swap = blocks[0];
+        blocks[0] = blocks[2];
+        blocks[2] = swap;
+        pipeline_range(TRANSFER_SLOTS, 0, 1);
+        pipeline_range(TRANSFER_SLOTS, 1, count);
+        discard_prepared();
+        verify_serial(1);
+    }
     for (size_t i = 0; i < count; ++i) memset((void *)blocks[i].ptr, 0, blocks[i].request);
     size_t before = readbacks;
     for (size_t i = TRANSFER_SLOTS; i > 0; --i) pipeline(i - 1);
@@ -130,18 +145,21 @@ static void exercise(size_t size, size_t width) {
 }
 
 int main(void) {
-    for (oom_at = 1; oom_at <= 3 * TRANSFER_SLOTS; ++oom_at) {
-        calls = 0;
-        assert(!pool_init() && !resources && !pool.chunk);
-        assert(!pool_init() && calls == oom_at);
-        pool_destroy();
+    for (double_buffer = 0; double_buffer <= 1; ++double_buffer) {
+        for (oom_at = 1; oom_at <= 3u * TRANSFER_SLOTS * (1 + double_buffer); ++oom_at) {
+            calls = 0;
+            assert(!pool_init() && !resources && !pool.chunk);
+            assert(!pool_init() && calls == oom_at);
+            pool_destroy();
+        }
+        oom_at = 0;
+        for (size_t n = 0; n <= 13; ++n) {
+            exercise(n, 65);
+            exercise(n, 256);
+        }
+        exercise(5, (1 << 20) + 31);
     }
-    oom_at = 0;
-    for (size_t n = 0; n <= 13; ++n) {
-        exercise(n, 65);
-        exercise(n, 256);
-    }
-    exercise(5, (1 << 20) + 31);
+    double_buffer = 1;
     unsigned char a[400] = {0}, b[400] = {0};
     for (size_t n = 1; n < 390; n++) {
         assert(equal_bytes(a+1, b+3, n));

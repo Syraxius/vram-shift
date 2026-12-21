@@ -55,6 +55,24 @@ class LivePolicyTests(unittest.TestCase):
         self.broker.notice(*self.broker.events.get())
         self.broker.grant()
 
+    def test_busy_retry_preserves_epoch_and_retention_until_drained(self):
+        self.start()
+        self.wire("image", "busy 1 1 4096 65536 20 2 0 1", "busy 1 1 4096 65536 21 2 0 1",
+                  "drained 1 1 4096 65536 21 2 0 1", "copied 1 1 4096 65536 21 2 0 1",
+                  "parked 1 1 4096 65536 21 2 0 1")
+        self.assertEqual(self.broker.park_ready(2).submissions, 21)
+        self.assertEqual(self.broker.clients["image"].writer.getvalue().splitlines()[2:],
+                         [b"pause 1 2"] * 3 + [b"copy 1", b"unmap 1"])
+
+    def test_unsupported_probe_does_not_retry_or_grant(self):
+        self.start()
+        self.wire("image", "blocked 1 1 4096 65536 20 2 0 1")
+        with self.assertRaisesRegex(RuntimeError, "held resident"):
+            self.broker.park_ready()
+        self.assertEqual(self.broker.owner, "image")
+        self.assertEqual(self.policy("claim llm"), "denied")
+        self.assertEqual(self.broker.clients["image"].writer.getvalue().splitlines()[2:], [b"pause 1"])
+
     def test_missing_or_invalid_unmap_never_grants_another_job(self):
         self.start()
         self.wire("image", "drained 1 1 4096 65536 20 2 0 1",

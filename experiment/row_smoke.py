@@ -57,7 +57,7 @@ def check_forwarding(folder, controller):
         signal = folder / "read"
         signal.touch()
         broker.wait(lambda: not signal.exists(), timeout=30)
-        assert broker.owner == "basalt" and broker.park().blocks
+        assert broker.owner == "basalt" and broker.park_ready().blocks
     print("PASS Basalt lifetime manager and CUDA pipe forwarding with a tensor fixture")
 
 

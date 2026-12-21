@@ -13,6 +13,27 @@ REPLIES = ["go 1", "allocated 0 0", "go 2", f"released {BUDGET}"]
 
 
 class NativeTests(unittest.TestCase):
+    def test_transfer_tiles_and_preload_rollback(self):
+        compiler = ["cc"] if shutil.which("cc") else ["zig", "cc"]
+        program = self.program.with_name("tile-test")
+        subprocess.run(compiler + ["-std=gnu11", "-Wall", "-Wextra", "-Werror", "-O2",
+                                   "tests/tiles_stub.c", "-o", program], cwd=ROOT, timeout=90, check=True)
+        subprocess.run([program], check=True, timeout=5)
+
+    def test_windows_layer_restore(self):
+        compiler = ["cc"] if shutil.which("cc") else ["zig", "cc"]
+        program = self.program.with_name("layer-test")
+        subprocess.run(compiler + ["-std=gnu11", "-Wall", "-Wextra", "-Werror", "-O2",
+                                   "tests/layer_stub.c", "-o", program], cwd=ROOT, timeout=90, check=True)
+        subprocess.run([program], check=True, timeout=5)
+
+    def test_windows_safe_point_races(self):
+        compiler = ["cc"] if shutil.which("cc") else ["zig", "cc"]
+        program = self.program.with_name("safe-point-test")
+        subprocess.run(compiler + ["-std=gnu11", "-Wall", "-Wextra", "-Werror", "-O2",
+                                   "tests/safe_point_stub.c", "-o", program], cwd=ROOT, timeout=90, check=True)
+        subprocess.run([program], check=True, timeout=5)
+
     def test_windows_client_vmm_lifetimes(self):
         compiler = ["cc"] if shutil.which("cc") else ["zig", "cc"]
         program = self.program.with_name("vmm-test")

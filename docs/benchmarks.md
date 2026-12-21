@@ -1,5 +1,7 @@
 # GPU sharing benchmarks for local AI
 
+**Three required LLM replies and a finished Qwen image** took 41.02 seconds with exact verification, 73.53 seconds with native sleep and unload, and 88.70 seconds with llama-swap v285. [See both runs per method and the separate continuous-render test](experiments/17-stream.md).
+
 **[Watch a 35-second handoff](media/handoff-4090.webm)** · [Raw events and timings](qualification.md) · [Compare approaches](choosing.md) · [Three LLM requests during one image](comparison.md)
 
 On an RTX 4090, the packaged launcher started Glimmer with a 131K context and ComfyUI. After image step 2, Glimmer returned its first token in 4.31 seconds. The same render resumed at step 3 and matched the solo pixels. The recording shows live test telemetry from both servers being ready through the final checks. It captures one run.
@@ -43,7 +45,7 @@ In a separate test, two PyTorch processes took turns with **4.5 GiB of synthetic
 | Windows 11 x64, one NVIDIA GPU, local llama.cpp and ComfyUI, enough host RAM | Experimental candidate. See the [Qwen results](../evidence/windows/qwen-16k) and the [small Windows handoff test](../evidence/windows-4090.json). |
 | Linux x86-64, NVIDIA CUDA VMM | [Run the Linux kit](linux.md). The native tests cover [three small clients](../evidence/linux-4070.json) and [two PyTorch workers](../evidence/linux-checkpoint-4070.json). The [launcher pilot](linux.md#launch-local-servers) detects incoming work on the configured server port. |
 | Glimmer 131K with Qwen Image | The [tray controller test](../evidence/tray-131k-4090.json) reused 65,538 cached tokens and resumed a busy renderer. A [separate near-limit test](experiments/08-handoff-cost.md) needed a pretokenized request to meet its timing window. |
-| Basalt RTX40 | Both [Qwen](../evidence/basalt-qwen-4090.json) and [DeepSeek](../evidence/basalt-deepseek-4090.json) resumed after a small worker ran. Qwen freed only 3.45 GiB and DeepSeek needed a smaller test cache. |
+| Basalt RTX40 | Both [Qwen](../evidence/basalt-qwen-4090.json) and [DeepSeek](../evidence/basalt-deepseek-4090.json) resumed after a small worker ran. [Qwen released 3.45 GiB of mappings](experiments/11-basalt.md) and DeepSeek needed a smaller test cache. Use between requests. |
 | Wan video, 12 or 16 GiB GPUs | Wan's unrestricted pixel comparison failed. The 12 or 16 GiB test is pending. |
 | Arbitrary CUDA programs, distributed or multi-GPU serving, SSD spill, attaching to running apps | Outside the current scope. |
 

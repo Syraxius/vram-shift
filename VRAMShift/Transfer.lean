@@ -100,4 +100,69 @@ theorem block_checked (bytes width : Nat) (w : 0 < width)
 termination_by bytes - offset
 decreasing_by omega
 
+/-- The zero-tile experiment reduces all input bytes. The CUDA reduction
+    and its synchronization must implement this observable predicate. -/
+def nonzero (xs : List UInt8) : Bool := xs.any (· != 0)
+
+theorem zero_fill_exact (xs : List UInt8) :
+    nonzero xs = false ↔ List.replicate xs.length (0 : UInt8) = xs := by
+  induction xs with
+  | nil => simp [nonzero]
+  | cons x xs ih =>
+    simp only [nonzero] at *
+    simp [List.replicate_succ, ih, eq_comm (a := (0 : UInt8))]
+
+/-- A preceding all-zero prefix cannot hide a final nonzero byte. -/
+theorem nonzero_tail (xs : List UInt8) (x : UInt8) (h : x ≠ 0) :
+    nonzero (xs ++ [x]) = true := by
+  simp [nonzero, h]
+
+/-- Only a complete reduction can justify a fill. A fingerprint is an
+    explicitly probabilistic hint and requires its own opt-in. -/
+def tileAction (zero valid delta same : Bool) : Nat :=
+  if zero then 1 else if valid && delta && same then 2 else 0
+
+theorem strict_tile (z v s : Bool) :
+    tileAction z v false s = if z then 1 else 0 := by simp [tileAction]
+
+theorem reuse_requires_backup (z v d s : Bool) :
+    tileAction z v d s = 2 ↔ z = false ∧ v = true ∧ d = true ∧ s = true := by
+  cases z <;> cases v <;> cases d <;> cases s <;> decide
+
+/-- A preload is private to the waiting process, and cannot consume more
+    device space than the outgoing worker has already unmapped. -/
+def preload (released requested : Nat) := min released requested
+
+theorem preload_bound (released requested capacity : Nat) (h : released ≤ capacity) :
+    capacity - released + preload released requested ≤ capacity ∧
+    preload released requested ≤ requested := by
+  unfold preload
+  omega
+
+/-- Segmentation keeps the same logical allocation, including its tail. -/
+theorem partition_step {n i w : Nat} (hi : i < n) (hw : 0 < w) :
+    i + chunk n w i + (n - (i + chunk n w i)) = n ∧ i < i + chunk n w i := by
+  have := chunk_bounds hi hw
+  omega
+
+end VRAMShift.Transfer
+
+namespace VRAMShift.Transfer
+
+def useSource (valid stable equal : Bool) := valid && stable && equal
+
+theorem source_requires_exact (v s e : Bool) :
+    useSource v s e = true ↔ v = true ∧ s = true ∧ e = true := by
+  simp [useSource, and_assoc]
+
+/-- Each selected source range was checked against the snapshot. Recovery
+    uses the same retained file object with no intervening content change. -/
+theorem source_roundtrip (snapshot fileAtSave fileAtRestore : List UInt8)
+    (valid stable : Bool)
+    (selected : useSource valid stable (decide (fileAtSave = snapshot)) = true)
+    (locked : stable = true → fileAtRestore = fileAtSave) :
+    fileAtRestore = snapshot := by
+  obtain ⟨_, hs, he⟩ := (source_requires_exact ..).mp selected
+  exact (locked hs).trans (of_decide_eq_true he)
+
 end VRAMShift.Transfer

@@ -4,6 +4,13 @@ Start with the [current test report](../qualification.md) for package results. E
 
 | Report | Question |
 | --- | --- |
+| [17 · Streaming restores](17-stream.md) | How quickly can the same agent workflow finish with VRAMShift, native coordination or llama-swap? |
+| [16 · File-backed snapshots](16-file-backing.md) | Can exact matches in a model file reduce private RAM under pressure? |
+| [15 · Incremental saves and overlapping transfers](15-tiles.md) | How much actually changes during a render, and which transfers can we skip? |
+| [14 · Transferring fewer bytes](14-adaptive.md) | How do retained mappings, protected backups, host staging and opt-in layer execution work together? |
+| [13 · Safe handoffs and partial transfers](13-safe-handoff.md) | What if the GPU needs another CPU submission? How much can we leave in VRAM? |
+| [12 · Skipping and compressing transfers](12-snapshot.md) | Which shortcuts improve a verified park and restore cycle? |
+| [11 · Basalt cache ownership](11-basalt.md) | What moves and what could stall during generation? |
 | [10 · Wan output differences](10-wan-pixels.md) | Why did the same seed produce different pixels under memory pressure? |
 | [09 · Three local workloads](09-three-workers.md) | Can Glimmer answer while two ComfyUI jobs keep their original prompt IDs? |
 | [08 · Handoff cost](08-handoff-cost.md) | How much sooner does a reply arrive and how much later does the render finish? |

@@ -31,6 +31,16 @@ When the selected request comes from a higher-priority llama.cpp server, the gua
 
 The [package test](../packaging/linux_resume_smoke.py) uses a simulated driver, real loopback sockets, the Rust guardian and the compiled Lean policy. It exercises a timeout, three consecutive interruptions, automatic resume without client polls, and stop refusals. Lean checks the decision given host observations. It cannot establish the accuracy of those observations or guarantee driver progress.
 
+### Experimental streaming storage
+
+By default the NVIDIA driver stores each process checkpoint. On a disposable shared Linux row, set `VRAMSHIFT_CHECKPOINT=stream` under **Edit → Environment variables** to test [CUDA 13.5 custom storage](https://docs.nvidia.com/cuda/cuda-driver-api/cuda_driver_api/group__CUDA__CHECKPOINT.html). This requires compatible driver symbols, exactly one visible device, and extra GPU memory for the controller's primary context. It does not enable render interruption by itself. Leave it unset for the native results below.
+
+The controller copies 2 MiB chunks through two pinned buffers, skips storage for all-zero data and reads every restored byte back before completing the operation. The driver still checkpoints an entire process. There is no partial release of a checkpoint or early admission of a second worker. A protocol failure can leave the app locked. Use disposable work and keep enough RAM for the full checkpoint. Remove the setting and relaunch to go back to driver storage.
+
+For optional file backing add `VRAMSHIFT_BACKING_FILE=/absolute/path/model.gguf` on that same row. Use an existing regular file with [fs-verity](https://docs.kernel.org/filesystems/fsverity.html) enabled, 2 MiB to 64 GiB. An ordinary writable file is rejected. VRAMShift never enables verity or changes the file. Below `VRAMSHIFT_BACKING_FREE_MIB` (default 8192) a background search can replace whole identical chunks with offsets. Restore waits for cancellation and uses two bounded read queues.
+
+**Validation so far.** The package exercises the full protocol with a simulated driver. A [real CUDA buffer test](experiments/17-stream.md#linux-coverage) passed on an RTX 4090 under WSL2. That driver rejected process locking. Native Linux app handoffs with custom storage still need hardware testing.
+
 ### Native image and video results
 
 On **21 December 2026**, the [attested main build](https://github.com/Syraxius/vram-shift/actions/runs/50723618294) at `2b5ef67` answered three requests during each of four renders. **All 12 answers finished before the next milestone or the end of sampling.** Both servers kept their original process and instance IDs. Every reply and decoded output matched the corresponding uninterrupted control.

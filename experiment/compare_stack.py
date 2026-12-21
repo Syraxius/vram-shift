@@ -21,6 +21,8 @@ def main():
     parser.add_argument("--steps", type=int, nargs="+", default=[2])
     parser.add_argument("--reference", type=Path)
     parser.add_argument("--barriers", action="store_true")
+    parser.add_argument("--backing-file", type=Path, help="Exact local source for the managed LLM")
+    parser.add_argument("--transfer", help="Windows per-row transfer options for disposable workers")
     args = parser.parse_args()
     root = Path(os.environ["LOCALAPPDATA"]) / "VRAMShift-Dev" / ("pair-" + uuid4().hex)
     root.mkdir(parents=True)
@@ -52,6 +54,15 @@ def main():
                     str(root / "temp"),
                 ]
             )
+        if args.backing_file and adapter == "llama":
+            if row["Standalone"]:
+                parser.error("File backing requires managed workers")
+            row["Variables"] += "\nVRAMSHIFT_BACKING_FILE=" + str(args.backing_file.resolve(strict=True))
+            row["Variables"] += "\nVRAMSHIFT_BACKING_FREE_MIB=1048576"
+        if args.transfer:
+            if row["Standalone"]:
+                parser.error("Transfer options require managed workers")
+            row["Variables"] = row.get("Variables", "") + "\nVRAMSHIFT_TRANSFER=" + args.transfer
         rows.append({k: str(v).lower() if isinstance(v, bool) else str(v) for k, v in row.items()})
 
     def configure(*options):

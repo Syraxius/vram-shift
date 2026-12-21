@@ -106,7 +106,21 @@ fn environment(a: &App, read: HANDLE, write: HANDLE, cap: u64, pins: u64) -> Res
             ),
         );
     }
+    vars.remove("VRAMSHIFT_TRANSFER");
+    vars.remove("VRAMSHIFT_BACKING_FILE");
+    vars.remove("VRAMSHIFT_BACKING_FREE_MIB");
     vars.extend(catalog::env_vars(a, true)?);
+    for suffix in ["BACKING_FILE", "BACKING_FREE_MIB"] {
+        if let Some(value) = vars.remove(&format!("VRAMSHIFT_{suffix}")) {
+            vars.insert(format!("NVSB_{suffix}"), value);
+        }
+    }
+    if let Some(value) = vars.remove("VRAMSHIFT_TRANSFER") {
+        vars.insert(
+            "NVSB_TILES".into(),
+            catalog::transfer_flags(&value)?.to_string(),
+        );
+    }
     let dll = root()?.join("build/nvsb-apps.dll");
     ensure!(
         target.is_file() && dll.is_file(),
@@ -119,6 +133,7 @@ fn environment(a: &App, read: HANDLE, write: HANDLE, cap: u64, pins: u64) -> Res
         ("NVSB_CAP_MIB", cap.to_string()),
         ("NVSB_PINNED_MIB", pins.to_string()),
         ("NVSB_REPORT_V2", "1".to_string()),
+        ("NVSB_ADAPTIVE", "1".to_string()),
         ("NVSB_LAB_SAVE", "1".to_string()),
         (
             if forward {

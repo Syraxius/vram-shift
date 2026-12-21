@@ -22,6 +22,93 @@ fn row() -> App {
 }
 
 #[test]
+fn integrity_changes_require_explicit_literal_flags() {
+    assert_eq!(catalog::transfer_flags("zero,split,overlap").unwrap(), 50);
+    assert_eq!(catalog::transfer_flags("delta,gpu-check").unwrap(), 12);
+    assert_eq!(
+        catalog::transfer_flags("zero,split,overlap,stream").unwrap(),
+        114
+    );
+    assert!(catalog::transfer_flags("stream,stream").is_err());
+    for value in [
+        "inspect,delta",
+        "gpu-check,inspect",
+        "inspect,zero",
+        "zero,zero",
+        "all",
+        "$FLAG",
+        "",
+        "@file:test",
+    ] {
+        assert!(catalog::transfer_flags(value).is_err());
+    }
+    let mut r = row();
+    r.insert(
+        "Variables".into(),
+        "VRAMSHIFT_TRANSFER=zero\nvramshift_transfer=delta".into(),
+    );
+    assert!(catalog::env_vars(&r, false).is_err());
+}
+
+#[test]
+fn file_backing_requires_one_explicit_local_source() {
+    let mut r = row();
+    let source = r"VRAMSHIFT_BACKING_FILE=D:\weights\model.gguf";
+    for bad in [
+        r"VRAMSHIFT_BACKING_FILE=\\server\model",
+        r"VRAMSHIFT_BACKING_FILE=@file:D:\secret",
+        r"VRAMSHIFT_BACKING_FILE=..\weights",
+        r"VRAMSHIFT_BACKING_FILE=D:\example:stream",
+        "VRAMSHIFT_BACKING_FREE_MIB=100",
+    ] {
+        r.insert("Variables".into(), bad.into());
+        assert!(catalog::env_vars(&r, false).is_err());
+    }
+    for other in [
+        source,
+        "VRAMSHIFT_BACKING_FREE_MIB=0",
+        "VRAMSHIFT_TRANSFER=inspect",
+    ] {
+        r.insert("Variables".into(), format!("{source}\n{other}"));
+        assert!(catalog::env_vars(&r, false).is_err());
+    }
+    r.insert(
+        "Variables".into(),
+        format!("{source}\nVRAMSHIFT_BACKING_FREE_MIB=4096"),
+    );
+    assert_eq!(
+        catalog::env_vars(&r, false).unwrap()["VRAMSHIFT_BACKING_FREE_MIB"],
+        "4096"
+    );
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn stream_checkpoint_requires_explicit_linux_opt_in() {
+    let mut r = row();
+    r.insert("File".into(), "/bin/true".into());
+    r.insert("Folder".into(), "/tmp".into());
+    r.insert("Adapter".into(), "llama".into());
+    r.insert("Arguments".into(), "--port 9991".into());
+    r.insert("Standalone".into(), "false".into());
+    let stream = "VRAMSHIFT_CHECKPOINT=stream";
+    let file = "VRAMSHIFT_BACKING_FILE=/models/weights.gguf";
+    for rejected in [
+        file.to_owned(),
+        format!("{stream}\n{stream}"),
+        format!("{stream}\nVRAMSHIFT_TRANSFER=delta"),
+        "VRAMSHIFT_CHECKPOINT=auto".to_owned(),
+    ] {
+        r.insert("Variables".into(), rejected);
+        assert!(catalog::validate(&r, true).is_err());
+    }
+    r.insert("Variables".into(), format!("{stream}\n{file}"));
+    catalog::validate(&r, true).unwrap();
+    r.insert("Standalone".into(), "true".into());
+    assert!(catalog::validate(&r, true).is_err());
+}
+
+#[test]
 fn xml_migrates_once_and_preserves_bytes() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("apps.xml");
@@ -199,10 +286,19 @@ fn lean_recovery_preserves_authorized_phase() -> Result<()> {
     p.ack("drained", 3)?;
     p.restart_test()?;
     p.permit("copy", 3)?;
+    p.permit("keep", 3)?;
+    p.permit("spill", 3)?;
+    assert_eq!(p.call("preload 23 12")?, "12");
+    assert_eq!(p.call("preload 0 12")?, "0");
+    assert_eq!(p.call("preload -1 12")?, "denied");
+    assert_eq!(p.call("trim 1")?, "denied");
     assert!(p.permit("open", 3).is_err());
     p.ack("copied", 3)?;
     p.permit("unmap", 3)?;
+    assert!(p.permit("spill", 3).is_err());
     p.ack("parked", 3)?;
+    assert_eq!(p.call("trim 1")?, "ok");
+    assert_eq!(p.call("trim 2")?, "denied");
     p.claim(2)?;
     p.ack("rollback", 2)?;
     p.restart_test()?;

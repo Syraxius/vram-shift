@@ -37,6 +37,121 @@ def trial(mode, trial=0):
 
 
 class EvidenceTests(unittest.TestCase):
+    def test_file_backing_results_and_changed_tile(self):
+        archive = json.loads((ROOT / "evidence/windows-file-4090.json").read_bytes())
+        control, *runs = archive["stack"]
+        self.assertTrue(control["passed"] and not control["backing"])
+        self.assertEqual([t["kit"] for t in runs], [0,0,1,1])
+        for t in runs:
+            self.assertTrue(t["passed"] and t["backing"] and t["matches_control"])
+            self.assertTrue(t["same_instances"] and t["cleanup_complete"])
+            self.assertEqual(t["round_trips"], 3)
+            for k in ("hardware", "graph_sha256", "frame_sha256", "reply_sha256", "warmup_sha256"):
+                self.assertEqual(t[k], control[k])
+            events = [e for e in t["transfer_bytes"] if e["role"] == "llm"]
+            self.assertEqual([e["kind"] for e in events], ["copied", "restored"] * 3 + ["copied"])
+            for e in events:
+                self.assertGreater(e["file_bytes"], 0)
+                self.assertEqual(e["file_bytes"] % (2 << 20), 0)
+                self.assertLessEqual(e["file_bytes"], e["logical_bytes"])
+            for save, load in zip(events[::2],events[1::2]):
+                self.assertEqual(save["file_bytes"],load["file_bytes"])
+        for smoke in archive["changes"]:
+            self.assertEqual(smoke["returned"]["file_bytes"], 2 << 20)
+            self.assertEqual(smoke["changed"]["bytes"], (4 << 20) + 65539)
+            self.assertEqual(smoke["clean"]["bytes"], 0)
+
+    def test_transfer_modes_against_exact_output(self):
+        archive = json.loads((ROOT / "evidence/windows-tiles-4090.json").read_bytes())
+        self.assertEqual(len(archive["kits"]), 2)
+        for kit in archive["kits"]:
+            for value in kit.values():
+                self.assertRegex(value, "^[a-f0-9]{64}$")
+        control, *runs = archive["stack"]
+        self.assertTrue(control["passed"] and control["mode"] == "sequential")
+        all_options = "split,zero,gpu-check,delta,overlap"
+        self.assertEqual([t["options"] for t in runs], [
+            "inspect", "", "zero", "gpu-check", "delta", "split", "overlap",
+            all_options, all_options, "zero", "",
+        ])
+        for t in runs:
+            self.assertTrue(t["passed"] and t["matches_control"] and t["cleanup_complete"] and t["same_instances"])
+            for k in ("graph_sha256", "hardware", "frame_sha256", "reply_sha256", "warmup_sha256"):
+                self.assertEqual(t[k], control[k])
+            self.assertEqual([q["step"] for q in t["requests"] if q["before_finish"]], [2, 4, 6])
+            events = t["transfer_bytes"]
+            turn = [("renderer","copied"), ("llm","restored"), ("llm","copied"), ("renderer","restored")]
+            self.assertEqual([(e["role"], e["kind"]) for e in events], [("llm","copied")] + turn * 3)
+            for e in events:
+                n = e["logical_bytes"]
+                self.assertGreater(n, 0)
+                self.assertLessEqual(e["bytes"] + e["fill_bytes"], n)
+                if e["kind"] == "copied":
+                    self.assertLessEqual(e["delta_bytes"], e["unchanged_bytes"])
+                    self.assertLessEqual(e["unchanged_bytes"], e["compared_bytes"])
+                    self.assertLessEqual(e["compared_bytes"], n)
+                    self.assertLessEqual(e["bytes"] + e["fill_bytes"] + e["delta_bytes"], n)
+                else:
+                    self.assertEqual(e["bytes"] + e["fill_bytes"], n)
+                    self.assertEqual(e["gpu_checked_bytes"] + e["readback_bytes"], n)
+                    self.assertLessEqual(e["preloaded_bytes"], n)
+            for flag, metric in [("zero","fill_bytes"), ("delta","delta_bytes"),
+                                 ("gpu-check","gpu_checked_bytes"), ("overlap","preloaded_bytes")]:
+                self.assertEqual(any(e.get(metric) for e in events), flag in t["options"])
+        changes = archive["changes"]
+        self.assertEqual(changes["clean"]["bytes"], 0)
+        self.assertEqual(changes["changed"]["bytes"], (4 << 20) + 65539)
+        self.assertEqual(changes["returned"]["gpu_checked_bytes"], (192 << 20) + 65539)
+
+    def test_adaptive_windows_runs(self):
+        archive = json.loads((ROOT / "evidence/windows-adaptive-4090.json").read_bytes())
+        baseline, *runs = archive["stack"]
+        self.assertEqual(baseline["mode"], "sequential")
+        self.assertEqual([row["revision"] for row in runs], [
+            "2880aff-adaptive", "2880aff-probe64", "2880aff-probe64", "2880aff-adaptive"])
+        for row in archive["stack"]:
+            self.assertNotIn("prompt_id", row)
+            self.assertTrue(row["passed"] and row["same_instances"] and row["cleanup_complete"])
+            for key in ("hardware", "node", "graph_sha256", "frame_sha256", "warmup_sha256", "reply_sha256"):
+                self.assertEqual(row[key], baseline[key])
+            self.assertEqual([r["step"] for r in row["requests"]], [2, 4, 6])
+            self.assertEqual(row["round_trips"], 3 if row["mode"] == "interrupt" else 0)
+            for request in row["requests"]:
+                self.assertEqual(request["before_finish"], row["mode"] == "interrupt")
+                self.assertLessEqual(request["first_token_ms"], request["completion_ms"])
+        b = archive["basalt"]
+        self.assertTrue(b["passed"] and b["same_instances"] and b["first"] == b["second"])
+        self.assertEqual((b["grants"], b["retries"], b["restored_rows"]), (4, 0, ["tensor"]))
+        self.assertEqual(b["kept_bytes_on_return"]["model"], 3701473280)
+        self.assertEqual(len(archive["layers"]), 2)
+        for group in archive["layers"]:
+            self.assertEqual(group["staged_mib"], 144)
+            self.assertEqual([r["mode"] for r in group["rounds"]],
+                             ["ordinary", "rewrite"] + ["layers", "ordinary", "ordinary", "layers"] * 2)
+            for r in group["rounds"]:
+                self.assertEqual(r["reused_mib"], 192 if r["mode"] == "rewrite" else 256)
+                self.assertGreater(r["first_ms"], 0)
+                if r["mode"] == "layers":
+                    self.assertEqual(r["pending"][0], 3)
+                    self.assertEqual(r["pending"][-1], 0)
+
+    def test_windows_safe_handoff_replay(self):
+        archive = ROOT / "evidence/windows-safe-handoff-4090.jsonl"
+        rows = [json.loads(line) for line in archive.read_bytes().splitlines()]
+        self.assertEqual([row["probe_ms"] for row in rows], [0, 8, 64, 64])
+        self.assertEqual({row["order"] for row in rows[2:]}, {"llm-image", "image-llm"})
+        self.assertEqual(rows[2]["worker_sha256"], rows[3]["worker_sha256"])
+        for field in ("pixels_sha256", "reply_digest", "token_digest"):
+            self.assertEqual(len({row[field] for row in rows}), 1)
+        for row in rows:
+            check_transfers(row)
+            if row["probe_ms"] < 64:
+                with self.assertRaisesRegex(ValueError, "missed interruption window"):
+                    check_trial(row)
+            else:
+                self.assertNotIn("failure", row)
+                self.assertEqual(check_trial(row), row["metrics"])
+
     def test_token_ids_must_also_match(self):
         samples = [trial(mode) for mode in MODES]
         samples[2]["token_digest"] = "one"

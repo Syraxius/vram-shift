@@ -91,6 +91,14 @@ impl Driver {
     }
     fn call(&self, worker: &Worker, action: &str) -> Result<i32> {
         ensure!(worker.alive(), "Worker exited.");
+        if matches!(action, "Checkpoint" | "Restore") {
+            if let Some(storage) = &worker.storage {
+                storage
+                    .borrow_mut()
+                    .operate(worker.engine as i32, action == "Restore")?;
+                return Ok(0);
+            }
+        }
         let mut state = -1i32;
         let mut lock = LockArgs {
             timeout_ms: 1800,
@@ -124,11 +132,14 @@ impl Driver {
         Ok(())
     }
 }
+#[path = "checkpoint.rs"]
+mod checkpoint;
 type CudaFn = unsafe extern "C" fn(i32, *mut libc::c_void) -> i32;
 
 struct Worker {
     child: Owned,
     gate: Gate,
+    storage: Option<std::cell::RefCell<checkpoint::Storage>>,
     server: server::Server,
     rank: u8,
     engine: u32,
@@ -172,11 +183,22 @@ impl Worker {
             env::var_os("LD_PRELOAD").is_none() && env::var_os("CUDA_INJECTION64_PATH").is_none(),
             "Remove other preload libraries."
         );
+        let settings = catalog::env_vars(a, false)?;
+        let storage = if settings.contains_key("VRAMSHIFT_CHECKPOINT") {
+            Some(std::cell::RefCell::new(checkpoint::Storage::new(
+                &settings,
+            )?))
+        } else {
+            None
+        };
         let (gate, fd) = Gate::create()?;
         let mut cmd = session::command(a)?;
         let parent = std::process::id();
         let n = fd.as_raw_fd();
-        cmd.env("NVSB_ACTIVITY_FD", n.to_string())
+        cmd.env_remove("VRAMSHIFT_CHECKPOINT")
+            .env_remove("VRAMSHIFT_BACKING_FILE")
+            .env_remove("VRAMSHIFT_BACKING_FREE_MIB")
+            .env("NVSB_ACTIVITY_FD", n.to_string())
             .env("NVSB_ACTIVITY_PORT", catalog::port(a)?.to_string())
             .env("LD_PRELOAD", root()?.join("build/activity.so"));
         // Only async-signal-safe syscalls between fork and exec. The counter
@@ -210,6 +232,7 @@ impl Worker {
         Ok(Self {
             child,
             gate,
+            storage,
             server,
             engine,
             created,
@@ -451,6 +474,11 @@ impl Engine {
                 self.retire(&key, state)?;
                 continue;
             }
+            if self.owner.as_ref() != Some(&key) {
+                if let Some(storage) = w.storage.as_mut() {
+                    storage.get_mut().reclaim();
+                }
+            }
             if demand(
                 self.owner.as_ref() == Some(&key),
                 w.resume,
@@ -535,6 +563,8 @@ mod tests {
             false,
         );
         exercise(&[run, lock, locked, failed, parked], false, true);
+        // A failed custom save may leave CUDA in CHECKPOINTING. Never unlock it.
+        exercise(&[run, lock, locked, failed, ("GetState", 4)], false, true);
         exercise(
             &[run, lock, locked, failed, locked, ("Unlock", -1)],
             false,

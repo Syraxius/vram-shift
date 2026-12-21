@@ -157,7 +157,9 @@ fn list(rows: &[App], state: &V, desktop: bool) -> Result<V> {
                 "budget_mib":a["BudgetMiB"].parse::<u32>()?, "auto_pin":a["AutoPin"]=="true",
                 "linux_preempt":a.contains_key("LinuxPreempt"), "resume_pending":live["resume_pending"]==true,
                 "port":p, "status":status, "pid":live["pid"], "owner":owner, "instance_id":instance_id(live),
-                "tracked_mib":live["tracked"], "parked_mib":live["snapshot"]
+                "tracked_mib":live["tracked"], "parked_mib":live["snapshot"],
+                "file_backed_bytes":live["file_backed_bytes"], "kept_bytes":live["kept_bytes"], "last_kept_bytes":live["last_kept_bytes"],
+                "prepared_bytes":live["prepared_bytes"], "reused_bytes":live["reused_bytes"]
             })
         });
     }
@@ -174,7 +176,27 @@ fn list(rows: &[App], state: &V, desktop: bool) -> Result<V> {
     } else {
         for event in &mut events {
             if let Some(event) = event.as_object_mut() {
-                event.retain(|k, _| matches!(k.as_str(), "row" | "action" | "kind" | "ms" | "mib"));
+                event.retain(|k, _| {
+                    matches!(
+                        k.as_str(),
+                        "row"
+                            | "action"
+                            | "kind"
+                            | "ms"
+                            | "mib"
+                            | "bytes"
+                            | "logical_bytes"
+                            | "fill_bytes"
+                            | "compared_bytes"
+                            | "unchanged_bytes"
+                            | "zero_bytes"
+                            | "delta_bytes"
+                            | "preloaded_bytes"
+                            | "gpu_checked_bytes"
+                            | "readback_bytes"
+                            | "file_bytes"
+                    )
+                });
             }
         }
         v["transfers"] = V::Array(events);

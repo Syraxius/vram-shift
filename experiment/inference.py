@@ -255,7 +255,7 @@ def execute(lean, distro):
                 (REVIEW / (TRIAL + "-muse.txt")).write_text(review + "\n", encoding="utf8")
                 print("Muse visual review:", review[:750], flush=True)
                 # Return the slot to ComfyUI without queuing a second render.
-                broker.park()
+                broker.park_ready()
                 broker.pending.add("image")
                 broker.grant()
                 require(not comfy.api("/queue")["queue_running"], "unexpected queue")

@@ -39,8 +39,14 @@ WSL2 uses `LD_PRELOAD` with process-global driver symbols. `--windows` selects a
 
 | Guarantee | Where to look |
 |---|---|
+| The [Windows controller](experiments/14-adaptive.md) bounds optional retention and only trims between leases. Early layer submission requires a complete declaration whose blocks are ready. | [Desktop policy](../VRAMShift/Desktop.lean) · `retain_bounded`, `reuse_sound`, `trim_idle`, `layer_index`, `layer_safe` |
+| A completed CUDA event covers the entire admitted prefix only if the counter stays unchanged and the final safety checks pass. The [Windows worker](../experiment/safe_point.h) uses the generated table. Correct event coverage, hook coverage and lock behavior are assumptions. | [Desktop policy](../VRAMShift/Desktop.lean) · `seal_native_index`, `sealed_prefix`, `intervening_call_retries` |
 | The generated decision table excludes live VMM handles from the reclaimable set. Only complete local mappings with released handles pass the direct allocation check. | [Desktop policy](../VRAMShift/Desktop.lean) · `native_index`, `snapshot_iff`, `stays_backed`, `partition_bound`, `park_safe` |
 | The device, commit and page-lock budgets must all fit. An overdue FIFO request gets a turn within its number of predecessors plus one safe opportunity, assuming completed transfers, monotone ages and new arrivals at the tail. | [Desktop policy](../VRAMShift/Desktop.lean) · `fits_iff`, `overdue_first`, `finite_wait` |
+| Private pages may be released only after exact comparison with a stable source. File bytes reconstructed from that unchanged source match the saved bytes. | [Transfers](../VRAMShift/Transfer.lean) · `source_requires_exact`, `source_roundtrip` |
+| An accepted mismatching allocation implies a collision in an opted-in chunk. Exact mode reconstructs all bytes. Releasing a failed speculative restore leaves the retained mappings and drops the grant. | [Reconstruction and rollback](../VRAMShift/TransferProofs.lean) · `allocation_or_collision`, `strict_allocation`, `rollback_after_preload` |
+| Only explicit opt-in and a valid prior backup allow fingerprint reuse. A preload is bounded by released space. Segment steps preserve total coverage. | [Transfers](../VRAMShift/Transfer.lean) · `strict_tile`, `reuse_requires_backup`, `preload_bound`, `partition_step` |
+| A complete all-zero reduction permits exact reconstruction by zero fill. One nonzero final byte prevents this shortcut. | [Transfers](../VRAMShift/Transfer.lean) · `zero_fill_exact`, `nonzero_tail` |
 | Each chunk belongs to one of four lanes. If every lane checks all its slices, every requested byte in a block matches its snapshot, including a partial tail. | [Transfers](../VRAMShift/Transfer.lean) · `unique_lane`, `block_checked`, `failed_compare` |
 | After a completed image-to-LLM switch and return, the image worker runs with an epoch advanced by two, assuming no further LLM demand at the second grant. | [Live protocol](../VRAMShift/Residency.lean) · `image_preemption_round_trip` |
 | Live workers cannot be granted a second lease before release. Running requires restoration, copying requires drain and unmapping requires copy completion. | [Live protocol](../VRAMShift/Residency.lean) · `claim_spec`, `authenticated`, `only_after_restore`, `only_after_drain`, `only_after_copy`, `only_after_unmap_or_rollback` |
@@ -61,3 +67,11 @@ The Linux guardian asks the compiled policy to [admit a request](../VRAMShift/De
 - Exercise the compiled protocol in [test_managed.py](../tests/test_managed.py). Its deterministic bitmap oracle is independent of the Lean gap search. Use [test_supervisor.py](../tests/test_supervisor.py) for process boundaries and [test_native.py](../tests/test_native.py) for C error handling.
 - Run `./check.sh` during development. For CUDA or ABI changes, run the applicable hardware controls and record exactly which workload, environment and failure cases were exercised. Label any unverified assumption explicitly.
 - When upgrading Lean, update the toolchain file and CI archive digest together. The audit allows only `propext`, `Classical.choice` and `Quot.sound` as axiom dependencies in imported project declarations.
+
+### Windows transfer experiments
+
+The native action table is generated from Lean and checked by `check.sh`. The controller asks the Lean executable for the maximum size of a private preload. The proofs assume that driver operations, byte counters, mapping ownership and host backups reflect reality. No theorem treats a matching fingerprint as proof of equal data. Enabling either probabilistic option changes the assurance described above. [Experiment 15](experiments/15-tiles.md) documents coverage and rollback.
+
+### Streaming transfers
+
+[TransferProofs.lean](../VRAMShift/TransferProofs.lean) checks that the modeled window acknowledgement matches its epoch and limit, that increasing the limit excludes a replay of an earlier reply, and that cumulative capacity stays bounded. It also proves index separation for live slots and batch ranges, preservation of bytes on cancellation, and the coverage condition for completing an operation. These are properties of the model. The C workers, Rust controller, CUDA driver, file integrity and actual event ordering remain outside the proof. See [Experiment 17](experiments/17-stream.md) for the integration tests and their limits.

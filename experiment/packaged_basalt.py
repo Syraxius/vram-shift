@@ -101,9 +101,15 @@ def exercise(package, alias, folder, report):
                       bytes_verified=telemetry["restored"], restores=len(restored),
                       restored_rows=[e["row"] for e in restored], same_instances=True,
                       restored_mib=[e["mib"] for e in restored])
-        require(report["first"] == report["second"] and report["restored_rows"] == ["model", "tensor"]
-                and report["grants"] == 4 and not report["retries"] and min(report["restored_mib"]) > 0,
-                "Incomplete or mismatched handoff")
+        # A full resident return has no restore copy. Keep that distinct from
+        # verified transfer evidence and still require both turns, in order.
+        kept = {r: end[r].get("last_kept_bytes", 0) for r in ("model", "tensor")}
+        report["kept_bytes_on_return"] = kept
+        rows = report["restored_rows"]
+        require(report["first"] == report["second"] and report["grants"] == 4 and not report["retries"]
+                and rows == [r for r in ("model", "tensor") if r in rows]
+                and all(size > 0 for size in report["restored_mib"])
+                and all(r in rows or n > 0 for r, n in kept.items()), "Incomplete or mismatched handoff")
     finally:
         for row, (_, token) in reversed(started.items()):
             op("stop", id=row, token=token)

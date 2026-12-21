@@ -23,7 +23,9 @@ typedef struct {
     CUdeviceptr ptr;
     size_t request, span;
     CUmemGenericAllocationHandle handle;
-    int direct, released, accessible, readonly, valid;
+    int direct, released, accessible, readonly, valid, pinned;
+    void *tags;
+    size_t cost;
 } Block;
 static Block blocks[MAX_BLOCKS];
 static size_t count, charge, bytes, snapshots;
@@ -56,9 +58,20 @@ static int real_MemSetAccess(U64 ptr, size_t n, const CUmemAccessDesc *a, size_t
 }
 static int real_MemRetainAllocationHandle(U64 *h, void *p) { CHECK(h && p); return failure; }
 
+static int double_buffer, gpu_check;
+#define TILE_BYTES 2048
+static int zero_fill(const Block *b, size_t off) { return b->ptr == 2048 && !off; }
+static int disk_source(const Block *b, size_t off) { (void)b; (void)off; return 0; }
 #include "../experiment/app_vmm.h"
 
 int main(void) {
+    double_buffer=1;
+    blocks[0]=(Block){.request=2048,.span=2048,.ptr=2048};
+    blocks[1]=(Block){.request=2048,.span=2048,.ptr=4096};
+    count=2;
+    retain_backing(2048);
+    CHECK(count==1 && blocks[1].ptr==4096 && held==1);
+    join_backing(); count=0; double_buffer=0;
     for (unsigned i = 0; i < 8; ++i)
         CHECK(reusable[i] == ((i & 1) && (i & 6)));
     CUmemAccessDesc access = {{1, 0}, 3};

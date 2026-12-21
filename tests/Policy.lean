@@ -1,7 +1,15 @@
 import VRAMShift.Desktop
+import VRAMShift.Transfer
 import VRAMShift.Managed
 import VRAMShift.Residency
 open VRAMShift VRAMShift.Job
+
+example : Transfer.tileAction false true false true = 0 := by decide
+example : Transfer.tileAction false false true true = 0 := by decide
+example : Transfer.tileAction false true true true = 2 := by decide
+example : Transfer.tileAction true true true true = 1 := by decide
+example : Transfer.preload 0 64 = 0 := by decide
+example : Transfer.preload 128 256 = 128 := by decide
 
 -- Clients have different stale host data. Video has updated its active copy.
 def initial : State Nat := ⟨(fun | llm => 42 | image => 7 | video => 13), some (video, 99)⟩
@@ -72,3 +80,27 @@ example : VRAMShift.Desktop.interrupt rendering .image 5 .llm true = true := by 
 example : VRAMShift.Desktop.interrupt rendering .image 4 .llm true = false := by decide
 example : VRAMShift.Desktop.interrupt rendering .image 5 .image true = false := by decide
 example : VRAMShift.Desktop.interrupt rendering .image 5 .llm false = false := by decide
+
+-- Windows host-progress audit. The age rule can select a waiting image
+-- even just after an LLM submitted CUDA work. A selected request alone
+-- therefore cannot establish that the current graph can drain.
+example : (Desktop.select (Desktop.score 3 60000 0) [⟨1, 2, 59999⟩]).isNone := by decide
+example : (Desktop.select (Desktop.score 3 60000 0) [⟨1, 2, 60000⟩]).isSome := by decide
+
+-- The direct allocation whose physical handle is still live stays mapped.
+-- Only the worker's movable prefix may be given to canPark.
+example :
+    let cache : Desktop.Mapping := ⟨true, true, false, true⟩
+    let buffer : Desktop.Mapping := ⟨false, true, false, false⟩
+    let blocks := [cache, buffer]
+    Desktop.disposition cache.direct cache.mapped cache.released cache.accessible = 2 ∧
+    Desktop.canPark false false false blocks = false ∧
+    (blocks.filter Desktop.moves).length = 1 ∧
+    Desktop.canPark false false false (blocks.filter Desktop.moves) = true := by decide
+
+example : Desktop.canTrim ⟨none, 4⟩ 2 = true := by decide
+example : Desktop.canTrim ⟨none, 4⟩ 5 = false := by decide
+example : Desktop.canTrim ⟨some ⟨llm, .running⟩, 4⟩ 2 = false := by decide
+example : Desktop.layerAllowed true true true = true := by decide
+example : Desktop.layerAllowed true true false = false := by decide
+example : Desktop.layerAllowed true false true = false := by decide

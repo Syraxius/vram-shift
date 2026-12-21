@@ -51,19 +51,51 @@ def gate():
     send("ready")
     send("need")
     threading.Thread(target=demand, daemon=True).start()
-    size = 0
+    unit = 64 << 20
+    size = tracked = prefix = 0
     for line in os.fdopen(source):
-        action, epoch = line.split()
+        action, epoch, *extra = line.split()
+        if action == "spill":
+            assert size == 2 * unit and os.environ["NVSB_TILES"] == "32"
+            send(f"spilled {epoch} {unit}")
+            continue
+        if action == "preload":
+            assert extra == ["64"] and not prefix
+            prefix = unit
+            send(f"preloaded {epoch} {prefix}")
+            continue
+        if action == "discard":
+            assert prefix == unit
+            prefix = 0
+            Path("discarded").touch()
+        if action == "prepare":
+            assert size >= unit
+            send(f"prepared {epoch} {16 << 20}")
+            continue
+        if action == "keep":
+            assert extra == ["64"] and size == tracked == 2 * unit
+            size -= unit
+        if action == "trim":
+            assert size == unit and tracked == 2 * unit
+            size = tracked
         answer = {"restore":"restored", "open":"opened", "status":"status", "pause":"drained",
-                  "copy":"copied", "unmap":"parked"}[action]
+                  "copy":"copied", "unmap":"parked", "discard":"discarded", "keep":"kept", "trim":"trimmed"}[action]
         if action == "restore" and size and Path("pressure").exists():
+            if Path("duplex").exists():
+                assert prefix == unit
+                prefix = 0
+                Path("rolled-back").touch()
             Path("pressure").unlink()
             answer = "pressure"
         if action == "copy" and Path("stale").exists():
             epoch = "0"
-        send(f"{answer} {epoch} {int(size>0)} {size} {size} 1 1 5000 0 {size} 0 {size if action == 'copy' else 0}")
+        room = " 1728 8192" if action == "pause" and not Path("duplex").exists() else ""
+        if answer == "restored":
+            room = f" 0 {prefix} 0"
+            prefix = 0
+        send(f"{answer} {epoch} {size // unit} {size} {size} 1 1 5000 0 {tracked} 0 {size if action == 'copy' else 0}{room}")
         if action == "open":
-            size = 8 << 20
+            size = tracked = 2 * unit
 
 
 def exercise(kit, folder):
@@ -110,6 +142,7 @@ def exercise(kit, folder):
         if name == "second":
             app.update(Adapter="llama", Variables="LLAMA_API_KEY=@file:" + str(folder/"access"))
             app["Arguments"] += f" --port {port} --ctx-size 131072 --mmproj file"
+        app["Variables"] = (app.get("Variables", "") + "\nVRAMSHIFT_TRANSFER=overlap").strip()
         cmd(op="save", app=app, revision=cmd(op="list")["revision"])
     board = cmd(op="list")
     ids = [row["app"]["Id"] for row in board["rows"]]
@@ -118,21 +151,37 @@ def exercise(kit, folder):
         for row, key in zip(ids, (a,b)):
             cmd(op="start", id=row, revision=board["revision"])
             wait(lambda s: s["owner"] == key)
-        both = wait(lambda s: s["instances"][a]["snapshot"] == 8)
+        both = wait(lambda s: s["instances"][a]["snapshot"] == 64)
+        assert both["instances"][a]["kept_bytes"] == 64 << 20
         (folder/"second/busy").touch()
         assert "busy" in cmd(False, op="stop", id=ids[1], token=both["instances"][b]["token"])
         (folder/"second/busy").unlink()
         (folder/"first/pressure").touch()
         (folder/"first/request").touch()
-        wait(lambda s: s["telemetry"]["retries"] == 1 and s["owner"] is None)
-        after = wait(lambda s: s["owner"] == a and s["telemetry"]["restored"] == 8 << 20)
+        trimmed = wait(lambda s: s["telemetry"]["retries"] == 1 and s["owner"] is None)
+        assert all(trimmed["instances"][key]["snapshot"] == 128 and
+                   not trimmed["instances"][key]["kept_bytes"] for key in (a,b))
+        assert trimmed["instances"][a]["prepared_bytes"] == 16 << 20
+        after = wait(lambda s: s["owner"] == a and s["telemetry"]["restored"] == 128 << 20)
         assert all(after["instances"][k]["pid"] == both["instances"][k]["pid"] for k in (a,b))
+        for name in ("first","second"):
+            (folder/name/"duplex").touch()
+        # Roll back a preloaded prefix when mapping the suffix fails.
+        (folder/"second/pressure").touch()
+        (folder/"second/request").touch()
+        wait(lambda s: s["telemetry"]["retries"] == 2 and s["owner"] is None)
+        assert (folder/"second/rolled-back").exists()
+        wait(lambda s: s["owner"] == b)
+        (folder/"first/request").touch()
+        finished = wait(lambda s: s["owner"] == a)
+        assert finished["transfers"][-1]["preloaded_bytes"] == 64 << 20
         # A bad epoch during copy must retire only the failing instance.
         (folder/"first/stale").touch()
         (folder/"second/request").touch()
         final = wait(lambda s: s["owner"] == b and a not in s["instances"])
         assert final["instances"][b]["pid"] == both["instances"][b]["pid"]
-        print("PASS simulated Windows handoff, authenticated readiness, busy stop, pressure rollback, stale reply isolation and same-PID resume")
+        assert (folder/"second/discarded").exists()
+        print("PASS simulated Windows handoff, authenticated readiness, busy stop, preparation, retention, pressure rollback, trim, stale reply isolation and same-PID resume")
     finally:
         # runtime.json disappears before the supervisor reaps its Lean child.
         # Wait on the actual process before removing either executable on Windows.

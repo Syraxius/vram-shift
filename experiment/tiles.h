@@ -1,0 +1,166 @@
+/* Included only in the managed Windows worker. The block owns its metadata
+ * across table permutations and fresh physical mappings. */
+#include "eligible.h"
+#include "tile_scan.h"
+#define SCAN_UNIT 65536u
+#define TILE_BYTES (2u << 20)
+#define MAX_TAGS ((20ull << 30) / SCAN_UNIT)
+typedef struct { unsigned a, b, any; } Tag;
+_Static_assert(sizeof(Tag) == 12, "PTX result stride");
+typedef struct {
+    U64 compared, unchanged, zeros, filled, delta, checked, early;
+} TileStats;
+static TileStats stats;
+static int inspect_tiles, skip_zero, delta_tiles, gpu_check, split_allocations, overlap;
+static CUfunction scan_fn;
+static CUdeviceptr scan_result;
+static Tag *scratch_tags;
+static int scan_disabled;
+static size_t spilled, preloaded;
+static size_t saving_first, saving_end, restoring_first, restoring_end;
+
+static void tile_options(void) {
+    const char *s = getenv("NVSB_TILES");
+    if (!s || !adaptive) return;
+    unsigned f = (unsigned)strtoul(s, NULL, 10);
+    inspect_tiles = f & 1;
+    skip_zero = f & 2;
+    delta_tiles = f & 4;
+    gpu_check = f & 8;
+    split_allocations = f & 16;
+    overlap = f & 32;
+    double_buffer = !!(f & 64);
+    if ((f & 15) || double_buffer) chunk_bytes = TILE_BYTES;
+}
+
+static void forget_tiles(Block *b) {
+    free(b->tags);
+    free(b->actions);
+    b->tags = NULL;
+    b->actions = NULL;
+}
+
+static size_t tag_count(size_t bytes) {
+    return (bytes + SCAN_UNIT - 1) / SCAN_UNIT;
+}
+
+static int start_scanner(void) {
+    if (scan_disabled) return 0;
+    if (scan_fn) return 1;
+    scan_disabled = 1;
+    CUmodule mod;
+    CUfunction fn;
+    if (((PFN_cuModuleLoadData)entry("cuModuleLoadData", 2000))(&mod, tile_ptx) != CUDA_SUCCESS ||
+        ((PFN_cuModuleGetFunction)entry("cuModuleGetFunction", 2000))(&fn, mod, "scan") != CUDA_SUCCESS)
+        return 0;
+    scratch_tags = malloc(MAX_TAGS * sizeof(Tag));
+    if (!scratch_tags) return 0;
+    if (real_MemAlloc(&scan_result, MAX_TAGS * sizeof(Tag)) != CUDA_SUCCESS) {
+        free(scratch_tags);
+        scratch_tags = NULL;
+        return 0;
+    }
+    scan_fn = fn;
+    scan_disabled = 0;
+    return 1;
+}
+
+static void enqueue_scan(const Block *b, size_t base) {
+    size_t tags = tag_count(b->request);
+    if (!tags || tags > MAX_TAGS - base) fault("scan-range", -1);
+    CUdeviceptr dst = scan_result + base * sizeof(Tag);
+    void *args[] = { (void *)&b->ptr, (void *)&b->request, &dst };
+    CUstream stream = pool.slots[0].stream;
+    CUDA(real_LaunchKernel(scan_fn, (unsigned)tags, 1, 1, 256, 1, 1, 0, stream, args, NULL));
+}
+static void collect_scans(size_t tags) {
+    CUDA(real_StreamSynchronize(pool.slots[0].stream));
+    CUDA(real_MemcpyDtoH(scratch_tags, scan_result, tags * sizeof(Tag)));
+}
+
+/* Return bytes requiring a DtoH save. A cold, remapped, trimmed or
+ * untagged snapshot must always establish a new baseline. */
+static size_t plan_save(Block *b) {
+    if (b->skip) {
+        /* A continuously protected block can reuse its zero descriptors
+           even when the entire save is skipped. Account for those fills. */
+        if (b->actions) {
+            for (size_t off = 0; off < b->request; off += TILE_BYTES) {
+                if (b->actions[off / TILE_BYTES] != 1) continue;
+                size_t n = b->request - off;
+                if (n > TILE_BYTES) n = TILE_BYTES;
+                stats.zeros += n;
+                stats.filled += n;
+            }
+        }
+        return 0;
+    }
+    if (!(skip_zero || delta_tiles || gpu_check) || b->request < SCAN_UNIT ||
+        !fast_save || !pool_init() || !start_scanner()) {
+        forget_tiles(b);
+        return b->request;
+    }
+    size_t total = tag_count(b->request) * sizeof(Tag);
+    int known = b->valid && b->tags != NULL;
+    if (!b->tags) b->tags = malloc(total);
+    if (!b->actions) b->actions = malloc((b->request + TILE_BYTES - 1) / TILE_BYTES);
+    if (!b->tags || !b->actions) {
+        forget_tiles(b);
+        return b->request;
+    }
+    enqueue_scan(b, 0);
+    collect_scans(tag_count(b->request));
+    size_t moved = 0;
+    for (size_t off = 0; off < b->request; off += TILE_BYTES) {
+        size_t len = b->request - off;
+        if (len > TILE_BYTES) len = TILE_BYTES;
+        size_t first = off / SCAN_UNIT, tags = tag_count(len);
+        unsigned any = 0;
+        for (size_t k = first; k < first + tags; k++) any |= scratch_tags[k].any;
+        int same = known && !memcmp(scratch_tags + first, (Tag *)b->tags + first, tags * sizeof(Tag));
+        unsigned idx = (!any && skip_zero) + 2u * known + 4u * !!delta_tiles + 8u * same;
+        unsigned action = b->actions[off / TILE_BYTES] = tile_action[idx];
+        if (!any) stats.zeros += len;
+        if (known) stats.compared += len;
+        if (same) stats.unchanged += len;
+        if (action == 1) {
+            /* Keep an exact host image for byte checks, fallback and trim. */
+            if (!same) memset(b->snapshot + off, 0, len);
+            stats.filled += len;
+        } else if (action == 2) stats.delta += len;
+        else moved += len;
+    }
+    memcpy(b->tags, scratch_tags, total);
+    return moved;
+}
+
+static int zero_fill(const Block *b, size_t off) {
+    return b->actions && b->actions[off / TILE_BYTES] == 1;
+}
+
+static void check_tags(size_t first, size_t end) {
+    if (!gpu_check) return;
+    /* Disjoint outputs on one ordered stream. Flush before scratch reuse. */
+    while (first < end) {
+        size_t stop = first, tags = 0;
+        for (; stop < end; stop++) {
+            const Block *b = &blocks[stop];
+            if (!b->tags) continue;
+            size_t n = tag_count(b->request);
+            if (tags && (!double_buffer || n > MAX_TAGS - tags)) break;
+            enqueue_scan(b, tags);
+            tags += n;
+        }
+        if (tags) collect_scans(tags);
+        size_t cursor = 0;
+        for (; first < stop; first++) {
+            const Block *b = &blocks[first];
+            if (!b->tags) continue;
+            size_t n = tag_count(b->request);
+            if (memcmp(b->tags, scratch_tags + cursor, n * sizeof(Tag)))
+                fault("restore-fingerprint", -1);
+            stats.checked += b->request;
+            cursor += n;
+        }
+    }
+}

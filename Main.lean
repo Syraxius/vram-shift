@@ -1,4 +1,5 @@
 import VRAMShift.Desktop
+import VRAMShift.Transfer
 import VRAMShift.Managed
 import VRAMShift.Launch
 import VRAMShift.Residency
@@ -89,6 +90,10 @@ def liveStep (s : Residency.Session) (cmd : List String) : Option (Residency.Ses
       | .draining => "draining"
       | .copying => "copying"
       | .unmapping => "unmapping")
+  | ["trim", id] =>
+    return (s, if Desktop.canTrim s (← id.toNat?) then "ok" else "denied")
+  | ["preload", released, requested] =>
+    return (s, toString (Transfer.preload (← released.toNat?) (← requested.toNat?)))
   | ["retain", free, movable, need] =>
     return (s, toString (Desktop.retain (← free.toNat?) (← movable.toNat?) (← need.toNat?)))
   | ["budget", d, c, p, n, b, l] =>

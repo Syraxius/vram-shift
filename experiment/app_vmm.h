@@ -19,7 +19,7 @@ static int incomplete_mapping(void) {
 /* Keep an application's live VMM handles and mappings intact. The prefix is
    the only input to save, unmap, rollback and restore. charge always includes
    the tail so even concurrent memory queries see the full allocation cost. */
-static size_t held;
+static size_t held, retained;
 static void split_backing(void) {
     size_t all = count;
     for (size_t i = 0; i < count;) {
@@ -31,26 +31,44 @@ static void split_backing(void) {
     held = all - count;
 }
 
-/* The excluded suffix stays mapped for the entire closed lease. Select
-   whole blocks, so an allocation is never half-backed. Prioritize the
-   largest fitting spans. All outstanding handles remain in the suffix. */
+/* Historical costs only order candidates. They never suppress a save.
+   Score by expected upload, exact check, pageable staging and file read
+   bytes per physical byte. Bound the scale before multiplying by 1024. */
+static size_t retention_cost(const Block *b) {
+    size_t value = gpu_check && b->tags ? 0 : b->request;
+    for (size_t off = 0; off < b->request; off += TILE_BYTES) {
+        if (zero_fill(b, off)) continue;
+        size_t n = b->request - off;
+        if (n > TILE_BYTES) n = TILE_BYTES;
+        value += n * (b->pinned ? 1 : disk_source(b, off) ? 3 : 2);
+    }
+    return value * 1024 / b->span;
+}
+
+/* Only whole eligible mappings may enter the retained suffix. */
 static void retain_backing(size_t room) {
+    if (double_buffer && room) {
+        for (size_t i = 0; i < count; ++i) blocks[i].cost = retention_cost(&blocks[i]);
+    }
     while (room && count) {
         size_t best = count;
         for (size_t i = 0; i < count; ++i)
-            if (blocks[i].span <= room && (best == count || blocks[i].span > blocks[best].span)) best = i;
+            if (blocks[i].span <= room && (best == count ||
+                (double_buffer && blocks[i].cost != blocks[best].cost ?
+                 blocks[i].cost > blocks[best].cost : blocks[i].span > blocks[best].span))) best = i;
         if (best == count) break;
         Block item = blocks[best];
         blocks[best] = blocks[--count];
         blocks[count] = item;
         held++;
+        retained++;
         room -= item.span;
     }
 }
 
 static void join_backing(void) {
     count += held;
-    held = 0;
+    held = retained = 0;
 }
 
 static void reclaimable(size_t *num, size_t *saved, size_t *span) {
@@ -233,6 +251,7 @@ static CUresult CUDAAPI track_MemUnmap(CUdeviceptr ptr, size_t n) {
             if (!b.released) {
                 /* Unmap-before-release leaves the handle live. The gate blocks
                    parking until release or a complete, newly authorized map. */
+                blocks[i].valid = 0;
                 blocks[i].ptr = 0;
                 blocks[i].accessible = 0;
                 i++;

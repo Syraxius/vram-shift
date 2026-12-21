@@ -1,26 +1,40 @@
 /* Shared by the live worker, isolated benchmark and CPU fault tests.
  * During restore the control thread keeps the submission gate closed and
  * joins all lane workers before handing control back to the broker.
- * One nonblocking CUDA stream owns both halves of a slot. The device readback
- * follows its upload in the same stream. No slot is reused until its readback
- * has completed and the CPU has checked all requested bytes. */
+ * One nonblocking CUDA stream owns both halves of a slot. Exact mode
+ * compares a complete readback before slot reuse. GPU-check mode waits
+ * for upload completion here and verifies the full range before admission. */
 #include <emmintrin.h>
-#define TRANSFER_SLOTS 4
+#define TRANSFER_SLOTS 4 /* CPU lanes. A second bank has one stream per slot. */
+#define MAX_SLOTS (2 * TRANSFER_SLOTS)
+static int double_buffer;
 #define DEFAULT_CHUNK ((size_t)4 << 20)
 typedef struct {
     CUstream stream;
     unsigned char *upload, *readback, *host;
     size_t size;
+    /* Prepared bytes belong to this exact parked snapshot, once only. */
+    const unsigned char *prepared;
+    size_t prepared_size;
+#ifdef NVSB_APP
+    int fingerprint, compare_old;
+    size_t compared, unchanged, zeros;
+#endif
 } TransferSlot;
 
 typedef struct {
-    TransferSlot slots[TRANSFER_SLOTS];
+    TransferSlot slots[MAX_SLOTS];
+    size_t width;
     size_t chunk;
     int fallback;
 } TransferPool;
 
 static TransferPool pool;
 static size_t chunk_bytes = DEFAULT_CHUNK;
+#ifdef NVSB_APP
+static int pool_init(void);
+#include "tiles.h"
+#endif
 
 static int equal_bytes(const unsigned char *a, const unsigned char *b, size_t n) {
     /* Avoid a byte-at-a-time C runtime comparison on Windows. Never overread
@@ -38,8 +52,12 @@ static int equal_bytes(const unsigned char *a, const unsigned char *b, size_t n)
     return n == 0 || !memcmp(a, b, n);
 }
 
+#ifdef NVSB_APP
+#include "file_backing.h"
+#endif
+
 static void pool_destroy(void) {
-    for (size_t i = 0; i < TRANSFER_SLOTS; ++i) {
+    for (size_t i = 0; i < pool.width; ++i) {
         TransferSlot *slot = &pool.slots[i];
         if (slot->size) fault("busy-slot", -1);
         if (slot->stream) CUDA(real_StreamDestroy(slot->stream));
@@ -52,7 +70,8 @@ static void pool_destroy(void) {
 static int pool_init(void) {
     if (pool.chunk) return 1;
     if (pool.fallback) return 0;
-    for (size_t i = 0; i < TRANSFER_SLOTS; ++i) {
+    pool.width = double_buffer ? MAX_SLOTS : TRANSFER_SLOTS;
+    for (size_t i = 0; i < pool.width; ++i) {
         TransferSlot *slot = &pool.slots[i];
         /* Failure may leave a CUDA out-parameter unspecified. Only publish
            successful allocations to the partial-pool cleanup path. */
@@ -79,9 +98,45 @@ static int pool_init(void) {
     return 1;
 }
 
+static void discard_prepared(void) {
+    for (size_t lane = 0; lane < pool.width; ++lane)
+        pool.slots[lane].prepared = NULL;
+}
+
+/* Only while parked. No device access or additional pinned allocation.
+   The controller can save the outgoing worker concurrently. */
+static inline size_t prepare_uploads(void) {
+    discard_prepared();
+    if (!pool.chunk) return 0;
+    size_t lane = 0, staged = 0;
+    for (size_t i = 0; i < count && lane < pool.width; ++i) {
+        Block *b = &blocks[i];
+        for (size_t off = 0; off < b->request && lane < pool.width; off += pool.chunk) {
+            TransferSlot *slot = &pool.slots[lane++];
+            if (b->pinned) continue;
+#ifdef NVSB_APP
+            if (zero_fill(b, off) || disk_source(b, off)) continue;
+#endif
+            size_t n = b->request - off;
+            if (n > pool.chunk) n = pool.chunk;
+            memcpy(slot->upload, b->snapshot + off, n);
+            slot->prepared = b->snapshot + off;
+            slot->prepared_size = n;
+            staged += n;
+        }
+    }
+    return staged;
+}
+
 static void complete(TransferSlot *slot) {
     if (!slot->size) return;
     CUDA(real_StreamSynchronize(slot->stream));
+#ifdef NVSB_APP
+    if (slot->fingerprint) {
+        slot->size = 0;
+        return; /* check_tags must succeed before any admission. */
+    }
+#endif
     if (!equal_bytes(slot->host, slot->readback, slot->size))
         fault("restore-compare", -1);
     slot->size = 0;
@@ -92,6 +147,16 @@ static void complete(TransferSlot *slot) {
 static void finish_save(TransferSlot *s, int direct) {
     if (!s->size) return;
     CUDA(real_StreamSynchronize(s->stream));
+#ifdef NVSB_APP
+    if (inspect_tiles) {
+        static const unsigned char zeros[TILE_BYTES];
+        if (s->compare_old) {
+            s->compared += s->size;
+            if (equal_bytes(s->readback, s->host, s->size)) s->unchanged += s->size;
+        }
+        if (equal_bytes(s->readback, zeros, s->size)) s->zeros += s->size;
+    }
+#endif
     if (!direct) memcpy(s->host, s->readback, s->size);
     s->size = 0;
 }
@@ -100,15 +165,28 @@ static void save_lane(size_t lane) {
     TransferSlot *s = &pool.slots[lane];
     int direct = 0;
     size_t ordinal = 0;
-    for (size_t i = 0; i < count; ++i) {
+    size_t first = 0, end = count;
+#ifdef NVSB_APP
+    first = saving_first;
+    end = saving_end;
+    s->compared = s->unchanged = s->zeros = 0;
+#endif
+    for (size_t i = first; i < end; ++i) {
         const Block *b = blocks + i;
         if (b->skip) continue;
         for (size_t off = 0; off < b->request; off += pool.chunk) {
+#ifdef NVSB_APP
+            if (b->actions && b->actions[off / TILE_BYTES]) continue;
+#endif
             if (ordinal++ % TRANSFER_SLOTS != lane) continue;
             size_t n = b->request - off;
             if (n > pool.chunk) n = pool.chunk;
             finish_save(s, direct);
             direct = b->pinned;
+#ifdef NVSB_APP
+            s->compare_old = b->valid;
+            if (inspect_tiles) direct = 0;
+#endif
             s->host = b->snapshot + off;
             s->size = n;
             CUDA(real_MemcpyDtoHAsync(direct ? s->host : s->readback, b->ptr + off, n, s->stream));
@@ -119,27 +197,55 @@ static void save_lane(size_t lane) {
 
 /* lane == TRANSFER_SLOTS runs the ring on one CPU thread. Otherwise a
  * worker exclusively owns lane, including its CUDA stream and scratch space. */
-static void pipeline(size_t lane) {
+static void pipeline_range(size_t lane, size_t first, size_t end) {
     size_t next = 0;
-    for (size_t i = 0; i < count; ++i) {
+    for (size_t i = first; i < end; ++i) {
         const Block *b = &blocks[i];
         for (size_t off = 0; off < b->request;) {
             size_t n = b->request - off;
             if (n > pool.chunk) n = pool.chunk;
             size_t index = next;
-            next = (next + 1) % TRANSFER_SLOTS;
-            if (lane == TRANSFER_SLOTS || index == lane) {
+            next = (next + 1) % pool.width;
+            if (lane == TRANSFER_SLOTS || index % TRANSFER_SLOTS == lane) {
                 TransferSlot *slot = &pool.slots[index];
                 complete(slot);
                 slot->host = b->snapshot + off;
                 slot->size = n;
                 const void *src = slot->host;
-                if (!b->pinned) {
-                    memcpy(slot->upload, slot->host, n);
+                int fill = 0;
+#ifdef NVSB_APP
+                fill = zero_fill(b, off);
+#endif
+#ifdef NVSB_APP
+                U64 source = disk_source(b, off);
+                if (source) {
+                    if (!read_window(source-1, slot->upload)) {
+                        InterlockedExchange(&backing.failed, 1);
+                        slot->size = 0;
+                        slot->prepared = NULL;
+                        off += n;
+                        continue;
+                    }
+                    slot->host = slot->upload;
+                    src = slot->upload;
+                } else
+#endif
+                if (!b->pinned && !fill) {
+                    if (slot->prepared != slot->host || slot->prepared_size != n)
+                        memcpy(slot->upload, slot->host, n);
                     src = slot->upload;
                 }
-                CUDA(real_MemcpyHtoDAsync(b->ptr + off, src, n, slot->stream));
-                CUDA(real_MemcpyDtoHAsync(slot->readback, b->ptr + off, n, slot->stream));
+                slot->prepared = NULL;
+#ifdef NVSB_APP
+                if (fill) CUDA(real_MemsetD8Async(b->ptr + off, 0, n, slot->stream));
+                else
+#endif
+                    CUDA(real_MemcpyHtoDAsync(b->ptr + off, src, n, slot->stream));
+#ifdef NVSB_APP
+                slot->fingerprint = gpu_check && b->tags;
+                if (!slot->fingerprint)
+#endif
+                    CUDA(real_MemcpyDtoHAsync(slot->readback, b->ptr + off, n, slot->stream));
                 CUresult rc = real_StreamQuery(slot->stream);
                 if (rc != CUDA_SUCCESS && rc != CUDA_ERROR_NOT_READY) fault("transfer-query", rc);
             }
@@ -147,9 +253,20 @@ static void pipeline(size_t lane) {
         }
     }
     if (lane == TRANSFER_SLOTS) {
-        for (size_t i = 0; i < TRANSFER_SLOTS; ++i)
-            complete(&pool.slots[(next + i) % TRANSFER_SLOTS]);
-    } else complete(&pool.slots[lane]);
+        for (size_t i = 0; i < pool.width; ++i)
+            complete(&pool.slots[(next + i) % pool.width]);
+    } else {
+        for (size_t i = lane; i < pool.width; i += TRANSFER_SLOTS)
+            complete(&pool.slots[i]);
+    }
+}
+
+static void pipeline(size_t lane) {
+#ifdef NVSB_APP
+    pipeline_range(lane, restoring_first, restoring_end);
+#else
+    pipeline_range(lane, 0, count);
+#endif
 }
 
 /* Used on scratch-allocation pressure, and as an exact baseline. */
@@ -157,7 +274,11 @@ static void verify_serial(int vectorize) {
     const size_t chunk = 1 << 20;
     unsigned char *scratch = malloc(chunk);
     if (!scratch) fault("scratch", -1);
-    for (size_t i = 0; i < count; i++) {
+    size_t first = 0;
+#ifdef NVSB_APP
+    first = restoring_first;
+#endif
+    for (size_t i = first; i < count; i++) {
         Block *b = &blocks[i];
         for (size_t off = 0; off < b->request; off += chunk) {
             size_t n = b->request - off;

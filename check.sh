@@ -9,8 +9,8 @@ fi
 if ! command -v zig >/dev/null; then
   export PATH="$HOME/.cache/nvsb-tools/zig-x86_64-linux-0.14.1:$PATH"
 fi
-lake build vramshift-policy VRAMShift.Transfer
-lake env leanchecker --verbose VRAMShift Main VRAMShift.Transfer
+lake build vramshift-policy VRAMShift.Transfer VRAMShift.TransferProofs
+lake env leanchecker --verbose VRAMShift Main VRAMShift.Transfer VRAMShift.TransferProofs
 lake env lean -DwarningAsError=true tests/Audit.lean
 lake env lean -DwarningAsError=true tests/Policy.lean
 lake env lean -DwarningAsError=true --run tray/Generate.lean | diff -u tray/Policy.g.cs -

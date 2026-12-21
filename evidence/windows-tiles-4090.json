@@ -1,0 +1,2521 @@
+{
+  "schema": 1,
+  "kits": [
+    {
+      "manifest_sha256": "7485f03b20960ccb1bc9c9c12abe1312444ced5e9715d6055c3ceb810b891c8d",
+      "worker_sha256": "cc39524207ec18ef4c8317d2f6e86a782593edf6dc5e15e794c5969ffa8b872f",
+      "controller_sha256": "97fa0c3941d9c333544c401ef1a5a87c96f819fa9312675c9a4013f04fc22327"
+    },
+    {
+      "manifest_sha256": "29dcb47854e18992e48c1ad10ae0b1f2ddbcb1b0f3a7098b59d5e3ae12f4c6a9",
+      "worker_sha256": "5c929456551acfee950964bc7df418490c1c62a71e3aa5a596826b55c193c489",
+      "controller_sha256": "17293596b9dc677ab93160f9bebab68ddfc45e1cab4917a11be8ecc5786fff6b"
+    }
+  ],
+  "stack": [
+    {
+      "preview": false,
+      "passed": true,
+      "schema": 1,
+      "cache_prompt": false,
+      "mode": "sequential",
+      "graph_sha256": "85cd5480810b56615bfebdaf708fc4d0b7f5e5230a8ad4b606bfb666ac428f7a",
+      "hardware": {
+        "platform": "Windows",
+        "gpu": "NVIDIA GeForce RTX 4090",
+        "driver": "621.47",
+        "total_mib": 24564
+      },
+      "node": "14",
+      "steps": [
+        2,
+        4,
+        6
+      ],
+      "revision": "2880aff-tiles",
+      "gpu_check": "passed",
+      "requests": [
+        {
+          "step": 2,
+          "sent_ms": 12875,
+          "first_token_ms": 7469,
+          "completion_ms": 7610,
+          "before_finish": false
+        },
+        {
+          "step": 4,
+          "sent_ms": 13500,
+          "first_token_ms": 7063,
+          "completion_ms": 7188,
+          "before_finish": false
+        },
+        {
+          "step": 6,
+          "sent_ms": 14125,
+          "first_token_ms": 6610,
+          "completion_ms": 6750,
+          "before_finish": false
+        }
+      ],
+      "render_ms": 15188,
+      "transfer_bytes": [
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 2183,
+          "bytes": 18428015360,
+          "compared_bytes": 0,
+          "delta_bytes": 0,
+          "fill_bytes": 0,
+          "logical_bytes": 18428015360,
+          "unchanged_bytes": 0,
+          "zero_bytes": 0
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 1702,
+          "bytes": 17398129668,
+          "compared_bytes": 0,
+          "delta_bytes": 0,
+          "fill_bytes": 0,
+          "logical_bytes": 17398129668,
+          "unchanged_bytes": 0,
+          "zero_bytes": 0
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 3119,
+          "bytes": 18428015360,
+          "fill_bytes": 0,
+          "gpu_checked_bytes": 0,
+          "logical_bytes": 18428015360,
+          "preloaded_bytes": 0,
+          "readback_bytes": 18428015360
+        }
+      ],
+      "round_trips": 0,
+      "warmup_sha256": "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+      "reply_sha256": [
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748"
+      ],
+      "matches_warmup": true,
+      "total_ms": 20875,
+      "frame_sha256": [
+        "a5d36fdea34c4653a14eec83673c16f57cb4733ad0c76ce67a670509b5a3489e"
+      ],
+      "same_instances": true,
+      "cleanup_complete": true,
+      "kit": 0,
+      "options": ""
+    },
+    {
+      "preview": false,
+      "passed": true,
+      "schema": 1,
+      "cache_prompt": false,
+      "mode": "interrupt",
+      "graph_sha256": "85cd5480810b56615bfebdaf708fc4d0b7f5e5230a8ad4b606bfb666ac428f7a",
+      "hardware": {
+        "platform": "Windows",
+        "gpu": "NVIDIA GeForce RTX 4090",
+        "driver": "621.47",
+        "total_mib": 24564
+      },
+      "node": "14",
+      "steps": [
+        2,
+        4,
+        6
+      ],
+      "revision": "2880aff-tiles",
+      "gpu_check": "passed",
+      "requests": [
+        {
+          "step": 2,
+          "sent_ms": 12609,
+          "first_token_ms": 4953,
+          "completion_ms": 5094,
+          "before_finish": true
+        },
+        {
+          "step": 4,
+          "sent_ms": 23203,
+          "first_token_ms": 5000,
+          "completion_ms": 5141,
+          "before_finish": true
+        },
+        {
+          "step": 6,
+          "sent_ms": 34000,
+          "first_token_ms": 4828,
+          "completion_ms": 4969,
+          "before_finish": true
+        }
+      ],
+      "render_ms": 45047,
+      "transfer_bytes": [
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 2079,
+          "bytes": 18428015360,
+          "compared_bytes": 0,
+          "delta_bytes": 0,
+          "fill_bytes": 0,
+          "logical_bytes": 18428015360,
+          "unchanged_bytes": 0,
+          "zero_bytes": 1690304512
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 1729,
+          "bytes": 17400226820,
+          "compared_bytes": 0,
+          "delta_bytes": 0,
+          "fill_bytes": 0,
+          "logical_bytes": 17400226820,
+          "unchanged_bytes": 0,
+          "zero_bytes": 12739588
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 3027,
+          "bytes": 18428015360,
+          "fill_bytes": 0,
+          "gpu_checked_bytes": 0,
+          "logical_bytes": 18428015360,
+          "preloaded_bytes": 0,
+          "readback_bytes": 18428015360
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 1923,
+          "bytes": 18626274688,
+          "compared_bytes": 18325779200,
+          "delta_bytes": 0,
+          "fill_bytes": 0,
+          "logical_bytes": 18626274688,
+          "unchanged_bytes": 18325779200,
+          "zero_bytes": 1974022784
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 2761,
+          "bytes": 17400226820,
+          "fill_bytes": 0,
+          "gpu_checked_bytes": 0,
+          "logical_bytes": 17400226820,
+          "preloaded_bytes": 0,
+          "readback_bytes": 17400226820
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 1937,
+          "bytes": 17400226820,
+          "compared_bytes": 17400226820,
+          "delta_bytes": 0,
+          "fill_bytes": 0,
+          "logical_bytes": 17400226820,
+          "unchanged_bytes": 16693486596,
+          "zero_bytes": 12739588
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 2900,
+          "bytes": 18626274688,
+          "fill_bytes": 0,
+          "gpu_checked_bytes": 0,
+          "logical_bytes": 18626274688,
+          "preloaded_bytes": 0,
+          "readback_bytes": 18626274688
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 1893,
+          "bytes": 18641955200,
+          "compared_bytes": 18626274688,
+          "delta_bytes": 0,
+          "fill_bytes": 0,
+          "logical_bytes": 18641955200,
+          "unchanged_bytes": 18626274688,
+          "zero_bytes": 1974154880
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 2873,
+          "bytes": 17400226820,
+          "fill_bytes": 0,
+          "gpu_checked_bytes": 0,
+          "logical_bytes": 17400226820,
+          "preloaded_bytes": 0,
+          "readback_bytes": 17400226820
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 1775,
+          "bytes": 17400226820,
+          "compared_bytes": 17400226820,
+          "delta_bytes": 0,
+          "fill_bytes": 0,
+          "logical_bytes": 17400226820,
+          "unchanged_bytes": 16741721092,
+          "zero_bytes": 12739588
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 2926,
+          "bytes": 18641955200,
+          "fill_bytes": 0,
+          "gpu_checked_bytes": 0,
+          "logical_bytes": 18641955200,
+          "preloaded_bytes": 0,
+          "readback_bytes": 18641955200
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 1953,
+          "bytes": 18656635264,
+          "compared_bytes": 18641955200,
+          "delta_bytes": 0,
+          "fill_bytes": 0,
+          "logical_bytes": 18656635264,
+          "unchanged_bytes": 18641955200,
+          "zero_bytes": 1984640640
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 2795,
+          "bytes": 17400226820,
+          "fill_bytes": 0,
+          "gpu_checked_bytes": 0,
+          "logical_bytes": 17400226820,
+          "preloaded_bytes": 0,
+          "readback_bytes": 17400226820
+        }
+      ],
+      "round_trips": 3,
+      "warmup_sha256": "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+      "reply_sha256": [
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748"
+      ],
+      "matches_warmup": true,
+      "total_ms": 45047,
+      "frame_sha256": [
+        "a5d36fdea34c4653a14eec83673c16f57cb4733ad0c76ce67a670509b5a3489e"
+      ],
+      "same_instances": true,
+      "cleanup_complete": true,
+      "matches_control": true,
+      "kit": 0,
+      "options": "inspect"
+    },
+    {
+      "preview": false,
+      "passed": true,
+      "schema": 1,
+      "cache_prompt": false,
+      "mode": "interrupt",
+      "graph_sha256": "85cd5480810b56615bfebdaf708fc4d0b7f5e5230a8ad4b606bfb666ac428f7a",
+      "hardware": {
+        "platform": "Windows",
+        "gpu": "NVIDIA GeForce RTX 4090",
+        "driver": "621.47",
+        "total_mib": 24564
+      },
+      "node": "14",
+      "steps": [
+        2,
+        4,
+        6
+      ],
+      "revision": "2880aff-tiles",
+      "gpu_check": "passed",
+      "requests": [
+        {
+          "step": 2,
+          "sent_ms": 12750,
+          "first_token_ms": 5047,
+          "completion_ms": 5187,
+          "before_finish": true
+        },
+        {
+          "step": 4,
+          "sent_ms": 23422,
+          "first_token_ms": 4797,
+          "completion_ms": 4937,
+          "before_finish": true
+        },
+        {
+          "step": 6,
+          "sent_ms": 33750,
+          "first_token_ms": 5078,
+          "completion_ms": 5203,
+          "before_finish": true
+        }
+      ],
+      "render_ms": 44828,
+      "transfer_bytes": [
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 2202,
+          "bytes": 18428015360,
+          "compared_bytes": 0,
+          "delta_bytes": 0,
+          "fill_bytes": 0,
+          "logical_bytes": 18428015360,
+          "unchanged_bytes": 0,
+          "zero_bytes": 0
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 1723,
+          "bytes": 17400226820,
+          "compared_bytes": 0,
+          "delta_bytes": 0,
+          "fill_bytes": 0,
+          "logical_bytes": 17400226820,
+          "unchanged_bytes": 0,
+          "zero_bytes": 0
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 3180,
+          "bytes": 18428015360,
+          "fill_bytes": 0,
+          "gpu_checked_bytes": 0,
+          "logical_bytes": 18428015360,
+          "preloaded_bytes": 0,
+          "readback_bytes": 18428015360
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 1579,
+          "bytes": 18626274688,
+          "compared_bytes": 0,
+          "delta_bytes": 0,
+          "fill_bytes": 0,
+          "logical_bytes": 18626274688,
+          "unchanged_bytes": 0,
+          "zero_bytes": 0
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 3036,
+          "bytes": 17400226820,
+          "fill_bytes": 0,
+          "gpu_checked_bytes": 0,
+          "logical_bytes": 17400226820,
+          "preloaded_bytes": 0,
+          "readback_bytes": 17400226820
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 1528,
+          "bytes": 17400226820,
+          "compared_bytes": 0,
+          "delta_bytes": 0,
+          "fill_bytes": 0,
+          "logical_bytes": 17400226820,
+          "unchanged_bytes": 0,
+          "zero_bytes": 0
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 3138,
+          "bytes": 18626274688,
+          "fill_bytes": 0,
+          "gpu_checked_bytes": 0,
+          "logical_bytes": 18626274688,
+          "preloaded_bytes": 0,
+          "readback_bytes": 18626274688
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 1593,
+          "bytes": 18626274688,
+          "compared_bytes": 0,
+          "delta_bytes": 0,
+          "fill_bytes": 0,
+          "logical_bytes": 18626274688,
+          "unchanged_bytes": 0,
+          "zero_bytes": 0
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 2918,
+          "bytes": 17400226820,
+          "fill_bytes": 0,
+          "gpu_checked_bytes": 0,
+          "logical_bytes": 17400226820,
+          "preloaded_bytes": 0,
+          "readback_bytes": 17400226820
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 1533,
+          "bytes": 17400226820,
+          "compared_bytes": 0,
+          "delta_bytes": 0,
+          "fill_bytes": 0,
+          "logical_bytes": 17400226820,
+          "unchanged_bytes": 0,
+          "zero_bytes": 0
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 3370,
+          "bytes": 18626274688,
+          "fill_bytes": 0,
+          "gpu_checked_bytes": 0,
+          "logical_bytes": 18626274688,
+          "preloaded_bytes": 0,
+          "readback_bytes": 18626274688
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 1636,
+          "bytes": 18758871424,
+          "compared_bytes": 0,
+          "delta_bytes": 0,
+          "fill_bytes": 0,
+          "logical_bytes": 18758871424,
+          "unchanged_bytes": 0,
+          "zero_bytes": 0
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 2973,
+          "bytes": 17400226820,
+          "fill_bytes": 0,
+          "gpu_checked_bytes": 0,
+          "logical_bytes": 17400226820,
+          "preloaded_bytes": 0,
+          "readback_bytes": 17400226820
+        }
+      ],
+      "round_trips": 3,
+      "warmup_sha256": "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+      "reply_sha256": [
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748"
+      ],
+      "matches_warmup": true,
+      "total_ms": 44828,
+      "frame_sha256": [
+        "a5d36fdea34c4653a14eec83673c16f57cb4733ad0c76ce67a670509b5a3489e"
+      ],
+      "same_instances": true,
+      "cleanup_complete": true,
+      "matches_control": true,
+      "kit": 0,
+      "options": ""
+    },
+    {
+      "preview": false,
+      "passed": true,
+      "schema": 1,
+      "cache_prompt": false,
+      "mode": "interrupt",
+      "graph_sha256": "85cd5480810b56615bfebdaf708fc4d0b7f5e5230a8ad4b606bfb666ac428f7a",
+      "hardware": {
+        "platform": "Windows",
+        "gpu": "NVIDIA GeForce RTX 4090",
+        "driver": "621.47",
+        "total_mib": 24564
+      },
+      "node": "14",
+      "steps": [
+        2,
+        4,
+        6
+      ],
+      "revision": "2880aff-tiles",
+      "gpu_check": "passed",
+      "requests": [
+        {
+          "step": 2,
+          "sent_ms": 11593,
+          "first_token_ms": 4344,
+          "completion_ms": 4469,
+          "before_finish": true
+        },
+        {
+          "step": 4,
+          "sent_ms": 20672,
+          "first_token_ms": 4109,
+          "completion_ms": 4250,
+          "before_finish": true
+        },
+        {
+          "step": 6,
+          "sent_ms": 29390,
+          "first_token_ms": 4047,
+          "completion_ms": 4172,
+          "before_finish": true
+        }
+      ],
+      "render_ms": 38734,
+      "transfer_bytes": [
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 2028,
+          "bytes": 16774231808,
+          "compared_bytes": 0,
+          "delta_bytes": 0,
+          "fill_bytes": 1984639616,
+          "logical_bytes": 18758871424,
+          "unchanged_bytes": 0,
+          "zero_bytes": 1984639616
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 1587,
+          "bytes": 17387512836,
+          "compared_bytes": 0,
+          "delta_bytes": 0,
+          "fill_bytes": 12713984,
+          "logical_bytes": 17400226820,
+          "unchanged_bytes": 0,
+          "zero_bytes": 12713984
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 2617,
+          "bytes": 16774231808,
+          "fill_bytes": 1984639616,
+          "gpu_checked_bytes": 0,
+          "logical_bytes": 18758871424,
+          "preloaded_bytes": 0,
+          "readback_bytes": 18758871424
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 1206,
+          "bytes": 16652251904,
+          "compared_bytes": 18626274688,
+          "delta_bytes": 0,
+          "fill_bytes": 1974022784,
+          "logical_bytes": 18626274688,
+          "unchanged_bytes": 18626274688,
+          "zero_bytes": 1974022784
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 2529,
+          "bytes": 17387512836,
+          "fill_bytes": 12713984,
+          "gpu_checked_bytes": 0,
+          "logical_bytes": 17400226820,
+          "preloaded_bytes": 0,
+          "readback_bytes": 17400226820
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 1280,
+          "bytes": 17387512836,
+          "compared_bytes": 17400201216,
+          "delta_bytes": 0,
+          "fill_bytes": 12713984,
+          "logical_bytes": 17400226820,
+          "unchanged_bytes": 16693460992,
+          "zero_bytes": 12713984
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 2606,
+          "bytes": 16652251904,
+          "fill_bytes": 1974022784,
+          "gpu_checked_bytes": 0,
+          "logical_bytes": 18626274688,
+          "preloaded_bytes": 0,
+          "readback_bytes": 18626274688
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 1198,
+          "bytes": 16652251904,
+          "compared_bytes": 18626274688,
+          "delta_bytes": 0,
+          "fill_bytes": 1974022784,
+          "logical_bytes": 18626274688,
+          "unchanged_bytes": 18626274688,
+          "zero_bytes": 1974022784
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 2497,
+          "bytes": 17387512836,
+          "fill_bytes": 12713984,
+          "gpu_checked_bytes": 0,
+          "logical_bytes": 17400226820,
+          "preloaded_bytes": 0,
+          "readback_bytes": 17400226820
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 1253,
+          "bytes": 17387512836,
+          "compared_bytes": 17400201216,
+          "delta_bytes": 0,
+          "fill_bytes": 12713984,
+          "logical_bytes": 17400226820,
+          "unchanged_bytes": 16693460992,
+          "zero_bytes": 12713984
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 2640,
+          "bytes": 16652251904,
+          "fill_bytes": 1974022784,
+          "gpu_checked_bytes": 0,
+          "logical_bytes": 18626274688,
+          "preloaded_bytes": 0,
+          "readback_bytes": 18626274688
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 1226,
+          "bytes": 16652251904,
+          "compared_bytes": 18626274688,
+          "delta_bytes": 0,
+          "fill_bytes": 1974022784,
+          "logical_bytes": 18626274688,
+          "unchanged_bytes": 18626274688,
+          "zero_bytes": 1974022784
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 2524,
+          "bytes": 17387512836,
+          "fill_bytes": 12713984,
+          "gpu_checked_bytes": 0,
+          "logical_bytes": 17400226820,
+          "preloaded_bytes": 0,
+          "readback_bytes": 17400226820
+        }
+      ],
+      "round_trips": 3,
+      "warmup_sha256": "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+      "reply_sha256": [
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748"
+      ],
+      "matches_warmup": true,
+      "total_ms": 38734,
+      "frame_sha256": [
+        "a5d36fdea34c4653a14eec83673c16f57cb4733ad0c76ce67a670509b5a3489e"
+      ],
+      "same_instances": true,
+      "cleanup_complete": true,
+      "matches_control": true,
+      "kit": 0,
+      "options": "zero"
+    },
+    {
+      "preview": false,
+      "passed": true,
+      "schema": 1,
+      "cache_prompt": false,
+      "mode": "interrupt",
+      "graph_sha256": "85cd5480810b56615bfebdaf708fc4d0b7f5e5230a8ad4b606bfb666ac428f7a",
+      "hardware": {
+        "platform": "Windows",
+        "gpu": "NVIDIA GeForce RTX 4090",
+        "driver": "621.47",
+        "total_mib": 24564
+      },
+      "node": "14",
+      "steps": [
+        2,
+        4,
+        6
+      ],
+      "revision": "2880aff-tiles",
+      "gpu_check": "passed",
+      "requests": [
+        {
+          "step": 2,
+          "sent_ms": 11297,
+          "first_token_ms": 3438,
+          "completion_ms": 3578,
+          "before_finish": true
+        },
+        {
+          "step": 4,
+          "sent_ms": 18703,
+          "first_token_ms": 3125,
+          "completion_ms": 3266,
+          "before_finish": true
+        },
+        {
+          "step": 6,
+          "sent_ms": 25735,
+          "first_token_ms": 3187,
+          "completion_ms": 3312,
+          "before_finish": true
+        }
+      ],
+      "render_ms": 33344,
+      "transfer_bytes": [
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 2027,
+          "bytes": 18428015360,
+          "compared_bytes": 0,
+          "delta_bytes": 0,
+          "fill_bytes": 0,
+          "logical_bytes": 18428015360,
+          "unchanged_bytes": 0,
+          "zero_bytes": 1690304512
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 1651,
+          "bytes": 17400226820,
+          "compared_bytes": 0,
+          "delta_bytes": 0,
+          "fill_bytes": 0,
+          "logical_bytes": 17400226820,
+          "unchanged_bytes": 0,
+          "zero_bytes": 12713984
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 1646,
+          "bytes": 18428015360,
+          "fill_bytes": 0,
+          "gpu_checked_bytes": 18428015360,
+          "logical_bytes": 18428015360,
+          "preloaded_bytes": 0,
+          "readback_bytes": 0
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 1390,
+          "bytes": 18626274688,
+          "compared_bytes": 18325779200,
+          "delta_bytes": 0,
+          "fill_bytes": 0,
+          "logical_bytes": 18626274688,
+          "unchanged_bytes": 18325779200,
+          "zero_bytes": 1974022784
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 1562,
+          "bytes": 17400226820,
+          "fill_bytes": 0,
+          "gpu_checked_bytes": 17400201216,
+          "logical_bytes": 17400226820,
+          "preloaded_bytes": 0,
+          "readback_bytes": 25604
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 1308,
+          "bytes": 17400226820,
+          "compared_bytes": 17400201216,
+          "delta_bytes": 0,
+          "fill_bytes": 0,
+          "logical_bytes": 17400226820,
+          "unchanged_bytes": 16693460992,
+          "zero_bytes": 12713984
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 1663,
+          "bytes": 18626274688,
+          "fill_bytes": 0,
+          "gpu_checked_bytes": 18626274688,
+          "logical_bytes": 18626274688,
+          "preloaded_bytes": 0,
+          "readback_bytes": 0
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 1357,
+          "bytes": 18626274688,
+          "compared_bytes": 18626274688,
+          "delta_bytes": 0,
+          "fill_bytes": 0,
+          "logical_bytes": 18626274688,
+          "unchanged_bytes": 18626274688,
+          "zero_bytes": 1974022784
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 1574,
+          "bytes": 17400226820,
+          "fill_bytes": 0,
+          "gpu_checked_bytes": 17400201216,
+          "logical_bytes": 17400226820,
+          "preloaded_bytes": 0,
+          "readback_bytes": 25604
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 1301,
+          "bytes": 17400226820,
+          "compared_bytes": 17400201216,
+          "delta_bytes": 0,
+          "fill_bytes": 0,
+          "logical_bytes": 17400226820,
+          "unchanged_bytes": 16695558144,
+          "zero_bytes": 12713984
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 1661,
+          "bytes": 18626274688,
+          "fill_bytes": 0,
+          "gpu_checked_bytes": 18626274688,
+          "logical_bytes": 18626274688,
+          "preloaded_bytes": 0,
+          "readback_bytes": 0
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 1366,
+          "bytes": 18626274688,
+          "compared_bytes": 18626274688,
+          "delta_bytes": 0,
+          "fill_bytes": 0,
+          "logical_bytes": 18626274688,
+          "unchanged_bytes": 18626274688,
+          "zero_bytes": 1974022784
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 1537,
+          "bytes": 17400226820,
+          "fill_bytes": 0,
+          "gpu_checked_bytes": 17400201216,
+          "logical_bytes": 17400226820,
+          "preloaded_bytes": 0,
+          "readback_bytes": 25604
+        }
+      ],
+      "round_trips": 3,
+      "warmup_sha256": "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+      "reply_sha256": [
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748"
+      ],
+      "matches_warmup": true,
+      "total_ms": 33344,
+      "frame_sha256": [
+        "a5d36fdea34c4653a14eec83673c16f57cb4733ad0c76ce67a670509b5a3489e"
+      ],
+      "same_instances": true,
+      "cleanup_complete": true,
+      "matches_control": true,
+      "kit": 0,
+      "options": "gpu-check"
+    },
+    {
+      "preview": false,
+      "passed": true,
+      "schema": 1,
+      "cache_prompt": false,
+      "mode": "interrupt",
+      "graph_sha256": "85cd5480810b56615bfebdaf708fc4d0b7f5e5230a8ad4b606bfb666ac428f7a",
+      "hardware": {
+        "platform": "Windows",
+        "gpu": "NVIDIA GeForce RTX 4090",
+        "driver": "621.47",
+        "total_mib": 24564
+      },
+      "node": "14",
+      "steps": [
+        2,
+        4,
+        6
+      ],
+      "revision": "2880aff-tiles",
+      "gpu_check": "passed",
+      "requests": [
+        {
+          "step": 2,
+          "sent_ms": 11219,
+          "first_token_ms": 4406,
+          "completion_ms": 4531,
+          "before_finish": true
+        },
+        {
+          "step": 4,
+          "sent_ms": 19219,
+          "first_token_ms": 3000,
+          "completion_ms": 3141,
+          "before_finish": true
+        },
+        {
+          "step": 6,
+          "sent_ms": 25813,
+          "first_token_ms": 2859,
+          "completion_ms": 3000,
+          "before_finish": true
+        }
+      ],
+      "render_ms": 32594,
+      "transfer_bytes": [
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 2005,
+          "bytes": 18428015360,
+          "compared_bytes": 0,
+          "delta_bytes": 0,
+          "fill_bytes": 0,
+          "logical_bytes": 18428015360,
+          "unchanged_bytes": 0,
+          "zero_bytes": 1690304512
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 1602,
+          "bytes": 17400226820,
+          "compared_bytes": 0,
+          "delta_bytes": 0,
+          "fill_bytes": 0,
+          "logical_bytes": 17400226820,
+          "unchanged_bytes": 0,
+          "zero_bytes": 12713984
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 2661,
+          "bytes": 18428015360,
+          "fill_bytes": 0,
+          "gpu_checked_bytes": 0,
+          "logical_bytes": 18428015360,
+          "preloaded_bytes": 0,
+          "readback_bytes": 18428015360
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 49,
+          "bytes": 300495488,
+          "compared_bytes": 18325779200,
+          "delta_bytes": 18325779200,
+          "fill_bytes": 0,
+          "logical_bytes": 18626274688,
+          "unchanged_bytes": 18325779200,
+          "zero_bytes": 1974022784
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 2543,
+          "bytes": 17400226820,
+          "fill_bytes": 0,
+          "gpu_checked_bytes": 0,
+          "logical_bytes": 17400226820,
+          "preloaded_bytes": 0,
+          "readback_bytes": 17400226820
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 87,
+          "bytes": 658531332,
+          "compared_bytes": 17400201216,
+          "delta_bytes": 16741695488,
+          "fill_bytes": 0,
+          "logical_bytes": 17400226820,
+          "unchanged_bytes": 16741695488,
+          "zero_bytes": 12713984
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 2721,
+          "bytes": 18626274688,
+          "fill_bytes": 0,
+          "gpu_checked_bytes": 0,
+          "logical_bytes": 18626274688,
+          "preloaded_bytes": 0,
+          "readback_bytes": 18626274688
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 23,
+          "bytes": 14812160,
+          "compared_bytes": 18325779200,
+          "delta_bytes": 18325779200,
+          "fill_bytes": 0,
+          "logical_bytes": 18340591360,
+          "unchanged_bytes": 18325779200,
+          "zero_bytes": 1700921344
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 2554,
+          "bytes": 17400226820,
+          "fill_bytes": 0,
+          "gpu_checked_bytes": 0,
+          "logical_bytes": 17400226820,
+          "preloaded_bytes": 0,
+          "readback_bytes": 17400226820
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 73,
+          "bytes": 658531332,
+          "compared_bytes": 17400201216,
+          "delta_bytes": 16741695488,
+          "fill_bytes": 0,
+          "logical_bytes": 17400226820,
+          "unchanged_bytes": 16741695488,
+          "zero_bytes": 12713984
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 2652,
+          "bytes": 18340591360,
+          "fill_bytes": 0,
+          "gpu_checked_bytes": 0,
+          "logical_bytes": 18340591360,
+          "preloaded_bytes": 0,
+          "readback_bytes": 18340591360
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 21,
+          "bytes": 1024,
+          "compared_bytes": 18332201728,
+          "delta_bytes": 18332201728,
+          "fill_bytes": 0,
+          "logical_bytes": 18332202752,
+          "unchanged_bytes": 18332201728,
+          "zero_bytes": 1692532736
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 2539,
+          "bytes": 17400226820,
+          "fill_bytes": 0,
+          "gpu_checked_bytes": 0,
+          "logical_bytes": 17400226820,
+          "preloaded_bytes": 0,
+          "readback_bytes": 17400226820
+        }
+      ],
+      "round_trips": 3,
+      "warmup_sha256": "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+      "reply_sha256": [
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748"
+      ],
+      "matches_warmup": true,
+      "total_ms": 32594,
+      "frame_sha256": [
+        "a5d36fdea34c4653a14eec83673c16f57cb4733ad0c76ce67a670509b5a3489e"
+      ],
+      "same_instances": true,
+      "cleanup_complete": true,
+      "matches_control": true,
+      "kit": 0,
+      "options": "delta"
+    },
+    {
+      "preview": false,
+      "passed": true,
+      "schema": 1,
+      "cache_prompt": false,
+      "mode": "interrupt",
+      "graph_sha256": "85cd5480810b56615bfebdaf708fc4d0b7f5e5230a8ad4b606bfb666ac428f7a",
+      "hardware": {
+        "platform": "Windows",
+        "gpu": "NVIDIA GeForce RTX 4090",
+        "driver": "621.47",
+        "total_mib": 24564
+      },
+      "node": "14",
+      "steps": [
+        2,
+        4,
+        6
+      ],
+      "revision": "2880aff-tiles",
+      "gpu_check": "passed",
+      "requests": [
+        {
+          "step": 2,
+          "sent_ms": 11812,
+          "first_token_ms": 4594,
+          "completion_ms": 4735,
+          "before_finish": true
+        },
+        {
+          "step": 4,
+          "sent_ms": 21578,
+          "first_token_ms": 4297,
+          "completion_ms": 4437,
+          "before_finish": true
+        },
+        {
+          "step": 6,
+          "sent_ms": 30797,
+          "first_token_ms": 4031,
+          "completion_ms": 4171,
+          "before_finish": true
+        }
+      ],
+      "render_ms": 40172,
+      "transfer_bytes": [
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 2361,
+          "bytes": 18222000512,
+          "compared_bytes": 0,
+          "delta_bytes": 0,
+          "fill_bytes": 0,
+          "logical_bytes": 18222000512,
+          "unchanged_bytes": 0,
+          "zero_bytes": 0
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 1537,
+          "bytes": 17400226820,
+          "compared_bytes": 0,
+          "delta_bytes": 0,
+          "fill_bytes": 0,
+          "logical_bytes": 17400226820,
+          "unchanged_bytes": 0,
+          "zero_bytes": 0
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 2888,
+          "bytes": 18222000512,
+          "fill_bytes": 0,
+          "gpu_checked_bytes": 0,
+          "logical_bytes": 18222000512,
+          "preloaded_bytes": 0,
+          "readback_bytes": 18222000512
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 1305,
+          "bytes": 18305542528,
+          "compared_bytes": 0,
+          "delta_bytes": 0,
+          "fill_bytes": 0,
+          "logical_bytes": 18305542528,
+          "unchanged_bytes": 0,
+          "zero_bytes": 0
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 2794,
+          "bytes": 17400226820,
+          "fill_bytes": 0,
+          "gpu_checked_bytes": 0,
+          "logical_bytes": 17400226820,
+          "preloaded_bytes": 0,
+          "readback_bytes": 17400226820
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 1429,
+          "bytes": 17400226820,
+          "compared_bytes": 0,
+          "delta_bytes": 0,
+          "fill_bytes": 0,
+          "logical_bytes": 17400226820,
+          "unchanged_bytes": 0,
+          "zero_bytes": 0
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 2708,
+          "bytes": 18305542528,
+          "fill_bytes": 0,
+          "gpu_checked_bytes": 0,
+          "logical_bytes": 18305542528,
+          "preloaded_bytes": 0,
+          "readback_bytes": 18305542528
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 1313,
+          "bytes": 18369672832,
+          "compared_bytes": 0,
+          "delta_bytes": 0,
+          "fill_bytes": 0,
+          "logical_bytes": 18369672832,
+          "unchanged_bytes": 0,
+          "zero_bytes": 0
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 2578,
+          "bytes": 17400226820,
+          "fill_bytes": 0,
+          "gpu_checked_bytes": 0,
+          "logical_bytes": 17400226820,
+          "preloaded_bytes": 0,
+          "readback_bytes": 17400226820
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 1215,
+          "bytes": 17400226820,
+          "compared_bytes": 0,
+          "delta_bytes": 0,
+          "fill_bytes": 0,
+          "logical_bytes": 17400226820,
+          "unchanged_bytes": 0,
+          "zero_bytes": 0
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 2684,
+          "bytes": 18369672832,
+          "fill_bytes": 0,
+          "gpu_checked_bytes": 0,
+          "logical_bytes": 18369672832,
+          "preloaded_bytes": 0,
+          "readback_bytes": 18369672832
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 1312,
+          "bytes": 18369672832,
+          "compared_bytes": 0,
+          "delta_bytes": 0,
+          "fill_bytes": 0,
+          "logical_bytes": 18369672832,
+          "unchanged_bytes": 0,
+          "zero_bytes": 0
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 2569,
+          "bytes": 17400226820,
+          "fill_bytes": 0,
+          "gpu_checked_bytes": 0,
+          "logical_bytes": 17400226820,
+          "preloaded_bytes": 0,
+          "readback_bytes": 17400226820
+        }
+      ],
+      "round_trips": 3,
+      "warmup_sha256": "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+      "reply_sha256": [
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748"
+      ],
+      "matches_warmup": true,
+      "total_ms": 40172,
+      "frame_sha256": [
+        "a5d36fdea34c4653a14eec83673c16f57cb4733ad0c76ce67a670509b5a3489e"
+      ],
+      "same_instances": true,
+      "cleanup_complete": true,
+      "matches_control": true,
+      "kit": 0,
+      "options": "split"
+    },
+    {
+      "preview": false,
+      "passed": true,
+      "schema": 1,
+      "cache_prompt": false,
+      "mode": "interrupt",
+      "graph_sha256": "85cd5480810b56615bfebdaf708fc4d0b7f5e5230a8ad4b606bfb666ac428f7a",
+      "hardware": {
+        "platform": "Windows",
+        "gpu": "NVIDIA GeForce RTX 4090",
+        "driver": "621.47",
+        "total_mib": 24564
+      },
+      "node": "14",
+      "steps": [
+        2,
+        4,
+        6
+      ],
+      "revision": "2880aff-tiles",
+      "gpu_check": "passed",
+      "requests": [
+        {
+          "step": 2,
+          "sent_ms": 11219,
+          "first_token_ms": 4625,
+          "completion_ms": 4765,
+          "before_finish": true
+        },
+        {
+          "step": 4,
+          "sent_ms": 20719,
+          "first_token_ms": 3937,
+          "completion_ms": 4078,
+          "before_finish": true
+        },
+        {
+          "step": 6,
+          "sent_ms": 29406,
+          "first_token_ms": 3922,
+          "completion_ms": 4063,
+          "before_finish": true
+        }
+      ],
+      "render_ms": 38688,
+      "transfer_bytes": [
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 2029,
+          "bytes": 18325779200,
+          "compared_bytes": 0,
+          "delta_bytes": 0,
+          "fill_bytes": 0,
+          "logical_bytes": 18325779200,
+          "unchanged_bytes": 0,
+          "zero_bytes": 0
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 2051,
+          "bytes": 17400226820,
+          "compared_bytes": 0,
+          "delta_bytes": 0,
+          "fill_bytes": 0,
+          "logical_bytes": 17400226820,
+          "unchanged_bytes": 0,
+          "zero_bytes": 0
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 2402,
+          "bytes": 18325779200,
+          "fill_bytes": 0,
+          "gpu_checked_bytes": 0,
+          "logical_bytes": 18325779200,
+          "preloaded_bytes": 3409097472,
+          "readback_bytes": 18325779200
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 1776,
+          "bytes": 18336397056,
+          "compared_bytes": 0,
+          "delta_bytes": 0,
+          "fill_bytes": 0,
+          "logical_bytes": 18336397056,
+          "unchanged_bytes": 0,
+          "zero_bytes": 0
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 2136,
+          "bytes": 17400226820,
+          "fill_bytes": 0,
+          "gpu_checked_bytes": 0,
+          "logical_bytes": 17400226820,
+          "preloaded_bytes": 3420587008,
+          "readback_bytes": 17400226820
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 1653,
+          "bytes": 17400226820,
+          "compared_bytes": 0,
+          "delta_bytes": 0,
+          "fill_bytes": 0,
+          "logical_bytes": 17400226820,
+          "unchanged_bytes": 0,
+          "zero_bytes": 0
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 2191,
+          "bytes": 18336397056,
+          "fill_bytes": 0,
+          "gpu_checked_bytes": 0,
+          "logical_bytes": 18336397056,
+          "preloaded_bytes": 3419715328,
+          "readback_bytes": 18336397056
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 1684,
+          "bytes": 18336397056,
+          "compared_bytes": 0,
+          "delta_bytes": 0,
+          "fill_bytes": 0,
+          "logical_bytes": 18336397056,
+          "unchanged_bytes": 0,
+          "zero_bytes": 0
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 2052,
+          "bytes": 17400226820,
+          "fill_bytes": 0,
+          "gpu_checked_bytes": 0,
+          "logical_bytes": 17400226820,
+          "preloaded_bytes": 3420587008,
+          "readback_bytes": 17400226820
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 1643,
+          "bytes": 17400226820,
+          "compared_bytes": 0,
+          "delta_bytes": 0,
+          "fill_bytes": 0,
+          "logical_bytes": 17400226820,
+          "unchanged_bytes": 0,
+          "zero_bytes": 0
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 2181,
+          "bytes": 18336397056,
+          "fill_bytes": 0,
+          "gpu_checked_bytes": 0,
+          "logical_bytes": 18336397056,
+          "preloaded_bytes": 3419715328,
+          "readback_bytes": 18336397056
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 1676,
+          "bytes": 18336397056,
+          "compared_bytes": 0,
+          "delta_bytes": 0,
+          "fill_bytes": 0,
+          "logical_bytes": 18336397056,
+          "unchanged_bytes": 0,
+          "zero_bytes": 0
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 2070,
+          "bytes": 17400226820,
+          "fill_bytes": 0,
+          "gpu_checked_bytes": 0,
+          "logical_bytes": 17400226820,
+          "preloaded_bytes": 3420587008,
+          "readback_bytes": 17400226820
+        }
+      ],
+      "round_trips": 3,
+      "warmup_sha256": "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+      "reply_sha256": [
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748"
+      ],
+      "matches_warmup": true,
+      "total_ms": 38688,
+      "frame_sha256": [
+        "a5d36fdea34c4653a14eec83673c16f57cb4733ad0c76ce67a670509b5a3489e"
+      ],
+      "same_instances": true,
+      "cleanup_complete": true,
+      "matches_control": true,
+      "kit": 0,
+      "options": "overlap"
+    },
+    {
+      "preview": false,
+      "passed": true,
+      "schema": 1,
+      "cache_prompt": false,
+      "mode": "interrupt",
+      "graph_sha256": "85cd5480810b56615bfebdaf708fc4d0b7f5e5230a8ad4b606bfb666ac428f7a",
+      "hardware": {
+        "platform": "Windows",
+        "gpu": "NVIDIA GeForce RTX 4090",
+        "driver": "621.47",
+        "total_mib": 24564
+      },
+      "node": "14",
+      "steps": [
+        2,
+        4,
+        6
+      ],
+      "revision": "2880aff-tiles",
+      "gpu_check": "passed",
+      "requests": [
+        {
+          "step": 2,
+          "sent_ms": 11297,
+          "first_token_ms": 2984,
+          "completion_ms": 3125,
+          "before_finish": true
+        },
+        {
+          "step": 4,
+          "sent_ms": 16844,
+          "first_token_ms": 1750,
+          "completion_ms": 1875,
+          "before_finish": true
+        },
+        {
+          "step": 6,
+          "sent_ms": 21156,
+          "first_token_ms": 1703,
+          "completion_ms": 1844,
+          "before_finish": true
+        }
+      ],
+      "render_ms": 25984,
+      "transfer_bytes": [
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 2016,
+          "bytes": 16250815488,
+          "compared_bytes": 0,
+          "delta_bytes": 0,
+          "fill_bytes": 1984508544,
+          "logical_bytes": 18235324032,
+          "unchanged_bytes": 0,
+          "zero_bytes": 1984508544
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 2081,
+          "bytes": 17387512836,
+          "compared_bytes": 0,
+          "delta_bytes": 0,
+          "fill_bytes": 12713984,
+          "logical_bytes": 17400226820,
+          "unchanged_bytes": 0,
+          "zero_bytes": 12713984
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 782,
+          "bytes": 16250815488,
+          "fill_bytes": 1984508544,
+          "gpu_checked_bytes": 18235323008,
+          "logical_bytes": 18235324032,
+          "preloaded_bytes": 8690238464,
+          "readback_bytes": 1024
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 76,
+          "bytes": 187872000,
+          "compared_bytes": 18155631232,
+          "delta_bytes": 16181608448,
+          "fill_bytes": 1974153856,
+          "logical_bytes": 18343634304,
+          "unchanged_bytes": 18155631232,
+          "zero_bytes": 1974153856
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 1367,
+          "bytes": 17387512836,
+          "fill_bytes": 12713984,
+          "gpu_checked_bytes": 17400201216,
+          "logical_bytes": 17400226820,
+          "preloaded_bytes": 9150006272,
+          "readback_bytes": 25604
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 116,
+          "bytes": 706765828,
+          "compared_bytes": 17400201216,
+          "delta_bytes": 16680747008,
+          "fill_bytes": 12713984,
+          "logical_bytes": 17400226820,
+          "unchanged_bytes": 16693460992,
+          "zero_bytes": 12713984
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 1408,
+          "bytes": 16369480448,
+          "fill_bytes": 1974153856,
+          "gpu_checked_bytes": 18343634304,
+          "logical_bytes": 18343634304,
+          "preloaded_bytes": 8679879424,
+          "readback_bytes": 0
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 65,
+          "bytes": 67109888,
+          "compared_bytes": 18276394368,
+          "delta_bytes": 16302371584,
+          "fill_bytes": 1974022784,
+          "logical_bytes": 18343504256,
+          "unchanged_bytes": 18276394368,
+          "zero_bytes": 1974022784
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 1362,
+          "bytes": 17387512836,
+          "fill_bytes": 12713984,
+          "gpu_checked_bytes": 17400201216,
+          "logical_bytes": 17400226820,
+          "preloaded_bytes": 9150006272,
+          "readback_bytes": 25604
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 118,
+          "bytes": 658531332,
+          "compared_bytes": 17400201216,
+          "delta_bytes": 16728981504,
+          "fill_bytes": 12713984,
+          "logical_bytes": 17400226820,
+          "unchanged_bytes": 16741695488,
+          "zero_bytes": 12713984
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 1352,
+          "bytes": 16369481472,
+          "fill_bytes": 1974022784,
+          "gpu_checked_bytes": 18343503232,
+          "logical_bytes": 18343504256,
+          "preloaded_bytes": 8679749376,
+          "readback_bytes": 1024
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 68,
+          "bytes": 67108864,
+          "compared_bytes": 18276525440,
+          "delta_bytes": 16302371584,
+          "fill_bytes": 1974153856,
+          "logical_bytes": 18343634304,
+          "unchanged_bytes": 18276525440,
+          "zero_bytes": 1974153856
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 1337,
+          "bytes": 17387512836,
+          "fill_bytes": 12713984,
+          "gpu_checked_bytes": 17400201216,
+          "logical_bytes": 17400226820,
+          "preloaded_bytes": 9150006272,
+          "readback_bytes": 25604
+        }
+      ],
+      "round_trips": 3,
+      "warmup_sha256": "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+      "reply_sha256": [
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748"
+      ],
+      "matches_warmup": true,
+      "total_ms": 25984,
+      "frame_sha256": [
+        "a5d36fdea34c4653a14eec83673c16f57cb4733ad0c76ce67a670509b5a3489e"
+      ],
+      "same_instances": true,
+      "cleanup_complete": true,
+      "matches_control": true,
+      "kit": 0,
+      "options": "split,zero,gpu-check,delta,overlap"
+    },
+    {
+      "preview": false,
+      "passed": true,
+      "schema": 1,
+      "cache_prompt": false,
+      "mode": "interrupt",
+      "graph_sha256": "85cd5480810b56615bfebdaf708fc4d0b7f5e5230a8ad4b606bfb666ac428f7a",
+      "hardware": {
+        "platform": "Windows",
+        "gpu": "NVIDIA GeForce RTX 4090",
+        "driver": "621.47",
+        "total_mib": 24564
+      },
+      "node": "14",
+      "steps": [
+        2,
+        4,
+        6
+      ],
+      "revision": "2880aff-tiles",
+      "gpu_check": "passed",
+      "requests": [
+        {
+          "step": 2,
+          "sent_ms": 11609,
+          "first_token_ms": 3157,
+          "completion_ms": 3297,
+          "before_finish": true
+        },
+        {
+          "step": 4,
+          "sent_ms": 17437,
+          "first_token_ms": 2079,
+          "completion_ms": 2219,
+          "before_finish": true
+        },
+        {
+          "step": 6,
+          "sent_ms": 21937,
+          "first_token_ms": 1735,
+          "completion_ms": 1860,
+          "before_finish": true
+        }
+      ],
+      "render_ms": 26719,
+      "transfer_bytes": [
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 2046,
+          "bytes": 16248718336,
+          "logical_bytes": 18231260800,
+          "fill_bytes": 1982542464,
+          "compared_bytes": 0,
+          "unchanged_bytes": 0,
+          "zero_bytes": 1982542464,
+          "delta_bytes": 0
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 2197,
+          "bytes": 17387512836,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "compared_bytes": 0,
+          "unchanged_bytes": 0,
+          "zero_bytes": 12713984,
+          "delta_bytes": 0
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 723,
+          "bytes": 16248718336,
+          "logical_bytes": 18231260800,
+          "fill_bytes": 1982542464,
+          "preloaded_bytes": 8686175232,
+          "gpu_checked_bytes": 18231259776,
+          "readback_bytes": 1024
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 76,
+          "bytes": 187873024,
+          "logical_bytes": 18333378944,
+          "fill_bytes": 1982411392,
+          "compared_bytes": 18145505920,
+          "unchanged_bytes": 18145505920,
+          "zero_bytes": 1982411392,
+          "delta_bytes": 16163094528
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 1538,
+          "bytes": 17387512836,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "preloaded_bytes": 9139520512,
+          "gpu_checked_bytes": 17400201216,
+          "readback_bytes": 25604
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 165,
+          "bytes": 704668676,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "compared_bytes": 17400201216,
+          "unchanged_bytes": 16695558144,
+          "zero_bytes": 12713984,
+          "delta_bytes": 16682844160
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 1504,
+          "bytes": 16350967552,
+          "logical_bytes": 18333378944,
+          "fill_bytes": 1982411392,
+          "preloaded_bytes": 8669624064,
+          "gpu_checked_bytes": 18333377920,
+          "readback_bytes": 1024
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 99,
+          "bytes": 337641472,
+          "logical_bytes": 18715354496,
+          "fill_bytes": 1976251008,
+          "compared_bytes": 18375615872,
+          "unchanged_bytes": 18375615872,
+          "zero_bytes": 1976251008,
+          "delta_bytes": 16401462016
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 1379,
+          "bytes": 17387512836,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "preloaded_bytes": 9355527168,
+          "gpu_checked_bytes": 17400201216,
+          "readback_bytes": 25604
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 173,
+          "bytes": 704668676,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "compared_bytes": 17400201216,
+          "unchanged_bytes": 16695558144,
+          "zero_bytes": 12713984,
+          "delta_bytes": 16682844160
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 1332,
+          "bytes": 16739103488,
+          "logical_bytes": 18715354496,
+          "fill_bytes": 1976251008,
+          "preloaded_bytes": 8684073728,
+          "gpu_checked_bytes": 18715354496,
+          "readback_bytes": 0
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 60,
+          "bytes": 1024,
+          "logical_bytes": 18526448000,
+          "fill_bytes": 1974153856,
+          "compared_bytes": 18526446976,
+          "unchanged_bytes": 18526446976,
+          "zero_bytes": 1974153856,
+          "delta_bytes": 16552293120
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 1341,
+          "bytes": 17387512836,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "preloaded_bytes": 9235989504,
+          "gpu_checked_bytes": 17400201216,
+          "readback_bytes": 25604
+        }
+      ],
+      "round_trips": 3,
+      "warmup_sha256": "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+      "reply_sha256": [
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748"
+      ],
+      "matches_warmup": true,
+      "total_ms": 26719,
+      "frame_sha256": [
+        "a5d36fdea34c4653a14eec83673c16f57cb4733ad0c76ce67a670509b5a3489e"
+      ],
+      "same_instances": true,
+      "cleanup_complete": true,
+      "matches_control": true,
+      "kit": 1,
+      "options": "split,zero,gpu-check,delta,overlap"
+    },
+    {
+      "preview": false,
+      "passed": true,
+      "schema": 1,
+      "cache_prompt": false,
+      "mode": "interrupt",
+      "graph_sha256": "85cd5480810b56615bfebdaf708fc4d0b7f5e5230a8ad4b606bfb666ac428f7a",
+      "hardware": {
+        "platform": "Windows",
+        "gpu": "NVIDIA GeForce RTX 4090",
+        "driver": "621.47",
+        "total_mib": 24564
+      },
+      "node": "14",
+      "steps": [
+        2,
+        4,
+        6
+      ],
+      "revision": "2880aff-tiles",
+      "gpu_check": "passed",
+      "requests": [
+        {
+          "step": 2,
+          "sent_ms": 13250,
+          "first_token_ms": 4719,
+          "completion_ms": 4860,
+          "before_finish": true
+        },
+        {
+          "step": 4,
+          "sent_ms": 23204,
+          "first_token_ms": 4406,
+          "completion_ms": 4546,
+          "before_finish": true
+        },
+        {
+          "step": 6,
+          "sent_ms": 32969,
+          "first_token_ms": 4094,
+          "completion_ms": 4219,
+          "before_finish": true
+        }
+      ],
+      "render_ms": 42188,
+      "transfer_bytes": [
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 2346,
+          "bytes": 16635474688,
+          "logical_bytes": 18325779200,
+          "fill_bytes": 1690304512,
+          "compared_bytes": 0,
+          "unchanged_bytes": 0,
+          "zero_bytes": 1690304512,
+          "delta_bytes": 0
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 1823,
+          "bytes": 17387512836,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "compared_bytes": 0,
+          "unchanged_bytes": 0,
+          "zero_bytes": 12713984,
+          "delta_bytes": 0
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 2753,
+          "bytes": 16635474688,
+          "logical_bytes": 18325779200,
+          "fill_bytes": 1690304512,
+          "preloaded_bytes": 0,
+          "gpu_checked_bytes": 0,
+          "readback_bytes": 18325779200
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 1441,
+          "bytes": 16652251904,
+          "logical_bytes": 18626274688,
+          "fill_bytes": 1974022784,
+          "compared_bytes": 18325779200,
+          "unchanged_bytes": 18325779200,
+          "zero_bytes": 1974022784,
+          "delta_bytes": 0
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 2774,
+          "bytes": 17387512836,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "preloaded_bytes": 0,
+          "gpu_checked_bytes": 0,
+          "readback_bytes": 17400226820
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 1472,
+          "bytes": 17387512836,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "compared_bytes": 17400201216,
+          "unchanged_bytes": 16741695488,
+          "zero_bytes": 12713984,
+          "delta_bytes": 0
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 2784,
+          "bytes": 16652251904,
+          "logical_bytes": 18626274688,
+          "fill_bytes": 1974022784,
+          "preloaded_bytes": 0,
+          "gpu_checked_bytes": 0,
+          "readback_bytes": 18626274688
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 1514,
+          "bytes": 16652251904,
+          "logical_bytes": 18626274688,
+          "fill_bytes": 1974022784,
+          "compared_bytes": 18626274688,
+          "unchanged_bytes": 18626274688,
+          "zero_bytes": 1974022784,
+          "delta_bytes": 0
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 2813,
+          "bytes": 17387512836,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "preloaded_bytes": 0,
+          "gpu_checked_bytes": 0,
+          "readback_bytes": 17400226820
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 1305,
+          "bytes": 17387512836,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "compared_bytes": 17400201216,
+          "unchanged_bytes": 16693460992,
+          "zero_bytes": 12713984,
+          "delta_bytes": 0
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 2628,
+          "bytes": 16652251904,
+          "logical_bytes": 18626274688,
+          "fill_bytes": 1974022784,
+          "preloaded_bytes": 0,
+          "gpu_checked_bytes": 0,
+          "readback_bytes": 18626274688
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 1216,
+          "bytes": 16635474688,
+          "logical_bytes": 18325779200,
+          "fill_bytes": 1690304512,
+          "compared_bytes": 18325779200,
+          "unchanged_bytes": 18325779200,
+          "zero_bytes": 1690304512,
+          "delta_bytes": 0
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 2521,
+          "bytes": 17387512836,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "preloaded_bytes": 0,
+          "gpu_checked_bytes": 0,
+          "readback_bytes": 17400226820
+        }
+      ],
+      "round_trips": 3,
+      "warmup_sha256": "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+      "reply_sha256": [
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748"
+      ],
+      "matches_warmup": true,
+      "total_ms": 42188,
+      "frame_sha256": [
+        "a5d36fdea34c4653a14eec83673c16f57cb4733ad0c76ce67a670509b5a3489e"
+      ],
+      "same_instances": true,
+      "cleanup_complete": true,
+      "matches_control": true,
+      "kit": 1,
+      "options": "zero"
+    },
+    {
+      "preview": false,
+      "passed": true,
+      "schema": 1,
+      "cache_prompt": false,
+      "mode": "interrupt",
+      "graph_sha256": "85cd5480810b56615bfebdaf708fc4d0b7f5e5230a8ad4b606bfb666ac428f7a",
+      "hardware": {
+        "platform": "Windows",
+        "gpu": "NVIDIA GeForce RTX 4090",
+        "driver": "621.47",
+        "total_mib": 24564
+      },
+      "node": "14",
+      "steps": [
+        2,
+        4,
+        6
+      ],
+      "revision": "2880aff-tiles",
+      "gpu_check": "passed",
+      "requests": [
+        {
+          "step": 2,
+          "sent_ms": 11141,
+          "first_token_ms": 4390,
+          "completion_ms": 4531,
+          "before_finish": true
+        },
+        {
+          "step": 4,
+          "sent_ms": 20500,
+          "first_token_ms": 4172,
+          "completion_ms": 4313,
+          "before_finish": true
+        },
+        {
+          "step": 6,
+          "sent_ms": 29609,
+          "first_token_ms": 4125,
+          "completion_ms": 4266,
+          "before_finish": true
+        }
+      ],
+      "render_ms": 39078,
+      "transfer_bytes": [
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 2095,
+          "bytes": 18626274688,
+          "logical_bytes": 18626274688,
+          "fill_bytes": 0,
+          "compared_bytes": 0,
+          "unchanged_bytes": 0,
+          "zero_bytes": 0,
+          "delta_bytes": 0
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 1514,
+          "bytes": 17400226820,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 0,
+          "compared_bytes": 0,
+          "unchanged_bytes": 0,
+          "zero_bytes": 0,
+          "delta_bytes": 0
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 2736,
+          "bytes": 18626274688,
+          "logical_bytes": 18626274688,
+          "fill_bytes": 0,
+          "preloaded_bytes": 0,
+          "gpu_checked_bytes": 0,
+          "readback_bytes": 18626274688
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 1323,
+          "bytes": 18628502912,
+          "logical_bytes": 18628502912,
+          "fill_bytes": 0,
+          "compared_bytes": 0,
+          "unchanged_bytes": 0,
+          "zero_bytes": 0,
+          "delta_bytes": 0
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 2651,
+          "bytes": 17400226820,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 0,
+          "preloaded_bytes": 0,
+          "gpu_checked_bytes": 0,
+          "readback_bytes": 17400226820
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 1248,
+          "bytes": 17400226820,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 0,
+          "compared_bytes": 0,
+          "unchanged_bytes": 0,
+          "zero_bytes": 0,
+          "delta_bytes": 0
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 2787,
+          "bytes": 18628502912,
+          "logical_bytes": 18628502912,
+          "fill_bytes": 0,
+          "preloaded_bytes": 0,
+          "gpu_checked_bytes": 0,
+          "readback_bytes": 18628502912
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 1333,
+          "bytes": 18632698240,
+          "logical_bytes": 18632698240,
+          "fill_bytes": 0,
+          "compared_bytes": 0,
+          "unchanged_bytes": 0,
+          "zero_bytes": 0,
+          "delta_bytes": 0
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 2577,
+          "bytes": 17400226820,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 0,
+          "preloaded_bytes": 0,
+          "gpu_checked_bytes": 0,
+          "readback_bytes": 17400226820
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 1223,
+          "bytes": 17400226820,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 0,
+          "compared_bytes": 0,
+          "unchanged_bytes": 0,
+          "zero_bytes": 0,
+          "delta_bytes": 0
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 2781,
+          "bytes": 18632698240,
+          "logical_bytes": 18632698240,
+          "fill_bytes": 0,
+          "preloaded_bytes": 0,
+          "gpu_checked_bytes": 0,
+          "readback_bytes": 18632698240
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 1340,
+          "bytes": 18636761472,
+          "logical_bytes": 18636761472,
+          "fill_bytes": 0,
+          "compared_bytes": 0,
+          "unchanged_bytes": 0,
+          "zero_bytes": 0,
+          "delta_bytes": 0
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 2587,
+          "bytes": 17400226820,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 0,
+          "preloaded_bytes": 0,
+          "gpu_checked_bytes": 0,
+          "readback_bytes": 17400226820
+        }
+      ],
+      "round_trips": 3,
+      "warmup_sha256": "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+      "reply_sha256": [
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748"
+      ],
+      "matches_warmup": true,
+      "total_ms": 39078,
+      "frame_sha256": [
+        "a5d36fdea34c4653a14eec83673c16f57cb4733ad0c76ce67a670509b5a3489e"
+      ],
+      "same_instances": true,
+      "cleanup_complete": true,
+      "matches_control": true,
+      "kit": 1,
+      "options": ""
+    }
+  ],
+  "changes": {
+    "changed": {
+      "bytes": 4259843,
+      "compared_bytes": 201392131,
+      "delta_bytes": 2097152,
+      "epoch": 6,
+      "fill_bytes": 195035136,
+      "kind": "copied",
+      "logical_bytes": 201392131,
+      "mib": 4,
+      "ms": 4,
+      "unchanged_bytes": 197132288,
+      "zero_bytes": 195035136
+    },
+    "clean": {
+      "bytes": 0,
+      "compared_bytes": 201392131,
+      "delta_bytes": 6356995,
+      "epoch": 8,
+      "fill_bytes": 195035136,
+      "kind": "copied",
+      "logical_bytes": 201392131,
+      "mib": 0,
+      "ms": 3,
+      "unchanged_bytes": 201392131,
+      "zero_bytes": 195035136
+    },
+    "returned": {
+      "bytes": 6356995,
+      "epoch": 10,
+      "fill_bytes": 195035136,
+      "gpu_checked_bytes": 201392131,
+      "kind": "restored",
+      "logical_bytes": 201392131,
+      "mib": 6,
+      "ms": 4,
+      "preloaded_bytes": 67174403,
+      "readback_bytes": 0
+    }
+  }
+}

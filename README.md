@@ -13,13 +13,15 @@
   &nbsp; <a href="LICENSE">Apache 2.0</a> &nbsp;·&nbsp; <a href="docs/alpha.md">Experimental alpha</a>
 </p>
 
-**Oversubscribe your VRAM.** Keep your AI apps running together on one NVIDIA GPU. Models that won’t fit in VRAM at the same time take turns automatically. No manual model loading, unloading or app restarts.
+**Oversubscribe your VRAM. Keep your local AI agent available.**
+
+Run multiple AI apps on one NVIDIA GPU. When the models won’t fit in VRAM together, they take turns automatically. No manual model loading, unloading or app restarts.
 
 > “Generate a hot air balloon over a lake, then turn the image into a video.”
 
 Your agent uses a **local LLM** to direct a **local image model**, review the still and pass it to a **local video model**.
 
-Your LLM server stays running throughout the render. If you have a question or your agent spots a problem halfway through, the LLM can respond. **ComfyUI then resumes the same job.**
+Your LLM server stays running. Halfway through the render, ask “How’s it going?” **After your agent replies, ComfyUI transparently resumes video generation from where it paused.** If the render runs long, [a timer can wake your agent](docs/local-agent.md#one-job-two-wake-ups) to decide whether to wait or alert you.
 
 VRAMShift moves data between VRAM and system RAM **at the CUDA layer**. [Supported apps](#will-it-work-on-my-gpu) like llama.cpp, ComfyUI and Basalt keep their usual APIs. No code changes or API proxy required.
 
@@ -74,23 +76,23 @@ python tools/prepare_kit.py ../VRAMShift-portable --main --revision "$(git rev-p
 
 ## Benchmarks
 
-**161 seconds → 4.2 seconds** to the first LLM token during a Wan video render. We compared two VRAMShift modes. Letting Glimmer answer during sampling instead of waiting for the video to finish cut the median wait by over two minutes. The render took **8 seconds longer**.
+### When your agent needs an answer before it can continue
 
-[10 runs per mode](docs/qualification.md#320-trials-on-one-rtx-4090) · Windows RTX 4090 · Glimmer started first at 131K context · Earlier development build
+**41 seconds for three LLM replies and a finished image on one GPU.** We split an eight-step Qwen Image render into four stages. Every method had to return the same reply after steps 2, 4 and 6 before continuing. All three produced the same decoded image.
 
-### When does switching pay off?
+| Method | Mean time to finish | Both original servers stayed alive |
+| --- | ---: | --- |
+| VRAMShift with full byte verification | **41.02 s** | Yes |
+| Native llama.cpp sleep and ComfyUI unload | 73.53 s | Yes |
+| llama-swap v285 | 88.70 s | No |
 
-We timed a Qwen Image workflow from submission until the image and all three LLM replies were ready. Each cell is one run on a 24 GiB RTX 4090 under Windows, excluding startup and warmup.
+Two runs per method on a Windows RTX 4090, 24 GiB, after warmup. An optional mode averaged **28.21 s** using fingerprints that can miss changes. [See all runs, settings and output checks](docs/experiments/17-stream.md).
 
-| Method | [Replies between stages](docs/comparison.md#three-required-replies) | [Replies after rendering](docs/comparison.md#one-continuous-render-with-three-incoming-questions) |
-| --- | ---: | ---: |
-| VRAMShift | **41.48 s** | 19.42 s |
-| Native sleep and unload | 73.14 s | 21.38 s |
-| llama-swap v285 | 90.84 s | 20.08 s |
+### When a question comes in mid-render
 
-For replies between stages, every method ran four jobs and waited for an answer before starting the next stage. For replies after rendering, each ran one continuous job. [Outputs matched within each test](docs/comparison.md).
+On a single continuous Qwen Image job, VRAMShift answered three times during sampling and finished in **41.19 s** with full verification. If the answers could wait, serving them after rendering finished all the work in **20.63 s**. [Compare the two workflows](docs/experiments/17-stream.md#three-interruptions-during-a-single-render).
 
-**If answers can wait, let short renders finish.** Interrupting that continuous job three times took **40.14 s** with VRAMShift. All three answers arrived during the render.
+On a longer Wan video render, interrupting for one reply cut the median wait for the first token from **161 seconds to 4.2 seconds**. The render took **8 seconds longer**. [10 runs per mode on an earlier build](docs/qualification.md#320-trials-on-one-rtx-4090) · Windows RTX 4090 · Glimmer at 131K context
 
 ### What ran on one GPU?
 

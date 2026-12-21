@@ -136,6 +136,30 @@ pub fn binding(a: &App) -> Result<String> {
         n => format!("port{n}"),
     })
 }
+/// Per-row only. Never let inherited environment settings lower integrity.
+pub fn transfer_flags(value: &str) -> Result<u32> {
+    let mut flags = 0;
+    for item in value.split(',') {
+        let bit = match item {
+            "inspect" => 1,
+            "zero" => 2,
+            "delta" => 4,
+            "gpu-check" => 8,
+            "split" => 16,
+            "overlap" => 32,
+            "stream" => 64,
+            _ => bail!("Unknown VRAMSHIFT_TRANSFER option."),
+        };
+        ensure!(flags & bit == 0, "Repeated transfer option.");
+        flags |= bit;
+    }
+    ensure!(
+        flags & 1 == 0 || flags & 14 == 0,
+        "Use inspect separately from zero, delta or gpu-check."
+    );
+    Ok(flags)
+}
+
 pub fn env_vars(a: &App, expand: bool) -> Result<App> {
     let mut out = App::new();
     if a["Variables"].is_empty() {
@@ -152,6 +176,53 @@ pub fn env_vars(a: &App, expand: bool) -> Result<App> {
     for line in a["Variables"].lines().filter(|s| !s.trim().is_empty()) {
         let (k, v) = line.split_once('=').context("Expected NAME=value")?;
         let k = k.trim().to_ascii_uppercase();
+        if k == "VRAMSHIFT_BACKING_FILE" || k == "VRAMSHIFT_BACKING_FREE_MIB" {
+            if k == "VRAMSHIFT_BACKING_FILE" {
+                ensure!(
+                    (cfg!(target_os = "linux")
+                        && v.starts_with('/')
+                        && !v.starts_with("//")
+                        && !v.contains('\0'))
+                        || v.len() > 3
+                            && v.as_bytes()[0].is_ascii_alphabetic()
+                            && v.as_bytes()[1..3] == *b":\\"
+                            && !v[3..].contains([':', '\0']),
+                    "Use one absolute path on a local drive."
+                );
+                #[cfg(windows)]
+                if expand {
+                    ensure!(Path::new(v).is_file(), "Missing backing file.");
+                }
+            } else {
+                ensure!(
+                    matches!(v.parse::<u32>(), Ok(1..=1048576)),
+                    "Invalid backing threshold."
+                );
+            }
+            ensure!(
+                out.insert(k, v.to_string()).is_none(),
+                "Duplicate backing option."
+            );
+            continue;
+        }
+        if k == "VRAMSHIFT_CHECKPOINT" {
+            ensure!(
+                cfg!(target_os = "linux")
+                    && a["Standalone"] == "false"
+                    && v == "stream"
+                    && out.insert(k, v.to_owned()).is_none(),
+                "Use one VRAMSHIFT_CHECKPOINT=stream setting on a shared Linux server."
+            );
+            continue;
+        }
+        if k == "VRAMSHIFT_TRANSFER" {
+            transfer_flags(v)?;
+            ensure!(
+                out.insert(k, v.to_string()).is_none(),
+                "Multiple transfer settings."
+            );
+            continue;
+        }
         if k == "NVSB_PINNED_MIB" && expand {
             ensure!(
                 v.eq_ignore_ascii_case("auto") || matches!(v.parse::<u32>(), Ok(0..=20480)),
@@ -198,6 +269,18 @@ pub fn env_vars(a: &App, expand: bool) -> Result<App> {
         ensure!(!val.contains('\0'), "Invalid environment setting.");
         out.insert(k, val);
     }
+    let disk = out.contains_key("VRAMSHIFT_BACKING_FILE");
+    ensure!(
+        disk || !out.contains_key("VRAMSHIFT_BACKING_FREE_MIB"),
+        "Missing backing file."
+    );
+    ensure!(
+        !disk
+            || !out
+                .get("VRAMSHIFT_TRANSFER")
+                .is_some_and(|v| v.split(',').any(|s| s == "inspect")),
+        "Inspect exact RAM snapshots separately from disk backing."
+    );
     Ok(out)
 }
 pub fn validate(a: &App, strict: bool) -> Result<()> {
@@ -246,7 +329,18 @@ pub fn validate(a: &App, strict: bool) -> Result<()> {
             !Regex::new(r"(?i)--(?:api[-_]key|token|password)(?:=|\s)")?.is_match(&a["Arguments"]),
             "Keep secrets out of arguments."
         );
-        env_vars(a, false)?;
+        let options = env_vars(a, false)?;
+        if options.contains_key("VRAMSHIFT_TRANSFER")
+            || (options.contains_key("VRAMSHIFT_BACKING_FILE")
+                && !(cfg!(target_os = "linux")
+                    && options.contains_key("VRAMSHIFT_CHECKPOINT")
+                    && options["VRAMSHIFT_BACKING_FILE"].starts_with('/')))
+        {
+            ensure!(
+                cfg!(windows) && a["Standalone"] == "false",
+                "Transfer experiments require a shared Windows row."
+            );
+        }
     }
     Ok(())
 }

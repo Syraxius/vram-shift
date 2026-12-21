@@ -1,0 +1,2047 @@
+{
+  "schema": 1,
+  "manifest_sha256": "f3d60a654352c16fdec297dddbb928a1fb4e5fed16e659e69d297a73205717ce",
+  "base": "2880aff36aa7f4559516089659f6d40a444a7465",
+  "order": [
+    "control",
+    "stream",
+    "before",
+    "strict",
+    "disk",
+    "staged-native",
+    "staged-strict",
+    "staged-proxy",
+    "staged-stream",
+    "staged-before",
+    "before2",
+    "stream2",
+    "staged-stream2",
+    "staged-proxy2",
+    "staged-strict2",
+    "staged-native2"
+  ],
+  "runs": {
+    "control": {
+      "preview": false,
+      "passed": true,
+      "schema": 1,
+      "cache_prompt": false,
+      "mode": "sequential",
+      "graph_sha256": "85cd5480810b56615bfebdaf708fc4d0b7f5e5230a8ad4b606bfb666ac428f7a",
+      "hardware": {
+        "platform": "Windows",
+        "gpu": "NVIDIA GeForce RTX 4090",
+        "driver": "621.47",
+        "total_mib": 24564
+      },
+      "node": "14",
+      "steps": [
+        2,
+        4,
+        6
+      ],
+      "revision": "2880aff-stream",
+      "gpu_check": "passed",
+      "requests": [
+        {
+          "step": 2,
+          "sent_ms": 12359,
+          "first_token_ms": 7688,
+          "completion_ms": 7844,
+          "before_finish": false
+        },
+        {
+          "step": 4,
+          "sent_ms": 13016,
+          "first_token_ms": 7250,
+          "completion_ms": 7390,
+          "before_finish": false
+        },
+        {
+          "step": 6,
+          "sent_ms": 13687,
+          "first_token_ms": 6797,
+          "completion_ms": 6938,
+          "before_finish": false
+        }
+      ],
+      "render_ms": 14812,
+      "transfer_bytes": [
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 2068,
+          "bytes": 18325779200,
+          "logical_bytes": 18325779200,
+          "fill_bytes": 0,
+          "compared_bytes": 0,
+          "unchanged_bytes": 0,
+          "zero_bytes": 0,
+          "delta_bytes": 0
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 1691,
+          "bytes": 17398129668,
+          "logical_bytes": 17398129668,
+          "fill_bytes": 0,
+          "compared_bytes": 0,
+          "unchanged_bytes": 0,
+          "zero_bytes": 0,
+          "delta_bytes": 0
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 3191,
+          "bytes": 18325779200,
+          "logical_bytes": 18325779200,
+          "fill_bytes": 0,
+          "preloaded_bytes": 0,
+          "gpu_checked_bytes": 0,
+          "readback_bytes": 18325779200
+        }
+      ],
+      "round_trips": 0,
+      "warmup_sha256": "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+      "reply_sha256": [
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748"
+      ],
+      "matches_warmup": true,
+      "total_ms": 20625,
+      "frame_sha256": [
+        "a5d36fdea34c4653a14eec83673c16f57cb4733ad0c76ce67a670509b5a3489e"
+      ],
+      "same_instances": true,
+      "cleanup_complete": true
+    },
+    "stream": {
+      "preview": false,
+      "passed": true,
+      "schema": 1,
+      "cache_prompt": false,
+      "mode": "interrupt",
+      "graph_sha256": "85cd5480810b56615bfebdaf708fc4d0b7f5e5230a8ad4b606bfb666ac428f7a",
+      "hardware": {
+        "platform": "Windows",
+        "gpu": "NVIDIA GeForce RTX 4090",
+        "driver": "621.47",
+        "total_mib": 24564
+      },
+      "node": "14",
+      "steps": [
+        2,
+        4,
+        6
+      ],
+      "revision": "2880aff-stream",
+      "gpu_check": "passed",
+      "requests": [
+        {
+          "step": 2,
+          "sent_ms": 12672,
+          "first_token_ms": 3282,
+          "completion_ms": 3438,
+          "before_finish": true
+        },
+        {
+          "step": 4,
+          "sent_ms": 18704,
+          "first_token_ms": 1796,
+          "completion_ms": 1953,
+          "before_finish": true
+        },
+        {
+          "step": 6,
+          "sent_ms": 23250,
+          "first_token_ms": 1766,
+          "completion_ms": 1907,
+          "before_finish": true
+        }
+      ],
+      "render_ms": 28157,
+      "transfer_bytes": [
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 2208,
+          "bytes": 16348869376,
+          "logical_bytes": 18322892160,
+          "fill_bytes": 1974022784,
+          "compared_bytes": 0,
+          "unchanged_bytes": 0,
+          "zero_bytes": 1974022784,
+          "delta_bytes": 0
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 3080,
+          "bytes": 17387512836,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "compared_bytes": 0,
+          "unchanged_bytes": 0,
+          "zero_bytes": 12713984,
+          "delta_bytes": 0
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 131,
+          "bytes": 16348869376,
+          "logical_bytes": 18322892160,
+          "fill_bytes": 1974022784,
+          "preloaded_bytes": 17114932608,
+          "gpu_checked_bytes": 18322892160,
+          "readback_bytes": 0
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 238,
+          "bytes": 67108864,
+          "logical_bytes": 18390001024,
+          "fill_bytes": 1974022784,
+          "compared_bytes": 18322892160,
+          "unchanged_bytes": 18322892160,
+          "zero_bytes": 1974022784,
+          "delta_bytes": 16348869376
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 1486,
+          "bytes": 17387512836,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "preloaded_bytes": 17400226820,
+          "gpu_checked_bytes": 17400201216,
+          "readback_bytes": 25604
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 317,
+          "bytes": 666919940,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "compared_bytes": 17400201216,
+          "unchanged_bytes": 16733306880,
+          "zero_bytes": 12713984,
+          "delta_bytes": 16720592896
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 1402,
+          "bytes": 16415978240,
+          "logical_bytes": 18390001024,
+          "fill_bytes": 1974022784,
+          "preloaded_bytes": 17114932608,
+          "gpu_checked_bytes": 18390001024,
+          "readback_bytes": 0
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 185,
+          "bytes": 0,
+          "logical_bytes": 18390001024,
+          "fill_bytes": 1974022784,
+          "compared_bytes": 18390001024,
+          "unchanged_bytes": 18390001024,
+          "zero_bytes": 1974022784,
+          "delta_bytes": 16415978240
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 1523,
+          "bytes": 17387512836,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "preloaded_bytes": 17400226820,
+          "gpu_checked_bytes": 17400201216,
+          "readback_bytes": 25604
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 361,
+          "bytes": 658531332,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "compared_bytes": 17400201216,
+          "unchanged_bytes": 16741695488,
+          "zero_bytes": 12713984,
+          "delta_bytes": 16728981504
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 1325,
+          "bytes": 16415978240,
+          "logical_bytes": 18390001024,
+          "fill_bytes": 1974022784,
+          "preloaded_bytes": 17114932608,
+          "gpu_checked_bytes": 18390001024,
+          "readback_bytes": 0
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 206,
+          "bytes": 0,
+          "logical_bytes": 18390001024,
+          "fill_bytes": 1974022784,
+          "compared_bytes": 18390001024,
+          "unchanged_bytes": 18390001024,
+          "zero_bytes": 1974022784,
+          "delta_bytes": 16415978240
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 1505,
+          "bytes": 17387512836,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "preloaded_bytes": 17400226820,
+          "gpu_checked_bytes": 17400201216,
+          "readback_bytes": 25604
+        }
+      ],
+      "round_trips": 3,
+      "warmup_sha256": "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+      "reply_sha256": [
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748"
+      ],
+      "matches_warmup": true,
+      "total_ms": 28157,
+      "frame_sha256": [
+        "a5d36fdea34c4653a14eec83673c16f57cb4733ad0c76ce67a670509b5a3489e"
+      ],
+      "same_instances": true,
+      "cleanup_complete": true,
+      "matches_control": true,
+      "transfer": "split,zero,gpu-check,delta,overlap,stream",
+      "file_backing": false
+    },
+    "before": {
+      "preview": false,
+      "passed": true,
+      "schema": 1,
+      "cache_prompt": false,
+      "mode": "interrupt",
+      "graph_sha256": "85cd5480810b56615bfebdaf708fc4d0b7f5e5230a8ad4b606bfb666ac428f7a",
+      "hardware": {
+        "platform": "Windows",
+        "gpu": "NVIDIA GeForce RTX 4090",
+        "driver": "621.47",
+        "total_mib": 24564
+      },
+      "node": "14",
+      "steps": [
+        2,
+        4,
+        6
+      ],
+      "revision": "2880aff-stream",
+      "gpu_check": "passed",
+      "requests": [
+        {
+          "step": 2,
+          "sent_ms": 13218,
+          "first_token_ms": 3704,
+          "completion_ms": 3860,
+          "before_finish": true
+        },
+        {
+          "step": 4,
+          "sent_ms": 19562,
+          "first_token_ms": 1828,
+          "completion_ms": 1985,
+          "before_finish": true
+        },
+        {
+          "step": 6,
+          "sent_ms": 24203,
+          "first_token_ms": 1781,
+          "completion_ms": 1937,
+          "before_finish": true
+        }
+      ],
+      "render_ms": 29281,
+      "transfer_bytes": [
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 2283,
+          "bytes": 16304469760,
+          "logical_bytes": 18280720768,
+          "fill_bytes": 1976251008,
+          "compared_bytes": 0,
+          "unchanged_bytes": 0,
+          "zero_bytes": 1976251008,
+          "delta_bytes": 0
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 2496,
+          "bytes": 17387512836,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "compared_bytes": 0,
+          "unchanged_bytes": 0,
+          "zero_bytes": 12713984,
+          "delta_bytes": 0
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 884,
+          "bytes": 16304469760,
+          "logical_bytes": 18280720768,
+          "fill_bytes": 1976251008,
+          "preloaded_bytes": 8684074752,
+          "gpu_checked_bytes": 18280719744,
+          "readback_bytes": 1024
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 88,
+          "bytes": 201327616,
+          "logical_bytes": 18391267072,
+          "fill_bytes": 1952579584,
+          "compared_bytes": 18181550848,
+          "unchanged_bytes": 18181550848,
+          "zero_bytes": 1952579584,
+          "delta_bytes": 16237359872
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 1570,
+          "bytes": 17387512836,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "preloaded_bytes": 9191949312,
+          "gpu_checked_bytes": 17400201216,
+          "readback_bytes": 25604
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 138,
+          "bytes": 706765828,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "compared_bytes": 17400201216,
+          "unchanged_bytes": 16693460992,
+          "zero_bytes": 12713984,
+          "delta_bytes": 16680747008
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 1492,
+          "bytes": 16438687488,
+          "logical_bytes": 18391267072,
+          "fill_bytes": 1952579584,
+          "preloaded_bytes": 8692463360,
+          "gpu_checked_bytes": 18391266048,
+          "readback_bytes": 1024
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 71,
+          "bytes": 67109888,
+          "logical_bytes": 18391267072,
+          "fill_bytes": 1952579584,
+          "compared_bytes": 18324157184,
+          "unchanged_bytes": 18324157184,
+          "zero_bytes": 1952579584,
+          "delta_bytes": 16371577600
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 1525,
+          "bytes": 17387512836,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "preloaded_bytes": 9133229056,
+          "gpu_checked_bytes": 17400201216,
+          "readback_bytes": 25604
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 135,
+          "bytes": 658531332,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "compared_bytes": 17400201216,
+          "unchanged_bytes": 16741695488,
+          "zero_bytes": 12713984,
+          "delta_bytes": 16728981504
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 1446,
+          "bytes": 16438687488,
+          "logical_bytes": 18391267072,
+          "fill_bytes": 1952579584,
+          "preloaded_bytes": 8692463360,
+          "gpu_checked_bytes": 18391266048,
+          "readback_bytes": 1024
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 73,
+          "bytes": 67109888,
+          "logical_bytes": 18391267072,
+          "fill_bytes": 1952579584,
+          "compared_bytes": 18324157184,
+          "unchanged_bytes": 18324157184,
+          "zero_bytes": 1952579584,
+          "delta_bytes": 16371577600
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 1543,
+          "bytes": 17387512836,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "preloaded_bytes": 9133229056,
+          "gpu_checked_bytes": 17400201216,
+          "readback_bytes": 25604
+        }
+      ],
+      "round_trips": 3,
+      "warmup_sha256": "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+      "reply_sha256": [
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748"
+      ],
+      "matches_warmup": true,
+      "total_ms": 29281,
+      "frame_sha256": [
+        "a5d36fdea34c4653a14eec83673c16f57cb4733ad0c76ce67a670509b5a3489e"
+      ],
+      "same_instances": true,
+      "cleanup_complete": true,
+      "matches_control": true,
+      "transfer": "split,zero,gpu-check,delta,overlap",
+      "file_backing": false
+    },
+    "strict": {
+      "preview": false,
+      "passed": true,
+      "schema": 1,
+      "cache_prompt": false,
+      "mode": "interrupt",
+      "graph_sha256": "85cd5480810b56615bfebdaf708fc4d0b7f5e5230a8ad4b606bfb666ac428f7a",
+      "hardware": {
+        "platform": "Windows",
+        "gpu": "NVIDIA GeForce RTX 4090",
+        "driver": "621.47",
+        "total_mib": 24564
+      },
+      "node": "14",
+      "steps": [
+        2,
+        4,
+        6
+      ],
+      "revision": "2880aff-stream",
+      "gpu_check": "passed",
+      "requests": [
+        {
+          "step": 2,
+          "sent_ms": 13187,
+          "first_token_ms": 4610,
+          "completion_ms": 4750,
+          "before_finish": true
+        },
+        {
+          "step": 4,
+          "sent_ms": 22594,
+          "first_token_ms": 4187,
+          "completion_ms": 4343,
+          "before_finish": true
+        },
+        {
+          "step": 6,
+          "sent_ms": 31734,
+          "first_token_ms": 4063,
+          "completion_ms": 4219,
+          "before_finish": true
+        }
+      ],
+      "render_ms": 41187,
+      "transfer_bytes": [
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 2368,
+          "bytes": 16348869376,
+          "logical_bytes": 18322892160,
+          "fill_bytes": 1974022784,
+          "compared_bytes": 0,
+          "unchanged_bytes": 0,
+          "zero_bytes": 1974022784,
+          "delta_bytes": 0
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 3439,
+          "bytes": 17387512836,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "compared_bytes": 0,
+          "unchanged_bytes": 0,
+          "zero_bytes": 12713984,
+          "delta_bytes": 0
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 958,
+          "bytes": 16348869376,
+          "logical_bytes": 18322892160,
+          "fill_bytes": 1974022784,
+          "preloaded_bytes": 17114932608,
+          "gpu_checked_bytes": 0,
+          "readback_bytes": 18322892160
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 2639,
+          "bytes": 16415979264,
+          "logical_bytes": 18390133120,
+          "fill_bytes": 1974153856,
+          "compared_bytes": 18255783296,
+          "unchanged_bytes": 18255783296,
+          "zero_bytes": 1974153856,
+          "delta_bytes": 0
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 1253,
+          "bytes": 17387512836,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "preloaded_bytes": 17400226820,
+          "gpu_checked_bytes": 0,
+          "readback_bytes": 17400226820
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 2906,
+          "bytes": 17387512836,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "compared_bytes": 17400201216,
+          "unchanged_bytes": 16693460992,
+          "zero_bytes": 12713984,
+          "delta_bytes": 0
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 1194,
+          "bytes": 16415979264,
+          "logical_bytes": 18390133120,
+          "fill_bytes": 1974153856,
+          "preloaded_bytes": 17115064704,
+          "gpu_checked_bytes": 0,
+          "readback_bytes": 18390133120
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 2685,
+          "bytes": 16415979264,
+          "logical_bytes": 18390002048,
+          "fill_bytes": 1974022784,
+          "compared_bytes": 18322892160,
+          "unchanged_bytes": 18322892160,
+          "zero_bytes": 1974022784,
+          "delta_bytes": 0
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 1223,
+          "bytes": 17387512836,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "preloaded_bytes": 17400226820,
+          "gpu_checked_bytes": 0,
+          "readback_bytes": 17400226820
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 2789,
+          "bytes": 17387512836,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "compared_bytes": 17400201216,
+          "unchanged_bytes": 16741695488,
+          "zero_bytes": 12713984,
+          "delta_bytes": 0
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 1203,
+          "bytes": 16415979264,
+          "logical_bytes": 18390002048,
+          "fill_bytes": 1974022784,
+          "preloaded_bytes": 17114933632,
+          "gpu_checked_bytes": 0,
+          "readback_bytes": 18390002048
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 2612,
+          "bytes": 16415979264,
+          "logical_bytes": 18390002048,
+          "fill_bytes": 1974022784,
+          "compared_bytes": 18322892160,
+          "unchanged_bytes": 18322892160,
+          "zero_bytes": 1974022784,
+          "delta_bytes": 0
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 1261,
+          "bytes": 17387512836,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "preloaded_bytes": 17400226820,
+          "gpu_checked_bytes": 0,
+          "readback_bytes": 17400226820
+        }
+      ],
+      "round_trips": 3,
+      "warmup_sha256": "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+      "reply_sha256": [
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748"
+      ],
+      "matches_warmup": true,
+      "total_ms": 41187,
+      "frame_sha256": [
+        "a5d36fdea34c4653a14eec83673c16f57cb4733ad0c76ce67a670509b5a3489e"
+      ],
+      "same_instances": true,
+      "cleanup_complete": true,
+      "matches_control": true,
+      "transfer": "zero,split,overlap,stream",
+      "file_backing": false
+    },
+    "disk": {
+      "preview": false,
+      "passed": true,
+      "schema": 1,
+      "cache_prompt": false,
+      "mode": "interrupt",
+      "graph_sha256": "85cd5480810b56615bfebdaf708fc4d0b7f5e5230a8ad4b606bfb666ac428f7a",
+      "hardware": {
+        "platform": "Windows",
+        "gpu": "NVIDIA GeForce RTX 4090",
+        "driver": "621.47",
+        "total_mib": 24564
+      },
+      "node": "14",
+      "steps": [
+        2,
+        4,
+        6
+      ],
+      "revision": "2880aff-stream",
+      "gpu_check": "passed",
+      "requests": [
+        {
+          "step": 2,
+          "sent_ms": 12515,
+          "first_token_ms": 3688,
+          "completion_ms": 3844,
+          "before_finish": true
+        },
+        {
+          "step": 4,
+          "sent_ms": 18968,
+          "first_token_ms": 1750,
+          "completion_ms": 1907,
+          "before_finish": true
+        },
+        {
+          "step": 6,
+          "sent_ms": 23453,
+          "first_token_ms": 1765,
+          "completion_ms": 1922,
+          "before_finish": true
+        }
+      ],
+      "render_ms": 28546,
+      "transfer_bytes": [
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 2250,
+          "bytes": 16300274432,
+          "logical_bytes": 18274297216,
+          "fill_bytes": 1974022784,
+          "compared_bytes": 0,
+          "unchanged_bytes": 0,
+          "zero_bytes": 1974022784,
+          "delta_bytes": 0,
+          "file_bytes": 0
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 2028,
+          "bytes": 17387512836,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "compared_bytes": 0,
+          "unchanged_bytes": 0,
+          "zero_bytes": 12713984,
+          "delta_bytes": 0
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 1489,
+          "bytes": 16300274432,
+          "logical_bytes": 18274297216,
+          "fill_bytes": 1974022784,
+          "preloaded_bytes": 0,
+          "gpu_checked_bytes": 18274297216,
+          "readback_bytes": 0,
+          "file_bytes": 13763608576
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 267,
+          "bytes": 201327616,
+          "logical_bytes": 18374453632,
+          "fill_bytes": 1974022784,
+          "compared_bytes": 18173126016,
+          "unchanged_bytes": 18173126016,
+          "zero_bytes": 1974022784,
+          "delta_bytes": 16199103232,
+          "file_bytes": 13679722496
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 1446,
+          "bytes": 17387512836,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "preloaded_bytes": 17400226820,
+          "gpu_checked_bytes": 17400201216,
+          "readback_bytes": 25604
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 97,
+          "bytes": 660628484,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "compared_bytes": 17400201216,
+          "unchanged_bytes": 16739598336,
+          "zero_bytes": 12713984,
+          "delta_bytes": 16726884352
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 1506,
+          "bytes": 16400430848,
+          "logical_bytes": 18374453632,
+          "fill_bytes": 1974022784,
+          "preloaded_bytes": 0,
+          "gpu_checked_bytes": 18374452608,
+          "readback_bytes": 1024,
+          "file_bytes": 13881049088
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 238,
+          "bytes": 67108864,
+          "logical_bytes": 18374452608,
+          "fill_bytes": 1974022784,
+          "compared_bytes": 18307343744,
+          "unchanged_bytes": 18307343744,
+          "zero_bytes": 1974022784,
+          "delta_bytes": 16333320960,
+          "file_bytes": 13813940224
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 1445,
+          "bytes": 17387512836,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "preloaded_bytes": 17400226820,
+          "gpu_checked_bytes": 17400201216,
+          "readback_bytes": 25604
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 98,
+          "bytes": 660628484,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "compared_bytes": 17400201216,
+          "unchanged_bytes": 16739598336,
+          "zero_bytes": 12713984,
+          "delta_bytes": 16726884352
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 1520,
+          "bytes": 16400429824,
+          "logical_bytes": 18374452608,
+          "fill_bytes": 1974022784,
+          "preloaded_bytes": 0,
+          "gpu_checked_bytes": 18374452608,
+          "readback_bytes": 0,
+          "file_bytes": 13881049088
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 244,
+          "bytes": 67108864,
+          "logical_bytes": 18374452608,
+          "fill_bytes": 1974022784,
+          "compared_bytes": 18307343744,
+          "unchanged_bytes": 18307343744,
+          "zero_bytes": 1974022784,
+          "delta_bytes": 16333320960,
+          "file_bytes": 13813940224
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 1435,
+          "bytes": 17387512836,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "preloaded_bytes": 17400226820,
+          "gpu_checked_bytes": 17400201216,
+          "readback_bytes": 25604
+        }
+      ],
+      "round_trips": 3,
+      "warmup_sha256": "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+      "reply_sha256": [
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748"
+      ],
+      "matches_warmup": true,
+      "total_ms": 28546,
+      "frame_sha256": [
+        "a5d36fdea34c4653a14eec83673c16f57cb4733ad0c76ce67a670509b5a3489e"
+      ],
+      "same_instances": true,
+      "cleanup_complete": true,
+      "matches_control": true,
+      "transfer": "split,zero,gpu-check,delta,overlap,stream",
+      "file_backing": true
+    },
+    "staged-native": {
+      "preview": false,
+      "passed": true,
+      "schema": 1,
+      "cache_prompt": false,
+      "mode": "native",
+      "graph_sha256": "85cd5480810b56615bfebdaf708fc4d0b7f5e5230a8ad4b606bfb666ac428f7a",
+      "hardware": {
+        "platform": "Windows",
+        "gpu": "NVIDIA GeForce RTX 4090",
+        "driver": "621.47",
+        "total_mib": 24564
+      },
+      "node": "14",
+      "steps": [
+        2,
+        4,
+        6
+      ],
+      "revision": "2880aff-stream",
+      "gpu_check": "passed",
+      "segments": [
+        {
+          "step": 2,
+          "graph_sha256": "d9f47593c92153bdb9d386b9097117c9d0999e5cbc8ae0665723b58fa5c799ac",
+          "submitted_ms": 0,
+          "ready_ms": 10563,
+          "first_token_ms": 7234,
+          "completion_ms": 7406
+        },
+        {
+          "step": 4,
+          "graph_sha256": "1a2db1371774059c7a5c70bb1854c3e9964f4ccce8d2c5f9f9560bfd4cf1f435",
+          "submitted_ms": 21422,
+          "ready_ms": 30906,
+          "first_token_ms": 7860,
+          "completion_ms": 8047
+        },
+        {
+          "step": 6,
+          "graph_sha256": "32fb213bdfd1b8f1fdc83fc5689d750d8848f2cccb4bc08719e91a9dece03201",
+          "submitted_ms": 42375,
+          "ready_ms": 52141,
+          "first_token_ms": 7078,
+          "completion_ms": 7218
+        },
+        {
+          "step": 8,
+          "graph_sha256": "53132633b1331638bd5c889a9ef42d71bc85953c8ce5b725ff65ef22044c9a71",
+          "submitted_ms": 62813,
+          "ready_ms": 73078
+        }
+      ],
+      "reply_sha256": [
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748"
+      ],
+      "protocol": "checkpoint-v1",
+      "warmup_sha256": "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+      "total_ms": 73078,
+      "frame_sha256": [
+        "2572d1e2d146b9db90dd9723bc51608952605ce58930a2f08db6efeb6d20517a"
+      ],
+      "matches_warmup": true,
+      "same_instances": true,
+      "cleanup_complete": true
+    },
+    "staged-strict": {
+      "preview": false,
+      "passed": true,
+      "schema": 1,
+      "cache_prompt": false,
+      "mode": "interrupt",
+      "graph_sha256": "85cd5480810b56615bfebdaf708fc4d0b7f5e5230a8ad4b606bfb666ac428f7a",
+      "hardware": {
+        "platform": "Windows",
+        "gpu": "NVIDIA GeForce RTX 4090",
+        "driver": "621.47",
+        "total_mib": 24564
+      },
+      "node": "14",
+      "steps": [
+        2,
+        4,
+        6
+      ],
+      "revision": "2880aff-stream",
+      "gpu_check": "passed",
+      "segments": [
+        {
+          "step": 2,
+          "graph_sha256": "d9f47593c92153bdb9d386b9097117c9d0999e5cbc8ae0665723b58fa5c799ac",
+          "submitted_ms": 0,
+          "ready_ms": 12938,
+          "first_token_ms": 4047,
+          "completion_ms": 4187
+        },
+        {
+          "step": 4,
+          "graph_sha256": "1a2db1371774059c7a5c70bb1854c3e9964f4ccce8d2c5f9f9560bfd4cf1f435",
+          "submitted_ms": 17125,
+          "ready_ms": 22016,
+          "first_token_ms": 4266,
+          "completion_ms": 4422
+        },
+        {
+          "step": 6,
+          "graph_sha256": "32fb213bdfd1b8f1fdc83fc5689d750d8848f2cccb4bc08719e91a9dece03201",
+          "submitted_ms": 26438,
+          "ready_ms": 31578,
+          "first_token_ms": 4235,
+          "completion_ms": 4375
+        },
+        {
+          "step": 8,
+          "graph_sha256": "53132633b1331638bd5c889a9ef42d71bc85953c8ce5b725ff65ef22044c9a71",
+          "submitted_ms": 35953,
+          "ready_ms": 41438
+        }
+      ],
+      "reply_sha256": [
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748"
+      ],
+      "protocol": "checkpoint-v1",
+      "warmup_sha256": "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+      "total_ms": 41438,
+      "frame_sha256": [
+        "2572d1e2d146b9db90dd9723bc51608952605ce58930a2f08db6efeb6d20517a"
+      ],
+      "matches_warmup": true,
+      "round_trips": 3,
+      "same_instances": true,
+      "cleanup_complete": true,
+      "matches_control": true,
+      "transfer": "zero,split,overlap,stream",
+      "file_backing": false
+    },
+    "staged-proxy": {
+      "passed": true,
+      "mode": "llama-swap",
+      "binary_sha256": "a61ff2042be657db94ef5de4be27d4b1df83c6c6e88bf89032d8f574f7997225",
+      "graph_sha256": "85cd5480810b56615bfebdaf708fc4d0b7f5e5230a8ad4b606bfb666ac428f7a",
+      "cache_prompt": false,
+      "hardware": {
+        "platform": "Windows",
+        "gpu": "NVIDIA GeForce RTX 4090",
+        "driver": "621.47",
+        "total_mib": 24564
+      },
+      "node": "14",
+      "steps": [
+        2,
+        4,
+        6
+      ],
+      "segments": [
+        {
+          "step": 2,
+          "graph_sha256": "d9f47593c92153bdb9d386b9097117c9d0999e5cbc8ae0665723b58fa5c799ac",
+          "submitted_ms": 0,
+          "ready_ms": 10859,
+          "first_token_ms": 8219,
+          "completion_ms": 8375
+        },
+        {
+          "step": 4,
+          "graph_sha256": "1a2db1371774059c7a5c70bb1854c3e9964f4ccce8d2c5f9f9560bfd4cf1f435",
+          "submitted_ms": 26562,
+          "ready_ms": 37375,
+          "first_token_ms": 8218,
+          "completion_ms": 8375
+        },
+        {
+          "step": 6,
+          "graph_sha256": "32fb213bdfd1b8f1fdc83fc5689d750d8848f2cccb4bc08719e91a9dece03201",
+          "submitted_ms": 53140,
+          "ready_ms": 64343,
+          "first_token_ms": 7250,
+          "completion_ms": 7407
+        },
+        {
+          "step": 8,
+          "graph_sha256": "53132633b1331638bd5c889a9ef42d71bc85953c8ce5b725ff65ef22044c9a71",
+          "submitted_ms": 79125,
+          "ready_ms": 90218
+        }
+      ],
+      "reply_sha256": [
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748"
+      ],
+      "protocol": "checkpoint-v1",
+      "warmup_sha256": "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+      "total_ms": 90218,
+      "frame_sha256": [
+        "2572d1e2d146b9db90dd9723bc51608952605ce58930a2f08db6efeb6d20517a"
+      ],
+      "matches_warmup": true,
+      "same_instances": false,
+      "matches_control": true,
+      "version": "v285"
+    },
+    "staged-stream": {
+      "preview": false,
+      "passed": true,
+      "schema": 1,
+      "cache_prompt": false,
+      "mode": "interrupt",
+      "graph_sha256": "85cd5480810b56615bfebdaf708fc4d0b7f5e5230a8ad4b606bfb666ac428f7a",
+      "hardware": {
+        "platform": "Windows",
+        "gpu": "NVIDIA GeForce RTX 4090",
+        "driver": "621.47",
+        "total_mib": 24564
+      },
+      "node": "14",
+      "steps": [
+        2,
+        4,
+        6
+      ],
+      "revision": "2880aff-stream",
+      "gpu_check": "passed",
+      "segments": [
+        {
+          "step": 2,
+          "graph_sha256": "d9f47593c92153bdb9d386b9097117c9d0999e5cbc8ae0665723b58fa5c799ac",
+          "submitted_ms": 0,
+          "ready_ms": 12360,
+          "first_token_ms": 3078,
+          "completion_ms": 3234
+        },
+        {
+          "step": 4,
+          "graph_sha256": "1a2db1371774059c7a5c70bb1854c3e9964f4ccce8d2c5f9f9560bfd4cf1f435",
+          "submitted_ms": 15594,
+          "ready_ms": 18360,
+          "first_token_ms": 1765,
+          "completion_ms": 1922
+        },
+        {
+          "step": 6,
+          "graph_sha256": "32fb213bdfd1b8f1fdc83fc5689d750d8848f2cccb4bc08719e91a9dece03201",
+          "submitted_ms": 20282,
+          "ready_ms": 23204,
+          "first_token_ms": 1703,
+          "completion_ms": 1859
+        },
+        {
+          "step": 8,
+          "graph_sha256": "53132633b1331638bd5c889a9ef42d71bc85953c8ce5b725ff65ef22044c9a71",
+          "submitted_ms": 25063,
+          "ready_ms": 28188
+        }
+      ],
+      "reply_sha256": [
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748"
+      ],
+      "protocol": "checkpoint-v1",
+      "warmup_sha256": "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+      "total_ms": 28188,
+      "frame_sha256": [
+        "2572d1e2d146b9db90dd9723bc51608952605ce58930a2f08db6efeb6d20517a"
+      ],
+      "matches_warmup": true,
+      "round_trips": 3,
+      "same_instances": true,
+      "cleanup_complete": true,
+      "matches_control": true,
+      "transfer": "split,zero,gpu-check,delta,overlap,stream",
+      "file_backing": false
+    },
+    "staged-before": {
+      "preview": false,
+      "passed": true,
+      "schema": 1,
+      "cache_prompt": false,
+      "mode": "interrupt",
+      "graph_sha256": "85cd5480810b56615bfebdaf708fc4d0b7f5e5230a8ad4b606bfb666ac428f7a",
+      "hardware": {
+        "platform": "Windows",
+        "gpu": "NVIDIA GeForce RTX 4090",
+        "driver": "621.47",
+        "total_mib": 24564
+      },
+      "node": "14",
+      "steps": [
+        2,
+        4,
+        6
+      ],
+      "revision": "2880aff-stream",
+      "gpu_check": "passed",
+      "segments": [
+        {
+          "step": 2,
+          "graph_sha256": "d9f47593c92153bdb9d386b9097117c9d0999e5cbc8ae0665723b58fa5c799ac",
+          "submitted_ms": 0,
+          "ready_ms": 12859,
+          "first_token_ms": 3328,
+          "completion_ms": 3484
+        },
+        {
+          "step": 4,
+          "graph_sha256": "1a2db1371774059c7a5c70bb1854c3e9964f4ccce8d2c5f9f9560bfd4cf1f435",
+          "submitted_ms": 16343,
+          "ready_ms": 19265,
+          "first_token_ms": 1781,
+          "completion_ms": 1938
+        },
+        {
+          "step": 6,
+          "graph_sha256": "32fb213bdfd1b8f1fdc83fc5689d750d8848f2cccb4bc08719e91a9dece03201",
+          "submitted_ms": 21203,
+          "ready_ms": 24250,
+          "first_token_ms": 1812,
+          "completion_ms": 1968
+        },
+        {
+          "step": 8,
+          "graph_sha256": "53132633b1331638bd5c889a9ef42d71bc85953c8ce5b725ff65ef22044c9a71",
+          "submitted_ms": 26218,
+          "ready_ms": 29265
+        }
+      ],
+      "reply_sha256": [
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748"
+      ],
+      "protocol": "checkpoint-v1",
+      "warmup_sha256": "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+      "total_ms": 29265,
+      "frame_sha256": [
+        "2572d1e2d146b9db90dd9723bc51608952605ce58930a2f08db6efeb6d20517a"
+      ],
+      "matches_warmup": true,
+      "round_trips": 3,
+      "same_instances": true,
+      "cleanup_complete": true,
+      "matches_control": true,
+      "transfer": "split,zero,gpu-check,delta,overlap",
+      "file_backing": false
+    },
+    "before2": {
+      "preview": false,
+      "passed": true,
+      "schema": 1,
+      "cache_prompt": false,
+      "mode": "interrupt",
+      "graph_sha256": "85cd5480810b56615bfebdaf708fc4d0b7f5e5230a8ad4b606bfb666ac428f7a",
+      "hardware": {
+        "platform": "Windows",
+        "gpu": "NVIDIA GeForce RTX 4090",
+        "driver": "621.47",
+        "total_mib": 24564
+      },
+      "node": "14",
+      "steps": [
+        2,
+        4,
+        6
+      ],
+      "revision": "2880aff-stream",
+      "gpu_check": "passed",
+      "requests": [
+        {
+          "step": 2,
+          "sent_ms": 12656,
+          "first_token_ms": 3531,
+          "completion_ms": 3672,
+          "before_finish": true
+        },
+        {
+          "step": 4,
+          "sent_ms": 18906,
+          "first_token_ms": 1766,
+          "completion_ms": 1922,
+          "before_finish": true
+        },
+        {
+          "step": 6,
+          "sent_ms": 23515,
+          "first_token_ms": 1813,
+          "completion_ms": 1954,
+          "before_finish": true
+        }
+      ],
+      "render_ms": 28719,
+      "transfer_bytes": [
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 2269,
+          "bytes": 16283858688,
+          "logical_bytes": 18266401152,
+          "fill_bytes": 1982542464,
+          "compared_bytes": 0,
+          "unchanged_bytes": 0,
+          "zero_bytes": 1982542464,
+          "delta_bytes": 0
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 2547,
+          "bytes": 17387512836,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "compared_bytes": 0,
+          "unchanged_bytes": 0,
+          "zero_bytes": 12713984,
+          "delta_bytes": 0
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 811,
+          "bytes": 16283858688,
+          "logical_bytes": 18266401152,
+          "fill_bytes": 1982542464,
+          "preloaded_bytes": 8669755136,
+          "gpu_checked_bytes": 18266400128,
+          "readback_bytes": 1024
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 86,
+          "bytes": 219841536,
+          "logical_bytes": 18375616896,
+          "fill_bytes": 1974153856,
+          "compared_bytes": 18155775360,
+          "unchanged_bytes": 18155775360,
+          "zero_bytes": 1974153856,
+          "delta_bytes": 16181621504
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 1475,
+          "bytes": 17387512836,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "preloaded_bytes": 9185657856,
+          "gpu_checked_bytes": 17400201216,
+          "readback_bytes": 25604
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 172,
+          "bytes": 704668676,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "compared_bytes": 17400201216,
+          "unchanged_bytes": 16695558144,
+          "zero_bytes": 12713984,
+          "delta_bytes": 16682844160
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 1383,
+          "bytes": 16401463040,
+          "logical_bytes": 18375616896,
+          "fill_bytes": 1974153856,
+          "preloaded_bytes": 8693426560,
+          "gpu_checked_bytes": 18375615872,
+          "readback_bytes": 1024
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 71,
+          "bytes": 67109888,
+          "logical_bytes": 18375616896,
+          "fill_bytes": 1974153856,
+          "compared_bytes": 18308507008,
+          "unchanged_bytes": 18308507008,
+          "zero_bytes": 1974153856,
+          "delta_bytes": 16334353152
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 1563,
+          "bytes": 17387512836,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "preloaded_bytes": 9185657856,
+          "gpu_checked_bytes": 17400201216,
+          "readback_bytes": 25604
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 138,
+          "bytes": 677405700,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "compared_bytes": 17400201216,
+          "unchanged_bytes": 16722821120,
+          "zero_bytes": 12713984,
+          "delta_bytes": 16710107136
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 1462,
+          "bytes": 16401463040,
+          "logical_bytes": 18375616896,
+          "fill_bytes": 1974153856,
+          "preloaded_bytes": 8693426560,
+          "gpu_checked_bytes": 18375615872,
+          "readback_bytes": 1024
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 69,
+          "bytes": 67109888,
+          "logical_bytes": 18375485824,
+          "fill_bytes": 1974022784,
+          "compared_bytes": 18308375936,
+          "unchanged_bytes": 18308375936,
+          "zero_bytes": 1974022784,
+          "delta_bytes": 16334353152
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 1530,
+          "bytes": 17387512836,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "preloaded_bytes": 9183560704,
+          "gpu_checked_bytes": 17400201216,
+          "readback_bytes": 25604
+        }
+      ],
+      "round_trips": 3,
+      "warmup_sha256": "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+      "reply_sha256": [
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748"
+      ],
+      "matches_warmup": true,
+      "total_ms": 28719,
+      "frame_sha256": [
+        "a5d36fdea34c4653a14eec83673c16f57cb4733ad0c76ce67a670509b5a3489e"
+      ],
+      "same_instances": true,
+      "cleanup_complete": true,
+      "matches_control": true,
+      "transfer": "split,zero,gpu-check,delta,overlap",
+      "file_backing": false
+    },
+    "stream2": {
+      "preview": false,
+      "passed": true,
+      "schema": 1,
+      "cache_prompt": false,
+      "mode": "interrupt",
+      "graph_sha256": "85cd5480810b56615bfebdaf708fc4d0b7f5e5230a8ad4b606bfb666ac428f7a",
+      "hardware": {
+        "platform": "Windows",
+        "gpu": "NVIDIA GeForce RTX 4090",
+        "driver": "621.47",
+        "total_mib": 24564
+      },
+      "node": "14",
+      "steps": [
+        2,
+        4,
+        6
+      ],
+      "revision": "2880aff-stream",
+      "gpu_check": "passed",
+      "requests": [
+        {
+          "step": 2,
+          "sent_ms": 12469,
+          "first_token_ms": 3219,
+          "completion_ms": 3375,
+          "before_finish": true
+        },
+        {
+          "step": 4,
+          "sent_ms": 18375,
+          "first_token_ms": 1719,
+          "completion_ms": 1860,
+          "before_finish": true
+        },
+        {
+          "step": 6,
+          "sent_ms": 22735,
+          "first_token_ms": 1703,
+          "completion_ms": 1859,
+          "before_finish": true
+        }
+      ],
+      "render_ms": 27578,
+      "transfer_bytes": [
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 2239,
+          "bytes": 16300274432,
+          "logical_bytes": 18274297216,
+          "fill_bytes": 1974022784,
+          "compared_bytes": 0,
+          "unchanged_bytes": 0,
+          "zero_bytes": 1974022784,
+          "delta_bytes": 0
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 2996,
+          "bytes": 17387512836,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "compared_bytes": 0,
+          "unchanged_bytes": 0,
+          "zero_bytes": 12713984,
+          "delta_bytes": 0
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 109,
+          "bytes": 16300274432,
+          "logical_bytes": 18274297216,
+          "fill_bytes": 1974022784,
+          "preloaded_bytes": 17133446528,
+          "gpu_checked_bytes": 18274297216,
+          "readback_bytes": 0
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 247,
+          "bytes": 134217728,
+          "logical_bytes": 18390001024,
+          "fill_bytes": 1974022784,
+          "compared_bytes": 18255783296,
+          "unchanged_bytes": 18255783296,
+          "zero_bytes": 1974022784,
+          "delta_bytes": 16281760512
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 1418,
+          "bytes": 17387512836,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "preloaded_bytes": 17400226820,
+          "gpu_checked_bytes": 17400201216,
+          "readback_bytes": 25604
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 379,
+          "bytes": 706765828,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "compared_bytes": 17400201216,
+          "unchanged_bytes": 16693460992,
+          "zero_bytes": 12713984,
+          "delta_bytes": 16680747008
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 1257,
+          "bytes": 16415978240,
+          "logical_bytes": 18390001024,
+          "fill_bytes": 1974022784,
+          "preloaded_bytes": 17114932608,
+          "gpu_checked_bytes": 18390001024,
+          "readback_bytes": 0
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 205,
+          "bytes": 0,
+          "logical_bytes": 18390001024,
+          "fill_bytes": 1974022784,
+          "compared_bytes": 18390001024,
+          "unchanged_bytes": 18390001024,
+          "zero_bytes": 1974022784,
+          "delta_bytes": 16415978240
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 1407,
+          "bytes": 17387512836,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "preloaded_bytes": 17400226820,
+          "gpu_checked_bytes": 17400201216,
+          "readback_bytes": 25604
+        },
+        {
+          "role": "renderer",
+          "kind": "copied",
+          "ms": 379,
+          "bytes": 658531332,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "compared_bytes": 17400201216,
+          "unchanged_bytes": 16741695488,
+          "zero_bytes": 12713984,
+          "delta_bytes": 16728981504
+        },
+        {
+          "role": "llm",
+          "kind": "restored",
+          "ms": 1240,
+          "bytes": 16415978240,
+          "logical_bytes": 18390001024,
+          "fill_bytes": 1974022784,
+          "preloaded_bytes": 17114932608,
+          "gpu_checked_bytes": 18390001024,
+          "readback_bytes": 0
+        },
+        {
+          "role": "llm",
+          "kind": "copied",
+          "ms": 208,
+          "bytes": 0,
+          "logical_bytes": 18390001024,
+          "fill_bytes": 1974022784,
+          "compared_bytes": 18390001024,
+          "unchanged_bytes": 18390001024,
+          "zero_bytes": 1974022784,
+          "delta_bytes": 16415978240
+        },
+        {
+          "role": "renderer",
+          "kind": "restored",
+          "ms": 1461,
+          "bytes": 17387512836,
+          "logical_bytes": 17400226820,
+          "fill_bytes": 12713984,
+          "preloaded_bytes": 17400226820,
+          "gpu_checked_bytes": 17400201216,
+          "readback_bytes": 25604
+        }
+      ],
+      "round_trips": 3,
+      "warmup_sha256": "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+      "reply_sha256": [
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748"
+      ],
+      "matches_warmup": true,
+      "total_ms": 27578,
+      "frame_sha256": [
+        "a5d36fdea34c4653a14eec83673c16f57cb4733ad0c76ce67a670509b5a3489e"
+      ],
+      "same_instances": true,
+      "cleanup_complete": true,
+      "matches_control": true,
+      "transfer": "split,zero,gpu-check,delta,overlap,stream",
+      "file_backing": false
+    },
+    "staged-stream2": {
+      "preview": false,
+      "passed": true,
+      "schema": 1,
+      "cache_prompt": false,
+      "mode": "interrupt",
+      "graph_sha256": "85cd5480810b56615bfebdaf708fc4d0b7f5e5230a8ad4b606bfb666ac428f7a",
+      "hardware": {
+        "platform": "Windows",
+        "gpu": "NVIDIA GeForce RTX 4090",
+        "driver": "621.47",
+        "total_mib": 24564
+      },
+      "node": "14",
+      "steps": [
+        2,
+        4,
+        6
+      ],
+      "revision": "2880aff-stream",
+      "gpu_check": "passed",
+      "segments": [
+        {
+          "step": 2,
+          "graph_sha256": "d9f47593c92153bdb9d386b9097117c9d0999e5cbc8ae0665723b58fa5c799ac",
+          "submitted_ms": 0,
+          "ready_ms": 12485,
+          "first_token_ms": 3203,
+          "completion_ms": 3359
+        },
+        {
+          "step": 4,
+          "graph_sha256": "1a2db1371774059c7a5c70bb1854c3e9964f4ccce8d2c5f9f9560bfd4cf1f435",
+          "submitted_ms": 15844,
+          "ready_ms": 18547,
+          "first_token_ms": 1688,
+          "completion_ms": 1844
+        },
+        {
+          "step": 6,
+          "graph_sha256": "32fb213bdfd1b8f1fdc83fc5689d750d8848f2cccb4bc08719e91a9dece03201",
+          "submitted_ms": 20391,
+          "ready_ms": 23297,
+          "first_token_ms": 1719,
+          "completion_ms": 1875
+        },
+        {
+          "step": 8,
+          "graph_sha256": "53132633b1331638bd5c889a9ef42d71bc85953c8ce5b725ff65ef22044c9a71",
+          "submitted_ms": 25172,
+          "ready_ms": 28235
+        }
+      ],
+      "reply_sha256": [
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748"
+      ],
+      "protocol": "checkpoint-v1",
+      "warmup_sha256": "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+      "total_ms": 28235,
+      "frame_sha256": [
+        "2572d1e2d146b9db90dd9723bc51608952605ce58930a2f08db6efeb6d20517a"
+      ],
+      "matches_warmup": true,
+      "round_trips": 3,
+      "same_instances": true,
+      "cleanup_complete": true,
+      "matches_control": true,
+      "transfer": "split,zero,gpu-check,delta,overlap,stream",
+      "file_backing": false
+    },
+    "staged-proxy2": {
+      "passed": true,
+      "mode": "llama-swap",
+      "binary_sha256": "a61ff2042be657db94ef5de4be27d4b1df83c6c6e88bf89032d8f574f7997225",
+      "graph_sha256": "85cd5480810b56615bfebdaf708fc4d0b7f5e5230a8ad4b606bfb666ac428f7a",
+      "cache_prompt": false,
+      "hardware": {
+        "platform": "Windows",
+        "gpu": "NVIDIA GeForce RTX 4090",
+        "driver": "621.47",
+        "total_mib": 24564
+      },
+      "node": "14",
+      "steps": [
+        2,
+        4,
+        6
+      ],
+      "segments": [
+        {
+          "step": 2,
+          "graph_sha256": "d9f47593c92153bdb9d386b9097117c9d0999e5cbc8ae0665723b58fa5c799ac",
+          "submitted_ms": 0,
+          "ready_ms": 10703,
+          "first_token_ms": 7203,
+          "completion_ms": 7344
+        },
+        {
+          "step": 4,
+          "graph_sha256": "1a2db1371774059c7a5c70bb1854c3e9964f4ccce8d2c5f9f9560bfd4cf1f435",
+          "submitted_ms": 25406,
+          "ready_ms": 35890,
+          "first_token_ms": 7203,
+          "completion_ms": 7360
+        },
+        {
+          "step": 6,
+          "graph_sha256": "32fb213bdfd1b8f1fdc83fc5689d750d8848f2cccb4bc08719e91a9dece03201",
+          "submitted_ms": 50625,
+          "ready_ms": 61422,
+          "first_token_ms": 7234,
+          "completion_ms": 7437
+        },
+        {
+          "step": 8,
+          "graph_sha256": "53132633b1331638bd5c889a9ef42d71bc85953c8ce5b725ff65ef22044c9a71",
+          "submitted_ms": 76218,
+          "ready_ms": 87187
+        }
+      ],
+      "reply_sha256": [
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748"
+      ],
+      "protocol": "checkpoint-v1",
+      "warmup_sha256": "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+      "total_ms": 87187,
+      "frame_sha256": [
+        "2572d1e2d146b9db90dd9723bc51608952605ce58930a2f08db6efeb6d20517a"
+      ],
+      "matches_warmup": true,
+      "same_instances": false,
+      "matches_control": true,
+      "version": "v285"
+    },
+    "staged-strict2": {
+      "preview": false,
+      "passed": true,
+      "schema": 1,
+      "cache_prompt": false,
+      "mode": "interrupt",
+      "graph_sha256": "85cd5480810b56615bfebdaf708fc4d0b7f5e5230a8ad4b606bfb666ac428f7a",
+      "hardware": {
+        "platform": "Windows",
+        "gpu": "NVIDIA GeForce RTX 4090",
+        "driver": "621.47",
+        "total_mib": 24564
+      },
+      "node": "14",
+      "steps": [
+        2,
+        4,
+        6
+      ],
+      "revision": "2880aff-stream",
+      "gpu_check": "passed",
+      "segments": [
+        {
+          "step": 2,
+          "graph_sha256": "d9f47593c92153bdb9d386b9097117c9d0999e5cbc8ae0665723b58fa5c799ac",
+          "submitted_ms": 0,
+          "ready_ms": 12391,
+          "first_token_ms": 4063,
+          "completion_ms": 4203
+        },
+        {
+          "step": 4,
+          "graph_sha256": "1a2db1371774059c7a5c70bb1854c3e9964f4ccce8d2c5f9f9560bfd4cf1f435",
+          "submitted_ms": 16594,
+          "ready_ms": 21516,
+          "first_token_ms": 4063,
+          "completion_ms": 4203
+        },
+        {
+          "step": 6,
+          "graph_sha256": "32fb213bdfd1b8f1fdc83fc5689d750d8848f2cccb4bc08719e91a9dece03201",
+          "submitted_ms": 25719,
+          "ready_ms": 30766,
+          "first_token_ms": 4219,
+          "completion_ms": 4375
+        },
+        {
+          "step": 8,
+          "graph_sha256": "53132633b1331638bd5c889a9ef42d71bc85953c8ce5b725ff65ef22044c9a71",
+          "submitted_ms": 35141,
+          "ready_ms": 40610
+        }
+      ],
+      "reply_sha256": [
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748"
+      ],
+      "protocol": "checkpoint-v1",
+      "warmup_sha256": "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+      "total_ms": 40610,
+      "frame_sha256": [
+        "2572d1e2d146b9db90dd9723bc51608952605ce58930a2f08db6efeb6d20517a"
+      ],
+      "matches_warmup": true,
+      "round_trips": 3,
+      "same_instances": true,
+      "cleanup_complete": true,
+      "matches_control": true,
+      "transfer": "zero,split,overlap,stream",
+      "file_backing": false
+    },
+    "staged-native2": {
+      "preview": false,
+      "passed": true,
+      "schema": 1,
+      "cache_prompt": false,
+      "mode": "native",
+      "graph_sha256": "85cd5480810b56615bfebdaf708fc4d0b7f5e5230a8ad4b606bfb666ac428f7a",
+      "hardware": {
+        "platform": "Windows",
+        "gpu": "NVIDIA GeForce RTX 4090",
+        "driver": "621.47",
+        "total_mib": 24564
+      },
+      "node": "14",
+      "steps": [
+        2,
+        4,
+        6
+      ],
+      "revision": "2880aff-stream",
+      "gpu_check": "passed",
+      "segments": [
+        {
+          "step": 2,
+          "graph_sha256": "d9f47593c92153bdb9d386b9097117c9d0999e5cbc8ae0665723b58fa5c799ac",
+          "submitted_ms": 0,
+          "ready_ms": 10860,
+          "first_token_ms": 7906,
+          "completion_ms": 8062
+        },
+        {
+          "step": 4,
+          "graph_sha256": "1a2db1371774059c7a5c70bb1854c3e9964f4ccce8d2c5f9f9560bfd4cf1f435",
+          "submitted_ms": 22375,
+          "ready_ms": 32188,
+          "first_token_ms": 7687,
+          "completion_ms": 7844
+        },
+        {
+          "step": 6,
+          "graph_sha256": "32fb213bdfd1b8f1fdc83fc5689d750d8848f2cccb4bc08719e91a9dece03201",
+          "submitted_ms": 43453,
+          "ready_ms": 53172,
+          "first_token_ms": 7297,
+          "completion_ms": 7453
+        },
+        {
+          "step": 8,
+          "graph_sha256": "53132633b1331638bd5c889a9ef42d71bc85953c8ce5b725ff65ef22044c9a71",
+          "submitted_ms": 64078,
+          "ready_ms": 73985
+        }
+      ],
+      "reply_sha256": [
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748"
+      ],
+      "protocol": "checkpoint-v1",
+      "warmup_sha256": "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+      "total_ms": 73985,
+      "frame_sha256": [
+        "2572d1e2d146b9db90dd9723bc51608952605ce58930a2f08db6efeb6d20517a"
+      ],
+      "matches_warmup": true,
+      "same_instances": true,
+      "cleanup_complete": true
+    }
+  }
+}

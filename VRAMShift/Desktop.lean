@@ -219,3 +219,67 @@ theorem write_forces_save (valid : Bool) : reuse valid false false = false := by
   simp [reuse]
 
 end VRAMShift.Desktop
+
+namespace VRAMShift.Desktop
+
+/-- After an open-gate probe, check the result under the admission lock.
+    The two snapshots must be in the same single-context lifetime. -/
+def canSeal (completed stable clear : Bool) : Bool := completed && stable && clear
+
+def sealTable : List Nat :=
+  (List.range 8).map fun i =>
+    if canSeal (i.testBit 0) (i.testBit 1) (i.testBit 2) then 1 else 0
+
+theorem seal_native_index (ready stable clear : Bool) :
+    sealTable[ready.toNat + 2*stable.toNat + 4*clear.toNat]? = some 1 ↔
+    canSeal ready stable clear = true := by
+  cases ready <;> cases stable <;> cases clear <;> decide
+
+/-- A context event covers only its recorded prefix. The host increments the
+    admission counter on entry, including reads, and refuses counter wrap.
+    No later admitted work can escape the completed prefix at commit. -/
+theorem sealed_prefix {start now : Nat} {done : Nat → Prop} {ready clean : Bool}
+    (event : ready = true → ∀ i < start, done i)
+    (commit : canSeal ready (decide (now = start)) clean = true) :
+    clean = true ∧ now = start ∧ ∀ i < now, done i := by
+  simp [canSeal] at commit
+  obtain ⟨⟨ok, eq⟩, clear⟩ := commit
+  exact ⟨clear, eq, eq.symm ▸ event ok⟩
+
+theorem intervening_call_retries (start extra : Nat) (ready clean : Bool) :
+    canSeal ready (decide (start + extra + 1 = start)) clean = false := by
+  have h : start + extra + 1 ≠ start := by omega
+  simp [canSeal, h]
+
+/-- A parked worker may shed optional mappings only between leases.
+    The controller additionally binds the epoch to the process pipe. -/
+def canTrim (s : Residency.Session) (id : Nat) : Bool :=
+  decide (s.lease = none ∧ 0 < id ∧ id ≤ s.epoch)
+
+theorem trim_idle {s : Residency.Session} {id : Nat} (h : canTrim s id = true) :
+    s.lease = none ∧ 0 < id ∧ id ≤ s.epoch := by simpa [canTrim] using h
+
+/-- Only the opt-in layer API can admit work during a restore. -/
+def layerAllowed (restoring declared ready : Bool) := restoring && declared && ready
+
+def layerTable : List Nat :=
+  (List.range 8).map fun i =>
+    if layerAllowed (i.testBit 0) (i.testBit 1) (i.testBit 2) then 1 else 0
+
+theorem layer_index (r d v : Bool) :
+    layerTable[r.toNat + 2*d.toNat + 4*v.toNat]? = some 1 ↔
+    r = true ∧ d = true ∧ v = true := by
+  cases r <;> cases d <;> cases v <;> decide
+
+/-- The adapter promises complete dependencies. The worker publishes a
+    block only after verification or if the mapping has stayed resident. -/
+theorem layer_safe {touches ready : Nat → Prop} {deps : List Nat}
+    {restoring declared checked : Bool}
+    (complete : declared = true → ∀ b, touches b → b ∈ deps)
+    (verified : checked = true → ∀ b ∈ deps, ready b)
+    (admit : layerAllowed restoring declared checked = true) :
+    restoring = true ∧ ∀ b, touches b → ready b := by
+  simp [layerAllowed] at admit
+  exact ⟨admit.1.1, fun b h => verified admit.2 b (complete admit.1.2 b h)⟩
+
+end VRAMShift.Desktop

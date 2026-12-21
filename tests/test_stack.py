@@ -20,7 +20,7 @@ from tools.check_stack import (
     transfers,
     validate_graph,
 )
-from tools.evaluate import comparison, for_platform, linux_interrupt, verify
+from tools.evaluate import comparison, for_platform, linux_interrupt, stream_results, verify
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -101,6 +101,8 @@ class StackTests(unittest.TestCase):
         ]
         self.assertEqual(transfers([], turn[2:3] + turn * 3, "a", "b", 3), 3)
         self.assertEqual(transfers(turn, turn * 2, "a", "b", 1), 1)
+        reused = [dict(e, mib=0, bytes=0, logical_bytes=65536) for e in turn]
+        self.assertEqual(transfers([], reused, "a", "b", 1), 1)
         for before, after in (
             (turn, turn),
             (turn, turn[1:]),
@@ -202,6 +204,23 @@ class StackTests(unittest.TestCase):
         for change in ({"submitted_ms": 1}, {"graph_sha256": "other"}):
             with patch.dict(runs["interrupt"]["segments"][1], change):
                 self.assertRaises(ValueError, comparison, runs, True)
+
+    def test_stream_pairs_preserve_protocol_and_integrity_mode(self):
+        archive = json.loads((ROOT / "evidence/windows-stream-4090.json").read_bytes())
+        stats = stream_results(archive)
+        self.assertEqual(stats["staged-strict"]["mean_ms"], 41024)
+        self.assertEqual(stats["staged-proxy"]["mean_ms"], 88702.5)
+        runs = archive["runs"]
+        for row, change in (
+            (runs["staged-strict2"], {"frame_sha256": runs["strict"]["frame_sha256"]}),
+            (runs["staged-proxy2"]["segments"][1], {"submitted_ms": 0}),
+            (runs["stream2"], {"transfer": runs["strict"]["transfer"]}),
+            (runs["strict"]["transfer_bytes"][2], {"gpu_checked_bytes": 1}),
+            (runs["disk"]["transfer_bytes"][2], {"file_bytes": 0}),
+            (runs["control"], {"total_ms": 1}),
+        ):
+            with patch.dict(row, change):
+                self.assertRaises(ValueError, stream_results, archive)
 
     def test_deferred_total_includes_the_final_reply(self):
         folder = ROOT / "evidence/agent-4090"

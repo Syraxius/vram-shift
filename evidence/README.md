@@ -2,6 +2,8 @@
 
 **Historical measurements.** The initial public snapshot includes development reports collected before publication. Original revision labels, file names, input hashes and failed trials are retained for audit. Those commit IDs refer to private development history and cannot be checked out from the public repository. The included records support offline replay. They do not qualify a newly built release.
 
+Replay the [16 Windows streaming trials](windows-stream-4090.json) with `python3 tools/evaluate.py --os windows`. The `windows_stack.streaming` section reports per-run milliseconds and means. [Experiment 17](../docs/experiments/17-stream.md) explains which trials can be compared.
+
 Replay the [320 matched Windows trials](matrix-9486f4e) with `python tools/matrix_report.py evidence/matrix-9486f4e`. The [timings and interpretation](../docs/qualification.md#320-trials-on-one-rtx-4090) apply to the development harness at `9486f4e`. The replacement reserve was 8.5 GiB for Wan. The original mismatches remain in the archive.
 
 Run these commands from the repository root with Python 3.10 or newer. They validate saved inputs, outputs and event order without downloading weights or launching an app.
@@ -16,6 +18,10 @@ A successful command validates the archive. It does not establish compatibility 
 
 | Question | Inspect |
 | --- | --- |
+| Can disk replace a RAM copy? | [Windows file backing](windows-file-4090.json) · [test and assumptions](../docs/experiments/16-file-backing.md) |
+| What changed between interruptions? | [Windows transfer counters](windows-tiles-4090.json) · [scope and comparison](../docs/experiments/15-tiles.md) |
+| How much of a workload stayed in VRAM? | [Adaptive transfer runs](windows-adaptive-4090.json) · [scope and comparison](../docs/experiments/14-adaptive.md) |
+| When did the Windows worker find a safe handoff? | [Two late and two on-time replies](windows-safe-handoff-4090.jsonl) · [method and limitations](../docs/experiments/13-safe-handoff.md) |
 | Did the same apps and job survive? | [Windows launcher events](alpha-9486f4e/windows-image.json) and [three-process trace](three-way-4090.json) |
 | Did the output change? | [Qwen cases](windows/qwen-16k), [Wan mismatch](windows-wan-131k-mismatch.json) and [standalone replay](windows-wan-replay.json) |
 | Can Linux pause a live render? | [Native Linux trials](linux-interrupt-4070) on public commit `2b5ef67` and [test method](../docs/linux.md#experimental-render-interruption). File 0 is the control. Files 1 and 2 each include three interruptions. |

@@ -304,6 +304,18 @@ class Broker:
         self.stage("Idle")
         return parked
 
+    def park_ready(self, keep=0, timeout=3):
+        """Explicit fixture handoff. The scheduler itself retries on its next tick."""
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            self.keep_mib = keep
+            parked = self.park()
+            if parked:
+                return parked
+            require(self.reports[self.owner].kind == "busy", "Worker held resident")
+            time.sleep(.001)
+        raise TimeoutError("Idle worker did not reach a safe point")
+
     def pump(self, timeout=0.01):
         try:
             if self.late_exits:

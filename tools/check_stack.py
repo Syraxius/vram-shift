@@ -66,7 +66,7 @@ def transfers(before, after, a, b, count):
     pairs = []
     for e in after[len(before) :]:
         kind = e.get("action") or {"copied": "Saved", "restored": "Restored"}.get(e.get("kind"))
-        if kind in ("Saved", "Restored") and e.get("mib", 1) > 0:
+        if kind in ("Saved", "Restored") and e.get("logical_bytes", e.get("mib", 1)) > 0:
             pairs.append((e["row"], kind))
     turn = [(b, "Saved"), (a, "Restored"), (a, "Saved"), (b, "Restored")]
     # Windows can evict the warmed LLM on the renderer's first CUDA work,
@@ -420,6 +420,16 @@ class Trial:
                 self.result["checkpoints"] = linux_trace(before, recent, args.llm, row, count)
             else:
                 transfers(before, recent, args.llm, row, count)
+                roles = {args.llm: "llm", row: "renderer"}
+                self.result["transfer_bytes"] = [
+                    dict(role=roles[e["row"]], kind=e["kind"], ms=e["ms"],
+                         **{k: e[k] for k in (
+                             "bytes", "logical_bytes", "fill_bytes", "compared_bytes", "unchanged_bytes",
+                             "zero_bytes", "delta_bytes", "preloaded_bytes", "gpu_checked_bytes", "readback_bytes", "file_bytes",
+                         ) if type(e.get(k)) is int})
+                    for e in recent[len(before):]
+                    if "bytes" in e and e["row"] in roles
+                ]
             self.result["round_trips"] = count
         self.result["warmup_sha256"] = reference
         self.result["reply_sha256"] = [r[2] for r in replies]

@@ -1,6 +1,6 @@
 import Lean
 import Main
-import VRAMShift.Transfer
+import VRAMShift.TransferProofs
 
 open Lean
 

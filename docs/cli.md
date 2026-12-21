@@ -85,3 +85,51 @@ See the [sample llama.cpp and ComfyUI definitions](agents.md#add-apps-from-a-fil
 | `Standalone` | Defaults to `false`. Setting it to `true` explicitly opts out of sharing. |
 
 `status` and `get` omit command lines, environment values and raw tokens. `shared` describes configuration. `owner` and `instance_id` describe the running process. Check `tracked_mib` and `parked_mib` where available. A missing reading is unknown. Device memory is in MiB. Transfers are recent history, so compare against the pre-test snapshot and check the same process IDs and job IDs. [Verify a real handoff](agents.md#verify-a-real-handoff) before counting a setup as working.
+
+## Windows transfer counters
+
+For shared rows, `status` shows how much optional backing is still in VRAM (`kept_bytes`), how much survived the last return (`last_kept_bytes`), and cumulative totals for host data prepared in advance (`prepared_bytes`) and protected or fingerprint-matched bytes skipped during saves (`reused_bytes`). Older runtimes and other platforms can return null or omit these fields. An app can be parked with zero bytes moved when its peer fits alongside it. Use instance IDs and the job result to confirm continuity. See [transfer behavior and limits](experiments/14-adaptive.md).
+
+### Optional Windows transfers
+
+In a stopped shared row, choose **Edit → Memory, address and environment → Environment variables**. Add one line, keeping existing entries. Agents can append the same line to the row's `Variables` field through the usual preview and apply flow. Restart that row to apply the change. Remove the line and relaunch to return to the original settings.
+
+```text
+VRAMSHIFT_TRANSFER=zero,split,overlap,stream
+```
+
+This example keeps byte-for-byte verification. The setting is per row. Use `overlap` on both participants. The default without a line remains the [adaptive path](experiments/14-adaptive.md). Use comma-separated literal names without spaces. Unknown and duplicate options are rejected.
+
+| Option | Operation | Assurance |
+| --- | --- | --- |
+| `inspect` | Compare each saved 2 MiB chunk with its previous RAM copy and count complete zero chunks. | Exact. Use separately from `zero`, `delta` and `gpu-check`. |
+| `zero` | Scan every byte on the GPU and reconstruct entirely zero chunks locally. | Exact reduction and full readback with default verification. |
+| `split` | Back large worker-owned reservations with independently movable 64 MiB mappings. | Same client base address. Application-owned CUDA VMM handles stay whole. |
+| `stream` | Pipeline restores with two slots per lane. With `overlap` and `stream` on both rows, large saves can release space in 512 MiB windows. | Exact unless you add `gpu-check` or `delta`. The [measured comparison](experiments/17-stream.md) includes both settings. |
+| `overlap` | Start restoring the next worker into space already released, while the outgoing worker finishes saving. | Both submission gates remain closed during the transfer. |
+| `delta` | Skip saves of chunks with matching GPU fingerprints and a valid prior backup. | **Probabilistic reuse.** A collision could reuse stale data even with full readback. |
+| `gpu-check` | Compare device fingerprints after upload for tagged blocks. | **Probabilistic verification.** A collision could hide a restore error. |
+
+Keep `delta` and `gpu-check` off for work that requires exact checks. The two options are independent. Fingerprints are local integrity checks for accidental changes. They provide no authentication. The [experiment report](experiments/15-tiles.md) covers the test cases and limitations.
+
+In the `transfers` history returned by `status`, `logical_bytes` is the logical snapshot size after retention and `bytes` is the primary copy payload. A zero-payload event can still represent a complete handoff. For a payload estimate, add `bytes` across both event types and `readback_bytes` on restores. Exclude the initial park for an interruption-only comparison. Metadata and driver traffic are outside these counters.
+
+- Saves report `compared_bytes`, `unchanged_bytes`, `zero_bytes`, `fill_bytes` and `delta_bytes`. A zero chunk can also be unchanged. Only `fill_bytes` and `delta_bytes` are disjoint savings. Inspection uses exact comparisons. GPU scans count fingerprint matches on comparable chunks.
+- Restores report `fill_bytes`, `gpu_checked_bytes`, `readback_bytes` and `preloaded_bytes`. The last is the logical prefix completed before the ordinary restore command. Its duration can overlap the preceding save. It does not measure simultaneous PCIe utilization.
+
+### Optional Windows file backing
+
+Set one source file per stopped, shared Windows row in **Edit → Memory, address and environment → Environment variables**. For example, if the correct model is already on a local fixed drive, use its absolute path and a free physical memory threshold in MiB.
+
+```text
+VRAMSHIFT_BACKING_FILE=D:\Models\model.gguf
+VRAMSHIFT_BACKING_FREE_MIB=8192
+```
+
+Only the file line is required. The default threshold is 8,192 MiB. Remove both lines and relaunch to disable. No directories are searched. The worker never writes a swap file. Use a trusted local model you can leave untouched for the session. Once opened for backing, the file stays locked against normal writes, deletion and renaming until the worker exits.
+
+Below the threshold, the worker looks for exact matches in unpinned snapshot memory. It decommits only full 2 MiB tiles it can recover from the locked source. Changed data stays in RAM. The check runs at a save and can also run during an idle period while parked. A source that cannot be locked, indexed or matched yields no savings. File opening, indexing, matching and reading can make a handoff slower. Leave this disabled when RAM is plentiful.
+
+With `stream`, the worker can search the locked file in the background once the GPU mappings are released. It cancels and joins the search before restoring. A restore from file skips early preloading. Under critical RAM pressure, matching can still block the handoff. On Linux, use the [separate checkpoint settings](linux.md#experimental-streaming-storage).
+
+Check `file_backed_bytes` on a parked row and `file_bytes` on the individual transfer events. These count snapshot bytes backed by the original file. Windows can cache file data in RAM. Actual available physical memory can change by a different amount. The controller still budgets for a complete writable snapshot before it starts an app. Keep automatic pinning off to maximize eligibility. Use `inspect` separately. See [the hardware test and limits](experiments/16-file-backing.md).

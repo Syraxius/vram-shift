@@ -1,35 +1,35 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 320" width="900" height="320" role="img">
 <title>Three replies and one finished image</title>
-<desc>VRAMShift · GPU checks averaged 29.18 s across 4 runs. VRAMShift · exact averaged 41.02 s across 2 runs. Native sleep + unload averaged 73.53 s across 2 runs. llama-swap v285 averaged 88.70 s across 2 runs.</desc>
+<desc>VRAMShift · Performance averaged 29.18 s across 4 runs. VRAMShift · Conservative averaged 41.02 s across 2 runs. Native sleep + unload averaged 73.53 s across 2 runs. llama-swap v285 averaged 88.70 s across 2 runs.</desc>
 <rect width="900" height="320" rx="18" fill="#0e1e31"/>
 <g font-family="Segoe UI, Arial, Liberation Sans, sans-serif">
 <text x="30" y="46" font-size="25" fill="#f2f7ff" text-anchor="start" font-weight="700">Three replies and one finished image</text>
 <text x="870" y="45" font-size="18" fill="#b3c7de" text-anchor="end" font-weight="400">Mean time · lower is better</text>
-<path d="M288.0 74V268" stroke="#2a4059"/>
-<text x="288.0" y="295" font-size="16" fill="#b3c7de" text-anchor="middle" font-weight="400">0 s</text>
-<path d="M369.0 74V268" stroke="#2a4059"/>
-<text x="369.0" y="295" font-size="16" fill="#b3c7de" text-anchor="middle" font-weight="400">15 s</text>
-<path d="M450.0 74V268" stroke="#2a4059"/>
-<text x="450.0" y="295" font-size="16" fill="#b3c7de" text-anchor="middle" font-weight="400">30 s</text>
-<path d="M531.0 74V268" stroke="#2a4059"/>
-<text x="531.0" y="295" font-size="16" fill="#b3c7de" text-anchor="middle" font-weight="400">45 s</text>
-<path d="M612.0 74V268" stroke="#2a4059"/>
-<text x="612.0" y="295" font-size="16" fill="#b3c7de" text-anchor="middle" font-weight="400">60 s</text>
-<path d="M693.0 74V268" stroke="#2a4059"/>
-<text x="693.0" y="295" font-size="16" fill="#b3c7de" text-anchor="middle" font-weight="400">75 s</text>
-<path d="M774.0 74V268" stroke="#2a4059"/>
-<text x="774.0" y="295" font-size="16" fill="#b3c7de" text-anchor="middle" font-weight="400">90 s</text>
-<text x="30" y="101" font-size="20" fill="#f2f7ff" text-anchor="start" font-weight="600">VRAMShift · GPU checks</text>
-<rect x="288" y="81.00" width="157.55" height="26.00" rx="5" fill="#58e6ca"/>
+<path d="M316.0 74V268" stroke="#2a4059"/>
+<text x="316.0" y="295" font-size="16" fill="#b3c7de" text-anchor="middle" font-weight="400">0 s</text>
+<path d="M392.5 74V268" stroke="#2a4059"/>
+<text x="392.5" y="295" font-size="16" fill="#b3c7de" text-anchor="middle" font-weight="400">15 s</text>
+<path d="M469.0 74V268" stroke="#2a4059"/>
+<text x="469.0" y="295" font-size="16" fill="#b3c7de" text-anchor="middle" font-weight="400">30 s</text>
+<path d="M545.5 74V268" stroke="#2a4059"/>
+<text x="545.5" y="295" font-size="16" fill="#b3c7de" text-anchor="middle" font-weight="400">45 s</text>
+<path d="M622.0 74V268" stroke="#2a4059"/>
+<text x="622.0" y="295" font-size="16" fill="#b3c7de" text-anchor="middle" font-weight="400">60 s</text>
+<path d="M698.5 74V268" stroke="#2a4059"/>
+<text x="698.5" y="295" font-size="16" fill="#b3c7de" text-anchor="middle" font-weight="400">75 s</text>
+<path d="M775.0 74V268" stroke="#2a4059"/>
+<text x="775.0" y="295" font-size="16" fill="#b3c7de" text-anchor="middle" font-weight="400">90 s</text>
+<text x="30" y="101" font-size="20" fill="#f2f7ff" text-anchor="start" font-weight="600">VRAMShift · Performance</text>
+<rect x="316" y="81.00" width="148.80" height="26.00" rx="5" fill="#58e6ca"/>
 <text x="870" y="101" font-size="21" fill="#58e6ca" text-anchor="end" font-weight="700">29.18 s</text>
-<text x="30" y="152" font-size="20" fill="#f2f7ff" text-anchor="start" font-weight="600">VRAMShift · exact</text>
-<rect x="288" y="132.00" width="221.53" height="26.00" rx="5" fill="#79b0ff"/>
+<text x="30" y="152" font-size="20" fill="#f2f7ff" text-anchor="start" font-weight="600">VRAMShift · Conservative</text>
+<rect x="316" y="132.00" width="209.22" height="26.00" rx="5" fill="#79b0ff"/>
 <text x="870" y="152" font-size="21" fill="#79b0ff" text-anchor="end" font-weight="700">41.02 s</text>
 <text x="30" y="203" font-size="20" fill="#f2f7ff" text-anchor="start" font-weight="600">Native sleep + unload</text>
-<rect x="288" y="183.00" width="397.07" height="26.00" rx="5" fill="#b3a6ff"/>
+<rect x="316" y="183.00" width="375.01" height="26.00" rx="5" fill="#b3a6ff"/>
 <text x="870" y="203" font-size="21" fill="#b3a6ff" text-anchor="end" font-weight="700">73.53 s</text>
 <text x="30" y="254" font-size="20" fill="#f2f7ff" text-anchor="start" font-weight="600">llama-swap v285</text>
-<rect x="288" y="234.00" width="478.99" height="26.00" rx="5" fill="#ffc181"/>
+<rect x="316" y="234.00" width="452.38" height="26.00" rx="5" fill="#ffc181"/>
 <text x="870" y="254" font-size="21" fill="#ffc181" text-anchor="end" font-weight="700">88.70 s</text>
 </g>
 </svg>

@@ -39,14 +39,15 @@ def figure(title, description, height, elements):
 def elapsed(replay):
     previous = replay["streaming"]
     rows = [
-        ("VRAMShift · GPU checks", MINT, replay["word_check"]["staged-new"]),
-        ("VRAMShift · exact", BLUE, previous["staged-strict"]),
+        ("VRAMShift · Performance", MINT, replay["word_check"]["staged-new"]),
+        ("VRAMShift · Conservative", BLUE, previous["staged-strict"]),
         ("Native sleep + unload", LAVENDER, previous["staged-native"]),
         ("llama-swap v285", GOLD, previous["staged-proxy"]),
     ]
     elements = [label(870, 45, "Mean time · lower is better", anchor="end")]
+    start, scale = 316, 5.1
     for tick in range(0, 91, 15):
-        x = 288 + tick * 5.4
+        x = start + tick * scale
         elements += [f'<path d="M{x:.1f} 74V268" stroke="{GRID}"/>',
                      label(x, 295, f"{tick} s", 16, anchor="middle")]
     description = []
@@ -54,7 +55,7 @@ def elapsed(replay):
         y, ms = 94 + i * 51, data["mean_ms"]
         description.append(f'{name} averaged {seconds(ms)} across {len(data["samples_ms"])} runs.')
         elements += [label(30, y+7, name, 20, WHITE, weight=600),
-                     bar(288, y-13, ms * 5.4 / 1000, 26, color),
+                     bar(start, y-13, ms * scale / 1000, 26, color),
                      label(870, y+7, seconds(ms), 21, color, "end", 700)]
     return figure("Three replies and one finished image", " ".join(description), 320, elements)
 

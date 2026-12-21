@@ -1,6 +1,6 @@
 # GPU sharing benchmarks for local AI
 
-**29.18 seconds for three required LLM replies and a finished Qwen image.** In four Windows trials with the strengthened GPU checks, llama.cpp and ComfyUI stayed running throughout. [Replay the measurements](../evidence/README.md) or [review the checks](experiments/18-word-check.md).
+**29.18 seconds for three required LLM replies and a finished Qwen image.** In four Windows trials with the Performance configuration, llama.cpp and ComfyUI stayed running throughout. [Replay the measurements](../evidence/README.md) or [review the checks](experiments/18-word-check.md).
 
 **[Watch a 35-second handoff](media/handoff-4090.webm)** · [Raw events and timings](qualification.md) · [Compare approaches](choosing.md) · [Three LLM requests during one image](comparison.md)
 
@@ -12,18 +12,25 @@ On a 24 GiB RTX 4090, every method ran the same four two-step ComfyUI jobs and w
 
 | Method | Elapsed seconds per run | Mean | Original servers stayed running |
 | --- | --- | ---: | --- |
-| VRAMShift with strengthened GPU checks | 29.922, 28.703, 29.734, 28.344 | **29.18 s** | Both |
-| VRAMShift with exact verification | 41.438, 40.610 | 41.02 s | Both |
+| VRAMShift · Performance | 29.922, 28.703, 29.734, 28.344 | **29.18 s** | Both |
+| VRAMShift · Conservative | 41.438, 40.610 | 41.02 s | Both |
 | Native llama.cpp sleep and ComfyUI unload | 73.078, 73.985 | 73.53 s | Both |
 | llama-swap v285 | 90.218, 87.187 | 88.70 s | Servers restarted |
 
 The first row comes from [Experiment 18](experiments/18-word-check.md#cost-on-one-rtx-4090). The other rows come from the [earlier comparison](experiments/17-stream.md#three-required-replies) on the same card. Native coordination used a two-second sleep timer and ComfyUI `/free`. A separate native output check in Experiment 18 took 67.796 s. The chart keeps the original two-run reference group together. These are small samples for this workflow and these settings.
 
-Exact verification is the default. To reproduce the optimized runs, use [the Windows transfer settings](cli.md#optional-windows-transfers) with `VRAMSHIFT_TRANSFER=split,zero,gpu-check,delta,overlap,stream` on both shared rows. The [strengthened checks](experiments/18-word-check.md#replaying-accidental-changes) detected all **62,914,560 synthetic changes** in the CPU replay. The CUDA scan matched the reference in **6,140 comparisons** on the RTX 4090 under WSL2. [What the arithmetic proof covers](experiments/18-word-check.md#what-changed).
+**Performance** and **Conservative** describe the two benchmark configurations. To reproduce either one, apply the corresponding [Windows transfer settings](cli.md#optional-windows-transfers) to both shared rows.
+
+| Configuration | How it verifies restored data | Environment variable |
+| --- | --- | --- |
+| Performance | Checks data on the GPU and reuses matching saved blocks | `VRAMSHIFT_TRANSFER=split,zero,gpu-check,delta,overlap,stream` |
+| Conservative | Reads back every byte for comparison, the default verification policy | `VRAMSHIFT_TRANSFER=zero,split,overlap,stream` |
+
+The [strengthened checks](experiments/18-word-check.md#replaying-accidental-changes) detected all **62,914,560 synthetic changes** in the CPU replay. The CUDA scan matched the reference in **6,140 comparisons** on the RTX 4090 under WSL2. [What the arithmetic proof covers](experiments/18-word-check.md#what-changed).
 
 ## Three questions during one render
 
-This test used one continuous ComfyUI graph and its own reference image. Each request arrived during sampling. The first two runs used the same GPU checks as the first row above. The control queued the requests until the render finished. Times below are seconds from each question to the first token. The final column measures elapsed time through both the image and the last reply.
+This test used one continuous ComfyUI graph and its own reference image. Each request arrived during sampling. The first two runs used the Performance configuration. The control queued the requests until the render finished. Times below are seconds from each question to the first token. The final column measures elapsed time through both the image and the last reply.
 
 | When Glimmer answered | Step 2 | Step 4 | Step 6 | All work done |
 | --- | ---: | ---: | ---: | ---: |
@@ -32,7 +39,7 @@ This test used one continuous ComfyUI graph and its own reference image. Each re
 | **During rendering, mean** | **3.41** | **1.93** | **1.91** | **28.44** |
 | After rendering, one control | 7.625 | 7.156 | 6.687 | 20.719 |
 
-[Raw requests and transfer counters](../evidence/windows-word-check-4090.json) · [Exact verification on the earlier build](experiments/17-stream.md#three-interruptions-during-a-single-render) · [Reproduce both workflows](experiments/18-word-check.md#reproduce)
+[Raw requests and transfer counters](../evidence/windows-word-check-4090.json) · [Conservative on the earlier build](experiments/17-stream.md#three-interruptions-during-a-single-render) · [Reproduce both workflows](experiments/18-word-check.md#reproduce)
 
 ## Three live apps on one RTX 4090
 

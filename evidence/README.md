@@ -2,7 +2,7 @@
 
 **Historical measurements.** The initial public snapshot includes development reports collected before publication. Original revision labels, file names, input hashes and failed trials are retained for audit. Those commit IDs refer to private development history and cannot be checked out from the public repository. The included records support offline replay. They do not qualify a newly built release.
 
-Run `python3 tools/evaluate.py --os windows` to replay the [strengthened GPU checks](windows-word-check-4090.json) and [earlier streaming comparison](windows-stream-4090.json). The `windows_stack.word_check` section reports individual times, means and first-token waits in milliseconds. The `staged-new` and `new` groups drive the [two README charts](../README.md#benchmarks). The reference rows for exact verification, native coordination and llama-swap come from `windows_stack.streaming`. [See the protocols and sample counts](../docs/benchmarks.md#three-replies-and-one-image).
+Run `python3 tools/evaluate.py --os windows` to replay the [strengthened GPU checks](windows-word-check-4090.json) and [earlier streaming comparison](windows-stream-4090.json). The `windows_stack.word_check` section reports individual times, means and first-token waits in milliseconds. The `staged-new` and `new` groups drive the [two README charts](../README.md#benchmarks). The reference rows for Conservative, native coordination and llama-swap come from `windows_stack.streaming`. [See the protocols and sample counts](../docs/benchmarks.md#three-replies-and-one-image).
 
 Run `python3 tools/benchmark_charts.py --check` to check both figures against the saved data. Omit `--check` to regenerate the SVG files.
 

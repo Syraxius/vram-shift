@@ -90,9 +90,11 @@ python tools/prepare_kit.py ../VRAMShift-portable --main --revision "$(git rev-p
 
 **Three LLM replies and one finished image in 29.18 seconds on one RTX 4090.** ComfyUI rendered Qwen Image in four stages. At steps 2, 4 and 6, the next stage had to wait for Muse Glimmer to reply. Every method produced the same three replies and the same image pixels.
 
-![Mean workflow time on Windows. VRAMShift with GPU checks took 29.18 seconds, VRAMShift with exact verification 41.02, native llama.cpp sleep and ComfyUI unload 73.53, and llama-swap v285 88.70.](docs/media/workflow-time.svg)
+![Mean workflow time on Windows. VRAMShift Performance took 29.18 seconds, VRAMShift Conservative 41.02, native llama.cpp sleep and ComfyUI unload 73.53, and llama-swap v285 88.70.](docs/media/workflow-time.svg)
 
-The first row averages four runs with [opt-in GPU checks](docs/experiments/18-word-check.md). Both servers stayed running. Exact verification is the default. The [other rows](docs/benchmarks.md#three-replies-and-one-image) each average two earlier runs on the same 24 GiB card under Windows. All timings start after warmup.
+**Performance** uses [opt-in checks on the GPU](docs/experiments/18-word-check.md) to reduce data transfers. **Conservative** uses the default byte-for-byte verification. Both keep the original servers running.
+
+The chart shows averages after warmup on Windows with 24 GiB of VRAM. We ran Performance four times. The [other three configurations](docs/benchmarks.md#three-replies-and-one-image) each had two runs in an earlier test on the same card.
 
 ### When a question comes in mid-render
 
@@ -100,7 +102,7 @@ The first row averages four runs with [opt-in GPU checks](docs/experiments/18-wo
 
 ![Mean time to first token at steps 2, 4 and 6 was 3.41, 1.93 and 1.91 seconds during rendering. Queuing the questions until the render finished took 7.63, 7.16 and 6.69 seconds.](docs/media/first-token.svg)
 
-With GPU checks, all three replies and the image took **28.44 s** on average over two runs. Queuing the replies until the render finished took **20.72 s** in one control run. [See the timings for each request](docs/benchmarks.md#three-questions-during-one-render).
+In two **Performance** runs, the image and three replies took **28.44 s** on average. Queuing the replies until the render finished took **20.72 s** in one control run. [See the timings for each request](docs/benchmarks.md#three-questions-during-one-render).
 
 On a longer Wan video render, one interruption cut the median wait for the first token from **161 seconds to 4.2 seconds** and added **8 seconds** to the render. [10 runs per mode on an earlier build](docs/qualification.md#320-trials-on-one-rtx-4090) · Windows RTX 4090 · Glimmer at 131K context
 

@@ -13,15 +13,13 @@
   &nbsp; <a href="LICENSE">Apache 2.0</a> &nbsp;·&nbsp; <a href="docs/alpha.md">Experimental alpha</a>
 </p>
 
-**Oversubscribe your VRAM.** Run multiple AI apps on one NVIDIA GPU. When the models won’t fit in VRAM together, they take turns automatically. Your apps stay open.
+**Oversubscribe your VRAM.** Keep your AI apps running together on one NVIDIA GPU. Models that won’t fit in VRAM at the same time take turns automatically. No manual model loading, unloading or app restarts.
 
 > “Generate a hot air balloon over a lake, then turn the image into a video.”
 
-Your agent runs on a **local LLM**. It directs a **local image model**, reviews the still and sends it to a **local video model**. **All on your machine, on the same GPU.**
+Your agent uses a **local LLM** to direct a **local image model**, review the still and pass it to a **local video model**. Ask a question halfway through a long render and the LLM can answer. **ComfyUI resumes the same job.**
 
-Ask a question halfway through the render. On [supported setups](#will-it-work-on-my-gpu), **llama.cpp can answer and ComfyUI resumes the same job.**
-
-VRAMShift moves data between VRAM and system RAM **at the CUDA layer**. Apps like llama.cpp, ComfyUI and Basalt keep their usual APIs. No code changes, API proxy or manual model unloading.
+VRAMShift moves data between VRAM and system RAM **at the CUDA layer**. [Supported apps](#will-it-work-on-my-gpu) like llama.cpp, ComfyUI and Basalt keep their usual APIs. No code changes or API proxy required.
 
 **[Set up with an agent](#setup-with-an-agent)** · [Quick start](#quick-start) · [Benchmarks](#benchmarks) · [Compatibility](#will-it-work-on-my-gpu) · [Docs](docs/README.md)
 

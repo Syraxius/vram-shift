@@ -13,7 +13,7 @@
 
 Your agent can use a local LLM to plan the shot, ask an image model to paint it, review the still and pass it to a video model. **All on your machine.** While ComfyUI renders, you can [keep working in Codex, Claude Code or Hermes Agent](docs/agents.md#which-apps-should-i-launch), or chat in SillyTavern.
 
-VRAMShift works **at the CUDA layer**. It moves data between VRAM and system RAM so [supported apps](#will-it-work-on-my-gpu) like llama.cpp, Basalt and ComfyUI stay open and keep their usual APIs. No code changes or API proxy required.
+VRAMShift works **at the CUDA layer**, moving data between VRAM and system RAM so CUDA apps can share one GPU. [Supported apps](#will-it-work-on-my-gpu) like llama.cpp, Basalt and ComfyUI stay open and keep their usual APIs. No code changes or API proxy required.
 
 **[Set up with an agent](#setup-with-an-agent)** · [Quick start](#quick-start) · [Compatibility](#will-it-work-on-my-gpu) · [Benchmarks](docs/benchmarks.md) · [Docs](docs/README.md)
 

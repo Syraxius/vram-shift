@@ -1,0 +1,4 @@
+interface:
+  display_name: "Discover local AI apps"
+  short_description: "Find local GPU apps and choose which ones to add"
+  default_prompt: "Use $vramshift-discover to find my local AI apps and ask which to add to VRAMShift."

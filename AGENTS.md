@@ -7,9 +7,11 @@ VRAMShift lets supported local AI apps take turns on a single NVIDIA GPU. On Win
 | Request | Start here |
 | --- | --- |
 | Evaluate fit | [Comparison](docs/choosing.md) and [measured results](docs/benchmarks.md). Run `python3 tools/evaluate.py --os windows` or `--os linux` to verify archived evidence offline. |
-| Install and test an existing stack | [Setup skill](skills/vramshift-setup/SKILL.md), then [add the requested apps](skills/vramshift-add-app/SKILL.md) and [test a real handoff](docs/agents.md#verify-a-real-handoff). |
+| Set up VRAMShift with local apps | [Setup skill](skills/vramshift-setup/SKILL.md), [discover apps](skills/vramshift-discover/SKILL.md) and [add the selected apps](skills/vramshift-add-app/SKILL.md). |
 | Have a local LLM use ComfyUI, inspect the image or continue to video | [Workflow skill](skills/vramshift-workflow/SKILL.md) and [single-GPU example](docs/local-agent.md). |
 | Inspect, edit, start, stop or remove | [Operations skill](skills/vramshift-operate/SKILL.md) and [JSON CLI](docs/cli.md). No tray interaction is needed. |
+
+For the [setup prompt](README.md#setup-with-an-agent), use a [verified build](docs/agents.md#check-a-package). Find existing local GPU apps, summarize the options and ask which to add. Offer all ready apps, a subset or none. Honor an existing selection. Keep running jobs, unrelated settings and private files intact. Never install models or plugins just to show a handoff. Suggest a test that fits the selection, such as one local request with a single app or a handoff between two compatible apps. With no selection, report the hardware check and stop. If testing is requested, use the user's own selected apps and an approved workflow. Report what passed, what remains untested and how to roll back. Only report mid-render replies as verified after the separate interruption test passes.
 
 From a verified portable kit, run `.\vramshiftctl.exe status` on Windows or `./vramshiftctl status` on Linux. Parse `result` only on success. Use the current revision for writes and the observed instance ID for a stop. Prefer partial updates. Keep secrets and local settings private.
 

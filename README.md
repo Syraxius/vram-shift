@@ -33,21 +33,31 @@ VRAMShift moves data between VRAM and system RAM **at the CUDA layer**. [Support
 
 ## Setup with an agent
 
-**Windows and native Linux x64** · Until the first [release](https://github.com/Syraxius/vram-shift/releases), use a [verified development build](docs/agents.md#check-a-package). The download helper needs Python 3.10+ and a signed-in GitHub CLI. The installed controller runs without Python.
-
-Your agent supplies the workflow tools. VRAMShift launches both GPU servers. Keep using your [usual clients](docs/agents.md#which-apps-should-i-launch), including Codex, Claude Code, Hermes Agent and SillyTavern.
-
-**Paste this into your coding agent.**
+**Paste this into a coding agent that can access your machine.** Start with the apps and models you already use.
 
 ```text
-Clone https://github.com/Syraxius/vram-shift and follow AGENTS.md. Check my GPU, set up my existing llama.cpp and ComfyUI with a verified kit and test a GPU round trip with a small approved workflow. Keep active jobs and settings intact. Report what passed and how to roll back.
+Set up https://github.com/Syraxius/vram-shift using AGENTS.md and a verified build.
+Check my GPU and find the local AI apps I already use. Show me which can
+share the GPU and ask which to add, including an option for all ready apps.
+Keep my settings and running jobs intact. Suggest a small test with my
+chosen apps and existing models. Ask before starting any workloads.
 ```
 
+[App discovery](skills/vramshift-discover/SKILL.md) runs locally. Choose individual apps, all ready apps, another folder to search, or skip adding apps for now. Keep using your [usual clients](docs/agents.md#which-apps-should-i-launch), including Codex, Claude Code, Hermes Agent and SillyTavern.
+
 <details>
-<summary><strong>Want to keep chatting during a render?</strong> Copy this prompt to test interruption and resume.</summary>
+<summary><strong>Optional example for llama.cpp and ComfyUI</strong> · Test a reply during a render</summary>
 
 ```text
-Clone https://github.com/Syraxius/vram-shift and follow AGENTS.md and docs/test-your-stack.md. Use a verified main build. Give llama.cpp higher priority than ComfyUI and enable LinuxPreempt on the ComfyUI test row on native Linux. Preserve existing jobs and settings. Preview a small approved workflow, run a sequential control, then test --mode interrupt against it. Verify a reply during sampling, the same job and server instances across the pause, a full save and restore, and output matching the control. Report failures or unsupported steps and explain rollback.
+Clone https://github.com/Syraxius/vram-shift and follow AGENTS.md.
+Use a verified main build and docs/test-your-stack.md. Preserve running jobs
+and settings. Give llama.cpp higher priority than ComfyUI. On native Linux,
+enable LinuxPreempt on the ComfyUI test row.
+
+Preview a small approved workflow. Run a sequential control, then compare
+with --mode interrupt. Verify a reply during sampling, the same job and
+server instances across the pause, a full save and restore, and matching
+outputs. Report any failures or unsupported steps and explain rollback.
 ```
 
 </details>

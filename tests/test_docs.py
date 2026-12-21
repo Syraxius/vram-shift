@@ -33,7 +33,7 @@ class Documentation(unittest.TestCase):
         setup = json.loads((ROOT / "compatibility.json").read_bytes())["agent_setup"]
         cli = setup["cli"]
         for path in (setup["instructions"], setup["package_helper"], setup["prepare"], setup["local_workflow"],
-                     cli["reference"], *setup["skills"]):
+                     cli["reference"], setup["discovery"], *setup["skills"]):
             self.assertTrue((ROOT / path).is_file(), path)
         help_text = subprocess.check_output(
             ["cargo", "run", "--quiet", "--locked", "--manifest-path", str(ROOT / setup["package_helper"]),

@@ -5,6 +5,7 @@ Paste the [README prompt](../README.md#setup-with-an-agent) into an agent that c
 | Task | Instructions |
 | --- | --- |
 | Install a portable kit and test the GPU | [vramshift-setup](../skills/vramshift-setup/SKILL.md) |
+| Find local GPU apps and choose which to add | [vramshift-discover](../skills/vramshift-discover/SKILL.md) |
 | Add another app or test a changed setup | [vramshift-add-app](../skills/vramshift-add-app/SKILL.md) |
 | Manage priorities, saved rows and live workloads | [vramshift-operate](../skills/vramshift-operate/SKILL.md) · [CLI reference](cli.md) |
 | Use a local LLM to run ComfyUI tools and review their output | [vramshift-workflow](../skills/vramshift-workflow/SKILL.md) · [Example workflow](local-agent.md) |
@@ -34,16 +35,25 @@ Use Python 3.10 or newer and an authenticated, current GitHub CLI with [attestat
 python tools/prepare_kit.py ../VRAMShift-portable --release "$(git describe --tags --exact-match HEAD)" --revision "$(git rev-parse HEAD)"
 ~~~
 
-**Development builds.** From a trusted checkout on `release/alpha-1`, use the successful upstream push at that exact commit.
+**Development builds on Windows and native Linux.** Until a suitable release exists, use the [latest successful push to main](https://github.com/Syraxius/vram-shift/actions/workflows/check.yml?query=branch%3Amain+event%3Apush+is%3Asuccess). The build badge can stay green while a newer commit is still building. The helper checks the exact commit. From a folder where you want a fresh checkout, run the following in PowerShell or Bash. Use `python3` on Linux.
+
+~~~sh
+git clone https://github.com/Syraxius/vram-shift.git
+cd vram-shift
+gh run list --repo Syraxius/vram-shift --workflow check.yml --branch main --event push --status success --limit 1 --json headSha --jq '.[0].headSha'
+~~~
+
+Replace `FULL_SHA` with the printed commit after confirming it matches the upstream run. Use a fresh checkout if your existing one has work in progress. If the archive expired, [build from source](alpha.md#reproduce-the-desktop).
+
+~~~sh
+git switch --detach FULL_SHA
+python tools/prepare_kit.py ../VRAMShift-portable --main --revision "$(git rev-parse HEAD)"
+~~~
+
+**Reproducing the alpha.1 candidate.** Only for this older build, use a trusted checkout of `release/alpha-1` and omit `--main`. The candidate switches at idle on Linux. Use `main` for the [stack checker](test-your-stack.md) and [Linux render interruption](linux.md#experimental-render-interruption).
 
 ~~~sh
 python tools/prepare_kit.py ../VRAMShift-portable --revision "$(git rev-parse HEAD)"
-~~~
-
-For [Linux render interruption](linux.md#experimental-render-interruption), use a trusted checkout of `main` and the following command. The alpha.1 candidate only switches at idle. If the artifact has expired, use the [source build](linux.md#build-from-source).
-
-~~~sh
-python3 tools/prepare_kit.py ../VRAMShift-main --main --revision "$(git rev-parse HEAD)"
 ~~~
 
 Before opening the ZIP or tarball, the helper requires GitHub to verify the archive against `.github/workflows/check.yml`, the selected branch, the full source SHA and a GitHub-hosted runner. It then checks the SHA-256 sidecar, manifest, inventory and notices. The output must say `github_attestation_verified: true` for a public download. The helper never launches code from the kit. Continue with the offline and GPU checks in the setup skill.
@@ -51,6 +61,16 @@ Before opening the ZIP or tarball, the helper requires GitHub to verify the arch
 **Private preview only.** GitHub [limits private attestations to Enterprise Cloud](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations). For a private preview, if you trust the upstream Actions run, append `--unattested-private` to the `release/alpha-1` development command. Builds from `main` always require attestation. This requires confirmation of private visibility from GitHub and reports `github_attestation_verified: false`. Windows binaries are unsigned. An attestation identifies the build source and workflow. It supplies no Windows publisher certificate or assurance of runtime safety.
 
 If the build is pending, wait for it. If a package has expired after seven days, use a newer trusted build or [build from source](alpha.md#reproduce-the-desktop). Stop on a verification failure. The offline command `python tools/verify_kit.py ARCHIVE --revision FULL_COMMIT` checks local contents against the adjacent checksum and checkout. It cannot establish provenance or replace attestation verification.
+
+## Choose local apps
+
+Use the [discovery skill](../skills/vramshift-discover/SKILL.md) before onboarding an unspecified set of apps. For a local, read-only inventory run the following from a trusted checkout.
+
+~~~sh
+python skills/vramshift-discover/scripts/discover.py
+~~~
+
+With `--root PATH`, the scan stays within the specified app folder. Repeat for more folders. Results describe launch candidates and integration hints. They do not confirm CUDA support. Ask which ones to add, including the option to add all ready apps. Keep the list local. Verify each selected launch recipe and preview the batch before writing. Use only existing models and approved workflows for any requested test.
 
 ## Add apps from a file
 

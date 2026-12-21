@@ -7,21 +7,21 @@
   &nbsp; <a href="LICENSE">Apache 2.0</a> &nbsp;·&nbsp; <a href="docs/alpha.md">Experimental alpha</a> &nbsp;·&nbsp; <a href="docs/verification.md">Lean proofs</a>
 </p>
 
-**Oversubscribe your VRAM.** Run a local LLM alongside image and video models on one NVIDIA GPU, even when they won’t all fit in VRAM at once. Let your agent orchestrate the whole workflow. No more unloading models or restarting apps by hand.
+**Oversubscribe your VRAM.** Keep multiple AI apps running on one NVIDIA GPU, even when their models won’t all fit in VRAM at once. You or your agents can orchestrate work across them without manually unloading models or restarting apps.
 
-Whether you’re coding with **Codex** or **Claude Code**, automating a workflow with **Hermes Agent**, or chatting in **SillyTavern**, you can [keep working while **ComfyUI** renders](docs/agents.md#which-apps-should-i-launch). Your apps stay open. A request may take longer when it has to wait for the GPU.
+> “Paint a hot air balloon over a lake, then turn the image into a video.”
 
-VRAMShift works **at the CUDA layer**. It moves data between VRAM and system RAM as [supported apps](#will-it-work-on-my-gpu) like llama.cpp, Basalt and ComfyUI take turns. Your agents keep using the same APIs. No app changes or API proxy required.
+Your agent can use a local LLM to plan the shot, ask an image model to paint it, review the still and pass it to a video model. **All on your machine.** While ComfyUI renders, you can [keep working in Codex, Claude Code or Hermes Agent](docs/agents.md#which-apps-should-i-launch), or chat in SillyTavern.
 
-**[One 24 GiB RTX 4090, three live workloads](docs/experiments/09-three-workers.md)** · In a Windows test, the LLM answered mid-render. Both the image and video jobs resumed and finished with their original IDs. VRAMShift parked **46.9 GiB** of GPU data in system RAM at peak. Linux currently switches when idle.
-
-**[Follow a real agent run](docs/local-agent.md#one-job-two-wake-ups)** · Glimmer planned a shot, [woke on a timer](docs/local-agent.md#wait-for-a-job-or-an-alarm), decided to let the render continue and reviewed the finished image. The whole workflow took **43 seconds**.
+VRAMShift works **at the CUDA layer**. It moves data between VRAM and system RAM as [supported apps](#will-it-work-on-my-gpu) like llama.cpp, Basalt and ComfyUI take turns. Your apps stay open and keep their usual APIs. No code changes or API proxy required. A request may take longer while it waits for the GPU.
 
 **[Set up with an agent](#setup-with-an-agent)** · [Quick start](#quick-start) · [Compatibility](#will-it-work-on-my-gpu) · [Benchmarks](docs/benchmarks.md) · [Docs](docs/README.md)
 
 [![Play the 54-second walkthrough. ComfyUI pauses a video at 53% while llama.cpp answers, then resumes on the same GPU.](docs/media/walkthrough.gif)](docs/media/walkthrough.gif?raw=true)
 
 [**Play the 54-second demo**](docs/media/walkthrough.gif?raw=true) · [Full-size video](docs/media/walkthrough.mp4) · [Still](docs/media/walkthrough.png) · [How the animation works](docs/walkthrough.md) · [Recorded GPU handoff](docs/media/handoff-4090.webm)
+
+**Measured on one 24 GiB RTX 4090 running Windows** · In one [three-process test](docs/experiments/09-three-workers.md), VRAMShift parked **46.9 GiB** in system RAM. The LLM answered while both renders were in progress. Each job resumed and finished with its original ID. In a [separate 43-second run](docs/local-agent.md#one-job-two-wake-ups), Glimmer planned a shot, woke on a timer and reviewed the finished image. Linux currently switches when idle.
 
 ## Setup with an agent
 

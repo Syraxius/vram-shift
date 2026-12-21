@@ -6,7 +6,9 @@ The walkthrough follows one request for a balloon over an alpine lake. Open the 
 
 The prompt is typed into the agent chat. When Enter is pressed, the chat moves to the top left, with the image and video on the right. Read the middle diagram from left to right. A moving dot follows each request and reply. Blue highlights the user or agent. Mint follows llama.cpp, orange follows the image instance of ComfyUI and purple follows the video instance. The filled node marks the current step. Watch VRAMShift light up during a transfer, then follow the active app’s CUDA calls to the GPU.
 
-The bottom two rows track each worker’s allocations through VRAM and RAM using the same colors. The chat shows the agent invoking each ComfyUI workflow and viewing its output. A spinning ring means a tool is running, two bars mean it is paused and a check mark means it finished. The second question interrupts the video at 53%. The agent asks llama.cpp for an answer, returns it to the user and lets the same video job continue.
+Follow **Agent chat** and **Live preview** to see the conversation and files. **Request flow** shows which app the agent calls. **Memory handoff** shows why the apps take turns. In this example, **only one workload fits in VRAM at a time**. The active card fills the entire GPU slot. It shrinks back into its place in system RAM before the next card moves up. All three apps stay open.
+
+The chat shows the agent invoking each ComfyUI workflow and viewing its output. A spinning ring means a tool is running, two bars mean it is paused and a check mark means it finished. The second question interrupts the video at 53%. The agent asks llama.cpp for an answer, returns it to the user and lets the same video job continue.
 
 | Time | What to watch |
 | --- | --- |

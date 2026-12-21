@@ -147,9 +147,9 @@ test("visible marks and labels are centered in their containers", async ({
     const logo = offset(720, 392, 136, 136);
     const enter = offset(1046, 806, 128, 42, true);
     draw(28.4);
-    const paused = offset(1259, 951, 210, 30, true);
+    const paused = offset(1259, 984, 210, 30, true);
     draw(30.8);
-    const resumed = offset(1259, 765, 210, 30, true);
+    const resumed = offset(1259, 818, 210, 30, true);
     draw(44);
     const reply = offset(720, 85, 1200, 100);
     const caption = offset(720, 1018, 1380, 84);
@@ -226,6 +226,57 @@ test("walkthrough keeps one GPU owner and resumes the paused video", async ({
   expect(errors).toEqual([]);
 });
 
+test("one shared VRAM slot fills and clears without overlapping RAM cards", async ({
+  page,
+}) => {
+  await page.goto(
+    pathToFileURL(resolve("../docs/walkthrough.html")).href + "?render",
+  );
+  const result = await page.evaluate(() => {
+    const ctx = document.querySelector("canvas")!.getContext("2d")!;
+    const { draw, memoryCard, state } = window as any;
+    const labels: string[] = [];
+    const text = ctx.fillText.bind(ctx);
+    ctx.fillText = (label, x, y) => {
+      labels.push(label);
+      text(label, x, y);
+    };
+    const round = ctx.roundRect.bind(ctx);
+    const slots: number[][] = [];
+    ctx.roundRect = (x, y, w, h, r) => {
+      if (ctx.getLineDash().length && h === 116) slots.push([x, y, w]);
+      round(x, y, w, h, r);
+    };
+    draw(25.3); // The outgoing video has landed. All three cards are in RAM.
+    const full = [0, 1, 2].map((id) => memoryCard(id, 1));
+    for (let i = 0; i < 3340; ++i) {
+      const { positions } = state(i / 100);
+      const cards = positions.map((level: number, id: number) =>
+        memoryCard(id, level),
+      );
+      for (const [index, a] of cards.entries()) {
+        if (a.w < 377 || a.x < 219 || a.x + a.w > 1384.001)
+          throw Error("Workload card exceeds its row");
+        for (const b of cards.slice(index + 1)) {
+          if (a.x < b.x + b.w && b.x < a.x + a.w && Math.abs(a.y - b.y) < 116)
+            throw Error(`Overlapping workload cards at ${i / 100}s`);
+        }
+      }
+    }
+    return { slots, full, labels };
+  });
+  expect(result.labels).toEqual(
+    expect.arrayContaining(["Agent chat", "Live preview", "Request flow", "Memory handoff"]),
+  );
+  expect(result.slots).toEqual([
+    [219, 789, 1165],
+    [219, 955, 377],
+    [613, 955, 377],
+    [1007, 955, 377],
+  ]);
+  expect(result.full).toEqual(Array(3).fill({ x: 219, y: 789, w: 1165 }));
+});
+
 test("the same chat shows the tool calls, interruption and final reply", async ({
   page,
 }) => {
@@ -270,9 +321,12 @@ test("the interrupted badge follows the video and resumes only back in VRAM", as
     const original = ctx.fillText.bind(ctx);
     let badge = { label: "", y: 0 };
     ctx.fillText = (label, x, y) => {
-      if (x > 1000 && y > 720 && label.endsWith("%")) {
+      if (y > 780 && label.endsWith("%")) {
         const m = ctx.measureText(label);
-        if (x + m.actualBoundingBoxRight > 1370)
+        if (
+          x - m.actualBoundingBoxLeft < 1148 ||
+          x + m.actualBoundingBoxRight > 1370
+        )
           throw Error("Clipped video badge");
         badge = {
           label,

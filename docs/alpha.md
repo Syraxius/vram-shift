@@ -1,6 +1,6 @@
 # Alpha qualification
 
-Candidate **v0.1.0-alpha.1** is experimental. See [releases](https://github.com/Syraxius/vramshift-unified-memory/releases) for published versions and [the checklist](release.md) for outstanding qualification. The project uses [Apache 2.0](../LICENSE). [Agent setup](agents.md) uses the same controller as the desktop.
+Candidate **v0.1.0-alpha.2** is experimental. See [releases](https://github.com/Syraxius/vramshift-unified-memory/releases) for published versions and [the checklist](release.md) for outstanding qualification. The project uses [Apache 2.0](../LICENSE). [Agent setup](agents.md) uses the same controller as the desktop.
 
 ## Validation status
 
@@ -60,7 +60,7 @@ The native Linux package passed two independent [llama.cpp and ComfyUI launches]
 
 ## Conditions for a draft
 
-Use the recorded comparisons and the actual packaged applications. Keep the 24-hour stability runs separate and deferred. A stopped run is incomplete.
+Use the recorded comparisons and the actual packaged applications. Record the 24-hour stability runs separately. A stopped run is incomplete.
 
 ~~~sh
 python3 tools/evaluate.py --os linux

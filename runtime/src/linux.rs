@@ -481,6 +481,8 @@ impl Engine {
                 let w = Worker::spawn(a, plan)?;
                 d.expect(&w, RUNNING)?;
                 state["instances"][key] = session::info(a, w.child.0.id())?;
+                state["instances"][key]["engine_pid"] = json!(w.engine);
+                state["instances"][key]["engine_created"] = json!(w.created);
                 if w.managed {
                     state["instances"][key]["managed_memory"] = json!(true);
                 }

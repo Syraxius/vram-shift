@@ -30,7 +30,7 @@ class LocalRenderer(Renderer):
         self.port, self.out = port, out
 
 
-def main(package, workload, agent_loop=False, video_models=None):
+def main(package, workload, agent_loop=False, video_models=None, coding=None):
     # The packaged controller uses Windows byte-range locks. Keep control
     # files on a local Windows volume even when the checkout lives on WSL.
     root = Path(os.environ["LOCALAPPDATA"]) / "VRAMShift-Dev" / ("tray-trial-" + uuid4().hex)
@@ -106,6 +106,17 @@ def main(package, workload, agent_loop=False, video_models=None):
         start(a)
         llm = LocalModel(llm_port, key, instances()[a]["pid"])
         require(llm.http("/props")[1]["default_generation_settings"]["n_ctx"] == 131072, "Wrong context")
+        if coding:
+            # Fixed public sources only. Never sample a user's checkout or conversation.
+            sources = ["catalog", "cli", "groups", "session", "watch", "windows"]
+            files = GRAPHS.parent / "runtime/src"
+            llm.prefix = "Review the following VRAMShift Rust modules.\n" + "".join(
+                "\n// " + f + ".rs\n" + (files / (f + ".rs")).read_text(encoding="utf-8") for f in sources)
+            llm.completion_suffix = ("\nWrite a Rust regression test and explain how it prevents a stale Stop "
+                                     "command from stopping a replacement worker. Include the failure path.\n"
+                                     "Here is a test for the supervisor:\n" + chr(96)*3 + "rust\n#[test]\nfn ")
+            llm.completion_limit = 256
+            result.update(coding=coding, prefix_sha256=sha256(llm.prefix.encode()).hexdigest())
         if not agent_loop:
             llm.stream(Timeline(), True)
         renderer_id = start(b)
@@ -154,7 +165,7 @@ def main(package, workload, agent_loop=False, video_models=None):
                     result["busy_stop_refused"] = True
         trace = StopDuringRender()
         try:
-            result.update(asyncio.run(render(server, graph, llm, "interrupt", trace)))
+            result.update(asyncio.run(render(server, graph, llm, "defer" if coding == "defer" else "interrupt", trace)))
             result["watch"] = []
             for watcher in watchers:
                 reply = json.loads(watcher.communicate(timeout=12)[0])["result"]
@@ -169,11 +180,12 @@ def main(package, workload, agent_loop=False, video_models=None):
                     watcher.wait()
         result["events"] = trace.events
         result["telemetry"] = json.loads(state.read_bytes())["telemetry"]
-        require(result["cached"] >= 50000 and result["telemetry"]["restored"] > 0, "No cache reuse or restore")
+        require(result["cached"] >= (16000 if coding else 50000) and result["telemetry"]["restored"] > 0, "No cache reuse or restore")
         steps = [e for e in trace.events if e["event"] == "step"]
         response, = [e for e in trace.events if e["event"] == "response"]
         require([s["value"] for s in steps] == list(range(1,graph["14"]["inputs"]["steps"]+1)) and
-                steps[1]["ms"] <= response["ms"] <= steps[2]["ms"], "Missing interruption")
+                (steps[-1]["ms"] < response["ms"] if coding == "defer" else
+                 steps[1]["ms"] <= response["ms"] <= steps[2]["ms"]), "Unexpected response order")
         after = instances()
         require(all(before[row]["token"] == after[row]["token"] and before[row]["pid"] == after[row]["pid"]
                     for row in (a, b)), "Process replaced")
@@ -186,7 +198,7 @@ def main(package, workload, agent_loop=False, video_models=None):
         result["independent_stop"] = True
         result["followup"] = True
         result["passed"] = True
-        print("PASS 131K, interrupted", workload, "individual stop and follow-up", result["cached"], flush=True)
+        print("PASS 131K,", coding or "interrupt", workload, "individual stop and follow-up", result["cached"], flush=True)
     finally:
         (root / "report.json").write_text(json.dumps(result, indent=2))
         try:
@@ -205,6 +217,7 @@ if __name__ == "__main__":
     parser.add_argument("--workload", choices=("qwen", "wan"), default="qwen")
     parser.add_argument("--agent-loop", action="store_true")
     parser.add_argument("--video-models", type=Path, help="Continue the agent demo with local Wan 2.2 weights")
+    parser.add_argument("--coding", choices=("defer", "interrupt"))
     args = parser.parse_args()
     if args.video_models:
         args.agent_loop = True
@@ -215,4 +228,6 @@ if __name__ == "__main__":
             require(path.stat().st_size == size and digest(path) == sha, "Wrong video model " + name)
     if args.agent_loop and args.workload != "qwen":
         parser.error("The agent demo requires the Qwen image graph.")
-    main(args.package.resolve(), args.workload, args.agent_loop, args.video_models)
+    if args.coding and args.agent_loop:
+        parser.error("Use one workload at a time")
+    main(args.package.resolve(), args.workload, args.agent_loop, args.video_models, args.coding)

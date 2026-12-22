@@ -25,7 +25,12 @@ test.beforeEach(async ({ page }) => {
       }),
     ) as any[];
     const scenario = location.search.slice(1);
-    if (scenario && scenario !== "linux" && scenario !== "groups")
+    if (
+      scenario &&
+      scenario !== "linux" &&
+      scenario !== "groups" &&
+      scenario !== "lost"
+    )
       rows.length = 0;
     const result = {
       workers: 3,
@@ -50,6 +55,10 @@ test.beforeEach(async ({ page }) => {
       },
       events: [],
     };
+    if (scenario === "lost") {
+      data.recovery = { blocked: true, live_pids: [111] };
+      data.warning = "Supervisor lost. Check previous processes [111].";
+    }
     if (scenario === "groups") {
       data.device.cards = [1, 2].map((i) => ({
         uuid: "GPU-00000000-0000-0000-0000-00000000000" + i,
@@ -430,4 +439,34 @@ test("Linux Unified Memory follows the launch mode and preserves other variables
   await page.getByRole("button", { name: "Edit Image studio" }).click();
   await adapter.selectOption("llama");
   await expect(toggle).toHaveCount(0);
+});
+
+test("a lost supervisor with surviving workers prevents a duplicate start", async ({
+  page,
+}) => {
+  await page.goto("/?lost");
+  await expect(page.getByText(/Supervisor lost/)).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Start Text server" }),
+  ).toBeDisabled();
+});
+
+test("Linux peak control preserves unrelated variables and supports exclusive fallback", async ({
+  page,
+}) => {
+  await page.goto("/?linux");
+  await page.getByRole("button", { name: "Edit Text server" }).click();
+  await page.getByText("Memory, address and environment").click();
+  const vars = page.getByLabel("Environment variables");
+  await vars.fill("EXISTING=keep");
+  const peak = page.getByLabel(/Measured peak/);
+  await peak.fill("4096");
+  await expect(vars).toHaveValue(
+    "EXISTING=keep\nVRAMSHIFT_WORKING_SET_MIB=4096",
+  );
+  await page.getByLabel(/Always take turns/).check();
+  await expect(peak).toBeHidden();
+  await page.getByLabel(/Always take turns/).uncheck();
+  await peak.fill("");
+  await expect(vars).toHaveValue("EXISTING=keep");
 });

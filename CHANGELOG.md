@@ -1,6 +1,10 @@
 # Changes
 
-## Unreleased
+## 0.1.0-alpha.2 · release candidate
+
+- Added automatic pairing for bounded Windows servers, a measured Linux peak setting and an explicit option to take turns.
+- Blocked duplicate launches after supervisor loss while surviving workers exit. The tray and CLI report the recovery state.
+- Added the Windows and Linux installers, GPU groups, Windows host memory and Linux Unified Memory options. See [hardware scope](README.md#will-it-work-on-my-gpu).
 
 - Verified [opt-in Linux interruption](docs/linux.md#experimental-render-interruption) for llama.cpp and ComfyUI. Two Wan and two Qwen Image renders resumed after three replies each on an 8 GiB RTX 4070 Laptop.
 - Added a [verified main build](docs/agents.md#check-a-package) option and per-job checkpoint timings in the Linux stack checker. Replay the results offline with `python3 tools/evaluate.py --os linux`.

@@ -11,7 +11,7 @@ if __package__:
 else:
     import prepare_kit as kit
 
-TAG = "v0.1.0-alpha.1"
+TAG = "v0.1.0-alpha.2"
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = set(kit.NAMES.values()) | set(kit.INSTALLERS.values())
 
@@ -28,7 +28,7 @@ def release_notes(revision, number, builds):
         f"[Check your setup]({tree}/docs/choosing.md) · [JSON CLI]({tree}/docs/cli.md)",
         "",
         "This experimental preview requires fresh app launches, sufficient host RAM and a "
-        "supported workload. Windows can interrupt selected renders. Linux waits for idle. "
+        "supported workload. Windows can interrupt selected renders. On Linux, enable interruption on the ComfyUI row for tested llama.cpp pairs. "
         "Wan pixels can vary with free VRAM. A driver or supervisor failure can lose work.",
         "",
         f"[Setup and verification]({tree}/docs/agents.md#check-a-package) · "

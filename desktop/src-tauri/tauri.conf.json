@@ -1,6 +1,6 @@
 {
   "productName": "VRAMShift Unified Memory",
-  "version": "0.1.0-alpha.1",
+  "version": "0.1.0-alpha.2",
   "identifier": "io.github.syraxius.vramshift",
   "app": {
     "windows": [

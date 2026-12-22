@@ -12,6 +12,18 @@ theorem headroom {total initial free live incoming : Nat} (ok : join total initi
   simp only [join, decide_eq_true_eq] at ok
   omega
 
+/-- Windows default for two bounded servers reserves workspace separately
+    from the observed allocations. This does not bound opaque allocations. -/
+theorem boundedWorkspace {total initial free live incoming : Nat}
+    (ok : join total initial free (live + 2048) (incoming + 2048) = true) :
+    live + incoming + 5120 ≤ total ∧ live + incoming + 4608 ≤ initial ∧ incoming + 2560 ≤ free := by
+  simp only [join, decide_eq_true_eq] at ok
+  omega
+
+theorem missingBound (total initial free live : Nat) :
+    join total initial free live 0 = false := by
+  simp [join]
+
 def reserve (peak retainedMiB : Nat) : Nat := max 256 (peak - retainedMiB)
 
 theorem coverage (peak kept : Nat) (h : 256 ≤ peak) :

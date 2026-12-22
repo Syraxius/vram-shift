@@ -47,6 +47,50 @@ pub fn legacy() -> Result<()> {
     }
     Ok(())
 }
+// A lost supervisor cannot authenticate old control requests or reconstruct
+// CUDA state. Preserve evidence of the loss and never adopt or kill a PID.
+fn stranded(v: &V, started: impl Fn(u32) -> Option<u64>) -> V {
+    let mut pending = Vec::new();
+    let mut affected = 0;
+    for w in v["instances"]
+        .as_object()
+        .into_iter()
+        .flat_map(|m| m.values())
+    {
+        affected += 1;
+        for (pid, stamp) in [("pid", "worker_created"), ("engine_pid", "engine_created")] {
+            if let Some(id) = w[pid].as_u64().and_then(|n| u32::try_from(n).ok()) {
+                if let Some(now) = started(id) {
+                    if w[stamp].as_u64().is_none_or(|expected| expected == now) {
+                        pending.push(id);
+                    }
+                }
+            }
+        }
+    }
+    pending.sort_unstable();
+    pending.dedup();
+    let mut empty = json!({"instances":{},"transfers":[]});
+    if affected != 0 {
+        empty["recovery"] =
+            json!({"affected":affected, "live_pids":pending,"blocked":!pending.is_empty()});
+        empty["warning"] = if pending.is_empty() {
+            json!("Previous session ended unexpectedly. Check saved outputs before starting again. Jobs were not retried.")
+        } else {
+            json!(format!("Supervisor lost. Check previous processes {pending:?} and close them when safe before relaunching. No job was retried."))
+        };
+    }
+    empty
+}
+
+pub(crate) fn can_restart(v: &V) -> Result<()> {
+    ensure!(
+        v["recovery"]["blocked"] != true,
+        "Previous workers are still present. Check recovery.live_pids in status before restarting."
+    );
+    Ok(())
+}
+
 pub fn snapshot() -> Result<V> {
     let path = data()?.join("runtime.json");
     if path.try_exists()? {
@@ -56,6 +100,8 @@ pub fn snapshot() -> Result<V> {
                 return Ok(v);
             }
         }
+        legacy()?;
+        return Ok(stranded(&v, host::started));
     }
     legacy()?;
     Ok(json!({"instances":{},"transfers":[]}))
@@ -65,6 +111,7 @@ pub fn request(cmd: &V) -> Result<V> {
     let dir = data()?;
     let mut state = snapshot()?;
     if state["session"].is_null() {
+        can_restart(&state)?;
         ensure!(cmd["op"] == "start", "Session ended. Refresh status.");
         let log = log(dir.join("runtime.log"))?;
         let mut launch = Command::new(env::current_exe()?);
@@ -194,7 +241,7 @@ pub fn record_transfer(state: &mut V, mut event: V) {
 pub fn info(a: &App, pid: u32) -> Result<V> {
     let direct = a["Standalone"] == "true";
     Ok(
-        json!({"row":a["Id"],"binding":catalog::binding(a)?,"pid":pid,"token":uid(),"rank":a["Rank"].parse::<u8>()?,"adapter":if direct{"standalone"}else{&a["Adapter"]},"gpu":if direct{"Standalone"}else{"Starting"},"url":a["Url"],"copy":a["CopyUrl"]=="true"}),
+        json!({"row":a["Id"],"binding":catalog::binding(a)?,"pid":pid,"worker_created":host::started(pid),"token":uid(),"rank":a["Rank"].parse::<u8>()?,"adapter":if direct{"standalone"}else{&a["Adapter"]},"gpu":if direct{"Standalone"}else{"Starting"},"url":a["Url"],"copy":a["CopyUrl"]=="true"}),
     )
 }
 struct Supervisor {
@@ -276,7 +323,9 @@ pub fn serve() -> Result<()> {
         .create(true)
         .open(home.join("guardian.lock"))?;
     life.try_lock().context("Another supervisor is running.")?;
-    legacy()?;
+    let previous = snapshot()?;
+    ensure!(previous["session"].is_null(), "Active supervisor identity.");
+    can_restart(&previous)?;
     let request = home.join("request.json");
     if request.exists() {
         fs::remove_file(&request)?;
@@ -337,4 +386,29 @@ pub fn serve() -> Result<()> {
         sleep(Duration::from_millis(15));
     }
     Ok(())
+}
+
+#[test]
+fn lost_supervisor_rejects_live_worker_but_never_adopts_reused_pid() {
+    let stale = json!({"session":"old","instances":{"one":{"pid":40,"worker_created":17,
+        "engine_pid":50,"engine_created":18,"token":"private"}}});
+    for id in [40, 50] {
+        let state = stranded(&stale, |p| {
+            (p == id).then_some(if id == 40 { 17 } else { 18 })
+        });
+        assert!(can_restart(&state).is_err());
+        assert_eq!(state["instances"], json!({}));
+        assert_eq!(state["recovery"]["live_pids"], json!([id]));
+        assert!(!state.to_string().contains("private"));
+    }
+    let reused = stranded(&stale, |_| Some(19));
+    assert!(can_restart(&reused).is_ok());
+    assert_eq!(reused["recovery"]["affected"], 1);
+    assert!(
+        can_restart(&stranded(&json!({"instances":{"old":{"pid":40}}}), |_| {
+            Some(1)
+        }))
+        .is_err()
+    );
+    assert!(stranded(&json!({}), |_| None)["recovery"].is_null());
 }

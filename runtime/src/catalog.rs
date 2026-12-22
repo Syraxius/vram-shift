@@ -51,11 +51,22 @@ pub fn revision(rows: &[App]) -> String {
 
 pub fn normalize(mut a: App) -> Result<App> {
     ensure!(
-        a.keys()
-            .all(|k| k == "Id" || k == "LinuxPreempt" || DEFAULTS.iter().any(|(key, _)| key == k)),
+        a.keys().all(|k| k == "Id"
+            || k == "Exclusive"
+            || k == "LinuxPreempt"
+            || DEFAULTS.iter().any(|(key, _)| key == k)),
         "Unknown field in app definition."
     );
     // Omit the default so existing catalog revisions remain valid.
+    if let Some(value) = a.get("Exclusive") {
+        ensure!(
+            matches!(value.as_str(), "true" | "false"),
+            "Use true or false for Exclusive."
+        );
+        if value == "false" {
+            a.remove("Exclusive");
+        }
+    }
     if a.get("LinuxPreempt").is_some_and(|v| v == "false") {
         a.remove("LinuxPreempt");
     }

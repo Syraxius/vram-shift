@@ -52,7 +52,7 @@ git switch --detach FULL_SHA
 python tools/prepare_kit.py ../VRAMShift-portable --main --revision "$(git rev-parse HEAD)"
 ~~~
 
-**Reproducing the alpha.1 candidate.** Only for this older build, use a trusted checkout of `release/alpha-1` and omit `--main`. The candidate switches at idle on Linux. Use `main` for the [stack checker](test-your-stack.md) and [Linux render interruption](linux.md#experimental-render-interruption).
+**Release candidates.** The protected release build branch is still named `release/alpha-1`. Use the exact revision in the release notes and omit `--main` for builds from that branch. The historical alpha.1 candidate switches at idle on Linux. Alpha.2 adds [Linux render interruption](linux.md#experimental-render-interruption).
 
 ~~~sh
 python tools/prepare_kit.py ../VRAMShift-portable --revision "$(git rev-parse HEAD)"

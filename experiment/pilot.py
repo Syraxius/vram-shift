@@ -140,14 +140,14 @@ class Model(Muse):
         self.prefix = (" river" * (getattr(opts, "prefix", None) or 65536) if self.context == 131072 else "A quiet morning.") + "\n"
 
     def stream(self, timeline, warm=False):
-        suffix = "A red teapot stood by the window. It"
+        suffix = getattr(self, "completion_suffix", "A red teapot stood by the window. It")
         if warm and self.tokenized:
             # A separate client experiment. Do all tokenizer work before the render starts.
             status, data = self.http("/tokenize", dict(content=self.prefix + suffix, add_special=True))
             require(status == 200 and data.get("tokens"), "Cannot prepare exact token IDs")
             self.prepared = data["tokens"]
         prompt = self.prefix + "Day" if warm else self.prepared if self.tokenized else self.prefix + suffix
-        body = dict(prompt=prompt, n_predict=1 if warm else 24, temperature=0, seed=113,
+        body = dict(prompt=prompt, n_predict=1 if warm else getattr(self, "completion_limit", 24), temperature=0, seed=113,
                     cache_prompt=True, stream=True, return_tokens=True)
         conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=1200)
         parts, token_ids, final = [], [], {}

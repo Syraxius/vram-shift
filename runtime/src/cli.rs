@@ -157,7 +157,7 @@ fn list(rows: &[App], state: &V, desktop: bool) -> Result<V> {
             json!({
                 "id":a["Id"], "name":a["Name"], "adapter":a["Adapter"],
                 "rank":a["Rank"].parse::<u32>()?, "shared":a["Standalone"]=="false",
-                "budget_mib":a["BudgetMiB"].parse::<u32>()?, "auto_pin":a["AutoPin"]=="true",
+                "exclusive":a.contains_key("Exclusive"), "admission_mib": live["admission_mib"], "budget_mib":a["BudgetMiB"].parse::<u32>()?, "auto_pin":a["AutoPin"]=="true",
                 "linux_preempt":a.contains_key("LinuxPreempt"), "managed_memory":live["managed_memory"]==true, "resume_pending":live["resume_pending"]==true,
                 "port":p, "status":status, "pid":live["pid"], "owner":owner, "instance_id":instance_id(live),
                 "gpu_uuids":live["gpu_uuids"], "tracked_mib":live["tracked"], "parked_mib":live["snapshot"],
@@ -171,6 +171,11 @@ fn list(rows: &[App], state: &V, desktop: bool) -> Result<V> {
     events.drain(..events.len().saturating_sub(32));
     let mut v = json!({"platform":host::OS,"revision":revision(rows),"rows":result,"device":host::device().unwrap_or(json!({})),"lab":host::lab()});
     v["gpu_check"] = json!(diagnostics::recent(&v["device"]));
+    for key in ["recovery", "adaptive"] {
+        if state[key].is_object() {
+            v[key] = state[key].clone();
+        }
+    }
     if desktop {
         v["events"] = V::Array(events);
         v["warning"] = json!(state["warning"].as_str().unwrap_or_default());
@@ -206,9 +211,6 @@ fn list(rows: &[App], state: &V, desktop: bool) -> Result<V> {
             }
         }
         v["transfers"] = V::Array(events);
-        if state["adaptive"].is_object() {
-            v["adaptive"] = state["adaptive"].clone();
-        }
         if let Some(lab) = v["lab"].as_object_mut() {
             lab.retain(|k, _| {
                 matches!(

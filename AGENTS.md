@@ -1,6 +1,6 @@
 # Working with VRAMShift Unified Memory
 
-VRAMShift lets supported local AI apps share one or more NVIDIA GPUs. [GPU groups](docs/gpu-groups.md) are experimental and await physical multi-card validation. On Windows, selected CUDA workloads can pause mid-render. Native Linux waits for idle by default. The [opt-in Linux path](docs/linux.md#experimental-render-interruption) lets a higher-priority llama.cpp request interrupt ComfyUI on a tested RTX 4070 Laptop. The alpha.1 candidate only switches at idle. Applications keep their normal clients. Check [compatibility.json](compatibility.json) for tested hardware, limitations and the evidence for each profile.
+VRAMShift lets supported local AI apps share one or more NVIDIA GPUs. [GPU groups](docs/gpu-groups.md) are experimental and await physical multi-card validation. On Windows, selected CUDA workloads can pause mid-render. Native Linux waits for idle by default. The [opt-in Linux path](docs/linux.md#experimental-render-interruption) lets a higher-priority llama.cpp request interrupt ComfyUI on a tested RTX 4070 Laptop. The earlier alpha.1 candidate only switches at idle. After supervisor loss, check [recovery status](docs/cli.md#recover-after-an-unexpected-exit) before launching. Never retry a job automatically. Applications keep their normal clients. Check [compatibility.json](compatibility.json) for tested hardware, limitations and the evidence for each profile.
 
 ## Operate a user's installation
 

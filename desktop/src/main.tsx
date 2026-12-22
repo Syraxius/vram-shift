@@ -19,7 +19,7 @@ const blank = {
   Url: "",
   CopyUrl: "false",
 };
-type Preset = typeof blank & { LinuxPreempt?: string };
+type Preset = typeof blank & { LinuxPreempt?: string; Exclusive?: string };
 type Row = {
   app: Preset;
   status: string;
@@ -57,6 +57,8 @@ export type Board = {
   platform: string;
   rows: Row[];
   warning: string;
+  recovery?: { blocked: boolean; live_pids: number[] };
+  adaptive?: { mode: "concurrent" | "draining" | "exclusive" };
   device: {
     device?: string;
     cards?: Card[];
@@ -180,6 +182,10 @@ function Editor({
   const [app, set] = useState(initial),
     [confirm, ask] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
+  const peakKey = "VRAMSHIFT_WORKING_SET_MIB=";
+  const envLines = (app.Variables || "").split(/\r?\n/);
+  const peak =
+    envLines.find((s) => s.startsWith(peakKey))?.slice(peakKey.length) ?? "";
   const canPage = linux && app.Adapter === "llama" && cards.length <= 1;
   const paging = app.Variables.split(/\r?\n/).some(
     (v) => v.trim() === memoryFlag(app),
@@ -196,6 +202,11 @@ function Editor({
       const next = { ...p, [key]: value };
       if (canPage && paging && (key === "Standalone" || key === "Adapter"))
         next.Variables = memoryVariables(next, next.Adapter === "llama");
+      if (key === "Standalone" && next.Standalone === "true" && linux && peak) {
+        next.Variables = next.Variables.split(/\r?\n/)
+          .filter((v) => !v.startsWith(peakKey))
+          .join("\n");
+      }
       if (next.Adapter !== "comfy" || next.Standalone !== "false")
         delete next.LinuxPreempt;
       return next;
@@ -341,6 +352,47 @@ function Editor({
         )}
         <details>
           <summary>Memory, address and environment</summary>
+          {cards.length <= 1 && app.Standalone === "false" && (
+            <>
+              <label className="check">
+                <input {...toggle("Exclusive")} />
+                Always take turns on this GPU
+              </label>
+              {app.Exclusive !== "true" && (
+                <>
+                  {linux && (
+                    <label>
+                      Measured peak VRAM in MiB (optional)
+                      <input
+                        type="number"
+                        min="256"
+                        max="20480"
+                        value={peak}
+                        onChange={(e) => {
+                          const next = envLines.filter(
+                            (s) => !s.startsWith(peakKey),
+                          );
+                          if (e.target.value)
+                            next.push(peakKey + e.target.value);
+                          change(
+                            "Variables",
+                            next.join("\n").replace(/^\n/, ""),
+                          );
+                        }}
+                      />
+                    </label>
+                  )}
+                  <p>
+                    {linux
+                      ? "Include startup and your largest workflow. Leave blank if unknown."
+                      : "For standard llama.cpp and ComfyUI profiles, use a fixed budget to allow overlap."}{" "}
+                    Apps take turns when memory is tight or either estimate is
+                    missing.
+                  </p>
+                </>
+              )}
+            </>
+          )}
           {!linux && (
             <>
               <label>
@@ -912,7 +964,10 @@ function Dashboard() {
                       aria-label={(live ? "Stop " : "Start ") + app.Name}
                       className={live ? "danger" : "primary"}
                       disabled={
-                        testing || !!busy || (!live && row.status !== "Stopped")
+                        testing ||
+                        !!busy ||
+                        !!board?.recovery?.blocked ||
+                        (!live && row.status !== "Stopped")
                       }
                       onClick={() => act(row)}
                     >
@@ -927,6 +982,13 @@ function Dashboard() {
         <footer>
           <span>
             {active} running · {rows.length} configured
+            {board?.adaptive &&
+              " · " +
+                {
+                  concurrent: "Sharing VRAM",
+                  draining: "Waiting for a safe pause",
+                  exclusive: "Taking turns",
+                }[board.adaptive.mode]}
           </span>
           <span>
             {linux ? "Linux · idle switching by default" : "Windows"} ·{" "}

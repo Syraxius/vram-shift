@@ -221,6 +221,30 @@ struct Adaptive {
     policy: Option<policy::Policy>,
 }
 
+/// CUDA budgets limit tracked data, so allow extra workspace for each server.
+/// An explicit working set already includes workspace. An unbounded app
+/// cannot be sized from a single idle sample.
+fn admission(a: &App, windows: bool, cards: usize) -> Result<Option<u64>> {
+    if cards != 1 || a["Standalone"] != "false" || a.contains_key("Exclusive") {
+        return Ok(None);
+    }
+    let vars = catalog::env_vars(a, false)?;
+    if let Some(peak) = vars.get("VRAMSHIFT_WORKING_SET_MIB") {
+        return Ok(Some(peak.parse()?));
+    }
+    if windows
+        && matches!(a["Adapter"].as_str(), "llama" | "comfy")
+        && !vars.contains_key("VRAMSHIFT_HOST_MIB")
+        && !vars.contains_key("VRAMSHIFT_TRANSFER")
+    {
+        let cap = a["BudgetMiB"].parse::<u64>()?;
+        if (256..=20480).contains(&cap) {
+            return Ok(Some(cap + 2048));
+        }
+    }
+    Ok(None)
+}
+
 impl Adaptive {
     fn policy(&mut self) -> Result<&mut policy::Policy> {
         if self.policy.is_none() {
@@ -362,14 +386,7 @@ impl Router {
         self.all = all;
         #[allow(unused_mut)]
         let mut plan = Placement::plan(a, &self.all)?;
-        let peak = catalog::env_vars(a, false)?
-            .get("VRAMSHIFT_WORKING_SET_MIB")
-            .map(|s| s.parse::<u64>())
-            .transpose()?;
-        ensure!(
-            peak.is_none() || self.all.len() == 1,
-            "Adaptive admission needs one physical GPU."
-        );
+        let peak = admission(a, cfg!(windows), self.all.len())?;
         if self.engines.is_empty() {
             self.adaptive.initial = hw["free"].as_u64().context("Missing initial headroom")?;
         }
@@ -427,6 +444,7 @@ impl Router {
                 self.adaptive.peaks.insert(key, peak);
             }
             v["gpu_uuids"] = json!(plan.ids);
+            v["admission_mib"] = json!(peak);
             Ok(v)
         })();
         self.sync(state);
@@ -534,4 +552,26 @@ mod tests {
         }
         Ok(())
     }
+}
+
+#[test]
+fn automatic_admission_requires_known_bounds_and_respects_exclusions() -> Result<()> {
+    let mut a = catalog::normalize(serde_json::from_value(json!({"Id":"app","Name":"test",
+        "Adapter":"llama","File":"app","Folder":"."}))?)?;
+    assert_eq!(admission(&a, true, 1)?, None);
+    a.insert("BudgetMiB".into(), "4096".into());
+    assert_eq!(admission(&a, true, 1)?, Some(6144));
+    assert_eq!(admission(&a, false, 1)?, None);
+    assert_eq!(admission(&a, true, 2)?, None);
+    a.insert("Adapter".into(), "cuda".into());
+    assert_eq!(admission(&a, true, 1)?, None);
+    a.insert("Variables".into(), "VRAMSHIFT_WORKING_SET_MIB=4096".into());
+    assert_eq!(admission(&a, false, 1)?, Some(4096));
+    a.insert("Exclusive".into(), "true".into());
+    assert_eq!(admission(&a, true, 1)?, None);
+    a.insert("Exclusive".into(), "false".into());
+    assert!(!catalog::normalize(a.clone())?.contains_key("Exclusive"));
+    a.insert("Exclusive".into(), "yes".into());
+    assert!(catalog::normalize(a).is_err());
+    Ok(())
 }

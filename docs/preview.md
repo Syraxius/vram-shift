@@ -8,7 +8,7 @@ VRAMShift lets supported local AI apps take turns on one NVIDIA GPU. You launch 
 
 The preview includes the Windows and Linux desktop, per-app priority and controls, a model-free hardware check, an offline verifier, a [JSON CLI](cli.md) and [agent skills](agents.md) for setup and local workflows. Bring your own executables, models and workflows. No administrator account is required for a portable kit on a machine with the prerequisites installed.
 
-[GPU groups](gpu-groups.md) are experimental. **Limits** include fresh app launches, sufficient host RAM and specific supported CUDA paths. A transfer takes time. On Linux, supported servers wait for an idle boundary. Wan sampling can change with available memory. Use disposable inputs. A driver reset or loss of the supervisor can lose work.
+[GPU groups](gpu-groups.md) are experimental. **Limits** include fresh app launches, sufficient host RAM and specific supported CUDA paths. A transfer takes time. On Linux, supported servers wait for idle by default. [Opt in](linux.md#experimental-render-interruption) for interruption on tested llama.cpp and ComfyUI pairs. Wan sampling can change with available memory. Use disposable inputs. A driver reset or loss of the supervisor can lose work.
 
 For an existing installation, close idle test rows and exit the old launcher before switching versions. Profiles remain in the compatible data location. Keep the previous kit for [rollback](release.md). See the [license](../LICENSE), [credit](../AUTHORS.md) and component notices included with each kit.
 

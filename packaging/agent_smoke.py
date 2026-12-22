@@ -90,6 +90,67 @@ def check(kit, folder):
     print("PASS headless CRUD, isolated lifecycle, stale guards, preview parity, privacy and concurrent edits")
 
 
+def lost_guardian(kit, folder):
+    """Terminate only the guardian created by this fixture, never a discovered PID."""
+    import time
+    windows = os.name == "nt"
+    cli = kit / ("vramshiftctl.exe" if windows else "vramshiftctl")
+    env = dict(os.environ, LOCALAPPDATA=str(folder), XDG_CONFIG_HOME=str(folder))
+    state = folder / ("VRAMShift" if windows else "vramshift") / "runtime.json"
+
+    def request(*args, row=None, success=True):
+        p = subprocess.run([cli, *args], cwd=folder, env=env, capture_output=True,
+                           timeout=30, input=json.dumps(row).encode() if row else None)
+        data = json.loads(p.stdout)
+        assert (p.returncode == 0) == success, (args[0], data.get("error"))
+        return data.get("result")
+
+    def until(probe):
+        for _ in range(200):
+            if probe():
+                return
+            time.sleep(.05)
+        raise RuntimeError("Fixture state did not settle")
+
+    stub = folder / "fixture.py"
+    stub.write_text("import time, pathlib\nfor i in range(600):\n"
+                    "    if pathlib.Path('finish').exists(): break\n    time.sleep(.05)\n")
+    row = dict(Name="Fixture", File=sys._base_executable, Folder=str(folder),
+               Standalone="true", Arguments="-B fixture.py")
+    revision = request("status")["revision"]
+    saved = request("add", "-", "--revision", revision, row=row)
+    ident, revision = saved["changes"][0]["id"], saved["revision"]
+    guardian = subprocess.Popen([cli, "--guardian"], cwd=folder, env=env, stdout=subprocess.DEVNULL)
+    try:
+        until(state.exists)
+        assert json.loads(state.read_bytes())["pid"] == guardian.pid
+        first = request("start", ident, "--revision", revision)
+        guardian.kill()
+        guardian.wait(timeout=10)
+        snapshot = request("status")
+        assert snapshot["recovery"]["live_pids"] == [first["pid"]]
+        assert snapshot["recovery"]["blocked"] and first["token"] not in json.dumps(snapshot)
+        request("start", ident, "--revision", revision, success=False)
+    finally:
+        (folder/"finish").touch()
+        if guardian.poll() is None:
+            guardian.kill()
+            guardian.wait(timeout=10)
+    until(lambda: not request("status")["recovery"]["blocked"])
+    (folder/"finish").unlink()
+    second = request("start", ident, "--revision", revision)
+    try:
+        assert second["instance_id"] != first["instance_id"]
+        request("stop", ident, "--instance", first["instance_id"], success=False)
+        assert request("status")["rows"][0]["pid"] == second["pid"]
+    finally:
+        request("stop", ident, "--instance", second["instance_id"])
+    until(lambda: not state.exists())
+    print("PASS lost supervisor, surviving worker quarantine and explicit fresh launch")
+
+
 if __name__ == "__main__":
+    with tempfile.TemporaryDirectory(prefix="lost guardian ") as temp:
+        lost_guardian(Path(sys.argv[1]).resolve(), Path(temp))
     with tempfile.TemporaryDirectory(prefix="agent smoke ") as temp:
         check(Path(sys.argv[1]).resolve(), Path(temp))

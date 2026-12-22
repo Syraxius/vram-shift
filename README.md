@@ -21,9 +21,9 @@ VRAMShift keeps both apps running on **one NVIDIA GPU**. Even when the models wo
 
 > “Generate a hot air balloon over a lake, then turn the image into a video.”
 
-Your agent uses a **local LLM** to prompt a **local image model**, review the still and pass it to a **local video model**. [See a complete run with Muse Glimmer, Qwen Image and Wan](docs/local-agent.md#from-a-still-to-a-video).
+Your own agent uses a **local LLM** to prompt a **local image model**, review the still and pass it to a **local video model**. [See a complete run with Muse Glimmer, Qwen Image and Wan](docs/local-agent.md#from-a-still-to-a-video).
 
-Ask “How’s it going?” halfway through a supported render. **After your agent replies, ComfyUI transparently resumes video generation from where it paused.** [A timer can also wake your agent](docs/local-agent.md#one-job-two-wake-ups) if a job runs long.
+Your agent can keep working and handle issues as they come up. Ask “How’s it going?” halfway through a supported render. **After your agent replies, ComfyUI transparently resumes video generation from where it paused.**
 
 VRAMShift lets you **oversubscribe VRAM** by moving data between GPU and system memory at the **CUDA layer**. [Supported apps](#will-it-work-on-my-gpu) like llama.cpp, ComfyUI and Basalt take turns automatically. No manual model swaps, app restarts, code changes or API proxy.
 
@@ -64,7 +64,7 @@ outputs. Report any failures or unsupported steps and explain rollback.
 
 </details>
 
-The [Rust CLI](docs/cli.md) lets agents add, edit, start and stop apps, [watch a job](docs/local-agent.md#wait-for-a-job-or-an-alarm) and react to completion, failure or a timeout. No tray clicks required.
+Your agent can use the [Rust CLI](docs/cli.md) to add, edit, start and stop apps and check job status without opening the tray.
 
 [Agent skills](docs/agents.md) · [Test your own apps](docs/test-your-stack.md) · [Build a local image-to-video workflow](docs/local-agent.md)
 

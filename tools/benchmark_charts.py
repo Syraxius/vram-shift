@@ -66,7 +66,7 @@ def latency(replay):
     queued = checks["control"]["wait_ms"]
     remaining = checks["control"]["remaining_render_ms"]
     start, scale = 290, 60
-    elements = [label(30, 81, "Both timers start when you ask mid-render and stop at the first token.", 19)]
+    elements = [label(30, 81, "Each bar shows the wait from your question mid-render to the first token.", 19)]
     description = ["Each wait starts with a question during an eight-step ComfyUI render."]
     for tick in range(0, 9, 2):
         x = start + tick * scale

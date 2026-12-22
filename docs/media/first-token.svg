@@ -4,7 +4,7 @@
 <rect width="900" height="448" rx="18" fill="#0e1e31"/>
 <g font-family="Segoe UI, Arial, Liberation Sans, sans-serif">
 <text x="30" y="46" font-size="25" fill="#f2f7ff" text-anchor="start" font-weight="700">How long until the LLM starts answering?</text>
-<text x="30" y="81" font-size="19" fill="#b3c7de" text-anchor="start" font-weight="400">Both timers start when you ask mid-render and stop at the first token.</text>
+<text x="30" y="81" font-size="19" fill="#b3c7de" text-anchor="start" font-weight="400">Each bar shows the wait from your question mid-render to the first token.</text>
 <path d="M290 135V387" stroke="#b3c7de"/>
 <text x="290" y="122" font-size="17" fill="#f2f7ff" text-anchor="middle" font-weight="400">You ask</text>
 <path d="M410 135V387" stroke="#2a4059"/>

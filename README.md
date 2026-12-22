@@ -98,15 +98,19 @@ python tools/prepare_kit.py ../VRAMShift-portable --main --revision "$(git rev-p
 
 The chart shows averages after warmup on Windows with 24 GiB of VRAM. We ran Performance four times. The [other three configurations](docs/benchmarks.md#three-replies-and-one-image) each had two runs in an earlier test on the same card.
 
-### When a question comes in mid-render
+### When you need to change course mid-render
 
-**Ask halfway through an eight-step render.** At step 4, Glimmer started answering in **1.93 s** on average when ComfyUI paused. When the question waited for the image to finish, the first token arrived **7.16 s** after we asked.
+> “Wait, this is for a phone. If we’re rendering in landscape, stop and switch to 9:16.”
+
+Catching a wrong aspect ratio halfway through can save minutes of rendering. VRAMShift pauses ComfyUI so your local LLM can respond while there’s still time to act. With the right ComfyUI tools, your agent can check the settings, investigate a problem or cancel and resubmit the job. If everything looks right, the same render resumes.
+
+**How soon can your agent respond?** On a long Wan video render, interrupting for one reply cut the median wait for the first token from **161 seconds to 4.2 seconds**. The render took **8 seconds longer**. [10 runs per mode on an earlier build](docs/qualification.md#320-trials-on-one-rtx-4090) · Windows RTX 4090 · Glimmer at 131K context
+
+We also asked three short questions during one eight-step image render. Halfway through, Glimmer started answering in **1.93 s** on average when ComfyUI paused. The queued reply started **7.16 s** after we asked.
 
 ![Time from asking to the first token at steps 2, 4 and 6. Pausing the render took 3.41, 1.93 and 1.91 seconds on average. Waiting for the render, GPU handoff and queued replies took 7.63, 7.16 and 6.69 seconds.](docs/media/first-token.svg)
 
 ComfyUI resumed the same job after each reply and matched the control image pixel for pixel. **Performance** finished the image and three replies in **28.44 s** on average over two runs. The queued control used full readback and finished all the work sooner, in **20.72 s**. [See how the two workflows differ](docs/benchmarks.md#three-questions-during-one-render).
-
-On a longer Wan video render, one interruption cut the median wait for the first token from **161 seconds to 4.2 seconds** and added **8 seconds** to the render. [10 runs per mode on an earlier build](docs/qualification.md#320-trials-on-one-rtx-4090) · Windows RTX 4090 · Glimmer at 131K context
 
 ### What ran on one GPU?
 

@@ -9,6 +9,7 @@ from xml.sax.saxutils import escape
 from evaluate import stack_results
 from replay_unified import ARCHIVE, replay
 from experiment.qualification import check_trial, compare, load_archive
+from tools.replay_three import replay as replay_three
 
 MEDIA = Path(__file__).resolve().parents[1] / "docs/media"
 WHITE, MUTED, GRID = "#f2f7ff", "#b3c7de", "#2a4059"
@@ -65,6 +66,31 @@ def video_reply(_):
     elements += [label(30, 285, f"First token {seconds(before-after)} sooner", 21, MINT, weight=700),
                  label(870, 285, f"Video render took {cost} longer", 19, anchor="end")]
     return figure("How long until the LLM starts replying during a video render?", desc, 318, elements)
+
+
+def nested(_):
+    runs, times = replay_three()
+    n = len(runs)
+    sub = f"Windows · RTX 4090 24 GiB · Performance · Median of {n} runs from the LLM request"
+    elements = [label(30, 81, sub, 18)]
+    origin, limit = 305, max(4, int(times["resume_ms"] / 1000) + 1)
+    scale = 455 / limit
+    for tick in range(limit + 1):
+        x = origin + tick * scale
+        elements += [f'<path d="M{x:.1f} 104V260" stroke="{GRID}"/>',
+                     label(x, 287, f"{tick} s", 17, anchor="middle")]
+    descriptions = [sub + "."]
+    for y, text, key, color in [(130, "Glimmer · First token", "first_ms", MINT),
+                                (181, "Glimmer · Reply complete", "reply_ms", MINT),
+                                (232, "Qwen Image · Next step", "resume_ms", GOLD)]:
+        ms = times[key]
+        descriptions.append(f"{text} in {seconds(ms)}.")
+        elements += [label(30, y+7, text, 19, WHITE, weight=600), bar(origin, y-13, ms*scale/1000, 26, color),
+                     label(870, y+7, seconds(ms), 22, color, "end", 700)]
+    note = "Wan resumed the same video. The image and all 33 frames matched the solo runs."
+    elements += [label(30, 337, note, 18, MUTED)]
+    return figure("How quickly can Glimmer reply during two ComfyUI jobs?",
+                  " ".join(descriptions + [note]), 366, elements)
 
 
 def elapsed(replay):
@@ -157,7 +183,8 @@ if __name__ == "__main__":
     args = parser.parse_args()
     data = stack_results()
     for name, draw in (("workflow-time", elapsed), ("first-token", latency),
-                       ("video-reply", video_reply), ("unified-memory", unified)):
+                       ("video-reply", video_reply), ("unified-memory", unified),
+                       ("three-performance", nested)):
         path, svg = MEDIA / f"{name}.svg", draw(data)
         if args.check:
             if path.read_text(encoding="utf-8") != svg:

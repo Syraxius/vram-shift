@@ -1,0 +1,1531 @@
+{
+  "date": "2026-12-22",
+  "kit": {
+    "base": "dc33fe9",
+    "revision": "f0b3b92-remote-dev",
+    "gpu": "NVIDIA GeForce RTX 4090, 621.47, 24564",
+    "os": "Windows 11",
+    "hook_sha256": "9afe32dcaf1ca99f950a4fb0d3f5689467481f1767bb38fb8486921a189b1341",
+    "cli_sha256": "359cd7dbb7fd3482ad00728b1f3e07ae6b67cf92c44e6f83e070636a4d618c18",
+    "policy_sha256": "4ad1b1810e9f5bb35d0fa5fd446fdd6866c177ecbf555b3e25192db932259d2a",
+    "comfyui": "d165b10a4d38dd71a2e3202429fe8ce187b2cfb5",
+    "llama_server_sha256": "878a29c04350baa0b5df0d6908173527c234df1002ee368098e1a8497ff10081",
+    "image_graph_sha256": "85cd5480810b56615bfebdaf708fc4d0b7f5e5230a8ad4b606bfb666ac428f7a",
+    "video_graph_sha256": "14101520363b26363bdf71046642da050981fbc27f5cb88ffcde874af4ee13ac"
+  },
+  "runs": [
+    {
+      "passed": true,
+      "events": [
+        {
+          "event": "submitted",
+          "ms": 27281.0,
+          "prompt_id": "d605e600-9c02-41c4-b827-dff167aad897"
+        },
+        {
+          "event": "execution_start",
+          "ms": 27281.0,
+          "prompt_id": "d605e600-9c02-41c4-b827-dff167aad897"
+        },
+        {
+          "event": "step",
+          "ms": 51469.0,
+          "prompt_id": "d605e600-9c02-41c4-b827-dff167aad897",
+          "value": 1
+        },
+        {
+          "event": "step",
+          "ms": 58969.0,
+          "prompt_id": "d605e600-9c02-41c4-b827-dff167aad897",
+          "value": 2
+        },
+        {
+          "event": "submitted",
+          "ms": 58984.0,
+          "prompt_id": "faf605cc-b6d0-4d46-8d14-baf69553967a"
+        },
+        {
+          "event": "execution_start",
+          "ms": 58984.0,
+          "prompt_id": "faf605cc-b6d0-4d46-8d14-baf69553967a"
+        },
+        {
+          "event": "step",
+          "ms": 87437.0,
+          "prompt_id": "d605e600-9c02-41c4-b827-dff167aad897",
+          "value": 3
+        },
+        {
+          "event": "step",
+          "ms": 89312.0,
+          "prompt_id": "faf605cc-b6d0-4d46-8d14-baf69553967a",
+          "value": 1
+        },
+        {
+          "event": "step",
+          "ms": 89609.0,
+          "prompt_id": "faf605cc-b6d0-4d46-8d14-baf69553967a",
+          "value": 2
+        },
+        {
+          "event": "request",
+          "ms": 89609.0
+        },
+        {
+          "event": "sent",
+          "ms": 89609.0
+        },
+        {
+          "event": "first_token",
+          "ms": 90859.0
+        },
+        {
+          "event": "response",
+          "ms": 91312.0
+        },
+        {
+          "event": "step",
+          "ms": 93000.0,
+          "prompt_id": "faf605cc-b6d0-4d46-8d14-baf69553967a",
+          "value": 3
+        },
+        {
+          "event": "step",
+          "ms": 93312.0,
+          "prompt_id": "faf605cc-b6d0-4d46-8d14-baf69553967a",
+          "value": 4
+        },
+        {
+          "event": "step",
+          "ms": 93625.0,
+          "prompt_id": "faf605cc-b6d0-4d46-8d14-baf69553967a",
+          "value": 5
+        },
+        {
+          "event": "step",
+          "ms": 93937.0,
+          "prompt_id": "faf605cc-b6d0-4d46-8d14-baf69553967a",
+          "value": 6
+        },
+        {
+          "event": "step",
+          "ms": 94234.0,
+          "prompt_id": "faf605cc-b6d0-4d46-8d14-baf69553967a",
+          "value": 7
+        },
+        {
+          "event": "step",
+          "ms": 94562.0,
+          "prompt_id": "faf605cc-b6d0-4d46-8d14-baf69553967a",
+          "value": 8
+        },
+        {
+          "event": "execution_success",
+          "ms": 95062.0,
+          "prompt_id": "faf605cc-b6d0-4d46-8d14-baf69553967a"
+        },
+        {
+          "event": "followup",
+          "ms": 96734.0
+        },
+        {
+          "event": "step",
+          "ms": 107640.0,
+          "prompt_id": "d605e600-9c02-41c4-b827-dff167aad897",
+          "value": 4
+        },
+        {
+          "event": "step",
+          "ms": 115140.0,
+          "prompt_id": "d605e600-9c02-41c4-b827-dff167aad897",
+          "value": 5
+        },
+        {
+          "event": "step",
+          "ms": 122672.0,
+          "prompt_id": "d605e600-9c02-41c4-b827-dff167aad897",
+          "value": 6
+        },
+        {
+          "event": "step",
+          "ms": 130203.0,
+          "prompt_id": "d605e600-9c02-41c4-b827-dff167aad897",
+          "value": 7
+        },
+        {
+          "event": "step",
+          "ms": 137703.0,
+          "prompt_id": "d605e600-9c02-41c4-b827-dff167aad897",
+          "value": 8
+        },
+        {
+          "event": "step",
+          "ms": 145234.0,
+          "prompt_id": "d605e600-9c02-41c4-b827-dff167aad897",
+          "value": 9
+        },
+        {
+          "event": "step",
+          "ms": 152719.0,
+          "prompt_id": "d605e600-9c02-41c4-b827-dff167aad897",
+          "value": 10
+        },
+        {
+          "event": "step",
+          "ms": 160234.0,
+          "prompt_id": "d605e600-9c02-41c4-b827-dff167aad897",
+          "value": 11
+        },
+        {
+          "event": "step",
+          "ms": 167750.0,
+          "prompt_id": "d605e600-9c02-41c4-b827-dff167aad897",
+          "value": 12
+        },
+        {
+          "event": "step",
+          "ms": 175265.0,
+          "prompt_id": "d605e600-9c02-41c4-b827-dff167aad897",
+          "value": 13
+        },
+        {
+          "event": "step",
+          "ms": 182703.0,
+          "prompt_id": "d605e600-9c02-41c4-b827-dff167aad897",
+          "value": 14
+        },
+        {
+          "event": "step",
+          "ms": 190172.0,
+          "prompt_id": "d605e600-9c02-41c4-b827-dff167aad897",
+          "value": 15
+        },
+        {
+          "event": "step",
+          "ms": 197687.0,
+          "prompt_id": "d605e600-9c02-41c4-b827-dff167aad897",
+          "value": 16
+        },
+        {
+          "event": "step",
+          "ms": 205219.0,
+          "prompt_id": "d605e600-9c02-41c4-b827-dff167aad897",
+          "value": 17
+        },
+        {
+          "event": "step",
+          "ms": 212703.0,
+          "prompt_id": "d605e600-9c02-41c4-b827-dff167aad897",
+          "value": 18
+        },
+        {
+          "event": "step",
+          "ms": 220219.0,
+          "prompt_id": "d605e600-9c02-41c4-b827-dff167aad897",
+          "value": 19
+        },
+        {
+          "event": "step",
+          "ms": 227734.0,
+          "prompt_id": "d605e600-9c02-41c4-b827-dff167aad897",
+          "value": 20
+        },
+        {
+          "event": "execution_success",
+          "ms": 232453.0,
+          "prompt_id": "d605e600-9c02-41c4-b827-dff167aad897"
+        }
+      ],
+      "context": 16384,
+      "transfer": "split,zero,gpu-check,delta,overlap,stream",
+      "budget_mib": 19456,
+      "auto_pin": true,
+      "wan_reserve_gib": 6.5,
+      "image": {
+        "pixels_sha256": "21e7b81c3a089a47014cca599a5b8ee4333565925850e8a819c4a5d1cb3a491e",
+        "token_digest": "d800e69328f47865a1f44c8695fc75c1bb356bdd938adf197a9dd0984cb89e37",
+        "reply_digest": "dfe9e2aaf845107178db09a44b5e36c7d1aca08c94b2ed2f867154390f51ba34",
+        "prompt_tokens": 15,
+        "cached": 1,
+        "generated_tokens": 24,
+        "decode_tps": 50.902185916914355
+      },
+      "video": {
+        "pixels_sha256": "bee46a96abd29aeede1cd72645b72d1edcc9c0ac1be15dc6c9566cb760e67ac8"
+      },
+      "transfers": [
+        {
+          "bytes": 16774231808,
+          "compared_bytes": 0,
+          "delta_bytes": 0,
+          "fill_bytes": 340472448,
+          "kind": "copied",
+          "logical_bytes": 17114704256,
+          "ms": 725,
+          "sequence": 1,
+          "unchanged_bytes": 0,
+          "zero_bytes": 340472448,
+          "app": "llm"
+        },
+        {
+          "bytes": 15707698180,
+          "compared_bytes": 0,
+          "delta_bytes": 0,
+          "fill_bytes": 46792704,
+          "kind": "copied",
+          "logical_bytes": 15754490884,
+          "ms": 1364,
+          "sequence": 2,
+          "unchanged_bytes": 0,
+          "zero_bytes": 46792704,
+          "app": "video"
+        },
+        {
+          "bytes": 9405726720,
+          "compared_bytes": 0,
+          "delta_bytes": 0,
+          "fill_bytes": 16777216,
+          "kind": "copied",
+          "logical_bytes": 9422503936,
+          "ms": 1009,
+          "sequence": 3,
+          "unchanged_bytes": 0,
+          "zero_bytes": 16777216,
+          "app": "image"
+        },
+        {
+          "bytes": 15707698180,
+          "fill_bytes": 46792704,
+          "gpu_checked_bytes": 15754461184,
+          "kind": "restored",
+          "logical_bytes": 15754490884,
+          "ms": 819,
+          "preloaded_bytes": 9096033284,
+          "readback_bytes": 29700,
+          "sequence": 4,
+          "app": "video"
+        },
+        {
+          "bytes": 4626347012,
+          "compared_bytes": 15754461184,
+          "delta_bytes": 11081351168,
+          "fill_bytes": 46792704,
+          "kind": "copied",
+          "logical_bytes": 15754490884,
+          "ms": 659,
+          "sequence": 5,
+          "unchanged_bytes": 11128143872,
+          "zero_bytes": 46792704,
+          "app": "video"
+        },
+        {
+          "bytes": 9405726720,
+          "fill_bytes": 16777216,
+          "gpu_checked_bytes": 9422503936,
+          "kind": "restored",
+          "logical_bytes": 9422503936,
+          "ms": 113,
+          "preloaded_bytes": 9422503936,
+          "readback_bytes": 0,
+          "sequence": 6,
+          "app": "image"
+        },
+        {
+          "bytes": 7505732612,
+          "compared_bytes": 9422503936,
+          "delta_bytes": 9378463744,
+          "fill_bytes": 12713984,
+          "kind": "copied",
+          "logical_bytes": 16896910340,
+          "ms": 853,
+          "sequence": 7,
+          "unchanged_bytes": 9382658048,
+          "zero_bytes": 12713984,
+          "app": "image"
+        },
+        {
+          "bytes": 15707698180,
+          "fill_bytes": 46792704,
+          "gpu_checked_bytes": 15754461184,
+          "kind": "restored",
+          "logical_bytes": 15754490884,
+          "ms": 749,
+          "preloaded_bytes": 15754490884,
+          "readback_bytes": 29700,
+          "sequence": 8,
+          "app": "video"
+        },
+        {
+          "bytes": 4626347012,
+          "compared_bytes": 15754461184,
+          "delta_bytes": 11081351168,
+          "fill_bytes": 46792704,
+          "kind": "copied",
+          "logical_bytes": 15754490884,
+          "ms": 788,
+          "sequence": 9,
+          "unchanged_bytes": 11128143872,
+          "zero_bytes": 46792704,
+          "app": "video"
+        },
+        {
+          "bytes": 16884196356,
+          "fill_bytes": 12713984,
+          "gpu_checked_bytes": 16896884736,
+          "kind": "restored",
+          "logical_bytes": 16896910340,
+          "ms": 531,
+          "preloaded_bytes": 15533761540,
+          "readback_bytes": 25604,
+          "sequence": 10,
+          "app": "image"
+        },
+        {
+          "bytes": 207643652,
+          "compared_bytes": 16896884736,
+          "delta_bytes": 16676552704,
+          "fill_bytes": 12713984,
+          "kind": "copied",
+          "logical_bytes": 16896910340,
+          "ms": 285,
+          "sequence": 11,
+          "unchanged_bytes": 16689266688,
+          "zero_bytes": 12713984,
+          "app": "image"
+        },
+        {
+          "bytes": 15707698180,
+          "fill_bytes": 46792704,
+          "gpu_checked_bytes": 15754461184,
+          "kind": "restored",
+          "logical_bytes": 15754490884,
+          "ms": 1061,
+          "preloaded_bytes": 15754490884,
+          "readback_bytes": 29700,
+          "sequence": 12,
+          "app": "video"
+        },
+        {
+          "bytes": 4661998596,
+          "compared_bytes": 15754461184,
+          "delta_bytes": 11045699584,
+          "fill_bytes": 46792704,
+          "kind": "copied",
+          "logical_bytes": 15754490884,
+          "ms": 786,
+          "sequence": 13,
+          "unchanged_bytes": 11092492288,
+          "zero_bytes": 46792704,
+          "app": "video"
+        },
+        {
+          "bytes": 16884196356,
+          "fill_bytes": 12713984,
+          "gpu_checked_bytes": 16896884736,
+          "kind": "restored",
+          "logical_bytes": 16896910340,
+          "ms": 536,
+          "preloaded_bytes": 15537955844,
+          "readback_bytes": 25604,
+          "sequence": 14,
+          "app": "image"
+        },
+        {
+          "bytes": 729834500,
+          "compared_bytes": 16896884736,
+          "delta_bytes": 16657678336,
+          "fill_bytes": 12713984,
+          "kind": "copied",
+          "logical_bytes": 17400226820,
+          "ms": 400,
+          "sequence": 15,
+          "unchanged_bytes": 16670392320,
+          "zero_bytes": 12713984,
+          "app": "image"
+        },
+        {
+          "bytes": 16774231808,
+          "fill_bytes": 340472448,
+          "gpu_checked_bytes": 17114703232,
+          "kind": "restored",
+          "logical_bytes": 17114704256,
+          "ms": 729,
+          "preloaded_bytes": 17114704256,
+          "readback_bytes": 1024,
+          "sequence": 16,
+          "app": "llm"
+        },
+        {
+          "bytes": 179831808,
+          "compared_bytes": 17114703232,
+          "delta_bytes": 16596497152,
+          "fill_bytes": 338375296,
+          "kind": "copied",
+          "logical_bytes": 17114704256,
+          "ms": 253,
+          "sequence": 17,
+          "unchanged_bytes": 16934872448,
+          "zero_bytes": 338375296,
+          "app": "llm"
+        },
+        {
+          "bytes": 17387512836,
+          "fill_bytes": 12713984,
+          "gpu_checked_bytes": 17400201216,
+          "kind": "restored",
+          "logical_bytes": 17400226820,
+          "ms": 921,
+          "preloaded_bytes": 16586531844,
+          "readback_bytes": 25604,
+          "sequence": 18,
+          "app": "image"
+        },
+        {
+          "bytes": 1340105732,
+          "compared_bytes": 17400201216,
+          "delta_bytes": 16638803968,
+          "fill_bytes": 10616832,
+          "kind": "copied",
+          "logical_bytes": 17989526532,
+          "ms": 505,
+          "sequence": 19,
+          "unchanged_bytes": 16649420800,
+          "zero_bytes": 10616832,
+          "app": "image"
+        },
+        {
+          "bytes": 16776328960,
+          "fill_bytes": 338375296,
+          "gpu_checked_bytes": 17114703232,
+          "kind": "restored",
+          "logical_bytes": 17114704256,
+          "ms": 641,
+          "preloaded_bytes": 17114704256,
+          "readback_bytes": 1024,
+          "sequence": 20,
+          "app": "llm"
+        },
+        {
+          "bytes": 177734656,
+          "compared_bytes": 17114703232,
+          "delta_bytes": 16598594304,
+          "fill_bytes": 338375296,
+          "kind": "copied",
+          "logical_bytes": 17114704256,
+          "ms": 263,
+          "sequence": 21,
+          "unchanged_bytes": 16936969600,
+          "zero_bytes": 338375296,
+          "app": "llm"
+        },
+        {
+          "bytes": 17978909700,
+          "fill_bytes": 10616832,
+          "gpu_checked_bytes": 17989500928,
+          "kind": "restored",
+          "logical_bytes": 17989526532,
+          "ms": 960,
+          "preloaded_bytes": 16565560324,
+          "readback_bytes": 25604,
+          "sequence": 22,
+          "app": "image"
+        },
+        {
+          "bytes": 25604,
+          "compared_bytes": 17398104064,
+          "delta_bytes": 17387487232,
+          "fill_bytes": 10616832,
+          "kind": "copied",
+          "logical_bytes": 17398129668,
+          "ms": 286,
+          "sequence": 23,
+          "unchanged_bytes": 17398104064,
+          "zero_bytes": 10616832,
+          "app": "image"
+        },
+        {
+          "bytes": 15707698180,
+          "fill_bytes": 46792704,
+          "gpu_checked_bytes": 15754461184,
+          "kind": "restored",
+          "logical_bytes": 15754490884,
+          "ms": 1091,
+          "preloaded_bytes": 15754490884,
+          "readback_bytes": 29700,
+          "sequence": 24,
+          "app": "video"
+        }
+      ],
+      "same_instances": true,
+      "matched": true,
+      "cleanup_complete": true
+    },
+    {
+      "passed": true,
+      "events": [
+        {
+          "event": "submitted",
+          "ms": 28250.0,
+          "prompt_id": "333c1262-23e5-4230-b0d2-bd729af26263"
+        },
+        {
+          "event": "execution_start",
+          "ms": 28250.0,
+          "prompt_id": "333c1262-23e5-4230-b0d2-bd729af26263"
+        },
+        {
+          "event": "step",
+          "ms": 46125.0,
+          "prompt_id": "333c1262-23e5-4230-b0d2-bd729af26263",
+          "value": 1
+        },
+        {
+          "event": "step",
+          "ms": 53625.0,
+          "prompt_id": "333c1262-23e5-4230-b0d2-bd729af26263",
+          "value": 2
+        },
+        {
+          "event": "submitted",
+          "ms": 53640.0,
+          "prompt_id": "a1a83982-9532-4ad1-9575-6678e636db94"
+        },
+        {
+          "event": "execution_start",
+          "ms": 53640.0,
+          "prompt_id": "a1a83982-9532-4ad1-9575-6678e636db94"
+        },
+        {
+          "event": "step",
+          "ms": 76187.0,
+          "prompt_id": "a1a83982-9532-4ad1-9575-6678e636db94",
+          "value": 1
+        },
+        {
+          "event": "step",
+          "ms": 76484.0,
+          "prompt_id": "a1a83982-9532-4ad1-9575-6678e636db94",
+          "value": 2
+        },
+        {
+          "event": "request",
+          "ms": 76484.0
+        },
+        {
+          "event": "sent",
+          "ms": 76484.0
+        },
+        {
+          "event": "first_token",
+          "ms": 77687.0
+        },
+        {
+          "event": "response",
+          "ms": 78140.0
+        },
+        {
+          "event": "step",
+          "ms": 79812.0,
+          "prompt_id": "a1a83982-9532-4ad1-9575-6678e636db94",
+          "value": 3
+        },
+        {
+          "event": "step",
+          "ms": 80125.0,
+          "prompt_id": "a1a83982-9532-4ad1-9575-6678e636db94",
+          "value": 4
+        },
+        {
+          "event": "step",
+          "ms": 80437.0,
+          "prompt_id": "a1a83982-9532-4ad1-9575-6678e636db94",
+          "value": 5
+        },
+        {
+          "event": "step",
+          "ms": 80750.0,
+          "prompt_id": "a1a83982-9532-4ad1-9575-6678e636db94",
+          "value": 6
+        },
+        {
+          "event": "step",
+          "ms": 81062.0,
+          "prompt_id": "a1a83982-9532-4ad1-9575-6678e636db94",
+          "value": 7
+        },
+        {
+          "event": "step",
+          "ms": 81375.0,
+          "prompt_id": "a1a83982-9532-4ad1-9575-6678e636db94",
+          "value": 8
+        },
+        {
+          "event": "execution_success",
+          "ms": 81781.0,
+          "prompt_id": "a1a83982-9532-4ad1-9575-6678e636db94"
+        },
+        {
+          "event": "followup",
+          "ms": 83422.0
+        },
+        {
+          "event": "step",
+          "ms": 88234.0,
+          "prompt_id": "333c1262-23e5-4230-b0d2-bd729af26263",
+          "value": 3
+        },
+        {
+          "event": "step",
+          "ms": 95765.0,
+          "prompt_id": "333c1262-23e5-4230-b0d2-bd729af26263",
+          "value": 4
+        },
+        {
+          "event": "step",
+          "ms": 103281.0,
+          "prompt_id": "333c1262-23e5-4230-b0d2-bd729af26263",
+          "value": 5
+        },
+        {
+          "event": "step",
+          "ms": 110797.0,
+          "prompt_id": "333c1262-23e5-4230-b0d2-bd729af26263",
+          "value": 6
+        },
+        {
+          "event": "step",
+          "ms": 118328.0,
+          "prompt_id": "333c1262-23e5-4230-b0d2-bd729af26263",
+          "value": 7
+        },
+        {
+          "event": "step",
+          "ms": 125859.0,
+          "prompt_id": "333c1262-23e5-4230-b0d2-bd729af26263",
+          "value": 8
+        },
+        {
+          "event": "step",
+          "ms": 133344.0,
+          "prompt_id": "333c1262-23e5-4230-b0d2-bd729af26263",
+          "value": 9
+        },
+        {
+          "event": "step",
+          "ms": 140859.0,
+          "prompt_id": "333c1262-23e5-4230-b0d2-bd729af26263",
+          "value": 10
+        },
+        {
+          "event": "step",
+          "ms": 148359.0,
+          "prompt_id": "333c1262-23e5-4230-b0d2-bd729af26263",
+          "value": 11
+        },
+        {
+          "event": "step",
+          "ms": 155890.0,
+          "prompt_id": "333c1262-23e5-4230-b0d2-bd729af26263",
+          "value": 12
+        },
+        {
+          "event": "step",
+          "ms": 163406.0,
+          "prompt_id": "333c1262-23e5-4230-b0d2-bd729af26263",
+          "value": 13
+        },
+        {
+          "event": "step",
+          "ms": 170906.0,
+          "prompt_id": "333c1262-23e5-4230-b0d2-bd729af26263",
+          "value": 14
+        },
+        {
+          "event": "step",
+          "ms": 178390.0,
+          "prompt_id": "333c1262-23e5-4230-b0d2-bd729af26263",
+          "value": 15
+        },
+        {
+          "event": "step",
+          "ms": 185890.0,
+          "prompt_id": "333c1262-23e5-4230-b0d2-bd729af26263",
+          "value": 16
+        },
+        {
+          "event": "step",
+          "ms": 193344.0,
+          "prompt_id": "333c1262-23e5-4230-b0d2-bd729af26263",
+          "value": 17
+        },
+        {
+          "event": "step",
+          "ms": 200875.0,
+          "prompt_id": "333c1262-23e5-4230-b0d2-bd729af26263",
+          "value": 18
+        },
+        {
+          "event": "step",
+          "ms": 208406.0,
+          "prompt_id": "333c1262-23e5-4230-b0d2-bd729af26263",
+          "value": 19
+        },
+        {
+          "event": "step",
+          "ms": 215937.0,
+          "prompt_id": "333c1262-23e5-4230-b0d2-bd729af26263",
+          "value": 20
+        },
+        {
+          "event": "execution_success",
+          "ms": 220625.0,
+          "prompt_id": "333c1262-23e5-4230-b0d2-bd729af26263"
+        }
+      ],
+      "context": 16384,
+      "transfer": "split,zero,gpu-check,delta,overlap,stream",
+      "budget_mib": 19456,
+      "auto_pin": true,
+      "wan_reserve_gib": 6.5,
+      "image": {
+        "pixels_sha256": "21e7b81c3a089a47014cca599a5b8ee4333565925850e8a819c4a5d1cb3a491e",
+        "token_digest": "d800e69328f47865a1f44c8695fc75c1bb356bdd938adf197a9dd0984cb89e37",
+        "reply_digest": "dfe9e2aaf845107178db09a44b5e36c7d1aca08c94b2ed2f867154390f51ba34",
+        "prompt_tokens": 15,
+        "cached": 1,
+        "generated_tokens": 24,
+        "decode_tps": 50.92574141237009
+      },
+      "video": {
+        "pixels_sha256": "bee46a96abd29aeede1cd72645b72d1edcc9c0ac1be15dc6c9566cb760e67ac8"
+      },
+      "transfers": [
+        {
+          "bytes": 16774231808,
+          "compared_bytes": 0,
+          "delta_bytes": 0,
+          "fill_bytes": 340472448,
+          "kind": "copied",
+          "logical_bytes": 17114704256,
+          "ms": 720,
+          "sequence": 1,
+          "unchanged_bytes": 0,
+          "zero_bytes": 340472448,
+          "app": "llm"
+        },
+        {
+          "bytes": 15707698180,
+          "compared_bytes": 0,
+          "delta_bytes": 0,
+          "fill_bytes": 46792704,
+          "kind": "copied",
+          "logical_bytes": 15754490884,
+          "ms": 1141,
+          "sequence": 2,
+          "unchanged_bytes": 0,
+          "zero_bytes": 46792704,
+          "app": "video"
+        },
+        {
+          "bytes": 9405726720,
+          "compared_bytes": 0,
+          "delta_bytes": 0,
+          "fill_bytes": 16777216,
+          "kind": "copied",
+          "logical_bytes": 9422503936,
+          "ms": 981,
+          "sequence": 3,
+          "unchanged_bytes": 0,
+          "zero_bytes": 16777216,
+          "app": "image"
+        },
+        {
+          "bytes": 15707698180,
+          "fill_bytes": 46792704,
+          "gpu_checked_bytes": 15754461184,
+          "kind": "restored",
+          "logical_bytes": 15754490884,
+          "ms": 597,
+          "preloaded_bytes": 9096033284,
+          "readback_bytes": 29700,
+          "sequence": 4,
+          "app": "video"
+        },
+        {
+          "bytes": 4626347012,
+          "compared_bytes": 15754461184,
+          "delta_bytes": 11081351168,
+          "fill_bytes": 46792704,
+          "kind": "copied",
+          "logical_bytes": 15754490884,
+          "ms": 633,
+          "sequence": 5,
+          "unchanged_bytes": 11128143872,
+          "zero_bytes": 46792704,
+          "app": "video"
+        },
+        {
+          "bytes": 9405726720,
+          "fill_bytes": 16777216,
+          "gpu_checked_bytes": 9422503936,
+          "kind": "restored",
+          "logical_bytes": 9422503936,
+          "ms": 136,
+          "preloaded_bytes": 9422503936,
+          "readback_bytes": 0,
+          "sequence": 6,
+          "app": "image"
+        },
+        {
+          "bytes": 7505732612,
+          "compared_bytes": 9422503936,
+          "delta_bytes": 9378463744,
+          "fill_bytes": 12713984,
+          "kind": "copied",
+          "logical_bytes": 16896910340,
+          "ms": 955,
+          "sequence": 7,
+          "unchanged_bytes": 9382658048,
+          "zero_bytes": 12713984,
+          "app": "image"
+        },
+        {
+          "bytes": 15707698180,
+          "fill_bytes": 46792704,
+          "gpu_checked_bytes": 15754461184,
+          "kind": "restored",
+          "logical_bytes": 15754490884,
+          "ms": 583,
+          "preloaded_bytes": 15754490884,
+          "readback_bytes": 29700,
+          "sequence": 8,
+          "app": "video"
+        },
+        {
+          "bytes": 4626347012,
+          "compared_bytes": 15754461184,
+          "delta_bytes": 11081351168,
+          "fill_bytes": 46792704,
+          "kind": "copied",
+          "logical_bytes": 15754490884,
+          "ms": 749,
+          "sequence": 9,
+          "unchanged_bytes": 11128143872,
+          "zero_bytes": 46792704,
+          "app": "video"
+        },
+        {
+          "bytes": 16884196356,
+          "fill_bytes": 12713984,
+          "gpu_checked_bytes": 16896884736,
+          "kind": "restored",
+          "logical_bytes": 16896910340,
+          "ms": 528,
+          "preloaded_bytes": 15533761540,
+          "readback_bytes": 25604,
+          "sequence": 10,
+          "app": "image"
+        },
+        {
+          "bytes": 734028804,
+          "compared_bytes": 16896884736,
+          "delta_bytes": 16653484032,
+          "fill_bytes": 12713984,
+          "kind": "copied",
+          "logical_bytes": 17400226820,
+          "ms": 451,
+          "sequence": 11,
+          "unchanged_bytes": 16666198016,
+          "zero_bytes": 12713984,
+          "app": "image"
+        },
+        {
+          "bytes": 16774231808,
+          "fill_bytes": 340472448,
+          "gpu_checked_bytes": 17114703232,
+          "kind": "restored",
+          "logical_bytes": 17114704256,
+          "ms": 658,
+          "preloaded_bytes": 17114704256,
+          "readback_bytes": 1024,
+          "sequence": 12,
+          "app": "llm"
+        },
+        {
+          "bytes": 179831808,
+          "compared_bytes": 17114703232,
+          "delta_bytes": 16596497152,
+          "fill_bytes": 338375296,
+          "kind": "copied",
+          "logical_bytes": 17114704256,
+          "ms": 254,
+          "sequence": 13,
+          "unchanged_bytes": 16934872448,
+          "zero_bytes": 338375296,
+          "app": "llm"
+        },
+        {
+          "bytes": 17387512836,
+          "fill_bytes": 12713984,
+          "gpu_checked_bytes": 17400201216,
+          "kind": "restored",
+          "logical_bytes": 17400226820,
+          "ms": 888,
+          "preloaded_bytes": 16586531844,
+          "readback_bytes": 25604,
+          "sequence": 14,
+          "app": "image"
+        },
+        {
+          "bytes": 1340105732,
+          "compared_bytes": 17400201216,
+          "delta_bytes": 16638803968,
+          "fill_bytes": 10616832,
+          "kind": "copied",
+          "logical_bytes": 17989526532,
+          "ms": 484,
+          "sequence": 15,
+          "unchanged_bytes": 16649420800,
+          "zero_bytes": 10616832,
+          "app": "image"
+        },
+        {
+          "bytes": 16776328960,
+          "fill_bytes": 338375296,
+          "gpu_checked_bytes": 17114703232,
+          "kind": "restored",
+          "logical_bytes": 17114704256,
+          "ms": 650,
+          "preloaded_bytes": 17114704256,
+          "readback_bytes": 1024,
+          "sequence": 16,
+          "app": "llm"
+        },
+        {
+          "bytes": 177734656,
+          "compared_bytes": 17114703232,
+          "delta_bytes": 16598594304,
+          "fill_bytes": 338375296,
+          "kind": "copied",
+          "logical_bytes": 17114704256,
+          "ms": 249,
+          "sequence": 17,
+          "unchanged_bytes": 16936969600,
+          "zero_bytes": 338375296,
+          "app": "llm"
+        },
+        {
+          "bytes": 17978909700,
+          "fill_bytes": 10616832,
+          "gpu_checked_bytes": 17989500928,
+          "kind": "restored",
+          "logical_bytes": 17989526532,
+          "ms": 959,
+          "preloaded_bytes": 16565560324,
+          "readback_bytes": 25604,
+          "sequence": 18,
+          "app": "image"
+        },
+        {
+          "bytes": 25604,
+          "compared_bytes": 17398104064,
+          "delta_bytes": 17387487232,
+          "fill_bytes": 10616832,
+          "kind": "copied",
+          "logical_bytes": 17398129668,
+          "ms": 310,
+          "sequence": 19,
+          "unchanged_bytes": 17398104064,
+          "zero_bytes": 10616832,
+          "app": "image"
+        },
+        {
+          "bytes": 15707698180,
+          "fill_bytes": 46792704,
+          "gpu_checked_bytes": 15754461184,
+          "kind": "restored",
+          "logical_bytes": 15754490884,
+          "ms": 1029,
+          "preloaded_bytes": 15754490884,
+          "readback_bytes": 29700,
+          "sequence": 20,
+          "app": "video"
+        }
+      ],
+      "same_instances": true,
+      "matched": true,
+      "cleanup_complete": true
+    },
+    {
+      "passed": true,
+      "events": [
+        {
+          "event": "submitted",
+          "ms": 28672.0,
+          "prompt_id": "62a75e31-9b30-4dec-a118-313ac5b2beb9"
+        },
+        {
+          "event": "execution_start",
+          "ms": 28672.0,
+          "prompt_id": "62a75e31-9b30-4dec-a118-313ac5b2beb9"
+        },
+        {
+          "event": "step",
+          "ms": 48438.0,
+          "prompt_id": "62a75e31-9b30-4dec-a118-313ac5b2beb9",
+          "value": 1
+        },
+        {
+          "event": "step",
+          "ms": 55938.0,
+          "prompt_id": "62a75e31-9b30-4dec-a118-313ac5b2beb9",
+          "value": 2
+        },
+        {
+          "event": "submitted",
+          "ms": 55938.0,
+          "prompt_id": "17f6c2d6-7ee2-4c97-97ce-283ea376368a"
+        },
+        {
+          "event": "execution_start",
+          "ms": 55938.0,
+          "prompt_id": "17f6c2d6-7ee2-4c97-97ce-283ea376368a"
+        },
+        {
+          "event": "step",
+          "ms": 78485.0,
+          "prompt_id": "17f6c2d6-7ee2-4c97-97ce-283ea376368a",
+          "value": 1
+        },
+        {
+          "event": "step",
+          "ms": 78782.0,
+          "prompt_id": "17f6c2d6-7ee2-4c97-97ce-283ea376368a",
+          "value": 2
+        },
+        {
+          "event": "request",
+          "ms": 78782.0
+        },
+        {
+          "event": "sent",
+          "ms": 78782.0
+        },
+        {
+          "event": "first_token",
+          "ms": 80000.0
+        },
+        {
+          "event": "response",
+          "ms": 80438.0
+        },
+        {
+          "event": "step",
+          "ms": 82110.0,
+          "prompt_id": "17f6c2d6-7ee2-4c97-97ce-283ea376368a",
+          "value": 3
+        },
+        {
+          "event": "step",
+          "ms": 82422.0,
+          "prompt_id": "17f6c2d6-7ee2-4c97-97ce-283ea376368a",
+          "value": 4
+        },
+        {
+          "event": "step",
+          "ms": 82735.0,
+          "prompt_id": "17f6c2d6-7ee2-4c97-97ce-283ea376368a",
+          "value": 5
+        },
+        {
+          "event": "step",
+          "ms": 83047.0,
+          "prompt_id": "17f6c2d6-7ee2-4c97-97ce-283ea376368a",
+          "value": 6
+        },
+        {
+          "event": "step",
+          "ms": 83360.0,
+          "prompt_id": "17f6c2d6-7ee2-4c97-97ce-283ea376368a",
+          "value": 7
+        },
+        {
+          "event": "step",
+          "ms": 83672.0,
+          "prompt_id": "17f6c2d6-7ee2-4c97-97ce-283ea376368a",
+          "value": 8
+        },
+        {
+          "event": "execution_success",
+          "ms": 84141.0,
+          "prompt_id": "17f6c2d6-7ee2-4c97-97ce-283ea376368a"
+        },
+        {
+          "event": "followup",
+          "ms": 85922.0
+        },
+        {
+          "event": "step",
+          "ms": 89125.0,
+          "prompt_id": "62a75e31-9b30-4dec-a118-313ac5b2beb9",
+          "value": 3
+        },
+        {
+          "event": "step",
+          "ms": 96844.0,
+          "prompt_id": "62a75e31-9b30-4dec-a118-313ac5b2beb9",
+          "value": 4
+        },
+        {
+          "event": "step",
+          "ms": 104360.0,
+          "prompt_id": "62a75e31-9b30-4dec-a118-313ac5b2beb9",
+          "value": 5
+        },
+        {
+          "event": "step",
+          "ms": 111844.0,
+          "prompt_id": "62a75e31-9b30-4dec-a118-313ac5b2beb9",
+          "value": 6
+        },
+        {
+          "event": "step",
+          "ms": 119344.0,
+          "prompt_id": "62a75e31-9b30-4dec-a118-313ac5b2beb9",
+          "value": 7
+        },
+        {
+          "event": "step",
+          "ms": 126875.0,
+          "prompt_id": "62a75e31-9b30-4dec-a118-313ac5b2beb9",
+          "value": 8
+        },
+        {
+          "event": "step",
+          "ms": 134375.0,
+          "prompt_id": "62a75e31-9b30-4dec-a118-313ac5b2beb9",
+          "value": 9
+        },
+        {
+          "event": "step",
+          "ms": 141891.0,
+          "prompt_id": "62a75e31-9b30-4dec-a118-313ac5b2beb9",
+          "value": 10
+        },
+        {
+          "event": "step",
+          "ms": 149422.0,
+          "prompt_id": "62a75e31-9b30-4dec-a118-313ac5b2beb9",
+          "value": 11
+        },
+        {
+          "event": "step",
+          "ms": 156953.0,
+          "prompt_id": "62a75e31-9b30-4dec-a118-313ac5b2beb9",
+          "value": 12
+        },
+        {
+          "event": "step",
+          "ms": 164485.0,
+          "prompt_id": "62a75e31-9b30-4dec-a118-313ac5b2beb9",
+          "value": 13
+        },
+        {
+          "event": "step",
+          "ms": 172000.0,
+          "prompt_id": "62a75e31-9b30-4dec-a118-313ac5b2beb9",
+          "value": 14
+        },
+        {
+          "event": "step",
+          "ms": 179500.0,
+          "prompt_id": "62a75e31-9b30-4dec-a118-313ac5b2beb9",
+          "value": 15
+        },
+        {
+          "event": "step",
+          "ms": 186969.0,
+          "prompt_id": "62a75e31-9b30-4dec-a118-313ac5b2beb9",
+          "value": 16
+        },
+        {
+          "event": "step",
+          "ms": 194438.0,
+          "prompt_id": "62a75e31-9b30-4dec-a118-313ac5b2beb9",
+          "value": 17
+        },
+        {
+          "event": "step",
+          "ms": 201907.0,
+          "prompt_id": "62a75e31-9b30-4dec-a118-313ac5b2beb9",
+          "value": 18
+        },
+        {
+          "event": "step",
+          "ms": 209407.0,
+          "prompt_id": "62a75e31-9b30-4dec-a118-313ac5b2beb9",
+          "value": 19
+        },
+        {
+          "event": "step",
+          "ms": 216938.0,
+          "prompt_id": "62a75e31-9b30-4dec-a118-313ac5b2beb9",
+          "value": 20
+        },
+        {
+          "event": "execution_success",
+          "ms": 221782.0,
+          "prompt_id": "62a75e31-9b30-4dec-a118-313ac5b2beb9"
+        }
+      ],
+      "context": 16384,
+      "transfer": "split,zero,gpu-check,delta,overlap,stream",
+      "budget_mib": 19456,
+      "auto_pin": true,
+      "wan_reserve_gib": 6.5,
+      "image": {
+        "pixels_sha256": "21e7b81c3a089a47014cca599a5b8ee4333565925850e8a819c4a5d1cb3a491e",
+        "token_digest": "d800e69328f47865a1f44c8695fc75c1bb356bdd938adf197a9dd0984cb89e37",
+        "reply_digest": "dfe9e2aaf845107178db09a44b5e36c7d1aca08c94b2ed2f867154390f51ba34",
+        "prompt_tokens": 15,
+        "cached": 1,
+        "generated_tokens": 24,
+        "decode_tps": 51.54477448040627
+      },
+      "video": {
+        "pixels_sha256": "bee46a96abd29aeede1cd72645b72d1edcc9c0ac1be15dc6c9566cb760e67ac8"
+      },
+      "transfers": [
+        {
+          "bytes": 16774231808,
+          "compared_bytes": 0,
+          "delta_bytes": 0,
+          "fill_bytes": 340472448,
+          "kind": "copied",
+          "logical_bytes": 17114704256,
+          "ms": 783,
+          "sequence": 1,
+          "unchanged_bytes": 0,
+          "zero_bytes": 340472448,
+          "app": "llm"
+        },
+        {
+          "bytes": 15707698180,
+          "compared_bytes": 0,
+          "delta_bytes": 0,
+          "fill_bytes": 46792704,
+          "kind": "copied",
+          "logical_bytes": 15754490884,
+          "ms": 1119,
+          "sequence": 2,
+          "unchanged_bytes": 0,
+          "zero_bytes": 46792704,
+          "app": "video"
+        },
+        {
+          "bytes": 9405726720,
+          "compared_bytes": 0,
+          "delta_bytes": 0,
+          "fill_bytes": 16777216,
+          "kind": "copied",
+          "logical_bytes": 9422503936,
+          "ms": 749,
+          "sequence": 3,
+          "unchanged_bytes": 0,
+          "zero_bytes": 16777216,
+          "app": "image"
+        },
+        {
+          "bytes": 15707698180,
+          "fill_bytes": 46792704,
+          "gpu_checked_bytes": 15754461184,
+          "kind": "restored",
+          "logical_bytes": 15754490884,
+          "ms": 833,
+          "preloaded_bytes": 9096033284,
+          "readback_bytes": 29700,
+          "sequence": 4,
+          "app": "video"
+        },
+        {
+          "bytes": 4626347012,
+          "compared_bytes": 15754461184,
+          "delta_bytes": 11081351168,
+          "fill_bytes": 46792704,
+          "kind": "copied",
+          "logical_bytes": 15754490884,
+          "ms": 661,
+          "sequence": 5,
+          "unchanged_bytes": 11128143872,
+          "zero_bytes": 46792704,
+          "app": "video"
+        },
+        {
+          "bytes": 9405726720,
+          "fill_bytes": 16777216,
+          "gpu_checked_bytes": 9422503936,
+          "kind": "restored",
+          "logical_bytes": 9422503936,
+          "ms": 99,
+          "preloaded_bytes": 9422503936,
+          "readback_bytes": 0,
+          "sequence": 6,
+          "app": "image"
+        },
+        {
+          "bytes": 7505732612,
+          "compared_bytes": 9422503936,
+          "delta_bytes": 9378463744,
+          "fill_bytes": 12713984,
+          "kind": "copied",
+          "logical_bytes": 16896910340,
+          "ms": 910,
+          "sequence": 7,
+          "unchanged_bytes": 9382658048,
+          "zero_bytes": 12713984,
+          "app": "image"
+        },
+        {
+          "bytes": 15707698180,
+          "fill_bytes": 46792704,
+          "gpu_checked_bytes": 15754461184,
+          "kind": "restored",
+          "logical_bytes": 15754490884,
+          "ms": 658,
+          "preloaded_bytes": 15754490884,
+          "readback_bytes": 29700,
+          "sequence": 8,
+          "app": "video"
+        },
+        {
+          "bytes": 4626347012,
+          "compared_bytes": 15754461184,
+          "delta_bytes": 11081351168,
+          "fill_bytes": 46792704,
+          "kind": "copied",
+          "logical_bytes": 15754490884,
+          "ms": 752,
+          "sequence": 9,
+          "unchanged_bytes": 11128143872,
+          "zero_bytes": 46792704,
+          "app": "video"
+        },
+        {
+          "bytes": 16884196356,
+          "fill_bytes": 12713984,
+          "gpu_checked_bytes": 16896884736,
+          "kind": "restored",
+          "logical_bytes": 16896910340,
+          "ms": 523,
+          "preloaded_bytes": 15533761540,
+          "readback_bytes": 25604,
+          "sequence": 10,
+          "app": "image"
+        },
+        {
+          "bytes": 734028804,
+          "compared_bytes": 16896884736,
+          "delta_bytes": 16653484032,
+          "fill_bytes": 12713984,
+          "kind": "copied",
+          "logical_bytes": 17400226820,
+          "ms": 416,
+          "sequence": 11,
+          "unchanged_bytes": 16666198016,
+          "zero_bytes": 12713984,
+          "app": "image"
+        },
+        {
+          "bytes": 16774231808,
+          "fill_bytes": 340472448,
+          "gpu_checked_bytes": 17114703232,
+          "kind": "restored",
+          "logical_bytes": 17114704256,
+          "ms": 694,
+          "preloaded_bytes": 17114704256,
+          "readback_bytes": 1024,
+          "sequence": 12,
+          "app": "llm"
+        },
+        {
+          "bytes": 179831808,
+          "compared_bytes": 17114703232,
+          "delta_bytes": 16596497152,
+          "fill_bytes": 338375296,
+          "kind": "copied",
+          "logical_bytes": 17114704256,
+          "ms": 249,
+          "sequence": 13,
+          "unchanged_bytes": 16934872448,
+          "zero_bytes": 338375296,
+          "app": "llm"
+        },
+        {
+          "bytes": 17387512836,
+          "fill_bytes": 12713984,
+          "gpu_checked_bytes": 17400201216,
+          "kind": "restored",
+          "logical_bytes": 17400226820,
+          "ms": 900,
+          "preloaded_bytes": 16586531844,
+          "readback_bytes": 25604,
+          "sequence": 14,
+          "app": "image"
+        },
+        {
+          "bytes": 748708868,
+          "compared_bytes": 17398104064,
+          "delta_bytes": 16638803968,
+          "fill_bytes": 10616832,
+          "kind": "copied",
+          "logical_bytes": 17398129668,
+          "ms": 379,
+          "sequence": 15,
+          "unchanged_bytes": 16649420800,
+          "zero_bytes": 10616832,
+          "app": "image"
+        },
+        {
+          "bytes": 16776328960,
+          "fill_bytes": 338375296,
+          "gpu_checked_bytes": 17114703232,
+          "kind": "restored",
+          "logical_bytes": 17114704256,
+          "ms": 727,
+          "preloaded_bytes": 17114704256,
+          "readback_bytes": 1024,
+          "sequence": 16,
+          "app": "llm"
+        },
+        {
+          "bytes": 177734656,
+          "compared_bytes": 17114703232,
+          "delta_bytes": 16598594304,
+          "fill_bytes": 338375296,
+          "kind": "copied",
+          "logical_bytes": 17114704256,
+          "ms": 185,
+          "sequence": 17,
+          "unchanged_bytes": 16936969600,
+          "zero_bytes": 338375296,
+          "app": "llm"
+        },
+        {
+          "bytes": 15707698180,
+          "fill_bytes": 46792704,
+          "gpu_checked_bytes": 15754461184,
+          "kind": "restored",
+          "logical_bytes": 15754490884,
+          "ms": 1192,
+          "preloaded_bytes": 15754490884,
+          "readback_bytes": 29700,
+          "sequence": 18,
+          "app": "video"
+        }
+      ],
+      "same_instances": true,
+      "matched": true,
+      "cleanup_complete": true
+    }
+  ]
+}

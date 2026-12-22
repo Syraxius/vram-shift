@@ -56,6 +56,8 @@ def windows_checks():
 
 
 def windows_development():
+    from tools.replay_three import replay as performance_replay
+    runs, medians = performance_replay()
     evidence = ROOT / "evidence"
     elastic = json.loads((evidence / "basalt-elastic-4090.json").read_bytes())
     rates = json.loads((evidence / "basalt-elastic-context-4090.json").read_bytes())
@@ -129,7 +131,9 @@ def windows_development():
     first, = replay(evidence / "windows-first-set-4090")
     if first["n"] != 1 or first["timing_pass"]:
         raise ValueError("Single comparison cannot establish timing")
-    return dict(first_set=first, three_way=dict(parked_mib=peak >> 20, restored_bytes=triple["restored_bytes"],
+    return dict(three_performance=dict(runs=len(runs), medians=medians, samples=runs,
+                                      context=16384, generated_tokens=24, outputs_matched=True),
+                first_set=first, three_way=dict(parked_mib=peak >> 20, restored_bytes=triple["restored_bytes"],
                                ttft_ms=timeline["first_token"]-timeline["sent"],
                                completion_ms=timeline["response"]-timeline["sent"]),
                 near_limit_token_ids=prepared["metrics"], reused=prepared["cached"],

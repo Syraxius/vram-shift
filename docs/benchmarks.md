@@ -47,6 +47,12 @@ The [test client](../tools/check_stack.py) starts a timer at each sampler milest
 
 ## Three live apps on one RTX 4090
 
+[Three Performance runs](experiments/24-three-performance.md) used the packaged Rust controller on the same desktop. They tracked time from the LLM request to its first token, the end of the reply and the next image step. All three apps stayed running.
+
+![Glimmer replying during two ComfyUI jobs in Performance mode](media/three-performance.svg)
+
+### Earlier GPU timeline
+
 In [one Windows trial](experiments/09-three-workers.md), Wan was sampling a video when a second ComfyUI process started a Qwen image. Glimmer answered during the image job. Both render jobs resumed under their original prompt IDs. The image and all 33 video frames matched archived solo outputs. The test used an explicit 6.5 GiB ComfyUI reserve for Wan and a 16K Glimmer context.
 
 ![Measured GPU grants for three simultaneous servers](media/three-way.svg)

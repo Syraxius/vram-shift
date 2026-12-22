@@ -26,7 +26,7 @@ Choose the [apps you use](#will-it-work-on-my-gpu), set their priorities and let
 
 **One GPU. Two local renders in progress. One local LLM ready to answer. No manual loading/unloading/restarts.**
 
-In [one Windows test on a 24 GiB RTX 4090](#what-ran-on-one-gpu), Muse Glimmer started replying in **3.67 seconds** with a Qwen image and a Wan video in progress. Both jobs resumed. The image and all 33 frames matched their solo runs pixel for pixel.
+With both renders in progress, Muse Glimmer started replying in **1.22 seconds** and finished its 24-token reply in **1.66 seconds**. Both jobs resumed. [Medians from three Windows runs on a 24 GiB RTX 4090](#what-ran-on-one-gpu).
 
 **[Set up with an agent](#setup-with-an-agent)** · [Install on Windows or Linux](#quick-start) · [Benchmarks](#benchmarks) · [Compatibility](#will-it-work-on-my-gpu) · [Docs](docs/README.md)
 
@@ -93,11 +93,20 @@ Until the first [published release](https://github.com/Syraxius/vramshift-unifie
 
 ### What ran on one GPU?
 
-On a 24 GiB RTX 4090, one ComfyUI instance was rendering a Wan 2.1 video when a second instance started generating a Qwen Image 2.1 still. Two steps into the image, we asked Muse Glimmer 1.5 a question.
+On a **24 GiB RTX 4090**, we started a Wan 2.1 video, then launched a Qwen Image 2.1 render in a second ComfyUI instance. Two steps into the image, we sent Muse Glimmer 1.5 a prompt.
 
-![Timeline on a 24 GiB RTX 4090. Wan paused for Qwen Image, then Glimmer answered. Qwen resumed first, followed by Wan.](docs/media/three-way.svg)
+![Windows RTX 4090. With two renders in progress, Glimmer returned its first token in 1.22 s, completed its reply in 1.66 s and Qwen Image reached the next step in 3.33 s.](docs/media/three-performance.svg)
 
-In this [earlier trial](docs/experiments/09-three-workers.md) with parallel saves, Glimmer started answering in **3.67 s** and finished its 24-token reply in **4.13 s**. VRAMShift parked up to **46.9 GiB in system RAM**. All three processes stayed alive and both renders kept their original job IDs.
+Across [three Performance runs](docs/experiments/24-three-performance.md), time to first token ranged from **1.20 to 1.25 seconds**. All three servers stayed up. Both ComfyUI jobs kept their original IDs. The reply matched the reference, and the image and all 33 video frames matched their solo runs pixel for pixel.
+
+<details>
+<summary>How did three workloads share 24 GiB of VRAM?</summary>
+
+In an [earlier run with parallel saves](docs/experiments/09-three-workers.md), VRAMShift parked up to **46.9 GiB in system RAM**. The timeline shows when each worker had access to the GPU. That run used a different controller and pinning settings. Its first token took 3.67 seconds.
+
+![Earlier Windows run. Wan paused for Qwen Image, then Glimmer answered. Qwen Image resumed first, followed by Wan.](docs/media/three-way.svg)
+
+</details>
 
 In a [separate 83-second run](docs/local-agent.md#from-a-still-to-a-video), Glimmer chose a scene, reviewed the image, directed the animation and checked the last frame. [Watch the resulting video](docs/media/teapot.mp4).
 
@@ -206,7 +215,8 @@ The [Rust controller](runtime/) runs a [scheduling policy written in Lean](VRAMS
 | --- | --- |
 | [CUDA interception](docs/experiments/13-safe-handoff.md#windows-handoff) | On Windows, VRAMShift waits for outstanding GPU work to finish and blocks new submissions before moving data. |
 | [Adaptive scheduling](docs/experiments/20-adaptive.md) | When two workloads fit together, the scheduler can let both run. Under pressure it can switch back to priority scheduling. |
-| [Hot and cold allocations](docs/experiments/23-windows-extension.md#adaptive-placement-at-handoffs) | On Windows, eligible blocks with two lightly used turns can stay in RAM. Repeated accesses count toward the limit. High usage or incomplete observations favor VRAM on the next restore. |
+| [Hot and cold allocations](docs/experiments/23-windows-extension.md#adaptive-placement-at-handoffs) | On Windows, two consecutive turns with light use can keep a block in RAM. Frequent reads count toward the threshold. Hot blocks and blocks with uncertain usage return to VRAM on the next restore. |
+| [Multi-GPU scheduling](docs/gpu-groups.md) | Reserve all the GPUs a split model needs together and restore each allocation to its original card. This experimental path has passed simulations. |
 | [Streaming restores](docs/experiments/17-stream.md#what-changed) | The incoming app’s data can start moving back to VRAM as the outgoing app releases space, in 512 MiB increments. Execution waits for verification. |
 | [Selective retention](docs/experiments/14-adaptive.md) | Keep selected allocations in spare VRAM to avoid a round trip through RAM. |
 | [Changed blocks](docs/experiments/15-tiles.md) | Reuse saved blocks when checks show their contents still match. This cuts repeated transfers between the GPU and RAM. |

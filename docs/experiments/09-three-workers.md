@@ -1,5 +1,7 @@
 # Experiment 09 · Glimmer, image and video on one GPU
 
+For results from the packaged Rust controller, see the [Performance rerun](24-three-performance.md). The timeline below comes from the earlier development harness.
+
 **Windows 11, RTX 4090, driver 621.47, one successful three-process trial.** The test used three independent local endpoints and a fresh server for each app. It exercised the packaged CUDA DLL and Lean executable through the [test harness](../../experiment/three_way.py). The tray uses the same components. All three workers kept their original process IDs.
 
 ![GPU lease timeline for the first 80 seconds](../media/three-way.svg)

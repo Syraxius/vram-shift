@@ -1,5 +1,7 @@
 # Reproduce the recorded GPU checks
 
+Run `python3 tools/replay_three.py` for [three live Windows workers using Performance mode](three-performance.json). The replay checks the sampler events, reply timing, output hashes and restore counters. [Experiment 24](../docs/experiments/24-three-performance.md) explains the differences from the earlier setup.
+
 The [Windows host extension record](windows-host-extension.json) separates the 25 GiB synthetic allocation from the lower-budget Glimmer and ComfyUI run. See [Experiment 23](../docs/experiments/23-windows-extension.md) for reproduction and limits.
 
 Run `python3 -B experiment/host_matvec.py --replay` for the [RTX 4090 timing samples](windows-host-matvec.json). [Experiment 22](../docs/experiments/22-host-matvec.md) separates the PyTorch benchmark from the packaged Glimmer and ComfyUI checks.

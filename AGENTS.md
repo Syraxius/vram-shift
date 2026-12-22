@@ -17,6 +17,8 @@ From a verified portable kit, run `.\vramshiftctl.exe status` on Windows or `./v
 
 For a trusted API graph and two stopped llama.cpp and ComfyUI entries, [preview the stack test](docs/test-your-stack.md) before launching. Keep the prompt ID if the outcome is uncertain. A preview or synthetic GPU check alone cannot establish compatibility.
 
+For the [Linux CUDA Unified Memory pilot](docs/linux.md#cuda-unified-memory-for-llamacpp), keep the default unless faster replies during the user's own workflow justify the tradeoff. Check `managed_memory` on the running shared llama.cpp row. Compare first-token latency, total completion time and output hashes separately. Replay the [published comparison](docs/experiments/19-unified-memory.md) offline with `python3 tools/replay_unified.py`.
+
 For long workflows, [wait on the exact ComfyUI job](docs/local-agent.md#wait-for-a-job-or-an-alarm) with `vramshiftctl watch`. Return completion, failure or a time alarm to the agent. Keep job IDs across tool calls and never retry a generation just because the watcher timed out.
 
 Use the user's existing programs and weights. The maintainer fixtures under tray and experiment depend on a particular development machine. Keep them out of user profiles. Preserve unrelated processes, ports and saved entries. For tests, stop only disposable instances you created. Honor explicit requests to operate existing rows. Distinguish hardware checks, app readiness and verified handoffs.

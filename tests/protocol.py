@@ -25,3 +25,30 @@ for (command, expected), actual in zip(cases, result.stdout.splitlines(), strict
     if actual != expected:
         raise RuntimeError(f"{command} expected {expected}, received {actual}")
 print(f"PASS {len(cases)} scheduler commands")
+
+# The live authorization query must be read-only and tied to the current lease.
+live = [
+    ("uvm-lock llm 1 1 1 1 42 43", "denied"),
+    ("claim llm", "llm 1"),
+    ("uvm-lock llm 1 1 1 1 42 43", "denied"),
+    ("restored llm 1", "ok"),
+    ("uvm-lock llm 0 1 1 1 42 43", "denied"),
+    ("uvm-lock image 1 1 1 1 42 43", "denied"),
+    ("uvm-lock llm 1 0 1 1 42 43", "denied"),
+    ("uvm-lock llm 1 1 0 1 42 43", "denied"),
+    ("uvm-lock llm 1 1 1 2 42 43", "denied"),
+    ("uvm-lock llm 1 1 1 1 42 43", "ok"),
+    ("uvm-lock llm 1 1 1 1 42 44", "denied"),
+    ("uvm-lock llm 1 1 1 1 42 42", "denied"),
+    ("uvm-lock llm 1 1 1 1 4294967295 0", "ok"),
+    ("phase llm 1", "running"),
+    ("pause llm 1", "ok"),
+    ("uvm-lock llm 1 1 1 1 42 43", "denied"),
+]
+result = run([ROOT / ".lake/build/bin/vramshift-policy", "--live"],
+             input="".join(command + "\n" for command, _ in live),
+             text=True, timeout=10, check=True, capture_output=True)
+for (command, expected), actual in zip(live, result.stdout.splitlines(), strict=True):
+    if actual != expected:
+        raise RuntimeError(f"{command} expected {expected}, received {actual}")
+print(f"PASS {len(live)} managed-memory commands")

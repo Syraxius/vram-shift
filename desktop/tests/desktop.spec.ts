@@ -394,3 +394,40 @@ test("only shared Linux ComfyUI can opt in to render interruption", async ({
   await adapter.selectOption("comfy");
   await expect(preempt).not.toBeChecked();
 });
+
+test("Linux Unified Memory follows the launch mode and preserves other variables", async ({
+  page,
+}) => {
+  await page.goto("/?linux");
+  await page.getByRole("button", { name: "Edit Image studio" }).click();
+  const toggle = page.getByRole("checkbox", { name: /CUDA Unified Memory/ });
+  const adapter = page.getByLabel("Integration");
+  await adapter.selectOption("llama");
+  await expect(toggle).not.toBeChecked();
+  await page.getByText("Memory, address and environment").click();
+  const vars = page.getByLabel("Environment variables");
+  await vars.fill("OTHER=test\nVRAMSHIFT_CHECKPOINT=stream");
+  await expect(toggle).toBeDisabled();
+  await vars.fill("OTHER=test");
+  await toggle.check();
+  await expect(vars).toHaveValue("OTHER=test\nVRAMSHIFT_CHECKPOINT=managed");
+  await page.getByText("Save app").click();
+  await page.getByRole("button", { name: "Edit Image studio" }).click();
+  await expect(toggle).toBeChecked();
+  await page.getByText("Memory, address and environment").click();
+  await page.getByLabel("Launch mode").selectOption("true");
+  await expect(vars).toHaveValue(
+    "OTHER=test\nGGML_CUDA_ENABLE_UNIFIED_MEMORY=1",
+  );
+  await expect(page.getByText(/without priority scheduling/)).toBeVisible();
+  await toggle.uncheck();
+  await expect(vars).toHaveValue("OTHER=test");
+  await toggle.check();
+  await adapter.selectOption("comfy");
+  await expect(toggle).toHaveCount(0);
+  await expect(vars).toHaveValue("OTHER=test");
+  await page.goto("/");
+  await page.getByRole("button", { name: "Edit Image studio" }).click();
+  await adapter.selectOption("llama");
+  await expect(toggle).toHaveCount(0);
+});

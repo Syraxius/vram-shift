@@ -170,7 +170,7 @@ impl Placement {
             );
             ensure!(
                 !vars.contains_key("VRAMSHIFT_CHECKPOINT"),
-                "Stream storage needs a single-GPU host. Use the driver checkpoint path."
+                "Stream storage and managed memory need a single-GPU host. Use the driver checkpoint path."
             );
         }
         Ok(Self {

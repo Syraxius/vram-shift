@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 456" width="900" height="456" role="img">
+<title>CUDA Unified Memory for llama.cpp during a ComfyUI render</title>
+<desc>Wan video with Default took 2.51 s to the first token and 26.32 s in total. Wan video with Unified Memory took 1.35 s to the first token and 19.64 s in total. Qwen Image with Default took 2.41 s to the first token and 40.19 s in total. Qwen Image with Unified Memory took 1.15 s to the first token and 43.73 s in total.</desc>
+<rect width="900" height="456" rx="18" fill="#0e1e31"/>
+<g font-family="Segoe UI, Arial, Liberation Sans, sans-serif">
+<text x="30" y="46" font-size="25" fill="#f2f7ff" text-anchor="start" font-weight="700">CUDA Unified Memory for llama.cpp during a ComfyUI render</text>
+<text x="30" y="79" font-size="18" fill="#b3c7de" text-anchor="start" font-weight="400">Linux  ·  RTX 4070 Laptop 8 GiB  ·  Three questions per render  ·  Lower is faster</text>
+<text x="222" y="128" font-size="20" fill="#f2f7ff" text-anchor="start" font-weight="700">Time to first token</text>
+<text x="560" y="128" font-size="20" fill="#f2f7ff" text-anchor="start" font-weight="700">Total workflow time</text>
+<text x="30" y="170" font-size="20" fill="#f2f7ff" text-anchor="start" font-weight="700">Wan video</text>
+<path d="M30 260H870" stroke="#2a4059"/>
+<text x="30" y="203" font-size="18" fill="#79b0ff" text-anchor="start" font-weight="600">Default</text>
+<rect x="222" y="187.00" width="207.00" height="20.00" rx="5" fill="#2a4059"/>
+<rect x="222" y="187.00" width="172.91" height="20.00" rx="5" fill="#79b0ff"/>
+<text x="525" y="204" font-size="20" fill="#f2f7ff" text-anchor="end" font-weight="600">2.51 s</text>
+<rect x="560" y="187.00" width="207.00" height="20.00" rx="5" fill="#2a4059"/>
+<rect x="560" y="187.00" width="108.98" height="20.00" rx="5" fill="#79b0ff"/>
+<text x="863" y="204" font-size="20" fill="#f2f7ff" text-anchor="end" font-weight="600">26.32 s</text>
+<text x="30" y="239" font-size="18" fill="#58e6ca" text-anchor="start" font-weight="600">Unified Memory</text>
+<rect x="222" y="223.00" width="207.00" height="20.00" rx="5" fill="#2a4059"/>
+<rect x="222" y="223.00" width="92.87" height="20.00" rx="5" fill="#58e6ca"/>
+<text x="525" y="240" font-size="20" fill="#f2f7ff" text-anchor="end" font-weight="600">1.35 s</text>
+<rect x="560" y="223.00" width="207.00" height="20.00" rx="5" fill="#2a4059"/>
+<rect x="560" y="223.00" width="81.31" height="20.00" rx="5" fill="#58e6ca"/>
+<text x="863" y="240" font-size="20" fill="#f2f7ff" text-anchor="end" font-weight="600">19.64 s</text>
+<text x="30" y="305" font-size="20" fill="#f2f7ff" text-anchor="start" font-weight="700">Qwen Image</text>
+<path d="M30 395H870" stroke="#2a4059"/>
+<text x="30" y="338" font-size="18" fill="#79b0ff" text-anchor="start" font-weight="600">Default</text>
+<rect x="222" y="322.00" width="207.00" height="20.00" rx="5" fill="#2a4059"/>
+<rect x="222" y="322.00" width="166.36" height="20.00" rx="5" fill="#79b0ff"/>
+<text x="525" y="339" font-size="20" fill="#f2f7ff" text-anchor="end" font-weight="600">2.41 s</text>
+<rect x="560" y="322.00" width="207.00" height="20.00" rx="5" fill="#2a4059"/>
+<rect x="560" y="322.00" width="166.39" height="20.00" rx="5" fill="#79b0ff"/>
+<text x="863" y="339" font-size="20" fill="#f2f7ff" text-anchor="end" font-weight="600">40.19 s</text>
+<text x="30" y="374" font-size="18" fill="#58e6ca" text-anchor="start" font-weight="600">Unified Memory</text>
+<rect x="222" y="358.00" width="207.00" height="20.00" rx="5" fill="#2a4059"/>
+<rect x="222" y="358.00" width="79.14" height="20.00" rx="5" fill="#58e6ca"/>
+<text x="525" y="375" font-size="20" fill="#f2f7ff" text-anchor="end" font-weight="600">1.15 s</text>
+<rect x="560" y="358.00" width="207.00" height="20.00" rx="5" fill="#2a4059"/>
+<rect x="560" y="358.00" width="181.06" height="20.00" rx="5" fill="#58e6ca"/>
+<text x="863" y="375" font-size="20" fill="#f2f7ff" text-anchor="end" font-weight="600">43.73 s</text>
+<text x="30" y="430" font-size="17" fill="#b3c7de" text-anchor="start" font-weight="400">Medians across 9 replies and 3 renders per setting. Each column uses its own scale.</text>
+</g>
+</svg>

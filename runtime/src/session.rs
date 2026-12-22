@@ -162,6 +162,19 @@ impl Drop for Owned {
         let _ = self.close();
     }
 }
+/// Preserve a monotone cursor when the public activity window drops old
+/// records. The stack checker still verifies the server identities separately.
+pub fn record_transfer(state: &mut V, mut event: V) {
+    let events = state["transfers"].as_array_mut().unwrap();
+    let seq = events
+        .last()
+        .and_then(|e| e["sequence"].as_u64())
+        .unwrap_or(0);
+    event["sequence"] = json!(seq.saturating_add(1));
+    events.push(event);
+    events.drain(..events.len().saturating_sub(64));
+}
+
 pub fn info(a: &App, pid: u32) -> Result<V> {
     let direct = a["Standalone"] == "true";
     Ok(

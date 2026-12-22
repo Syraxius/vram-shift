@@ -82,6 +82,18 @@ function operation<T>(op: string, args: object = {}) {
 }
 
 const maskLine = /^\s*CUDA_VISIBLE_DEVICES\s*=/i;
+const managedFlag = "VRAMSHIFT_CHECKPOINT=managed";
+const directFlag = "GGML_CUDA_ENABLE_UNIFIED_MEMORY=1";
+const memoryFlag = (app: Preset) =>
+  app.Standalone === "true" ? directFlag : managedFlag;
+
+function memoryVariables(app: Preset, enabled: boolean) {
+  const lines = app.Variables.split(/\r?\n/).filter(
+    (v) => v.trim() !== managedFlag && v.trim() !== directFlag,
+  );
+  if (enabled) lines.push(memoryFlag(app));
+  return lines.join("\n").replace(/^\n+/, "");
+}
 
 function GpuOrder({
   cards,
@@ -168,12 +180,22 @@ function Editor({
   const [app, set] = useState(initial),
     [confirm, ask] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
+  const canPage = linux && app.Adapter === "llama" && cards.length <= 1;
+  const paging = app.Variables.split(/\r?\n/).some(
+    (v) => v.trim() === memoryFlag(app),
+  );
+  const customMemory =
+    /^\s*(VRAMSHIFT_CHECKPOINT|VRAMSHIFT_BACKING_FILE|GGML_CUDA_ENABLE_UNIFIED_MEMORY)\s*=/im.test(
+      memoryVariables(app, false),
+    );
   useEffect(() => {
     dialog.current?.showModal();
   }, []);
   const change = (key: keyof Preset, value: string) =>
     set((p) => {
       const next = { ...p, [key]: value };
+      if (canPage && paging && (key === "Standalone" || key === "Adapter"))
+        next.Variables = memoryVariables(next, next.Adapter === "llama");
       if (next.Adapter !== "comfy" || next.Standalone !== "false")
         delete next.LinuxPreempt;
       return next;
@@ -275,6 +297,34 @@ function Editor({
               ? "Sharing requires a supported server process listening on 127.0.0.1 with --port. By default, switches wait for idle."
               : "Sharing requires a compatible CUDA executable. Server integrations use the --port argument."}
         </p>
+        {canPage && (
+          <>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={paging}
+                disabled={customMemory && !paging}
+                onChange={() =>
+                  change("Variables", memoryVariables(app, !paging))
+                }
+              />
+              Use CUDA Unified Memory (experimental)
+            </label>
+            {customMemory && !paging ? (
+              <p>
+                Review custom memory settings in Environment variables first.
+              </p>
+            ) : (
+              paging && (
+                <p>
+                  {app.Standalone === "true"
+                    ? "CUDA manages pages directly. Apps may run together without priority scheduling."
+                    : "CUDA moves pages on demand. VRAMShift still schedules turns. Check both reply and render times."}
+                </p>
+              )
+            )}
+          </>
+        )}
         {linux && app.Adapter === "comfy" && app.Standalone === "false" && (
           <label className="check">
             <input {...toggle("LinuxPreempt")} />

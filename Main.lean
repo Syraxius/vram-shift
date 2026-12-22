@@ -1,4 +1,5 @@
 import VRAMShift.Groups
+import VRAMShift.Unified
 import VRAMShift.Transfer
 import VRAMShift.Managed
 import VRAMShift.Launch
@@ -76,6 +77,11 @@ def serve {α : Type} (start : α) (process : α → List String → Option (α 
 
 def liveStep (s : Residency.Session) (cmd : List String) : Option (Residency.Session × String) := do
   match cmd with
+  | ["uvm-lock", name, id, idle, closed, ready, start, observed] =>
+    let quiet := Unified.quiet (← start.toNat?) (← observed.toNat?)
+    let allow := Unified.mayLock s (← parseJob name) (← id.toNat?)
+      (idle == "1" && quiet) (closed == "1") (ready == "1")
+    return (s, if allow then "ok" else "denied")
   | ["interrupt", name, id, requester, enabled] =>
     let allow := Desktop.interrupt s (← parseJob name) (← id.toNat?) (← parseJob requester) (enabled == "1")
     return (s, if allow then "ok" else "denied")

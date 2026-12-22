@@ -45,6 +45,9 @@ class StackTests(unittest.TestCase):
             self.assertEqual({r["os"] for r in view["profiles"]}, {os})
             self.assertEqual("linux_checkpoint" in view, os == "linux")
             self.assertEqual("wan" in view, os == "windows")
+            self.assertEqual("unified_memory" in view, os != "wsl2")
+            self.assertEqual("windows_after" in view.get("unified_memory", {}), os == "windows")
+            self.assertEqual("video_direct" in view.get("unified_memory", {}), os == "linux")
             self.assertEqual("linux_interrupt" in view, os == "linux")
             if os == "linux":
                 self.assertEqual(sum(v["round_trips"] for v in view["linux_interrupt"].values()), 12)
@@ -52,6 +55,15 @@ class StackTests(unittest.TestCase):
                 view["platform"]["test"], dict(linux="sequential", windows="interrupt", wsl2=None)[os]
             )
         self.assertEqual(for_platform(data, "windows")["windows_repeated"]["observed"], 320)
+
+    def test_concurrent_baseline_requires_two_standalone_servers(self):
+        for row in self.state["rows"]:
+            with self.assertRaises(Refused):
+                select(self.state, "llama", "comfy", "concurrent")
+            row["shared"] = False
+        self.assertEqual(select(self.state, "llama", "comfy", "concurrent"), tuple(self.state["rows"]))
+        with self.assertRaises(Refused):
+            select(self.state, "llama", "comfy", "interrupt")
 
     def test_preview_reads_status_only(self):
         with tempfile.TemporaryDirectory() as d:
@@ -113,6 +125,18 @@ class StackTests(unittest.TestCase):
         linux = [dict(row="b", action="Saved"), dict(row="a", action="Restored")]
         self.assertEqual(transfers([], linux, "a", "b", 0), 0)
 
+    def test_transfer_window_must_keep_a_contiguous_anchor(self):
+        old = [dict(sequence=i, action="Started", row="a") for i in range(1, 33)]
+        turn = [dict(row=r, action=k, sequence=i, ms=1)
+                for i, (r,k) in enumerate([("b","Saved"),("a","Restored"),
+                                           ("a","Saved"),("b","Restored")],33)]
+        recent = old[4:] + turn
+        self.assertEqual(len(linux_trace(old, recent, "a", "b", 1)), 4)
+        for bad in (turn, recent[:8] + recent[9:], recent[:-1] + turn[2:3],
+                    [old[4] | {"row":"other"}] + recent[1:],
+                    recent[:-1] + [turn[-1] | {"sequence":None}]):
+            self.assertRaises(Refused, linux_trace, old, bad, "a","b",1)
+
     def test_linux_trace_keeps_only_this_job_and_no_identifiers(self):
         old = [dict(row="old", action="Started", ms=17)]
         turn = [
@@ -123,6 +147,10 @@ class StackTests(unittest.TestCase):
         trace = linux_trace(old, old + turn, "local", "video", 1)
         self.assertEqual(trace[0], dict(role="renderer", action="Saved", ms=99))
         self.assertEqual(trace[1], dict(role="llm", action="Restored", ms=99))
+        hybrid = [e | {"managed_memory": e["row"] == "local"} for e in turn]
+        self.assertTrue(linux_trace([], hybrid, "local", "video", 1)[1]["managed_memory"])
+        hybrid[2]["managed_memory"] = False
+        self.assertRaises(Refused, linux_trace, [], hybrid, "local", "video", 1)
         for bad in ([*turn, old[0]], turn[1:], [dict(turn[0], ms=None), *turn[1:]]):
             self.assertRaises(Refused, linux_trace, old, old + bad, "local", "video", 1)
 

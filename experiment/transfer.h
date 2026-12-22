@@ -8,6 +8,7 @@
 #define TRANSFER_SLOTS 4 /* CPU lanes. A second bank has one stream per slot. */
 #define MAX_SLOTS (2 * TRANSFER_SLOTS)
 static int double_buffer;
+static int prefetch_banks;
 #define DEFAULT_CHUNK ((size_t)4 << 20)
 typedef struct {
     CUstream stream;
@@ -70,7 +71,7 @@ static void pool_destroy(void) {
 static int pool_init(void) {
     if (pool.chunk) return 1;
     if (pool.fallback) return 0;
-    pool.width = double_buffer ? MAX_SLOTS : TRANSFER_SLOTS;
+    pool.width = (double_buffer || prefetch_banks) ? MAX_SLOTS : TRANSFER_SLOTS;
     for (size_t i = 0; i < pool.width; ++i) {
         TransferSlot *slot = &pool.slots[i];
         /* Failure may leave a CUDA out-parameter unspecified. Only publish
@@ -96,6 +97,23 @@ static int pool_init(void) {
     }
     pool.chunk = chunk_bytes;
     return 1;
+}
+
+/* Large single-use, aligned writes would otherwise pull the destination
+ * into CPU caches before overwriting it. Publish the streamed prefix before
+ * handing the slot to the driver or returning it to the controller. */
+static void stage_bytes(unsigned char *out, const unsigned char *in, size_t n) {
+    if (n >= 65536 && !((uintptr_t)out & 15)) {
+        while (n >= 128) {
+            for (size_t i = 0; i < 128; i += 16)
+                _mm_stream_si128((__m128i *)(out + i), _mm_loadu_si128((const __m128i *)(in + i)));
+            out += 128;
+            in += 128;
+            n -= 128;
+        }
+        _mm_sfence();
+    }
+    if (n) memcpy(out, in, n);
 }
 
 static void discard_prepared(void) {
@@ -157,19 +175,23 @@ static void finish_save(TransferSlot *s, int direct) {
         if (equal_bytes(s->readback, zeros, s->size)) s->zeros += s->size;
     }
 #endif
-    if (!direct) memcpy(s->host, s->readback, s->size);
+    if (!direct) stage_bytes(s->host, s->readback, s->size);
     s->size = 0;
 }
 
 static void save_lane(size_t lane) {
-    TransferSlot *s = &pool.slots[lane];
-    int direct = 0;
+    /* Like upload, rotate through both banks when present. A direct
+       transfer can be followed by a staged one, even on the same lane. */
+    int pinned[MAX_SLOTS] = {0};
     size_t ordinal = 0;
     size_t first = 0, end = count;
 #ifdef NVSB_APP
     first = saving_first;
     end = saving_end;
-    s->compared = s->unchanged = s->zeros = 0;
+    for (size_t j = lane; j < pool.width; j += TRANSFER_SLOTS) {
+        TransferSlot *s = &pool.slots[j];
+        s->compared = s->unchanged = s->zeros = 0;
+    }
 #endif
     for (size_t i = first; i < end; ++i) {
         const Block *b = blocks + i;
@@ -178,21 +200,25 @@ static void save_lane(size_t lane) {
 #ifdef NVSB_APP
             if (b->actions && b->actions[off / TILE_BYTES]) continue;
 #endif
-            if (ordinal++ % TRANSFER_SLOTS != lane) continue;
+            size_t index = ordinal++ % pool.width;
+            if (index % TRANSFER_SLOTS != lane) continue;
+            TransferSlot *s = &pool.slots[index];
             size_t n = b->request - off;
             if (n > pool.chunk) n = pool.chunk;
-            finish_save(s, direct);
-            direct = b->pinned;
+            finish_save(s, pinned[index]);
+            int direct = b->pinned;
 #ifdef NVSB_APP
             s->compare_old = b->valid;
             if (inspect_tiles) direct = 0;
 #endif
+            pinned[index] = direct;
             s->host = b->snapshot + off;
             s->size = n;
             CUDA(real_MemcpyDtoHAsync(direct ? s->host : s->readback, b->ptr + off, n, s->stream));
         }
     }
-    finish_save(s, direct);
+    for (size_t j = lane; j < pool.width; j += TRANSFER_SLOTS)
+        finish_save(&pool.slots[j], pinned[j]);
 }
 
 /* lane == TRANSFER_SLOTS runs the ring on one CPU thread. Otherwise a
@@ -232,7 +258,7 @@ static void pipeline_range(size_t lane, size_t first, size_t end) {
 #endif
                 if (!b->pinned && !fill) {
                     if (slot->prepared != slot->host || slot->prepared_size != n)
-                        memcpy(slot->upload, slot->host, n);
+                        stage_bytes(slot->upload, slot->host, n);
                     src = slot->upload;
                 }
                 slot->prepared = NULL;

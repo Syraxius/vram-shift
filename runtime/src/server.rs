@@ -86,18 +86,22 @@ impl Server {
         })))?;
         socket.set_write_timeout(Some(Duration::from_secs(3)))?;
         let (method, body) = body.map_or(("GET", ""), |b| ("POST", b));
+        // Send the idle probe together. The managed gate conservatively
+        // retries if it observes a fragmented probe or competing traffic.
+        let mut request = Vec::new();
         write!(
-            socket,
+            request,
             "{method} {path} HTTP/1.1\r\nHost: {target}\r\nConnection: close\r\n"
         )?;
         if !self.key.is_empty() {
-            write!(socket, "Authorization: Bearer {}\r\n", self.key)?;
+            write!(request, "Authorization: Bearer {}\r\n", self.key)?;
         }
         write!(
-            socket,
+            request,
             "Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
             body.len()
         )?;
+        socket.write_all(&request)?;
         let mut r = BufReader::new(socket.take((LIMIT * 8) as u64));
         let mut line = String::new();
         r.read_line(&mut line)?;

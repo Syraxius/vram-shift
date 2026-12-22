@@ -42,7 +42,8 @@ def select(state, llm, comfy, mode):
     require(
         a["port"] != b["port"]
         and all(
-            r["status"] == "Stopped" and 0 < r["port"] <= 65535 and r["shared"] == (mode != "native")
+            r["status"] == "Stopped" and 0 < r["port"] <= 65535
+            and r["shared"] == (mode not in ("native", "concurrent"))
             for r in (a, b)
         ),
         "Check launch modes, ports and status.",
@@ -60,11 +61,33 @@ def identities(state, started, revision):
     require(live == started, "One or more instances changed.")
 
 
+def fresh_transfers(before, after):
+    # The CLI exposes a sliding window. A surviving numbered suffix binds the
+    # two observations even if earlier, unrelated activity was evicted.
+    if not any("sequence" in e for e in before + after):
+        require(after[: len(before)] == before, "Transfer history rolled over.")
+        return after[len(before):]
+    for events in (before, after):
+        require(
+            all(type(e.get("sequence")) is int and e["sequence"] > 0 for e in events)
+            and all(y["sequence"] == x["sequence"] + 1 for x, y in zip(events, events[1:])),
+            "Incomplete transfer sequence.",
+        )
+    if not before:
+        require(not after or after[0]["sequence"] == 1, "Missing first transfer.")
+        return after
+    require(after, "Transfer history disappeared.")
+    overlap = before[-1]["sequence"] - after[0]["sequence"] + 1
+    require(
+        0 < overlap <= min(len(before), len(after)) and before[-overlap:] == after[:overlap],
+        "Transfer history lost its anchor.",
+    )
+    return after[overlap:]
+
+
 def transfers(before, after, a, b, count):
-    # Ambiguous history truncation must not be mistaken for fresh evidence.
-    require(after[: len(before)] == before, "Transfer history rolled over.")
     pairs = []
-    for e in after[len(before) :]:
+    for e in fresh_transfers(before, after):
         kind = e.get("action") or {"copied": "Saved", "restored": "Restored"}.get(e.get("kind"))
         if kind in ("Saved", "Restored") and e.get("logical_bytes", e.get("mib", 1)) > 0:
             pairs.append((e["row"], kind))
@@ -83,7 +106,7 @@ def linux_trace(before, after, llm, comfy, count):
     """Only the fresh CUDA operations for this job, with private row IDs removed."""
     transfers(before, after, llm, comfy, count)
     roles = {llm: "llm", comfy: "renderer"}
-    fresh = after[len(before) :]
+    fresh = fresh_transfers(before, after)
     require(
         len(fresh) == (4 * count if count else 2)
         and all(
@@ -95,7 +118,17 @@ def linux_trace(before, after, llm, comfy, count):
         ),
         "Missing or ambiguous Linux checkpoint timings.",
     )
-    return [dict(role=roles[e["row"]], action=e["action"], ms=e["ms"]) for e in fresh]
+    managed = [e for e in fresh if e.get("managed_memory")]
+    if managed:
+        require(
+            all((e.get("managed_memory") is True) == (e["row"] == llm) for e in fresh),
+            "Inconsistent managed worker history.",
+        )
+    return [
+        dict(role=roles[e["row"]], action=e["action"], ms=e["ms"],
+             **({"managed_memory": True} if e.get("managed_memory") else {}))
+        for e in fresh
+    ]
 
 
 def validate_graph(graph, node, steps):
@@ -246,7 +279,7 @@ class Trial:
         started = self.ctl("start", row, "--revision", self.revision)
         self.started[row] = started["instance_id"], started["pid"]
         self.status()
-        if self.args.mode == "native":
+        if self.args.mode in ("native", "concurrent"):
             deadline = time.monotonic() + 180
             while time.monotonic() < deadline:
                 if connected(started["pid"], self.ports[row]):
@@ -400,21 +433,22 @@ class Trial:
                 if pending and step >= pending[0]:
                     require(step == pending.pop(0), "Missed the requested step.")
                     requests.append(dict(step=step, sent_ms=ms(time.monotonic() - start)))
-                    if args.mode == "interrupt":
+                    if args.mode in ("interrupt", "concurrent"):
                         tasks.append(asyncio.create_task(asyncio.to_thread(self.ask)))
         self.result["render_ms"] = ms(finish - start)
         require(not pending and last == self.total, "Missing progress or cached workflow.")
-        if args.mode == "interrupt":
+        if args.mode in ("interrupt", "concurrent"):
             replies = await asyncio.gather(*tasks)
 
         else:
             if args.mode == "native":
                 self.release_native(job)
             replies = [self.ask() for _ in requests]
-        recent = self.status()["transfers"] if args.mode != "native" else []
+        scheduled = args.mode not in ("native", "concurrent")
+        recent = self.status()["transfers"] if scheduled else []
         self.check_empty()
         self.active = False
-        if args.mode != "native":
+        if scheduled:
             count = len(requests) if args.mode == "interrupt" else 0
             if self.result["hardware"]["platform"] == "Linux":
                 self.result["checkpoints"] = linux_trace(before, recent, args.llm, row, count)
@@ -427,7 +461,7 @@ class Trial:
                              "bytes", "logical_bytes", "fill_bytes", "compared_bytes", "unchanged_bytes",
                              "zero_bytes", "delta_bytes", "preloaded_bytes", "gpu_checked_bytes", "readback_bytes", "file_bytes",
                          ) if type(e.get(k)) is int})
-                    for e in recent[len(before):]
+                    for e in fresh_transfers(before, recent)
                     if "bytes" in e and e["row"] in roles
                 ]
             self.result["round_trips"] = count
@@ -440,7 +474,8 @@ class Trial:
                 completion_ms=ms(end - start) - req["sent_ms"],
                 before_finish=end < finish,
             )
-            require(req["before_finish"] == (args.mode == "interrupt"), "Reply missed render window.")
+            if args.mode != "concurrent":
+                require(req["before_finish"] == (args.mode == "interrupt"), "Reply missed render window.")
         self.result["total_ms"] = max(
             self.result["render_ms"], max(req["sent_ms"] + req["completion_ms"] for req in requests)
         )
@@ -478,7 +513,8 @@ def main(trial_type=Trial):
     parser.add_argument("--node", default="14")
     parser.add_argument("--steps", type=int, nargs="+", default=[2])
     parser.add_argument("--key-file", type=Path)
-    parser.add_argument("--mode", choices=["native", "sequential", "interrupt"], default="sequential")
+    parser.add_argument("--mode", choices=["native", "concurrent", "sequential", "interrupt"],
+                        default="sequential", help="concurrent uses two standalone rows without sleep or unloading")
     parser.add_argument("--timeout", type=int, default=900)
     parser.add_argument("--reference", type=Path)
     parser.add_argument("--run", action="store_true")

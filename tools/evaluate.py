@@ -12,6 +12,7 @@ from experiment.checkpoint_report import summarize as checkpoint_summary
 from experiment.interrupt_evidence import validate
 from experiment.qualification import check_three_way, check_transfers, load_archive, replay
 from experiment.restore_metrics import records, summarize
+from tools.replay_unified import ARCHIVE as UNIFIED, replay as unified_stats
 
 
 def windows_checks():
@@ -579,6 +580,7 @@ def verify():
                 evidence_scope="archived observations, not a local hardware or release check",
                 schema=1, name=support["name"], repository=support["repository"], license=support["license"],
                 agent_setup=support["agent_setup"], channel=support["channel"], production_ready=support["production_ready"],
+                unified_memory=unified_stats(json.loads(UNIFIED.read_bytes())),
                 linux_interrupt=linux_interrupt_results(),
                 linux_checkpoint=checkpoint_summary(ROOT / "evidence/linux-checkpoint-4070.json"),
                 windows_repeated=repeated_windows(), windows_pilot=paired, windows_checks=windows_checks(), windows_development=windows_development(),
@@ -604,6 +606,11 @@ def for_platform(report, platform):
                         ("proxy_required","client_endpoints","resident_workers","backing","process_attach")}
     result["profiles"] = [p for p in report["profiles"] if p["os"] == platform]
     result["verified_fixture_switches"] = {platform:report["verified_fixture_switches"][platform]}
+    if platform in ("windows", "linux"):
+        result["unified_memory"] = {
+            k: v for k, v in report["unified_memory"].items()
+            if k.startswith("windows_") == (platform == "windows")
+        }
     if platform == "windows":
         for key in ("windows_image_to_video", "windows_stack", "windows_repeated", "windows_pilot", "windows_checks", "windows_development",
                     "wan", "archived_render_seconds", "synthetic_restore_16gib"):

@@ -4,6 +4,7 @@ Start with the [current test report](../qualification.md) for package results. E
 
 | Report | Question |
 | --- | --- |
+| [19 · CUDA Unified Memory](19-unified-memory.md) | Can driver paging shorten Linux handoffs, and can Windows improve full readback within the same pinned memory budget? |
 | [18 · Detecting paired changes](18-word-check.md) | Can the GPU detect two changed words without a full readback? |
 | [17 · Streaming restores](17-stream.md) | How quickly can the same agent workflow finish with VRAMShift, native coordination or llama-swap? |
 | [16 · File-backed snapshots](16-file-backing.md) | Can exact matches in a model file reduce private RAM under pressure? |

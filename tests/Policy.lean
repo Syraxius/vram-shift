@@ -1,8 +1,18 @@
 import VRAMShift.Groups
+import VRAMShift.Unified
 import VRAMShift.TransferProofs
 import VRAMShift.Managed
 import VRAMShift.Residency
 open VRAMShift VRAMShift.Job
+
+private def activeManaged : Residency.Session := ⟨some ⟨llm, .running⟩, 7⟩
+example : Unified.release activeManaged llm 7 true true true true = some ⟨none, 7⟩ := by decide
+example : Unified.release activeManaged llm 7 true true true false = none := by decide
+example : Unified.release activeManaged llm 6 true true true true = none := by decide
+example : Unified.release activeManaged image 7 true true true true = none := by decide
+example : Unified.release activeManaged llm 7 false true true true = none := by decide
+example : Unified.release activeManaged llm 7 true false true true = none := by decide
+example : Unified.release activeManaged llm 7 true true false true = none := by decide
 
 example : Transfer.tileAction false true false true = 0 := by decide
 example : Transfer.tileAction false false true true = 0 := by decide

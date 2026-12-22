@@ -212,13 +212,24 @@ pub fn env_vars(a: &App, expand: bool) -> Result<App> {
             );
             continue;
         }
+        if cfg!(target_os = "linux")
+            && k == "GGML_CUDA_ENABLE_UNIFIED_MEMORY"
+            && a["Adapter"] == "llama"
+            && a["Standalone"] == "false"
+        {
+            ensure!(
+                v == "1" && out.insert(k, v.to_owned()).is_none(),
+                "Use the managed setting for Linux Unified Memory."
+            );
+            continue;
+        }
         if k == "VRAMSHIFT_CHECKPOINT" {
             ensure!(
                 cfg!(target_os = "linux")
                     && a["Standalone"] == "false"
-                    && v == "stream"
+                    && (v == "stream" || (v == "managed" && a["Adapter"] == "llama"))
                     && out.insert(k, v.to_owned()).is_none(),
-                "Use one VRAMSHIFT_CHECKPOINT=stream setting on a shared Linux server."
+                "Use stream on a shared Linux server or managed on a shared Linux llama.cpp server."
             );
             continue;
         }
@@ -277,6 +288,17 @@ pub fn env_vars(a: &App, expand: bool) -> Result<App> {
         out.insert(k, val);
     }
     let disk = out.contains_key("VRAMSHIFT_BACKING_FILE");
+    let managed = out
+        .get("VRAMSHIFT_CHECKPOINT")
+        .is_some_and(|mode| mode == "managed");
+    ensure!(
+        !managed || !disk,
+        "Managed memory and custom checkpoint storage cannot be combined."
+    );
+    if cfg!(target_os = "linux") && a["Adapter"] == "llama" && a["Standalone"] == "false" {
+        ensure!(!out.contains_key("GGML_CUDA_ENABLE_UNIFIED_MEMORY") || managed,
+            "Linux CUDA checkpoints cannot handle Unified Memory. Use VRAMSHIFT_CHECKPOINT=managed.");
+    }
     ensure!(
         disk || !out.contains_key("VRAMSHIFT_BACKING_FREE_MIB"),
         "Missing backing file."
@@ -340,7 +362,9 @@ pub fn validate(a: &App, strict: bool) -> Result<()> {
         if options.contains_key("VRAMSHIFT_TRANSFER")
             || (options.contains_key("VRAMSHIFT_BACKING_FILE")
                 && !(cfg!(target_os = "linux")
-                    && options.contains_key("VRAMSHIFT_CHECKPOINT")
+                    && options
+                        .get("VRAMSHIFT_CHECKPOINT")
+                        .is_some_and(|s| s == "stream")
                     && options["VRAMSHIFT_BACKING_FILE"].starts_with('/')))
         {
             ensure!(

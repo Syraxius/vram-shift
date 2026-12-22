@@ -108,6 +108,43 @@ fn stream_checkpoint_requires_explicit_linux_opt_in() {
     assert!(catalog::validate(&r, true).is_err());
 }
 
+#[cfg(target_os = "linux")]
+#[test]
+fn managed_handoff_is_opt_in_and_never_mixed_with_checkpoint() {
+    let mut r = row();
+    for (k, v) in [
+        ("File", "/bin/true"),
+        ("Folder", "/tmp"),
+        ("Adapter", "llama"),
+        ("Arguments", "--port 9991"),
+        ("Standalone", "false"),
+    ] {
+        r.insert(k.into(), v.into());
+    }
+    let mode = "VRAMSHIFT_CHECKPOINT=managed";
+    let enabled = "GGML_CUDA_ENABLE_UNIFIED_MEMORY=1";
+    for text in [mode.to_owned(), format!("{mode}\n{enabled}")] {
+        r.insert("Variables".into(), text);
+        catalog::validate(&r, true).unwrap();
+    }
+    for text in [
+        format!("{mode}\nVRAMSHIFT_BACKING_FILE=/tmp/example"),
+        format!("{mode}\n{mode}"),
+        format!("{mode}\nVRAMSHIFT_CHECKPOINT=stream"),
+        enabled.into(),
+        format!("{mode}\nGGML_CUDA_ENABLE_UNIFIED_MEMORY=0"),
+    ] {
+        r.insert("Variables".into(), text);
+        assert!(catalog::validate(&r, true).is_err());
+    }
+    r.insert("Variables".into(), mode.into());
+    r.insert("Adapter".into(), "comfy".into());
+    assert!(catalog::validate(&r, true).is_err());
+    r.insert("Adapter".into(), "llama".into());
+    r.insert("Standalone".into(), "true".into());
+    assert!(catalog::validate(&r, true).is_err());
+}
+
 #[test]
 fn xml_migrates_once_and_preserves_bytes() {
     let dir = tempfile::tempdir().unwrap();

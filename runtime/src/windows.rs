@@ -194,7 +194,6 @@ impl Engine {
         if matches!(kind, "copied" | "restored") && r.layout.1 > 0 {
             let ms = start.elapsed().as_millis().max(1);
             let id = state["instances"][key]["row"].clone();
-            let events = state["transfers"].as_array_mut().unwrap();
             let mut ev = json!({"row":id,"job":key,"epoch":epoch,"kind":kind,"ms":ms,
                 "mib":r.moved>>20,"bytes":r.moved,"logical_bytes":r.layout.1,"fill_bytes":r.filled});
             if w.backing {
@@ -212,8 +211,7 @@ impl Engine {
                 ev["gpu_checked_bytes"] = json!(r.checked);
                 ev["readback_bytes"] = json!(r.layout.1 - r.checked);
             }
-            events.push(ev);
-            events.drain(..events.len().saturating_sub(64));
+            session::record_transfer(state, ev);
         }
         Ok((kind.into(), r))
     }

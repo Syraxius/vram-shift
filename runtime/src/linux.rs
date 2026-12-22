@@ -37,7 +37,8 @@ impl Drop for Gate {
 impl Gate {
     fn create() -> Result<(Self, OwnedFd)> {
         // SAFETY: A dedicated 16-byte, page-aligned shared mapping, owned until
-        // the worker is reaped. linux_activity.c uses the same three atomic u32s.
+        // the worker is reaped. linux_activity.c uses the first three atomic
+        // words. The optional managed worker uses the fourth.
         unsafe {
             let fd = libc::memfd_create(c"vramshift".as_ptr(), libc::MFD_CLOEXEC);
             ensure!(fd >= 0, "Cannot create activity counter");
@@ -61,8 +62,30 @@ impl Gate {
         }
     }
     fn word(&self, i: usize) -> &AtomicU32 {
-        assert!(i < 3);
+        assert!(i < 4);
         unsafe { &*self.map.as_ptr().add(i) }
+    }
+    // One guardian, one in-flight request. A timeout never counts as a drain.
+    fn drain_managed(&self) -> Result<()> {
+        const DRAIN: u32 = 2;
+        let m = self.word(3);
+        ensure!(
+            self.word(0).load(SeqCst) == 1 && m.compare_exchange(1, DRAIN, SeqCst, SeqCst).is_ok(),
+            "Managed worker is not ready."
+        );
+        // SAFETY: the shared word is aligned and mapped throughout the wake.
+        unsafe {
+            libc::syscall(libc::SYS_futex, m.as_ptr(), libc::FUTEX_WAKE, 1);
+        }
+        let start = Instant::now();
+        while m.load(SeqCst) == DRAIN && start.elapsed() < Duration::from_secs(15) {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        ensure!(
+            m.load(SeqCst) == 1,
+            "CUDA managed transfer failed or timed out."
+        );
+        Ok(())
     }
     fn hold(&self, b: bool) {
         self.word(0).store(b as u32, SeqCst)
@@ -140,6 +163,7 @@ struct Worker {
     child: Owned,
     plan: groups::Placement,
     gate: Gate,
+    managed: bool,
     storage: Option<std::cell::RefCell<checkpoint::Storage>>,
     server: server::Server,
     rank: u8,
@@ -185,7 +209,22 @@ impl Worker {
             "Remove other preload libraries."
         );
         let settings = catalog::env_vars(a, false)?;
-        let storage = if settings.contains_key("VRAMSHIFT_CHECKPOINT") {
+        let mode = settings.get("VRAMSHIFT_CHECKPOINT").map(String::as_str);
+        let managed = mode == Some("managed");
+        if managed {
+            ensure!(
+                !plan.multi_host
+                    && a["Adapter"] == "llama"
+                    && !settings.contains_key("VRAMSHIFT_BACKING_FILE"),
+                "Managed memory requires one Linux GPU and an idle-capable llama.cpp server."
+            );
+            let (manifest, _) = kit::inventory(&root()?)?;
+            ensure!(
+                manifest["files"]["build/managed.so"].is_string(),
+                "Missing managed activity gate."
+            );
+        }
+        let storage = if mode == Some("stream") {
             Some(std::cell::RefCell::new(checkpoint::Storage::new(
                 &settings,
             )?))
@@ -194,6 +233,14 @@ impl Worker {
         };
         let (gate, fd) = Gate::create()?;
         let mut cmd = session::command(a)?;
+        if managed {
+            cmd.env("GGML_CUDA_ENABLE_UNIFIED_MEMORY", "1");
+        } else if a["Adapter"] == "llama" {
+            ensure!(
+                env::var_os("GGML_CUDA_ENABLE_UNIFIED_MEMORY").is_none(),
+                "Remove inherited GGML_CUDA_ENABLE_UNIFIED_MEMORY or select managed mode."
+            );
+        }
         let parent = std::process::id();
         let n = fd.as_raw_fd();
         if plan.multi_host {
@@ -204,7 +251,14 @@ impl Worker {
             .env_remove("VRAMSHIFT_BACKING_FREE_MIB")
             .env("NVSB_ACTIVITY_FD", n.to_string())
             .env("NVSB_ACTIVITY_PORT", catalog::port(a)?.to_string())
-            .env("LD_PRELOAD", root()?.join("build/activity.so"));
+            .env(
+                "LD_PRELOAD",
+                root()?.join(if managed {
+                    "build/managed.so"
+                } else {
+                    "build/activity.so"
+                }),
+            );
         // Only async-signal-safe syscalls between fork and exec. The counter
         // descriptor stays close-on-exec in the parent.
         unsafe {
@@ -227,6 +281,12 @@ impl Worker {
             gate.word(2).load(SeqCst) != 0 && gate.count() > 0,
             "Server bypassed the activity gate."
         );
+        if managed {
+            ensure!(
+                gate.word(3).load(SeqCst) == 1,
+                "Managed allocation was not observed or the driver lacks concurrent access."
+            );
+        }
         let engine = if a["Adapter"] == "basalt" {
             basalt(pid, &a["Folder"])?
         } else {
@@ -238,6 +298,7 @@ impl Worker {
             plan: plan.clone(),
             gate,
             storage,
+            managed,
             server,
             engine,
             created,
@@ -264,12 +325,19 @@ pub struct Engine {
 }
 fn record(state: &mut V, key: &str, action: &str, epoch: u64, t: Instant) {
     let id = state["instances"][key]["row"].clone();
-    let history = state["transfers"].as_array_mut().unwrap();
-    history
-        .push(json!({"row":id,"action":action,"epoch":epoch,"ms":t.elapsed().as_millis() as u64}));
-    history.drain(..history.len().saturating_sub(64));
+    let managed = state["instances"][key]["managed_memory"] == true;
+    let mut event =
+        json!({"row":id,"action":action,"epoch":epoch,"ms":t.elapsed().as_millis() as u64});
+    if managed {
+        event["managed_memory"] = json!(true);
+    }
+    session::record_transfer(state, event);
 }
-fn freeze(gate: &Gate, mut call: impl FnMut(&str) -> Result<i32>) -> Result<()> {
+fn freeze_mode(
+    gate: &Gate,
+    managed: bool,
+    mut call: impl FnMut(&str) -> Result<i32>,
+) -> Result<()> {
     gate.hold(true);
     ensure!(
         call("GetState")? == RUNNING,
@@ -289,6 +357,9 @@ fn freeze(gate: &Gate, mut call: impl FnMut(&str) -> Result<i32>) -> Result<()> 
         call("GetState")? == LOCKED,
         "Unexpected CUDA checkpoint state."
     );
+    if managed {
+        return Ok(());
+    }
     if let Err(e) = call("Checkpoint") {
         ensure!(
             call("GetState")? == LOCKED,
@@ -332,6 +403,7 @@ impl Engine {
             "Insufficient available RAM for checkpoint."
         );
         p.permit("pause", w.rank)?;
+        let before_probe = w.gate.count();
         let busy = !w.server.idle()?;
         if busy {
             let rank = request.context("Waiting for an idle server before switching.")?;
@@ -348,7 +420,35 @@ impl Engine {
         }
         w.baseline = w.gate.count();
         let t = Instant::now();
-        freeze(&w.gate, |name| d.call(w, name))?;
+        if w.managed {
+            ensure!(!busy, "Managed handoff requires idle.");
+            w.gate.hold(true);
+            // Any later arrivals remain pending across the handoff.
+            w.baseline = w.gate.count();
+            // Synchronize submitted work on the allocation context. Lock then
+            // prevents further CUDA submissions. Never pass UVM to Checkpoint.
+            let prepared = w.gate.drain_managed().and_then(|_| {
+                let command = format!(
+                    "uvm-lock {} {} {} {} {} {} {}",
+                    class(w.rank),
+                    p.epoch,
+                    u8::from(!busy),
+                    w.gate.word(0).load(SeqCst),
+                    w.gate.word(3).load(SeqCst),
+                    before_probe,
+                    w.baseline
+                );
+                ensure!(p.call(&command)? == "ok", "Managed handoff refused.");
+                Ok(())
+            });
+            if let Err(e) = prepared {
+                // Still the only owner. A failed fence grants no other lease.
+                d.expect(w, RUNNING)?;
+                w.gate.hold(false);
+                return Err(e);
+            }
+        }
+        freeze_mode(&w.gate, w.managed, |name| d.call(w, name))?;
         w.resume = busy;
         state["instances"][&key]["resume_pending"] = json!(busy);
         for op in ["pause", "drained", "copied", "parked"] {
@@ -381,13 +481,18 @@ impl Engine {
                 let w = Worker::spawn(a, plan)?;
                 d.expect(&w, RUNNING)?;
                 state["instances"][key] = session::info(a, w.child.0.id())?;
+                if w.managed {
+                    state["instances"][key]["managed_memory"] = json!(true);
+                }
                 self.workers.insert(key.into(), w);
             } else {
                 let w = &self.workers[key];
                 w.plan.cards(&host::hardware()?)?;
-                d.expect(w, PARKED)?;
-                self.uncertain = Some(key.into());
-                d.call(w, "Restore")?;
+                if !w.managed {
+                    d.expect(w, PARKED)?;
+                    self.uncertain = Some(key.into());
+                    d.call(w, "Restore")?;
+                }
                 d.expect(w, LOCKED)?;
             }
             Ok(())
@@ -395,7 +500,14 @@ impl Engine {
         if let Err(e) = prepared {
             // Roll the grant back only when another lease is safe to issue.
             if app.is_none() {
-                d.expect(&self.workers[key], PARKED)?;
+                d.expect(
+                    &self.workers[key],
+                    if self.workers[key].managed {
+                        LOCKED
+                    } else {
+                        PARKED
+                    },
+                )?;
                 self.uncertain = None;
             }
             p.ack("rollback", rank)?;
@@ -638,6 +750,49 @@ mod tests {
         assert!(demand(false, false, u32::MAX, 0));
     }
     #[test]
+    fn managed_lock_skips_checkpoint_and_requires_confirmation() {
+        for final_state in [LOCKED, RUNNING, PARKED, 4] {
+            let (gate, _fd) = Gate::create().unwrap();
+            let mut script = [
+                ("GetState", RUNNING),
+                ("Lock", 0),
+                ("GetState", final_state),
+            ]
+            .into_iter();
+            let outcome = freeze_mode(&gate, true, |name| {
+                let (expected, value) = script.next().unwrap();
+                assert_eq!(expected, name);
+                assert_eq!(gate.word(0).load(SeqCst), 1);
+                Ok(value)
+            });
+            assert_eq!(outcome.is_ok(), final_state == LOCKED);
+            assert!(script.next().is_none());
+            assert_eq!(gate.word(0).load(SeqCst), 1);
+        }
+    }
+
+    #[test]
+    fn managed_fence_requires_a_closed_gate_and_fresh_ack() {
+        let (gate, _fd) = Gate::create().unwrap();
+        gate.word(3).store(1, SeqCst);
+        assert!(gate.drain_managed().is_err());
+        gate.hold(true);
+        let signal = gate.word(3);
+        for reply in [1, 3] {
+            std::thread::scope(|scope| {
+                scope.spawn(move || {
+                    while signal.load(SeqCst) != 2 {
+                        std::thread::yield_now();
+                    }
+                    signal.store(reply, SeqCst);
+                });
+                assert_eq!(gate.drain_managed().is_ok(), reply == 1);
+            });
+        }
+        assert!(gate.drain_managed().is_err());
+    }
+
+    #[test]
     fn lock_layout_and_checkpoint_recovery() {
         assert_eq!(size_of::<LockArgs>(), 64);
         assert_eq!(std::mem::offset_of!(LockArgs, reserved1), 8);
@@ -645,7 +800,7 @@ mod tests {
         let exercise = |steps: &[(&str, i32)], success: bool, held: bool| {
             gate.hold(false);
             let mut script = steps.iter();
-            let result = freeze(&gate, |action| {
+            let result = freeze_mode(&gate, false, |action| {
                 let (expected, rc) = *script.next().unwrap();
                 assert_eq!(action, expected);
                 assert_eq!(gate.word(0).load(SeqCst), 1);

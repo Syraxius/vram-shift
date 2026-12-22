@@ -31,6 +31,25 @@ When the selected request comes from a higher-priority llama.cpp server, the gua
 
 The [package test](../packaging/linux_resume_smoke.py) uses a simulated driver, real loopback sockets, the Rust guardian and the compiled Lean policy. It exercises a timeout, three consecutive interruptions, automatic resume without client polls, and stop refusals. Lean checks the decision given host observations. It cannot establish the accuracy of those observations or guarantee driver progress.
 
+### CUDA Unified Memory for llama.cpp
+
+Try this **opt-in pilot** if short replies interrupt local renders. VRAMShift still picks the active app. NVIDIA decides which managed pages of the idle LLM need to leave VRAM. The renderer uses the usual driver checkpoint. [Before and after on an 8 GiB laptop](experiments/19-unified-memory.md)
+
+1. Use a build with `build/managed.so`, one NVIDIA GPU on native Linux, concurrent managed access, CUDA checkpoint lock support and a dynamically linked CUDA build of [llama.cpp with Unified Memory support](https://github.com/ggml-org/llama.cpp/blob/master/docs/build.md#unified-memory). Start with one context and `--slots`. The tested build used one parallel slot.
+2. With the **shared llama.cpp row** stopped, choose **Edit → Use CUDA Unified Memory**. For the CLI, add `VRAMSHIFT_CHECKPOINT=managed` on its own line in `Variables`. The controller sets `GGML_CUDA_ENABLE_UNIFIED_MEMORY=1` in the child. Remove any inherited copy before using ordinary checkpoints. Keep custom streaming storage and file backing off this row.
+3. To ask questions during a render, set a higher priority for llama.cpp and enable [interruption](#experimental-render-interruption) on the separate ComfyUI row. Start both. Confirm `managed_memory: true` on the running LLM in `vramshiftctl status`. Run the [control and interrupted workflow](#native-image-and-video-results) with your installed models.
+4. To revert, stop the LLM when idle, clear the checkbox or remove both managed memory variables if present and start it again. Clear any inherited setting in the launch environment too.
+
+The controller requires an observed global managed allocation of at least 1 MiB, a supported driver and an active receive gate. A missing signal blocks startup. A fragmented idle probe or competing read defers handoff. Continuous polling can therefore delay a switch. The pilot assumes one allocation context and no independent background CUDA submissions after the server reports idle.
+
+CUDA can leave ordinary device allocations, workspaces and context memory resident. Allow headroom for these and for the next model. If your renderer runs out of memory or completion slows down, return to the default and compare using the same inputs.
+
+### When the apps can already run together
+
+If both apps can complete work together and you do not need priority scheduling, try **Launch mode → Standalone** for both rows. In that mode the llama.cpp checkbox sets only `GGML_CUDA_ENABLE_UNIFIED_MEMORY=1`. Leave it off for a plain baseline. Shared mode uses the guarded setting above. Switching launch modes changes the variable behind the checkbox. Neither mode changes the renderer’s allocator.
+
+Compare using the [concurrent test](test-your-stack.md#run-once). On the [tested small model pair](experiments/19-unified-memory.md#when-the-apps-can-run-concurrently) both standalone settings finished sooner than taking turns. Workloads that compete for the same VRAM or require predictable priority can still benefit from scheduled handoffs.
+
 ### Experimental streaming storage
 
 By default the NVIDIA driver stores each process checkpoint. On a disposable shared Linux row, set `VRAMSHIFT_CHECKPOINT=stream` under **Edit → Environment variables** to test [CUDA 13.5 custom storage](https://docs.nvidia.com/cuda/cuda-driver-api/cuda_driver_api/group__CUDA__CHECKPOINT.html). This requires compatible driver symbols, exactly one visible device, and extra GPU memory for the controller's primary context. It does not enable render interruption by itself. Leave it unset for the native results below.

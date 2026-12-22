@@ -1,6 +1,6 @@
 <h1 align="center"><img src="desktop/public/mark.svg" width="40" height="40" align="absmiddle" alt=""> VRAMShift</h1>
 
-<p align="center"><strong>Multiple AI workloads. One GPU. Zero restarts.</strong></p>
+<p align="center"><strong>The flexibility of unified memory for local AI on Windows and Linux.</strong></p>
 
 <p align="center">
   <a href="#will-it-work-on-my-gpu"><img src="https://img.shields.io/badge/CUDA-Windows_%2B_Linux-3975bb" alt="CUDA on Windows and Linux"></a>
@@ -14,9 +14,9 @@
   &nbsp; <a href="LICENSE">Apache 2.0</a> &nbsp;·&nbsp; <a href="docs/alpha.md">Experimental alpha</a> &nbsp;·&nbsp; <strong><a href="#setup-with-an-agent">Let your agent set it up</a></strong>
 </p>
 
-**Keep your local AI apps running together, even when their models won’t fit in VRAM at the same time.**
+**Run more AI models than fit in VRAM. Keep your apps open and your local agent in charge.**
 
-Choose the [apps you use](#will-it-work-on-my-gpu), set their priorities and let them take turns automatically.
+Choose the [apps you use](#will-it-work-on-my-gpu), set their priorities and let them take turns automatically. VRAMShift moves data between NVIDIA GPU memory and system RAM as your apps need it.
 
 You no longer have to *unload* your local agent’s LLM just to generate an image locally in ComfyUI. With VRAMShift, **you can keep your local agent running to orchestrate the entire ComfyUI workflow** from a single prompt.
 
@@ -136,6 +136,16 @@ We also asked three short questions during one eight-step image render. Halfway 
 
 ComfyUI resumed the same job after each reply and matched the control image pixel for pixel. **Performance** finished the image and three replies in **28.44 s** on average over two runs. The queued control used full readback and finished all the work sooner, in **20.72 s**. [See how the two workflows differ](docs/benchmarks.md#three-questions-during-one-render).
 
+### What changes with CUDA Unified Memory?
+
+On an **8 GiB RTX 4070 Laptop** running native Linux, we alternated driver checkpoints and [on-demand paging for llama.cpp](docs/linux.md#cuda-unified-memory-for-llamacpp) in the same build. We asked three questions during each render. All replies and output frames matched the controls.
+
+![On native Linux, managed memory shortened the median first-token wait from 2.51 to 1.35 seconds for Wan and 2.41 to 1.15 seconds for Qwen Image. Video finished in 19.64 versus 26.32 seconds, and the image in 43.73 versus 40.19 seconds.](docs/media/unified-memory.svg)
+
+Video finished **25% sooner**. For images, the agent answered sooner and the render took 3.54 s longer. That’s why the Linux setting is optional. If your apps can already run together, [test Standalone first](docs/experiments/19-unified-memory.md#when-the-apps-can-run-concurrently). On this laptop it delivered the quickest replies without scheduling priorities.
+
+On **Windows**, the new transfer pipeline cut median time for a Qwen image and three replies from **38.78 to 36.20 s** on an RTX 4090 with full byte verification. [Three runs per setting, output hashes and hardware details](docs/experiments/19-unified-memory.md)
+
 ### What ran on one GPU?
 
 | Hardware | Measured result |
@@ -162,6 +172,12 @@ VRAMShift can help when your models run individually but hit [CUDA out of memory
 
 Launch each app through VRAMShift from the start. Existing processes cannot join a session. This alpha covers selected CUDA paths. [Check the tested configurations](compatibility.json) and [known limits](docs/release.md#known-failure-boundaries) before running long jobs.
 
+### Is this like unified memory on a Mac?
+
+You can keep more models available than your GPU could hold by itself. On a PC with a discrete NVIDIA GPU, VRAM and system RAM stay physically separate. VRAMShift decides **which app gets the GPU** and coordinates the handoff. Moving data still takes time, and each active workload needs enough room to run.
+
+On Windows we stream data in both directions and check the restored bytes by default. On supported native Linux systems, [CUDA Unified Memory for llama.cpp](docs/linux.md#cuda-unified-memory-for-llamacpp) can also let NVIDIA move individual pages on demand while VRAMShift schedules the apps.
+
 ### What if the models add up to more than VRAM and RAM combined?
 
 [File-backed snapshots](docs/cli.md#optional-windows-file-backing) can help when system RAM gets tight. In one Windows test, **77% of Glimmer’s snapshot** matched its original GGUF model file. VRAMShift released **13.26 GiB** of duplicate snapshot data, leaving **3.90 GiB** in private storage while ComfyUI ran.
@@ -174,11 +190,11 @@ You choose the combination. Give each server its own port and priority. The laun
 
 ## How VRAMShift shares GPU memory
 
-Clients talk directly to your existing servers. On Windows, VRAMShift intercepts supported CUDA calls inside each app. On native Linux, it uses [CUDA process checkpoints](docs/linux.md#experimental-render-interruption). The diagram shows one Windows setup.
+Clients talk directly to your existing servers. On Windows, VRAMShift intercepts supported CUDA calls inside each app. On native Linux, it uses [CUDA process checkpoints](docs/linux.md#experimental-render-interruption) by default. The diagram shows one Windows setup.
 
 ![VS Code, a chat app and a browser connect directly to llama.cpp, Basalt and ComfyUI. VRAMShift sits between those apps and CUDA, moving data between GPU VRAM and system RAM.](docs/media/windows-handoff.svg)
 
-When a higher-priority app needs the GPU, VRAMShift waits for a safe point and moves tracked data from VRAM to system RAM. Before the paused app resumes, VRAMShift restores and verifies the data at the same GPU addresses. The trade-off is transfer time. [See how much time a switch costs](docs/qualification.md#how-much-time-did-interrupting-save).
+In the Windows example, when a higher-priority app needs the GPU, VRAMShift waits for a safe point and moves tracked data from VRAM to system RAM. Before the paused app resumes, VRAMShift restores and verifies the data at the same GPU addresses. The trade-off is transfer time. [See how much time a switch costs](docs/qualification.md#how-much-time-did-interrupting-save).
 
 ## Inside a GPU handoff
 
@@ -186,6 +202,7 @@ The [Rust controller](runtime/) uses a [scheduling policy written in Lean](VRAMS
 
 | Technique | What it does |
 | --- | --- |
+| [Demand paging on Linux](docs/experiments/19-unified-memory.md) | An idle llama.cpp process can yield the GPU while CUDA keeps its managed pages available for eviction. Pages that stay resident can skip the trip through RAM. |
 | [CUDA safe points](docs/experiments/13-safe-handoff.md#windows-handoff) | On Windows, VRAMShift checks that outstanding GPU work has finished and no new call slipped in. If the app is still busy, it keeps its turn. |
 | [Selective VRAM retention](docs/experiments/14-adaptive.md#how-a-turn-works) | The Windows controller reserves space for the incoming app and keeps parts of the paused model in any spare VRAM. Those blocks can skip the round trip through RAM. |
 | [Streaming restores](docs/experiments/17-stream.md#what-changed) | With streaming and overlap enabled on Windows, the LLM can start moving back into VRAM as the renderer releases space in 512 MiB increments. Execution waits for verification. |

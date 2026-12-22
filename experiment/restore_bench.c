@@ -24,6 +24,7 @@ int main(int argc, char **argv) {
     else if (!strcmp(mode, "direct")) { transfer_mode = STAGED; pin_limit = CAP; }
     else if (!strcmp(mode, "parallel")) { transfer_mode = PARALLEL; pin_limit = CAP; }
     else if (!strcmp(mode, "duplex")) { transfer_mode = PARALLEL; fast_save = 1; }
+    else if (!strcmp(mode, "prefetch")) { transfer_mode = PARALLEL; fast_save = prefetch_banks = 1; }
     else if (!strcmp(mode, "duplex-pinned")) { transfer_mode = PARALLEL; fast_save = 1; pin_limit = CAP; }
     else if (!strcmp(mode, "bounded")) transfer_mode = PARALLEL;
     else return 2;
@@ -90,7 +91,7 @@ int main(int argc, char **argv) {
                "\"chunk_kib\":%zu,\"pinned_bytes\":%zu,\"pool_bytes\":%zu,\"fallback\":%d,"
                "\"setup_ms\":%.3f,\"first_save_ms\":%.3f,\"save_ms\":%.3f,\"unmap_ms\":%.3f,"
                "\"restore_ms\":%.3f,\"mapping_ms\":%.3f,\"upload_ms\":%.3f,\"separate_check_ms\":%.3f}\n",
-               mode, run, mib, count, bytes, kib, pinned_bytes, pool.chunk * 2 * TRANSFER_SLOTS, pool.fallback,
+               mode, run, mib, count, bytes, kib, pinned_bytes, pool.chunk * 2 * pool.width, pool.fallback,
                setup, first_save, save, unmap, full, maps, upload, check);
         fflush(stdout);
     }

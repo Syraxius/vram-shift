@@ -158,7 +158,7 @@ fn list(rows: &[App], state: &V, desktop: bool) -> Result<V> {
                 "id":a["Id"], "name":a["Name"], "adapter":a["Adapter"],
                 "rank":a["Rank"].parse::<u32>()?, "shared":a["Standalone"]=="false",
                 "budget_mib":a["BudgetMiB"].parse::<u32>()?, "auto_pin":a["AutoPin"]=="true",
-                "linux_preempt":a.contains_key("LinuxPreempt"), "resume_pending":live["resume_pending"]==true,
+                "linux_preempt":a.contains_key("LinuxPreempt"), "managed_memory":live["managed_memory"]==true, "resume_pending":live["resume_pending"]==true,
                 "port":p, "status":status, "pid":live["pid"], "owner":owner, "instance_id":instance_id(live),
                 "gpu_uuids":live["gpu_uuids"], "tracked_mib":live["tracked"], "parked_mib":live["snapshot"],
                 "file_backed_bytes":live["file_backed_bytes"], "kept_bytes":live["kept_bytes"], "last_kept_bytes":live["last_kept_bytes"],
@@ -188,6 +188,8 @@ fn list(rows: &[App], state: &V, desktop: bool) -> Result<V> {
                             | "ms"
                             | "mib"
                             | "bytes"
+                            | "sequence"
+                            | "managed_memory"
                             | "logical_bytes"
                             | "fill_bytes"
                             | "compared_bytes"

@@ -1,5 +1,7 @@
 # GPU sharing benchmarks for local AI
 
+[Compare the new Windows transfer pipeline and the Linux CUDA Unified Memory pilot](experiments/19-unified-memory.md) with the previous build. Each run includes three questions during a single render. The [concurrent baseline](experiments/19-unified-memory.md#when-the-apps-can-run-concurrently) shows when both apps can already coexist.
+
 **29.18 seconds for three required LLM replies and a finished Qwen image.** In four Windows trials with the Performance configuration, llama.cpp and ComfyUI stayed running throughout. [Replay the measurements](../evidence/README.md) or [review the checks](experiments/18-word-check.md).
 
 **[Watch a 35-second handoff](media/handoff-4090.webm)** · [Raw events and timings](qualification.md) · [Compare approaches](choosing.md) · [Three LLM requests during one image](comparison.md)

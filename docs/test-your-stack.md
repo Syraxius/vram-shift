@@ -24,6 +24,8 @@ For the same settings, add `--mode interrupt --reference control.json --run --re
 
 The third mode, `native`, needs two dedicated **standalone** rows. Set llama.cpp's `--sleep-idle-seconds 2` on that test row. The checker waits for VRAM to return before rendering and again after ComfyUI's `/free`. It refuses to proceed if free memory remains more than 2 GiB below its starting value. Never reuse these settings for an active session.
 
+For an independent **concurrent** baseline, use `--mode concurrent` with two stopped standalone rows on a disposable setup. Leave native sleep and automatic unloading off. The checker asks at the same sampler steps and lets both apps use the GPU directly. It records `before_finish` for each request, including any that finish late. It never claims a scheduled handoff in this mode. This can exhaust VRAM if the two apps cannot coexist. On supported Linux systems, toggle **Use CUDA Unified Memory** on the standalone llama.cpp row to test its own `GGML_CUDA_ENABLE_UNIFIED_MEMORY=1` this way. Compare against the same sequential reference and verify both outputs and response times.
+
 ## Interpret results
 
 A live success requires a zero exit, `passed: true`, `same_instances: true` and `cleanup_complete: true`. Look for `matches_control: true` when comparing and one `round_trips` count per successful interruption. The tables in [the comparison](comparison.md) explain the timing boundaries. Sequential and native modes defer the requests.

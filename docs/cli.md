@@ -40,6 +40,8 @@ Run these after the executable above. Each operation returns one JSON object on 
 
 Linux builds from `main` accept the optional `LinuxPreempt` field on shared ComfyUI rows. See [scope and rollback](linux.md#experimental-render-interruption). Status reports `linux_preempt` for the catalog setting and `resume_pending` for an interrupted live job. Leave a pending render running.
 
+For the [native Linux managed-memory pilot](linux.md#cuda-unified-memory-for-llamacpp), add `VRAMSHIFT_CHECKPOINT=managed` to `Variables` on a stopped shared llama.cpp row. Preserve the other lines. Check `managed_memory` on the running instance. On events with this flag, `Saved` means a confirmed lock and `Restored` means an unlock. These times measure the handoff. CUDA can move pages later. Use the `sequence` field to follow the sliding event window within one session. A gap requires a new observation.
+
 ## Choose GPUs for an app
 
 On multi-card systems, read `result.device.cards` from `status`. Each entry contains a full physical `uuid`, model, driver and independent memory readings. Top-level device readings still refer to the first inventory entry. Use the ordered UUIDs for a row's `CUDA_VISIBLE_DEVICES` setting in `Variables`. Preserve unrelated environment lines. Omit this setting to preserve the CUDA device order and reserve all visible devices. A live managed row reports `gpu_uuids` in CUDA order. Multiple rows can have `owner: true` when their sets are disjoint.
@@ -104,14 +106,14 @@ In a stopped shared row, choose **Edit → Memory, address and environment → E
 VRAMSHIFT_TRANSFER=zero,split,overlap,stream
 ```
 
-This example keeps byte-for-byte verification. The setting is per row. Use `overlap` on both participants. The default without a line remains the [adaptive path](experiments/14-adaptive.md). Use comma-separated literal names without spaces. Unknown and duplicate options are rejected.
+This example keeps byte-for-byte verification. Adaptive transfers on one Windows GPU now use paired 2 MiB staging slots by default within the same 32 MiB staging budget. Overlapping release remains optional. The setting is per row. Use `overlap` on both participants. The default without a line remains the [adaptive path](experiments/14-adaptive.md). Use comma-separated literal names without spaces. Unknown and duplicate options are rejected.
 
 | Option | Operation | Assurance |
 | --- | --- | --- |
 | `inspect` | Compare each saved 2 MiB chunk with its previous RAM copy and count complete zero chunks. | Exact. Use separately from `zero`, `delta` and `gpu-check`. |
 | `zero` | Scan every byte on the GPU and reconstruct entirely zero chunks locally. | Exact reduction and full readback with default verification. |
 | `split` | Back large worker-owned reservations with independently movable 64 MiB mappings. | Same client base address. Application-owned CUDA VMM handles stay whole. |
-| `stream` | Pipeline restores with two slots per lane. With `overlap` and `stream` on both rows, large saves can release space in 512 MiB windows. | Exact unless you add `gpu-check` or `delta`. The [measured comparison](experiments/17-stream.md) includes both settings. |
+| `stream` | Pipeline saves and restores with two slots per lane. With `overlap` and `stream` on both rows, large saves can release space in 512 MiB windows. | Exact unless you add `gpu-check` or `delta`. The [measured comparison](experiments/17-stream.md) includes both settings. |
 | `overlap` | Start restoring the next worker into space already released, while the outgoing worker finishes saving. | Both submission gates remain closed during the transfer. |
 | `delta` | Skip saves of chunks with matching GPU fingerprints and a valid prior backup. | **Probabilistic reuse.** A collision could reuse stale data even with full readback. |
 | `gpu-check` | Compare device fingerprints after upload for tagged blocks. | **Probabilistic verification.** A collision could hide a restore error. |

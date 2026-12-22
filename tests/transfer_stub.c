@@ -145,6 +145,19 @@ static void exercise(size_t size, size_t width) {
 }
 
 int main(void) {
+    /* Exercise the non-temporal prefix and every scalar tail. */
+    static _Alignas(16) unsigned char src[65800], dst[65800];
+    for (size_t i = 0; i < sizeof src; ++i) src[i] = (unsigned char)(i * 17 + 9);
+    for (size_t n = 65535; n < 65664; ++n) {
+        memset(dst, 0xa5, sizeof dst);
+        stage_bytes(dst, src+1, n);
+        assert(!memcmp(dst, src+1, n) && dst[n] == 0xa5);
+        stage_bytes(dst+1, src, n);
+        assert(!memcmp(dst+1, src, n) && dst[n+1] == 0xa5);
+    }
+    prefetch_banks = 1;
+    exercise(13, 65537);
+    prefetch_banks = 0;
     for (double_buffer = 0; double_buffer <= 1; ++double_buffer) {
         for (oom_at = 1; oom_at <= 3u * TRANSFER_SLOTS * (1 + double_buffer); ++oom_at) {
             calls = 0;

@@ -31,6 +31,16 @@ static Mapping mapping = {gpu, sizeof gpu, &mapping};
 static Info info = {&mapping,&mapping,1};
 static int active, clears, outstanding;
 int cuDeviceGetCount(int *n){*n=1;return 0;}
+#ifdef MANAGED
+int cuDeviceGetAttribute(int *out,int attr,int device){
+    assert(attr==89 && !device); *out=1; return 0;
+}
+int cuCtxGetCurrent(void **out){*out=&mapping;return 0;}
+int cuCtxSynchronize(void){return 0;}
+int cudaMallocManaged(void **out,size_t bytes,unsigned flags){
+    assert(bytes==sizeof gpu && flags==1); *out=gpu; return 0;
+}
+#endif
 int cuDriverGetVersion(int *v){*v=13050;return 0;}
 int cuDeviceGet(int *d,int n){*d=0;return n;}
 int cuDevicePrimaryCtxRetain(void **p,int d){*p=&mapping;return d;}
@@ -96,19 +106,31 @@ int cuCheckpointProcessLock(int p, uint32_t *args) {
     if (p!=owner || *entry(p)!=0 || !args || args[0]!=1800) return 1;
     for (int i=1; i<16; i++) if (args[i]) return 1;
     if (next==2 && fail) { fail=0; return 909; }
+#ifdef MANAGED
+    if (p==pid[0]) owner=0;
+#endif
     *entry(p)=1; return 0;
 }
 int cuCheckpointProcessCheckpoint(int p, void *args) {
+#ifdef MANAGED
+    assert(p!=pid[0]);
+#endif
     if (p!=owner || *entry(p)!=1) return 1;
     if(args)return begin(p,args,0);
     *entry(p)=2; owner=0; return 0;
 }
 int cuCheckpointProcessRestore(int p, void *args) {
+#ifdef MANAGED
+    assert(p!=pid[0]);
+#endif
     if (owner || *entry(p)!=2) return 1;
     if(args)return begin(p,args,1);
     *entry(p)=1; owner=p; return 0;
 }
 int cuCheckpointProcessUnlock(int p, void *args) {
+#ifdef MANAGED
+    if (p==pid[0]) {assert(!owner && !args); owner=p;}
+#endif
     if (p!=owner || *entry(p)!=1) return 1;
     *entry(p)=0; return 0;
 }
@@ -178,6 +200,13 @@ int cuCheckpointProcessUnlock(int p,void *args){
 def serve(port):
     from http.server import BaseHTTPRequestHandler, HTTPServer
 
+    if os.getenv("GGML_CUDA_ENABLE_UNIFIED_MEMORY") == "1":
+        import ctypes as c
+        driver = c.CDLL("libcuda.so.1", mode=c.RTLD_GLOBAL)
+        ptr = c.c_void_p()
+        assert c.CDLL(None).cudaMallocManaged(c.byref(ptr), c.c_size_t((6 << 20) + 3), 1) == 0
+        assert driver and ptr.value
+
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
             payload = json.dumps(
@@ -198,10 +227,10 @@ def serve(port):
     HTTPServer(("127.0.0.1", port), Handler).serve_forever()
 
 
-def test(kit, work, custom, groups=False):
+def test(kit, work, custom, groups=False, managed=False):
     subprocess.run(
         ["cc", "-shared", "-fPIC", "-x", "c", "-", "-o", work / "libcuda.so.1"],
-        input=(GROUP_DRIVER if groups else DRIVER).encode(),
+        input=(GROUP_DRIVER if groups else ("#define MANAGED\n" if managed else "") + DRIVER).encode(),
         check=True,
     )
     smi = work / "nvidia-smi"
@@ -216,6 +245,7 @@ def test(kit, work, custom, groups=False):
     )
 
     env.pop("CUDA_VISIBLE_DEVICES", None)
+    env.pop("GGML_CUDA_ENABLE_UNIFIED_MEMORY", None)
 
     def cli(*args, ok=True, payload=None):
         p = subprocess.run(
@@ -257,6 +287,8 @@ def test(kit, work, custom, groups=False):
     if custom:
         for row in rows:
             row["Variables"] = "VRAMSHIFT_CHECKPOINT=stream"
+    if managed:
+        rows[0]["Variables"] = "VRAMSHIFT_CHECKPOINT=managed"
     if groups:
         rows[0]["Variables"] = "CUDA_VISIBLE_DEVICES=" + A
         rows[1]["Variables"] = "CUDA_VISIBLE_DEVICES=" + B
@@ -269,6 +301,7 @@ def test(kit, work, custom, groups=False):
     try:
         for row in (a, b):
             live[row] = cli("start", row, "--revision", applied["revision"])["instance_id"]
+        assert status()[a]["managed_memory"] == managed and not status()[b]["managed_memory"]
         if groups:
             c = others[0]
             def owners():
@@ -336,4 +369,7 @@ if __name__ == "__main__":
                 test(Path(sys.argv[1]).resolve(), Path(directory), custom)
         with tempfile.TemporaryDirectory() as directory:
             test(Path(sys.argv[1]).resolve(),Path(directory),False,True)
+        with tempfile.TemporaryDirectory() as directory:
+            test(Path(sys.argv[1]).resolve(), Path(directory), False, managed=True)
+        print("PASS managed llama.cpp locks, renderer checkpoints and three automatic resumes")
         print("PASS driver and stream storage, double buffering, zero fill and partial final tile")

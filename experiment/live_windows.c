@@ -723,7 +723,7 @@ static void save_range(size_t first, size_t end) {
     if (lanes && pool_init()) {
         parallel_copy(1);
 #ifdef NVSB_APP
-        for (size_t i = 0; i < TRANSFER_SLOTS; i++) {
+        for (size_t i = 0; i < pool.width; i++) {
             stats.compared += pool.slots[i].compared;
             stats.unchanged += pool.slots[i].unchanged;
             stats.zeros += pool.slots[i].zeros;
@@ -862,7 +862,16 @@ static DWORD WINAPI control(void *arg) {
     extended_reports = getenv("NVSB_REPORT_V2") != NULL;
 #ifdef NVSB_APP
     adaptive = extended_reports && getenv("NVSB_ADAPTIVE") != NULL;
-    if (gpu_count==1) { tile_options(); backing_options(); }
+    if (gpu_count == 1) {
+        tile_options();
+        backing_options();
+        /* Two banks of 2 MiB slots stay inside the old 32 MiB pin budget.
+           This does not opt into speculative release or weaker checks. */
+        if (adaptive && fast_save && chunk_bytes == DEFAULT_CHUNK) {
+            prefetch_banks = 1;
+            chunk_bytes = TILE_BYTES;
+        }
+    }
 #endif
     send_line("ready\n");
     for (;;) {

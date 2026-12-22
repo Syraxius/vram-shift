@@ -286,12 +286,24 @@ pub fn env_vars(a: &App, expand: bool) -> Result<App> {
             );
             continue;
         }
-        if k == "NVSB_PINNED_MIB" && expand {
+        // The placement planner parses literal options before launch. Give it
+        // the same pin limit as the worker, including legacy XML profiles.
+        if matches!(k.as_str(), "NVSB_PINNED_MIB" | "VRAMSHIFT_PINNED_MIB") {
             ensure!(
-                v.eq_ignore_ascii_case("auto") || matches!(v.parse::<u32>(), Ok(0..=20480)),
+                cfg!(windows) && a["Standalone"] == "false",
+                "Pinned snapshots require a shared Windows row."
+            );
+            ensure!(
+                v.eq_ignore_ascii_case("auto")
+                    || (v.bytes().all(|b| b.is_ascii_digit())
+                        && matches!(v.parse::<u32>(), Ok(0..=20480))),
                 "Invalid pin limit"
             );
-            out.insert(k, v.to_lowercase());
+            ensure!(
+                out.insert("NVSB_PINNED_MIB".into(), v.to_ascii_lowercase())
+                    .is_none(),
+                "Multiple pin limits."
+            );
             continue;
         }
         ensure!(
@@ -538,4 +550,35 @@ pub fn get<'a>(rows: &'a [App], id: &str) -> Result<&'a App> {
     rows.iter()
         .find(|a| a["Id"] == id)
         .context("Unknown app ID. Refresh status.")
+}
+
+#[test]
+fn pin_caps_are_consistent_in_preflight_and_launch() {
+    let mut a = App::from([("Standalone".into(), "false".into())]);
+    for expand in [false, true] {
+        for key in ["NVSB_PINNED_MIB", "VRAMSHIFT_PINNED_MIB"] {
+            for value in ["0", "128", "20480", "AUTO"] {
+                a.insert("Variables".into(), format!("{key}={value}"));
+                let result = env_vars(&a, expand);
+                if cfg!(windows) {
+                    assert_eq!(
+                        result.unwrap()["NVSB_PINNED_MIB"],
+                        value.to_ascii_lowercase()
+                    );
+                } else {
+                    assert!(result.is_err());
+                }
+            }
+        }
+        for invalid in [
+            "NVSB_PINNED_MIB=20481",
+            "VRAMSHIFT_PINNED_MIB=-1",
+            "NVSB_PINNED_MIB=@file:setting",
+            "NVSB_READ=3",
+            "NVSB_PINNED_MIB=0\nVRAMSHIFT_PINNED_MIB=auto",
+        ] {
+            a.insert("Variables".into(), invalid.into());
+            assert!(env_vars(&a, expand).is_err());
+        }
+    }
 }

@@ -40,6 +40,8 @@ Run these after the executable above. Each operation returns one JSON object on 
 
 Linux builds from `main` accept the optional `LinuxPreempt` field on shared ComfyUI rows. See [scope and rollback](linux.md#experimental-render-interruption). Status reports `linux_preempt` for the catalog setting and `resume_pending` for an interrupted live job. Leave a pending render running.
 
+On a shared Windows row, `VRAMSHIFT_PINNED_MIB` sets a host snapshot cap in MiB. Use `0` for pageable storage or `auto` for a headroom-based limit. An explicit numeric cap must fit the app’s GPU budget. The legacy spelling `NVSB_PINNED_MIB` is accepted. Supplying both is an error.
+
 ### Adaptive scheduling on a single GPU
 
 Windows automatically considers standard shared llama.cpp and ComfyUI rows with explicit GPU budgets. It reserves an extra 2 GiB per row for workspace before the Lean headroom check. The budget covers tracked allocations. It cannot limit every allocation inside a third-party app. Unknown budgets, custom transfers, host extensions and multi-card groups skip automatic pairing. Set `Exclusive` to `"true"` for predictable turns, including for profiles with measured peaks. Use `"false"` to clear that preference. The CLI returns `admission_mib` on a running row and the desktop shows the current mode.

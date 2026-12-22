@@ -4,6 +4,27 @@ Your local LLM can write an image prompt, but keeping it open leaves too little 
 
 > Render a red ceramic teapot and an ivory cup in a rainy harbor. Look at the finished image and tell me whether the steam is coming from the teapot or the cup. Keep everything on this computer.
 
+## Watch a real Codex session
+
+[Watch the uncut MP4](https://raw.githubusercontent.com/Syraxius/vramshift-unified-memory/main/docs/media/agent-session.mp4) · [Check the events and frame hashes](../evidence/agent-4090/codex-session.json) · [Recording client](../experiment/record_agent.py)
+
+One Windows 11 RTX 4090, two servers, one continuous take. Codex CLI used a fresh project and a local llama.cpp provider running Muse Glimmer 1.5 30B at 131K context. The dashboard shows live events, sampled GPU ownership, available VRAM and the actual outputs. The recording starts with the servers ready and holds the final review for eight seconds. The video preview loops the 33 generated frames.
+
+| Time from request | What to watch |
+| ---: | --- |
+| 4.05 s | The host submits the Qwen Image 2.1 job, ID starting with `7224d83e`. |
+| 28.05 s | The PNG passes the workflow checks. Glimmer reviews it and chooses a motion. |
+| 39.58 s | Wan 2.2 TI2V starts from the reviewed PNG, job `fe6b5a49`. |
+| 56.66 s | After sample 5 the host asks Glimmer whether to wait or alert the operator. |
+| 61.63 s | Glimmer chooses to wait. |
+| 65.17 s | Step 6 arrives for `fe6b5a49`. That job continues through step 20. |
+| 77.97 s | The host has checked the input hash and workflow in all 33 frames. |
+| 84.41 s | Glimmer describes the last frame. Both original servers are still running. |
+
+The host controls two fixed ComfyUI graphs and validates the model’s choices. It uses four local Codex CLI calls for planning and visual reviews. The two timeouts go directly to the same Glimmer server through its chat API. The host waits for the fifth video sample before asking the second question. This is a bounded workflow with a live dashboard, separate from the desktop launcher. The recording uses kit `7277b96`. The [earlier run](#from-a-still-to-a-video) below has its own timings.
+
+To check the event order, recording digest and matching image input offline, run `python tools/evaluate.py --os windows`. To capture a new take on the provisioned maintainer host, add `--video-models DIRECTORY --record NEW_FOLDER` to [the Windows tray test](release.md#windows-checks). Run `node record-agent.cjs NEW_FOLDER` from `desktop` in a second terminal with Playwright installed. Use the same absolute directory in both commands. The recording fixture also needs Codex CLI and the local model catalog. Review the output before sharing. Keep the test profile and logs private.
+
 ## Example setup for Codex and ComfyUI
 
 Use this example if you already have the models and a way for Codex to call ComfyUI. [VRAMShift manages the GPU apps](agents.md#which-apps-should-i-launch). You keep your usual Codex workspace and tools.

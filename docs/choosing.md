@@ -4,7 +4,11 @@
 
 Use VRAMShift when your chat client should keep talking to llama.cpp while ComfyUI keeps the same render job alive. Its Windows launcher intercepts supported CUDA work in both processes. You can keep existing HTTP clients, ports and API formats. Native Linux switches at idle by default and offers opt-in ComfyUI interruption. See the [Windows measurement](qualification.md) and [native Linux results](linux.md).
 
+When both workloads already fit, try running them directly first. To keep priority scheduling available for larger inputs, [configure a pair](../tray/README.md#share-vram-or-take-turns) and watch the launcher footer.
+
 The most useful test is what happens **during** a long render. In one [Wan video run](../evidence/wan-4090), the first LLM token arrived after 7.42 seconds with interruption and 144.05 seconds with deferral. The render took 10.98 seconds longer with interruption. This comparison uses the same project's two scheduling modes. [Wan output can vary with memory pressure](experiments/10-wan-pixels.md).
+
+For a real workflow, [watch Codex CLI and Glimmer inspect a generated still and animate it](local-agent.md#watch-a-real-codex-session). For a longer answer, [compare a 26K-token coding session](experiments/25-coding.md) with the same question queued.
 
 ## When is native coordination enough?
 

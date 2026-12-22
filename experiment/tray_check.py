@@ -30,7 +30,7 @@ class LocalRenderer(Renderer):
         self.port, self.out = port, out
 
 
-def main(package, workload, agent_loop=False, video_models=None, coding=None):
+def main(package, workload, agent_loop=False, video_models=None, coding=None, record=None):
     # The packaged controller uses Windows byte-range locks. Keep control
     # files on a local Windows volume even when the checkout lives on WSL.
     root = Path(os.environ["LOCALAPPDATA"]) / "VRAMShift-Dev" / ("tray-trial-" + uuid4().hex)
@@ -87,9 +87,17 @@ def main(package, workload, agent_loop=False, video_models=None, coding=None):
         return {i["row"]: i for i in json.loads(state.read_bytes())["instances"].values()}
 
     def stop(row):
+        import time
         item = instances().get(row)
         if item:
-            agent("stop", row, "--token", item["token"])
+            for attempt in range(121):
+                try:
+                    agent("stop", row, "--token", item["token"])
+                    return
+                except RuntimeError as exc:
+                    if "app is busy" not in str(exc).lower() or attempt == 120:
+                        raise
+                    time.sleep(1)
 
     def start(row):
         info = agent("start", row, "--revision", agent("status")["revision"])
@@ -136,12 +144,24 @@ def main(package, workload, agent_loop=False, video_models=None, coding=None):
                 return event["event"]
 
             video = json.loads((GRAPHS / "i2v.json").read_bytes()) if video_models else None
-            run(llm, server, graph, watch, result, video)
+            capture = None
+            if record:
+                from record_agent import Capture
+                capture = Capture(record, llm, server, agent)
+                result["client"] = "codex exec"
+            try:
+                run(llm, server, graph, watch, result, video, capture)
+            finally:
+                if capture:
+                    capture.close(result)
             after = instances()
             require(all(before[r]["token"] == after[r]["token"] and before[r]["pid"] == after[r]["pid"]
                         for r in (a,b)), "Replaced worker")
             result["telemetry"] = json.loads(state.read_bytes())["telemetry"]
             require(result["telemetry"]["restored"] > 0, "No restored bytes")
+            if capture:
+                require(result["interrupted"] and result["resumed"], "Missing mid-sampler reply and resume")
+                capture.finish()
             result.update(same_instances=True, passed=True)
             return
         watchers = []
@@ -218,7 +238,10 @@ if __name__ == "__main__":
     parser.add_argument("--agent-loop", action="store_true")
     parser.add_argument("--video-models", type=Path, help="Continue the agent demo with local Wan 2.2 weights")
     parser.add_argument("--coding", choices=("defer", "interrupt"))
+    parser.add_argument("--record", type=Path, help="New directory for the isolated Codex recording")
     args = parser.parse_args()
+    if args.record and not args.video_models:
+        parser.error("Recording requires the image-to-video fixture")
     if args.video_models:
         args.agent_loop = True
         args.video_models = args.video_models.resolve(strict=True)
@@ -230,4 +253,4 @@ if __name__ == "__main__":
         parser.error("The agent demo requires the Qwen image graph.")
     if args.coding and args.agent_loop:
         parser.error("Use one workload at a time")
-    main(args.package.resolve(), args.workload, args.agent_loop, args.video_models, args.coding)
+    main(args.package.resolve(), args.workload, args.agent_loop, args.video_models, args.coding, args.record)

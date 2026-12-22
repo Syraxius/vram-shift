@@ -36,4 +36,12 @@ The host writes the job and instance IDs to stderr on submission. No client poll
 
 ## Contribute another GPU
 
-Results from 12 or 16 GiB Windows cards and additional native Linux drivers are particularly useful. Review the JSON locally, remove the prompt ID, and share only the relevant fields via the [hardware report form](https://github.com/Syraxius/vramshift-unified-memory/issues/new?template=hardware.yml). Include the revision, GPU, driver, OS, model builds, context, sampler, dimensions, step count and failures. Keep credentials, prompts, instance IDs, files and paths private. The checker uploads nothing.
+After a successful sequential and interrupted pair, prepare a compact summary locally.
+
+~~~sh
+python3 tools/hardware_report.py control.json interrupted.json
+~~~
+
+The [report tool](../tools/hardware_report.py) compares the revision, GPU, workflow, replies and frames, checks that the original servers survived, then prints only the build ID, hardware, counts and timings. No network connection is required. A matching pair documents a single setup. Repeat the pair on an idle GPU before making performance comparisons.
+
+Results from 12 or 16 GiB Windows cards and additional native Linux drivers are particularly useful. Review the summary locally and share selected fields via the [hardware report form](https://github.com/Syraxius/vramshift-unified-memory/issues/new?template=hardware.yml). Include the revision, GPU, driver, OS, model builds, context, sampler, dimensions, step count and failures. Keep credentials, prompts, instance IDs, files and paths private. The checker uploads nothing.

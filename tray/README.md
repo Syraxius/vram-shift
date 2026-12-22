@@ -40,6 +40,16 @@ This example uses a simulated catalog. The guidance follows the configured integ
 | Waiting | An outstanding request needs a GPU turn. |
 | Running independently | The row was explicitly launched in Standalone mode. Its memory use is outside the sharing policy. |
 
+## Share VRAM or take turns
+
+The footer shows **Sharing VRAM** when both apps can run together, **Waiting for a safe pause** while one yields, and **Taking turns** when priority decides which app runs next.
+
+On one Windows GPU, VRAMShift considers a pair of shared llama.cpp or ComfyUI rows with explicit VRAM budgets. It allows an extra 2 GiB for each app’s workspace. On Linux, enter each app’s measured peak including workspace under **Memory, address and environment**. Measure at the largest context, resolution and batch size you plan to use. Unknown sizes keep the apps taking turns.
+
+To keep a workload on its own, edit its row and select **Always take turns on this GPU**. Restart the affected row when idle. [Scheduling options and limits](../docs/cli.md#adaptive-scheduling-on-a-single-gpu)
+
+If a supervisor exits unexpectedly, the launcher blocks new starts while its workers are still present. Save recoverable work, check the original job in ComfyUI and close remaining workers through their own controls. [Recovery steps](../docs/cli.md#recover-after-an-unexpected-exit)
+
 ## Restore memory
 
 On Windows, open **Edit → Memory, address and environment**. Leave **GPU budget in MiB** at `0` for automatic sizing. **Automatically budget pinned RAM** lets the controller reserve host pages for faster transfers. Pinned pages reduce the RAM available to other programs. Leave this off until you have measured a handoff and checked free system memory. [See the restore benchmarks](../docs/experiments/07-restore-performance.md).

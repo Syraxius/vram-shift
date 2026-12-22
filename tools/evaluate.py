@@ -15,6 +15,82 @@ from experiment.restore_metrics import records, summarize
 from tools.replay_unified import ARCHIVE as UNIFIED, replay as unified_stats
 
 
+def codex_replay(run):
+    """Check the continuous recording against its public event and sampler log."""
+    names = ("planned submitted alarm model_chose_wait completed verified_png reviewed_image "
+             "planned_video video_submitted alarm model_chose_wait video_completed "
+             "verified_frames reviewed_last_frame").split()
+    events = run["agent_events"]
+    times = [e["ms"] for e in events]
+    frames = run["frame_rgb_sha256"]
+    ids = [run[k][:8] for k in ("prompt_id", "video_prompt_id")]
+    steps = run["sampler"]
+    sample_times = [ms for _, _, ms in steps]
+    expected = [(job, i) for job, n in zip(ids, [8, 20]) for i in range(1, n + 1)]
+    if not (all(run[k] is True for k in ("passed", "interrupted", "resumed", "same_instances"))
+            and run["client"] == "codex exec" and run["codex_calls"] == 4
+            and run["context"] == 131072 and run["telemetry"]["restored"] > 0
+            and run["telemetry"]["restarts"] == run["telemetry"]["retries"] == 0
+            and run["conditioning_sha256"] == run["image_sha256"]
+            and len(frames) == 33 and len(set(frames)) > 1
+            and all(re.fullmatch("[a-f0-9]{64}", h) for h in
+                    [*frames, run["image_sha256"], run["review_sha256"],
+                     run["last_frame_review_sha256"], run["manifest_sha256"]])
+            and hashlib.sha256((ROOT / "docs/media/agent-session.mp4").read_bytes()).hexdigest()
+                == run["recording_sha256"]):
+        raise ValueError("Changed recording, missing conditioning evidence or worker replacement")
+    if (ids[0] == ids[1] or [e["event"] for e in events] != names
+            or [(job, i) for job, i, _ in steps] != expected
+            or times != sorted(times) or sample_times != sorted(sample_times)
+            or run["reply_step"] != 5
+            or not 0 < times[1] < sample_times[0] < sample_times[7] < times[4]
+            or not times[8] < sample_times[8] < sample_times[12] <= times[9]
+            < times[10] < sample_times[13] < sample_times[-1] < times[11]):
+        raise ValueError("Expected a check-in between steps 5 and 6 of the original video")
+    return dict(elapsed_ms=times[-1], checkin_ms=times[10]-times[9],
+                resumed_at=6, verified_frames=len(frames))
+
+
+def coding_replay(rows):
+    """Compare at the time the question became due, including any queue delay."""
+    ref = json.loads((ROOT / "evidence/three-way-4090.json").read_bytes())
+    out = {}
+    if len(rows) != 4 or len({tuple(row[k] for k in ("revision", "manifest_sha256",
+            "prefix_sha256", "token_digest", "reply_digest", "prompt_tokens", "generated_tokens",
+            "cached")) for row in rows}) != 1:
+        raise ValueError("Different kits, contexts or output tokens")
+    for row in rows:
+        kind, mode = row["workload"], row["coding"]
+        if kind not in ("wan", "qwen") or mode not in ("defer", "interrupt") or mode in out.setdefault(kind, {}):
+            raise ValueError("Unexpected comparison group")
+        video = kind == "wan"
+        if not (all(row[k] is True for k in ("passed","same_instances","busy_stop_refused","independent_stop",
+                "followup")) and row["prompt_tokens"] >= 16000 and row["generated_tokens"] == 256
+                and row["context"] == 131072 and row["cached"] >= 16000
+                and row["frames"] == (33 if video else 1) and row["watch"] == ["timeout","completed"]
+                and row["pixels_sha256"] == ref["video" if video else "image"]["pixels_sha256"]):
+            raise ValueError("Incorrect coding control or changed pixels")
+        events = row["events"]
+        render = [e for e in events if e.get("prompt_id")]
+        steps = [e for e in render if e["event"] == "step"]
+        if (len({e["prompt_id"] for e in render}) != 1
+                or [e["value"] for e in steps] != list(range(1, 21 if video else 9))
+                or [e["event"] for e in render] != ["submitted","execution_start"] +
+                ["step"] * len(steps) + ["execution_success"]
+                or [e["event"] for e in events if not e.get("prompt_id")] !=
+                ["request","sent","first_token","response","followup"]
+                or any(not (0 <= a["ms"] <= b["ms"]) for a,b in zip(events,events[1:]))):
+            raise ValueError("Unexpected coding trace")
+        t = {e["event"]:e["ms"] for e in events}
+        due, end = t["request"], t["execution_success"]
+        if not (steps[1]["ms"] <= due < steps[2]["ms"] and
+                (t["response"] < steps[2]["ms"] if mode == "interrupt" else end <= t["sent"])):
+            raise ValueError("Wrong interruption timing")
+        out[kind][mode] = dict(first_ms=t["first_token"]-due, reply_ms=t["response"]-due,
+                               render_ms=end-t["submitted"], total_ms=max(end,t["response"])-t["submitted"])
+    return out
+
+
 def windows_checks():
     evidence = ROOT / "evidence"
     tray = json.loads((evidence / "tray-131k-4090.json").read_bytes())
@@ -131,7 +207,9 @@ def windows_development():
     first, = replay(evidence / "windows-first-set-4090")
     if first["n"] != 1 or first["timing_pass"]:
         raise ValueError("Single comparison cannot establish timing")
-    return dict(three_performance=dict(runs=len(runs), medians=medians, samples=runs,
+    return dict(codex_session=codex_replay(json.loads((evidence / 'agent-4090/codex-session.json').read_bytes())),
+                coding=coding_replay(json.loads((evidence / "coding-4090.json").read_bytes())["runs"]),
+                three_performance=dict(runs=len(runs), medians=medians, samples=runs,
                                       context=16384, generated_tokens=24, outputs_matched=True),
                 first_set=first, three_way=dict(parked_mib=peak >> 20, restored_bytes=triple["restored_bytes"],
                                ttft_ms=timeline["first_token"]-timeline["sent"],

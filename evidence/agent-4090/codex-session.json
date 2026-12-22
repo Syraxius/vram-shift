@@ -1,0 +1,265 @@
+{
+  "passed": true,
+  "revision": "7277b96a2abe73bbb749179e03fcda0f4ca863ed",
+  "manifest_sha256": "7bc63bf0f934598fc86c64b00af96f6fd54ff204f523ab3d3d8222ceb32cb436",
+  "context": 131072,
+  "client": "codex exec",
+  "agent_events": [
+    {
+      "event": "planned",
+      "ms": 3922
+    },
+    {
+      "event": "submitted",
+      "ms": 4047
+    },
+    {
+      "event": "alarm",
+      "ms": 5078
+    },
+    {
+      "event": "model_chose_wait",
+      "ms": 14015
+    },
+    {
+      "event": "completed",
+      "ms": 28047
+    },
+    {
+      "event": "verified_png",
+      "ms": 28047
+    },
+    {
+      "event": "reviewed_image",
+      "ms": 36562
+    },
+    {
+      "event": "planned_video",
+      "ms": 39562
+    },
+    {
+      "event": "video_submitted",
+      "ms": 39578
+    },
+    {
+      "event": "alarm",
+      "ms": 56656
+    },
+    {
+      "event": "model_chose_wait",
+      "ms": 61625
+    },
+    {
+      "event": "video_completed",
+      "ms": 77656
+    },
+    {
+      "event": "verified_frames",
+      "ms": 77968
+    },
+    {
+      "event": "reviewed_last_frame",
+      "ms": 84406
+    }
+  ],
+  "prompt_id": "7224d83e-04b1-4685-bd18-2dd53222726e",
+  "video_prompt_id": "fe6b5a49-729b-4241-8113-a9d0bb9ee43d",
+  "image_sha256": "405eb9116ef5e27b3e40829ff178f0502a3f0b6b23231556a15b4bd7e429c8e9",
+  "conditioning_sha256": "405eb9116ef5e27b3e40829ff178f0502a3f0b6b23231556a15b4bd7e429c8e9",
+  "review_sha256": "9ebb697036c5f5511de4a7dfa882a7652aed55b05821aebe215c09db7cdc015f",
+  "last_frame_review_sha256": "f6a8d1021822789c1e4b2c6bb11a1fa8f8d41c7cf55fa9778c2e67f06a8fb4cf",
+  "frame_rgb_sha256": [
+    "10bdb223283f7395ec2c92f99161d8642cf813c707269514f3800d9fdea25043",
+    "c24f9994d98d83d67cf82fa16bfdb1c42843c8f45131ea9ead7d4d081a226c3d",
+    "e46550c65e3e8e84b9e348ac0224fb59223aa3db38aa0492304bfe8b87178af2",
+    "689d6e842f9deacc6cb02c9b872ad08ef5e6b74b6289342fd20919c324766f53",
+    "b8711fa291a4f279c43afcba8e9cf8dab401af9503eb4c31ece3e4fe2fe8c7d8",
+    "b93dd2be83aef0622e9669850c64cb50d4d89316263f4cfa0fbbcf1f728ae3d9",
+    "39694dc8b8996dacda9613ec55af9bf1d468ed0b31bcdbaffe362e2c3375f289",
+    "1f53cb036661b23665e1d8f2870d88cffc416b70225b0021aa2f6a10dc00859c",
+    "bb6d62600abfb3ffc409ed846d02309eeb4f64b84c25be8838ba3d6bba9cebcb",
+    "c39c30d4ddb791cd372a6f43889d97d6d2932aa86a3189b29927051e33201da8",
+    "85ee1275770a1b18379f04d223b9ed19276e656c24bb77bd56b966544bf54720",
+    "9a6c6f8c1e048d3cbf98037bfe8b6f59626dde984c3d90ef92fb4371bba8d463",
+    "f01c7bd39483ca79f4648ddd3c633b7b480c86f78e46c99871478fafd9ffd876",
+    "40cc99003f66c38d667e2eb41a0d5f6a9518bd09863e7c18c83916c63ea735be",
+    "7b46372431c55d8a8689895de0738514286a9882d5ab63d44adfab8fba290a6d",
+    "bffed3303cf6deb624213a3e3b585253597c78aebcd44d83a65ee87254605d34",
+    "8b818b3c772d591c7046994b086ac7ece4055883c3dac588e32de47d951ad970",
+    "a99db45d6dd6a514d0db6043ea8acb73d3f0e74edce7ad66e2847f74e2f97cad",
+    "cc138795f550492e68882269601dae2fda1ac572c08bd7877f3f398e52028a7a",
+    "b49a8f2a06ee31efc9f920eeff315f2ae1287842e6c300586680ecb84365ab77",
+    "06810b6bc9d48c15e82659be090d5498b3950826d420ce79a35e33958138e6f4",
+    "dfc60e83cc5149ac90a4457fdc7df2d4b5989bd2fc2d95d22b3fefba93e8738f",
+    "8a22ea5ebb97292d8c210f1640ad6ad210f0e372c6fc2f70d6f00a9fc49ceefa",
+    "c861eab34760225cf8cfff5c7054fa1205007533b72809004ca7448585f60b63",
+    "3f2cc479e22a0bcdf3595592093a5eb81cf4b92519335d0852ad4948f60f8eb0",
+    "07295b4caa15e0e9c3a7242af799cc4e385c3bcd7690caedf5a61cad721889ff",
+    "9479abc12966fc9ffda3ddcf4f791eebab249ab76bdae410aad359045ad10a63",
+    "f1cbc966ad111e1f912a8cf02db0c4aeed7d74a59a5aea9a65c4b23e12f04b8a",
+    "3638a2bee6efbac1501286670f7dcdfd9e66c0aad4ae752e3d2edb85bbc8b784",
+    "5e9f0d1ae6337f48e0d46e07c9569db0fd57becc1c7d3928143a551b61dc6e80",
+    "7097637ca960c83326d4c8314f757f28164042c0981dca2a447539dcc4aa7e37",
+    "fbccbc6fdd965fb8007e7ffef4dc0b75b6c5a9111ea34158ef95fb74ecfeebeb",
+    "92ccacc6f667706cd9553e32783a380c1af05d7f9bf161823ac5b746bbdfe42c"
+  ],
+  "interrupted": true,
+  "resumed": true,
+  "sampler": [
+    [
+      "7224d83e",
+      1,
+      24015
+    ],
+    [
+      "7224d83e",
+      2,
+      24328
+    ],
+    [
+      "7224d83e",
+      3,
+      24640
+    ],
+    [
+      "7224d83e",
+      4,
+      24937
+    ],
+    [
+      "7224d83e",
+      5,
+      25265
+    ],
+    [
+      "7224d83e",
+      6,
+      25578
+    ],
+    [
+      "7224d83e",
+      7,
+      25890
+    ],
+    [
+      "7224d83e",
+      8,
+      26203
+    ],
+    [
+      "fe6b5a49",
+      1,
+      54515
+    ],
+    [
+      "fe6b5a49",
+      2,
+      55031
+    ],
+    [
+      "fe6b5a49",
+      3,
+      55547
+    ],
+    [
+      "fe6b5a49",
+      4,
+      56078
+    ],
+    [
+      "fe6b5a49",
+      5,
+      56593
+    ],
+    [
+      "fe6b5a49",
+      6,
+      65172
+    ],
+    [
+      "fe6b5a49",
+      7,
+      65687
+    ],
+    [
+      "fe6b5a49",
+      8,
+      66203
+    ],
+    [
+      "fe6b5a49",
+      9,
+      66718
+    ],
+    [
+      "fe6b5a49",
+      10,
+      67234
+    ],
+    [
+      "fe6b5a49",
+      11,
+      67765
+    ],
+    [
+      "fe6b5a49",
+      12,
+      68281
+    ],
+    [
+      "fe6b5a49",
+      13,
+      68797
+    ],
+    [
+      "fe6b5a49",
+      14,
+      69343
+    ],
+    [
+      "fe6b5a49",
+      15,
+      69859
+    ],
+    [
+      "fe6b5a49",
+      16,
+      70359
+    ],
+    [
+      "fe6b5a49",
+      17,
+      70890
+    ],
+    [
+      "fe6b5a49",
+      18,
+      71406
+    ],
+    [
+      "fe6b5a49",
+      19,
+      71906
+    ],
+    [
+      "fe6b5a49",
+      20,
+      72437
+    ]
+  ],
+  "codex_calls": 4,
+  "reply_step": 5,
+  "telemetry": {
+    "epoch": 9,
+    "max_wait_ms": 7244,
+    "restarts": 0,
+    "restored": 104256172036,
+    "retries": 0
+  },
+  "same_instances": true,
+  "recording_sha256": "e04e410963d5624ee1336ba1549d10c277ef9f551d4d5d9f746472aebdbf00d7",
+  "date": "2026-12-22",
+  "gpu": "RTX 4090",
+  "driver": "621.47",
+  "os": "Windows 11"
+}

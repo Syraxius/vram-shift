@@ -21,7 +21,7 @@ def follow(job, watch, advise):
         raise RuntimeError("Check the original job before continuing")
 
 
-def run(model, renderer, graph, watch, report, video=None):
+def run(model, renderer, graph, watch, report, video=None, capture=None):
     from PIL import Image
 
     start = time.monotonic()
@@ -30,9 +30,13 @@ def run(model, renderer, graph, watch, report, video=None):
     def mark(event):
         events.append(dict(event=event, ms=round((time.monotonic()-start)*1000)))
         print("Agent", event, events[-1]["ms"], flush=True)
+        if capture:
+            capture.mark(events[-1], report)
 
     def chat(**body):
         model.alive()
+        if capture:
+            return capture.chat(body)
         code, reply = model.http("/v1/chat/completions", dict(model="glimmer", stream=False, **body))
         if code != 200:
             raise RuntimeError(f"Local inference returned HTTP {code}")
@@ -41,15 +45,20 @@ def run(model, renderer, graph, watch, report, video=None):
             raise RuntimeError("Empty model reply")
         return text
 
+    if capture:
+        capture.ready()
+        start = time.monotonic()
     decision = json.loads(chat(**direction()))
     text = prompt(decision)  # validates every value against fixed choices
     graph["5"]["inputs"]["prompt"] = text
     mark("planned")
-    job = renderer.api("/prompt", {"prompt": graph})["prompt_id"]
+    job = capture.submit(graph) if capture else renderer.api("/prompt", {"prompt": graph})["prompt_id"]
     report["prompt_id"] = job
     mark("submitted")
 
     def advise(active_job=job):
+        if capture and active_job != job:
+            capture.sampling(active_job)
         mark("alarm")
         queue = renderer.api("/queue")
         if not any(r[1] == active_job for field in ("queue_running", "queue_pending") for r in queue[field]):
@@ -63,6 +72,8 @@ def run(model, renderer, graph, watch, report, video=None):
                           "required":["action"],"additionalProperties":False}}})
         action = json.loads(choice)["action"]
         if action == "wait":
+            if capture:
+                capture.answered(active_job)
             mark("model_chose_wait")
         return action
 
@@ -79,6 +90,8 @@ def run(model, renderer, graph, watch, report, video=None):
         verify_render(decoded, graph)
     raw = src.read_bytes()
     report["image_sha256"] = sha256(raw).hexdigest()
+    if capture:
+        capture.picture(src)
     mark("verified_png")
     contents = [{"type":"text","text":"Inspect the attached rendering. Describe the objects, colors and setting, and flag any visual defect in under 60 words."},
                 {"type":"image_url","image_url":{"url":"data:image/png;base64," + base64.b64encode(raw).decode("ascii")}}]
@@ -104,7 +117,7 @@ def run(model, renderer, graph, watch, report, video=None):
         f.write(raw)
     report["conditioning_sha256"] = verify_input(video, target, report["image_sha256"])
     mark("planned_video")
-    vid = renderer.api("/prompt", {"prompt": video})["prompt_id"]
+    vid = capture.submit(video) if capture else renderer.api("/prompt", {"prompt": video})["prompt_id"]
     if not vid or vid == job:
         raise RuntimeError("Expected a new video job")
     report["video_prompt_id"] = vid
@@ -135,6 +148,8 @@ def run(model, renderer, graph, watch, report, video=None):
     if len(set(hashes)) < 2:
         raise ValueError("Static video")
     report["frame_rgb_sha256"] = hashes
+    if capture:
+        capture.frames(frames)
     mark("verified_frames")
     contents[0]["text"] = "Describe this last frame of the animation in one short sentence."
     contents[1]["image_url"]["url"] = "data:image/png;base64," + base64.b64encode(last).decode("ascii")

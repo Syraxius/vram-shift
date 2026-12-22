@@ -34,7 +34,9 @@ With both renders in progress, Muse Glimmer started replying in **1.22 seconds**
 
 [**Play the 54-second demo**](docs/media/walkthrough.gif?raw=true) · [MP4](docs/media/walkthrough.mp4) · [Still](docs/media/walkthrough.png) · [How the animation works](docs/walkthrough.md) · [Recorded GPU handoff](docs/media/handoff-4090.webm)
 
-[Build this workflow with Codex and llama.cpp](docs/local-agent.md#example-setup-for-codex-and-comfyui) using Muse Glimmer 1.5, Qwen Image 2.1 and Wan 2.1 in ComfyUI.
+**[Watch a real run, uncut (1:34)](https://raw.githubusercontent.com/Syraxius/vramshift-unified-memory/main/docs/media/agent-session.mp4)** · [Follow the job IDs and timings](docs/local-agent.md#watch-a-real-codex-session)
+
+Codex CLI and local Muse Glimmer review a Qwen Image 2.1 still and use it to start a Wan 2.2 video in ComfyUI. At step 5, Glimmer checks in. Watch the same video job continue at step 6. [Set up your own workflow](docs/local-agent.md#example-setup-for-codex-and-comfyui).
 
 ## Why VRAMShift?
 
@@ -119,6 +121,8 @@ Your agent can check the settings while there’s still time to change direction
 ![Time from a question during a Wan render to Glimmer’s first token. Waiting for the render took 160.95 seconds. Pausing it for the reply took 4.23 seconds.](docs/media/video-reply.svg)
 
 Windows RTX 4090 · Glimmer launched first with 131K context · 10 runs per mode. This comparison comes from an [earlier 320-trial study](docs/qualification.md#320-trials-on-one-rtx-4090). All 80 matched sets produced identical pixels across the four scheduling modes.
+
+**What about a longer coding reply?** With a 26K-token Rust session already in context, Glimmer returned **256 tokens in 8.89 s** during a Wan render. Waiting for the video first took **151.56 s** to get the same reply. Finishing both tasks cost 3.77 s extra. [One matched pair on the 4090, including cache use and output checks](docs/experiments/25-coding.md).
 
 <details>
 <summary>What if the image is nearly finished?</summary>
@@ -214,7 +218,7 @@ The [Rust controller](runtime/) runs a [scheduling policy written in Lean](VRAMS
 | Technique | What it does |
 | --- | --- |
 | [CUDA interception](docs/experiments/13-safe-handoff.md#windows-handoff) | On Windows, VRAMShift waits for outstanding GPU work to finish and blocks new submissions before moving data. |
-| [Adaptive scheduling](docs/experiments/20-adaptive.md) | When two workloads fit together, the scheduler can let both run. Under pressure it can switch back to priority scheduling. |
+| [Adaptive scheduling](docs/experiments/20-adaptive.md) | Windows can [pair two supported apps automatically](tray/README.md#share-vram-or-take-turns) when their budgets fit. Linux accepts measured peaks. Memory pressure switches the pair back to taking turns. |
 | [Hot and cold allocations](docs/experiments/23-windows-extension.md#adaptive-placement-at-handoffs) | On Windows, two consecutive turns with light use can keep a block in RAM. Frequent reads count toward the threshold. Hot blocks and blocks with uncertain usage return to VRAM on the next restore. |
 | [Multi-GPU scheduling](docs/gpu-groups.md) | Reserve all the GPUs a split model needs together and restore each allocation to its original card. This experimental path has passed simulations. |
 | [Streaming restores](docs/experiments/17-stream.md#what-changed) | The incoming app’s data can start moving back to VRAM as the outgoing app releases space, in 512 MiB increments. Execution waits for verification. |
@@ -229,7 +233,7 @@ The [Rust controller](runtime/) runs a [scheduling policy written in Lean](VRAMS
 ## Evaluate or contribute
 
 - [Compare approaches](docs/choosing.md) for model swapping, GPU job queues and CUDA memory management.
-- [Replay recorded tests](evidence/README.md) locally without a GPU, or [report a hardware result](https://github.com/Syraxius/vramshift-unified-memory/issues/new?template=hardware.yml).
+- [Replay recorded tests](evidence/README.md) without a GPU, [prepare a compact report](docs/test-your-stack.md#contribute-another-gpu) or [report a hardware result](https://github.com/Syraxius/vramshift-unified-memory/issues/new?template=hardware.yml).
 - [Inspect the Lean proofs](docs/verification.md#what-lean-verifies) for scheduling and memory safety properties. [Run the checks](docs/verification.md#run-the-checks) before contributing.
 
 [Changelog](CHANGELOG.md) · [Roadmap](docs/roadmap.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Authors and citation](AUTHORS.md)

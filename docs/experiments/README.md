@@ -4,6 +4,7 @@ Start with the [current test report](../qualification.md) for package results. E
 
 | Report | Question |
 | --- | --- |
+| [25 · Coding during a render](25-coding.md) | Can a local LLM generate a 256-token Rust reply in a 26K-token session before the next video step? |
 | [24 · Three apps in Performance mode](24-three-performance.md) | How quickly can Glimmer answer while Qwen Image and Wan video are both running? |
 | [23 · Windows host extension](23-windows-extension.md) | Can one CUDA allocation exceed the card's physical VRAM and survive a handoff? |
 | [22 · Restore or read from RAM](22-host-matvec.md) | When do repeated PyTorch reads outweigh a smaller restore on Windows? |

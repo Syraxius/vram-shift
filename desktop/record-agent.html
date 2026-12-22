@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Live local agent</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#081421;color:#f1f6fa;font:20px/1.38 "DejaVu Sans",sans-serif;padding:26px 42px;height:720px}
+header,.flex{display:flex;align-items:center;gap:14px}header{height:54px;font-weight:bold;font-size:29px;letter-spacing:-1px}
+img{display:block}em{color:#61e8cf;font-style:normal}small,.tag{font:16px "DejaVu Sans";letter-spacing:.2px;color:#adc4da}
+.tag{letter-spacing:1.2px;text-transform:uppercase;font-weight:bold;font-size:14px} .right{margin-left:auto}
+#clock{color:white;font:21px monospace}header .tag{color:#63eccf}
+main{display:grid;grid-template-columns:1fr 546px;gap:22px;margin:22px 0;height:454px}
+article,footer{background:#102236;border:1px solid #25405b;border-radius:20px;padding:25px 28px}
+article{position:relative;overflow:hidden}h1{font-size:24px;line-height:1.3;letter-spacing:-.45px;margin:11px 0 20px}
+hr{border:0;border-top:1px solid #30465e;margin:10px 0 18px}
+#stage{font-weight:bold;font-size:23px;color:#61e8cf;margin:7px 0 10px}
+#note{font-size:18px;color:#d1deed;line-height:1.35;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+#preview{padding:0;background:linear-gradient(155deg,#142e46,#0c192a);align-content:center;text-align:center}
+#photo{width:100%;height:100%;object-fit:contain;position:absolute;inset:0;display:none}
+#brand{margin:0 auto 16px;width:96px}
+#chip{position:absolute;bottom:16px;left:18px;border-radius:8px;background:#071221eb;padding:7px 12px;font-size:16px}
+#work{position:absolute;bottom:19px;left:28px;right:28px}
+#bar{height:7px;margin-top:10px;background:#213852;border-radius:8px}
+#fill{height:100%;width:0;background:#bcafff;border-radius:8px;transition:width .25s}
+footer{display:grid;grid-template-columns:1.2fr 1.25fr 1fr;gap:22px;padding:21px 28px;height:120px}
+footer>div+div{padding-left:25px;border-left:1px solid #354b64}
+footer b{display:block;margin-top:6px;font-size:21px}
+#llm,#render{color:#9fb5cd}
+#llm.on{color:#61e8cf}#render.on{color:#ffbb76}
+#time{color:#92adc4;margin-top:9px}
+</style>
+<header><img src="mark.svg" width="50" alt="">VRAMShift <em>Unified Memory</em>
+<small class="right">RTX 4090 · 24 GiB</small><span class="tag">● Live run</span><span id="clock">00:00</span></header>
+<main>
+<article>
+<div class="tag">Task · Codex CLI with local Muse Glimmer</div>
+<h1>Create a red teapot scene. Review the image, animate the steam and check the final frame.</h1>
+<hr>
+<div class="tag" id="task">Preparing</div>
+<div id="stage">Waiting for the local agent</div>
+<div id="note">Two local servers. One GPU.</div>
+<div id="work"><div class="flex"><small id="job">llama.cpp + ComfyUI</small><small class="right" id="pct"></small></div>
+<div id="bar"><div id="fill"></div></div></div>
+</article>
+<article id="preview"><img src="mark.svg" id="brand" alt=""><strong>Local output</strong><br><small>Waiting for the first image</small>
+<img id="photo" alt=""><span id="chip">ComfyUI · Qwen Image 2.1</span></article>
+</main>
+<footer><div><small>llama.cpp · High priority</small><b id="llm">Muse Glimmer 1.5</b></div>
+<div><small>ComfyUI · Normal priority</small><b id="render">Image and video</b></div>
+<div><small>GPU memory</small><b id="free">Reading VRAM…</b></div></footer>
+<script>
+const el=id=>document.getElementById(id), put=(id,t)=>el(id).textContent=t
+const start=Date.now();let movie=false,still=false
+setInterval(()=>{const n=Math.trunc((Date.now()-start)/1000);put('clock',[Math.floor(n/60),n%60].map(v=>String(v).padStart(2,'0')).join(':'))},100)
+window.live=(s,q,g)=>{
+const vid=!!s.video_prompt_id, p=s.phase, id=s.video_prompt_id||s.prompt_id
+const step=q&&q.id===id?q.step:0, total=vid?20:8
+const image=s.events.some(e=>e.event==='verified_png'),done=s.events.some(e=>e.event==='verified_frames')
+if(g){put('free',(g.free/1024).toFixed(1)+' GiB free');for(const key of ['llm','render']){
+ el(key).className=g[key]?'on':'';put(key,(key==='llm'?'Muse Glimmer':'ComfyUI')+(g[key]?' · GPU active':' · Waiting'))}}
+put('job',id?(vid?'Wan 2.2':'Qwen Image')+' · Job '+id:'Local planning')
+put('pct',id?'Step '+step+' / '+total:'')
+el('fill').style.width=(100*step/total)+'%';el('fill').style.background=vid?'#b8a7ff':'#ffc079'
+let phase='01 / 04   ·   Plan',heading='Choosing the scene',detail='Glimmer chooses the setting, lighting and camera angle.'
+if(id){phase='02 / 04   ·   Render';heading='Generating the still';detail='Glimmer chose '+s.plan+'.'}
+if(image){phase='03 / 04   ·   Review';heading='Inspecting the image';detail=s.review||'Glimmer checks the still before choosing the motion.'
+if(!still){still=true;el('photo').src='still.png';el('photo').style.display='block'}}
+if(vid){phase='04 / 04   ·   Animate';heading='Animating the still';detail=s.motion;put('chip','Input · Reviewed still')}
+if(p==='alarm'){heading='Checking the running job';detail='The host asks Glimmer whether to wait or alert the operator. The original job stays open.'}
+if(p==='model_chose_wait'){heading='Glimmer chose to wait';detail='The original job is still active. No second submission.';if(vid&&step>s.reply_step){heading='The same video job resumed';detail='Glimmer answered at step '+s.reply_step+'. Wan is continuing under the same job ID.'}}
+if(done){heading='Reviewing the last frame';detail='All 33 frames passed the input checks.';put('chip','Output · Wan 2.2 · 33 frames')
+if(!movie){movie=true;const frames=Array.from({length:33},(_,i)=>{const x=new Image();x.src=i+'.png';return x});let k=0;setInterval(()=>{el('photo').src=frames[k++%33].src},62.5)}}
+if(p==='finished'){phase='Complete   ·   Two jobs verified';heading='Glimmer’s final review';detail=s.final}
+put('stage',heading);put('task',phase);put('note',detail)
+}
+</script></html>

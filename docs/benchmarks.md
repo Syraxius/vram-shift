@@ -8,6 +8,10 @@
 
 On an RTX 4090, the packaged launcher started Glimmer with a 131K context and ComfyUI. After image step 2, Glimmer returned its first token in 4.31 seconds. The same render resumed at step 3 and matched the solo pixels. The recording shows live test telemetry from both servers being ready through the final checks. It captures one run.
 
+## A coding session during a render
+
+[Run a 26K-token Rust follow-up](experiments/25-coding.md) with a warm context. During a 33-frame Wan render, all 256 tokens arrived in **8.89 s** with interruption and **151.56 s** with queuing. Both tasks finished in **181.11 s** and **177.34 s** respectively. One matched pair on a Windows RTX 4090.
+
 ## Three replies and one image
 
 On a 24 GiB RTX 4090, every method ran the same four two-step ComfyUI jobs and waited for the same short Glimmer reply at steps 2, 4 and 6. The clock ran from the first submission after warmup to the final image, including all three handoffs and any server restarts. The decoded pixels and replies matched across methods.

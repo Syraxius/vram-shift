@@ -24,7 +24,7 @@ You no longer have to *unload* your local agent’s LLM just to generate an imag
 
 Your own agent uses a **local LLM** to prompt a **local image model**, review the still and pass it to a **local video model**.
 
-See how [Codex can use Muse Glimmer 1.5 through llama.cpp](docs/local-agent.md#example-setup-for-codex-and-comfyui) to run Qwen Image 2.1 and Wan 2.1 in ComfyUI.
+See how [Codex can use Muse Glimmer 1.5 through llama.cpp](docs/local-agent.md#example-setup-for-codex-and-comfyui) to orchestrate Qwen Image 2.1 and Wan 2.1 in ComfyUI.
 
 Your agent can keep working and handle issues as they come up. Ask “How’s it going?” halfway through a supported render. **After your agent replies, ComfyUI transparently resumes video generation from where it paused.**
 

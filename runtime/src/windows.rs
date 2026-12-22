@@ -24,6 +24,8 @@ struct Worker {
     rank: u8,
     cap: u64,
     pins: u64,
+    host_limit: u64,
+    host_used: u64,
     pending: Option<Instant>,
     retry: Option<Instant>,
     ready: bool,
@@ -142,6 +144,13 @@ impl Worker {
                     "Missing preparation acknowledgement."
                 );
                 let r = Report::parse(&line, kind, epoch, self.cap << 20)?;
+                ensure!(
+                    r.host <= self.host_limit << 20,
+                    "Host extension exceeded its budget."
+                );
+                if matches!(kind, "drained" | "status") {
+                    self.host_used = r.host;
+                }
                 self.report = r;
                 return Ok((kind.into(), r));
             }
@@ -209,7 +218,10 @@ impl Engine {
                 ensure!(r.early <= w.prefix, "Unconfirmed preload.");
                 ev["preloaded_bytes"] = json!(r.early);
                 ev["gpu_checked_bytes"] = json!(r.checked);
-                ev["readback_bytes"] = json!(r.layout.1 - r.checked);
+                ev["readback_bytes"] = json!(r.layout.1 - r.checked - r.remote);
+                if r.remote != 0 {
+                    ev["remote_bytes"] = json!(r.remote);
+                }
             }
             session::record_transfer(state, ev);
         }
@@ -545,7 +557,11 @@ impl Engine {
             i["reused_bytes"] = json!(w.reused);
             i["budget"] = json!(w.cap);
             i["tracked"] = json!(r.tracked >> 20);
-            i["pinned"] = json!(r.pinned >> 20);
+            i["pinned"] = json!((r.pinned + w.host_used) >> 20);
+            if w.host_limit > 0 {
+                i["host_budget_mib"] = json!(w.host_limit);
+                i["host_used_bytes"] = json!(w.host_used);
+            }
             i["snapshot"] = json!(if resident {
                 0
             } else {
@@ -571,7 +587,10 @@ impl Engine {
     }
     pub fn reserved(&self) -> (u64, u64) {
         self.workers.values().fold((0, 0), |(cap, pins), w| {
-            (cap + w.cap + 32, pins + w.pins + 32)
+            (
+                cap + w.cap + w.host_limit + 32,
+                pins + w.pins + w.host_limit + 32,
+            )
         })
     }
     // The router already received the joint admission grant from Lean.
@@ -664,7 +683,7 @@ impl Engine {
                 kind != "blocked",
                 "Current app uses an unsupported CUDA path."
             );
-            r.layout.2 >> 20
+            (r.layout.2 - r.remote) >> 20
         } else {
             0
         };
@@ -706,14 +725,29 @@ impl Engine {
         }
         let cap: u64 = limits.iter().sum();
         let vars = catalog::env_vars(a, true)?;
-        let pins = match vars
-            .get("NVSB_PINNED_MIB")
-            .map(String::as_str)
-            .unwrap_or(if a["AutoPin"] == "true" { "auto" } else { "0" })
-        {
+        let remote = vars
+            .get("VRAMSHIFT_TRANSFER")
+            .is_some_and(|s| s == "remote");
+        ensure!(
+            !remote || limits.len() == 1,
+            "Remote placement requires one GPU."
+        );
+        let host_limit = vars
+            .get("VRAMSHIFT_HOST_MIB")
+            .map(|s| s.parse::<u64>())
+            .transpose()?
+            .unwrap_or(0);
+        let pins = match vars.get("NVSB_PINNED_MIB").map(String::as_str).unwrap_or(
+            if remote || a["AutoPin"] == "true" {
+                "auto"
+            } else {
+                "0"
+            },
+        ) {
             "auto" => cap
+                .min(if remote { 256 } else { cap })
                 .min((ram / 8).saturating_sub(32))
-                .min(available.saturating_sub(64)),
+                .min(available.saturating_sub(host_limit + 64)),
             s => s.parse()?,
         };
         ensure!(
@@ -722,8 +756,8 @@ impl Engine {
         );
         let answer = self.policy().call(&format!(
             "budget {cap} {commit} {available} {cap} {} {}",
-            cap + 32,
-            pins + 32
+            cap + host_limit + 32,
+            pins + host_limit + 32
         ))?;
         if answer != "0" {
             return Err(Capacity.into());
@@ -801,6 +835,12 @@ impl Engine {
                 server,
                 cap,
                 pins,
+                host_used: 0,
+                host_limit: settings
+                    .get("VRAMSHIFT_HOST_MIB")
+                    .map(|s| s.parse::<u64>())
+                    .transpose()?
+                    .unwrap_or(0),
                 rank: a["Rank"].parse()?,
                 pending: None,
                 retry: None,

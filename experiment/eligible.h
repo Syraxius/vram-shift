@@ -7,3 +7,4 @@ static const unsigned char layer_gate[8] = {0, 0, 0, 0, 0, 0, 0, 1};
 static const unsigned char tile_action[16] = {0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 2, 1};
 static const unsigned char file_gate[8] = {0, 0, 0, 0, 0, 0, 0, 1};
 static const unsigned char group_gate[8] = {0, 0, 0, 0, 0, 0, 0, 1};
+static const unsigned char remote_gate[32] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};

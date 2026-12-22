@@ -222,6 +222,12 @@ class Trial:
     def status(self):
         state = self.ctl("status")
         identities(state, self.started, self.revision)
+        for row in state["rows"]:
+            if row["id"] == self.args.llm and row.get("host_budget_mib"):
+                self.result["llm_host_budget_mib"] = row["host_budget_mib"]
+                self.result["llm_host_observed_bytes"] = max(
+                    row.get("host_used_bytes") or 0, self.result.get("llm_host_observed_bytes", 0)
+                )
         return state
 
     def plan(self):

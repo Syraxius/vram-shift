@@ -161,6 +161,7 @@ fn list(rows: &[App], state: &V, desktop: bool) -> Result<V> {
                 "linux_preempt":a.contains_key("LinuxPreempt"), "managed_memory":live["managed_memory"]==true, "resume_pending":live["resume_pending"]==true,
                 "port":p, "status":status, "pid":live["pid"], "owner":owner, "instance_id":instance_id(live),
                 "gpu_uuids":live["gpu_uuids"], "tracked_mib":live["tracked"], "parked_mib":live["snapshot"],
+                "host_budget_mib":live["host_budget_mib"], "host_used_bytes":live["host_used_bytes"],
                 "file_backed_bytes":live["file_backed_bytes"], "kept_bytes":live["kept_bytes"], "last_kept_bytes":live["last_kept_bytes"],
                 "prepared_bytes":live["prepared_bytes"], "reused_bytes":live["reused_bytes"]
             })

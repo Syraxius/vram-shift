@@ -148,6 +148,7 @@ pub fn transfer_flags(value: &str) -> Result<u32> {
             "split" => 16,
             "overlap" => 32,
             "stream" => 64,
+            "remote" => 128,
             _ => bail!("Unknown VRAMSHIFT_TRANSFER option."),
         };
         ensure!(flags & bit == 0, "Repeated transfer option.");
@@ -156,6 +157,10 @@ pub fn transfer_flags(value: &str) -> Result<u32> {
     ensure!(
         flags & 1 == 0 || flags & 14 == 0,
         "Use inspect separately from zero, delta or gpu-check."
+    );
+    ensure!(
+        flags & 128 == 0 || flags == 128,
+        "Use remote separately from other Windows transfer options."
     );
     Ok(flags)
 }
@@ -253,6 +258,15 @@ pub fn env_vars(a: &App, expand: bool) -> Result<App> {
             );
             continue;
         }
+        if k == "VRAMSHIFT_HOST_MIB" {
+            ensure!(
+                v.bytes().all(|x| x.is_ascii_digit())
+                    && matches!(v.parse::<u32>(), Ok(n @ 2..=16384) if n % 2 == 0)
+                    && out.insert(k, v.to_string()).is_none(),
+                "Use one even host extension from 2 to 16384 MiB."
+            );
+            continue;
+        }
         if k == "VRAMSHIFT_TRANSFER" {
             transfer_flags(v)?;
             ensure!(
@@ -329,6 +343,15 @@ pub fn env_vars(a: &App, expand: bool) -> Result<App> {
                 .get("VRAMSHIFT_TRANSFER")
                 .is_some_and(|v| v.split(',').any(|s| s == "inspect")),
         "Inspect exact RAM snapshots separately from disk backing."
+    );
+    ensure!(
+        !disk || !out.get("VRAMSHIFT_TRANSFER").is_some_and(|v| v == "remote"),
+        "Remote placement and file backing require separate runs."
+    );
+    ensure!(
+        !out.contains_key("VRAMSHIFT_HOST_MIB")
+            || out.get("VRAMSHIFT_TRANSFER").is_some_and(|v| v == "remote"),
+        "The host extension requires the remote transfer mode."
     );
     Ok(out)
 }

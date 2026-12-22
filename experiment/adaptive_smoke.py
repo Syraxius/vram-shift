@@ -143,12 +143,121 @@ def worker(kit, model):
 
 
 def wait_for(fn):
-    end = time.monotonic() + 30
+    end = time.monotonic() + (150 if "--large" in sys.argv else 30)
     while time.monotonic() < end:
         if result := fn():
             return result
         time.sleep(.02)
     raise TimeoutError("Missing worker marker or state")
+
+
+def extension_worker(large):
+    """An ordinary CUDA pointer, including a kernel across the tier boundary."""
+    from driver_client import PTX
+    d = c.WinDLL("nvcuda.dll")
+    ctx, module, kernel = c.c_void_p(), c.c_void_p(), c.c_void_p()
+    check(d.cuInit, 0)
+    check(d.cuDevicePrimaryCtxRetain, c.byref(ctx), 0)
+    check(d.cuCtxSetCurrent, ctx)
+    check(d.cuModuleLoadData, c.byref(module), PTX)
+    check(d.cuModuleGetFunction, c.byref(kernel), module, b"invert")
+    device, extra = (16384, 9216) if large else (256, 64)
+    length = (device + extra) << 20
+    # Small case keeps 32 MiB for scratch. The large case needs the entire
+    # device budget to honor a 25 GiB request within 9 GiB + 64 MiB of RAM.
+    chunk = 32 << 20
+    reserve = 0 if large else chunk
+    boundary = (device << 20) - reserve
+    base, other, scratch, overflow = (c.c_uint64() for _ in range(4))
+    def budget(left):
+        free, total = c.c_size_t(), c.c_size_t()
+        check(d.cuMemGetInfo_v2, c.byref(free), c.byref(total))
+        require((free.value, total.value) == (left, length + SIZE),
+                f"Budget mismatch {free.value} / {total.value}")
+    budget(length + SIZE)
+    check(d.cuMemAlloc_v2, c.byref(base), c.c_size_t(length))
+    budget(SIZE)
+    check(d.cuMemAlloc_v2, c.byref(other), c.c_size_t(SIZE - reserve))
+    check(d.cuMemsetD8_v2, other, 97, c.c_size_t(SIZE - reserve))
+    if reserve:
+        budget(reserve)
+        check(d.cuMemAlloc_v2, c.byref(scratch), c.c_size_t(reserve))
+        check(d.cuMemsetD8_v2, scratch, 39, c.c_size_t(reserve))
+    budget(0)
+    require(d.cuMemAlloc_v2(c.byref(overflow), c.c_size_t(1)) == 2, "Exceeded host limit")
+    budget(0)
+    def address(offset):
+        return c.c_uint64(base.value + offset)
+    for off in range(0, length, chunk):
+        check(d.cuMemsetD8_v2, address(off), 1 + off // chunk % 249, c.c_size_t(chunk))
+    crossing = address(boundary - chunk)
+    params = (c.c_void_p * 1)(c.addressof(crossing))
+    check(d.cuLaunchKernel, kernel, 2 * chunk // 1024, 1, 1, 256, 1, 1, 0, None, params, None)
+    check(d.cuCtxSynchronize)
+    Path("ready").touch()
+    wait_for(Path("go-0").exists)
+    out = c.create_string_buffer(chunk)
+    for off in range(0, length, chunk):
+        expected = 1 + off // chunk % 249
+        if boundary - chunk <= off < boundary + chunk:
+            expected ^= 255
+        check(d.cuMemcpyDtoH_v2, out, address(off), c.c_size_t(chunk))
+        require(out.raw == bytes([expected]) * chunk, f"Mismatch at {off >> 20} MiB")
+    check(d.cuMemcpyDtoH_v2, out, other, c.c_size_t(chunk))
+    require(out.raw == bytes([97]) * chunk, "Lost host-only allocation")
+    if reserve:
+        check(d.cuMemcpyDtoH_v2, out, scratch, c.c_size_t(reserve))
+        require(out.raw == bytes([39]) * reserve, "Lost scratch allocation")
+    check(d.cuMemFree_v2, base)
+    budget(length)
+    if reserve:
+        check(d.cuMemFree_v2, scratch)
+    check(d.cuMemFree_v2, other)
+    budget(length + SIZE)
+    Path("tmp-result").write_text(json.dumps(dict(device_mib=device, prefix_mib=boundary >> 20, ram_mib=(length-boundary) >> 20, checked_mib=length >> 20)))
+    Path("tmp-result").replace("pass-0")
+    time.sleep(30)
+
+
+def remote_worker():
+    """Ordinary private allocations. Verify remote writes and later promotion."""
+    from driver_client import PTX
+    d = c.WinDLL("nvcuda.dll")
+    ctx, module, kernel = c.c_void_p(), c.c_void_p(), c.c_void_p()
+    check(d.cuInit, 0)
+    check(d.cuDevicePrimaryCtxRetain, c.byref(ctx), 0)
+    check(d.cuCtxSetCurrent, ctx)
+    check(d.cuModuleLoadData, c.byref(module), PTX)
+    check(d.cuModuleGetFunction, c.byref(kernel), module, b"invert")
+    hot, cold = c.c_uint64(), c.c_uint64()
+    for ptr, seed in ((hot, 42), (cold, 73)):
+        check(d.cuMemAlloc_v2, c.byref(ptr), c.c_size_t(SIZE))
+        check(d.cuMemsetD8_v2, ptr, seed, c.c_size_t(SIZE))
+    check(d.cuCtxSynchronize)
+    expected = 73
+    out = c.create_string_buffer(SIZE)
+    params = (c.c_void_p * 1)(c.addressof(cold))
+    Path("ready").touch()
+    for turn in range(32):
+        marker = Path(f"go-{turn}")
+        while not marker.exists():
+            time.sleep(.005)
+        mode = read_published(marker).decode("ascii")
+        check(d.cuMemcpyDtoH_v2, out, hot, c.c_size_t(SIZE))
+        require(out.raw == bytes([42]) * SIZE, "hot data lost")
+        if mode == "opaque":
+            check(d.cuLaunchKernel, kernel, SIZE // 1024, 1, 1, 256, 1, 1, 0, None, params, None)
+            check(d.cuCtxSynchronize)
+            expected ^= 255
+        n = SIZE if mode in ("dense", "free") else 4096
+        check(d.cuMemcpyDtoH_v2, out, cold, c.c_size_t(n))
+        require(out[:n] == bytes([expected]) * n, "remote bytes changed")
+        if mode == "free":
+            check(d.cuMemFree_v2, cold)
+            check(d.cuMemFree_v2, hot)
+        Path("tmp-result").write_text("{}")
+        Path("tmp-result").replace(f"pass-{turn}")
+    time.sleep(30)
 
 
 def tile_worker():
@@ -215,6 +324,14 @@ def exercise(kit, root, tiles=False, disk=False):
         args = ["-B", str(Path(__file__).resolve()), "--worker", str(kit), name]
         apps.append(dict(Name=name, Id=name, Rank=str(3-i), Adapter="cuda", BudgetMiB="512",
                          File=sys._base_executable, Folder=str(path), Arguments=subprocess.list2cmdline(args)))
+        if "--extension" in sys.argv and name == "model":
+            large = "--large" in sys.argv
+            apps[-1]["Arguments"] += " --extension" + (" --large" if large else "")
+            apps[-1]["BudgetMiB"] = "16384" if large else "256"
+            apps[-1]["Variables"] = "VRAMSHIFT_TRANSFER=remote\nVRAMSHIFT_HOST_MIB=" + ("9280" if large else "128")
+        if "--remote" in sys.argv and name == "model":
+            apps[-1]["Arguments"] += " --remote"
+            apps[-1]["Variables"] = "VRAMSHIFT_TRANSFER=remote"
         if "--cold" in sys.argv:
             apps[-1]["Arguments"] += " --cold"
             apps[-1]["AutoPin"] = "true"
@@ -267,6 +384,32 @@ def exercise(kit, root, tiles=False, disk=False):
     try:
         start("model")
         start("peer")
+        if "--extension" in sys.argv:
+            start("third")
+            result = work("model")
+            events = [e for e in state()["transfers"] if e["row"] == "model"]
+            require(any(e["kind"] == "restored" and e["bytes"] == result["device_mib"] << 20
+                        for e in events), "Device prefix was not restored")
+            require(current()["pid"] == started["model"][0], "Unexpected restart")
+            print(result)
+            print("PASS contiguous allocation, host-only allocation, budget, crossing kernel, handoff and free")
+            return
+        if "--remote" in sys.argv:
+            start("third")
+            modes = ["light", "light", "opaque", "dense", "light", "light", "dense",
+                     "light", "light", "light", "light", "light", "light", "free"]
+            expected = [0, 0, 64, 0, 0, 0, 64, 0, 0, 64, 64, 64, 0, 64]
+            for mode, mib in zip(modes, expected, strict=True):
+                work("model", mode)
+                events = [e for e in state()["transfers"] if e["row"] == "model" and e["kind"] == "restored"]
+                last = events[-1]
+                actual = last.get("remote_bytes", 0)
+                print(mode, last["ms"], actual >> 20, flush=True)
+                require(actual == mib << 20 and last["bytes"] + actual == 2 * SIZE, "Unexpected remote selection")
+                work("peer")
+            require(current()["pinned"] == 0, "Freed remote snapshot still charged")
+            print("PASS same addresses, promotion after remote writes, hot fallback, refresh and free")
+            return
         if "--fit" in sys.argv:
             require(state()["adaptive"]["mode"] == "concurrent", "Joint admission failed")
             before = state().get("transfers", [])
@@ -373,7 +516,11 @@ def exercise(kit, root, tiles=False, disk=False):
 if __name__ == "__main__":
     if sys.argv[1] == "--worker":
         try:
-            if "--tiles" in sys.argv:
+            if "--extension" in sys.argv:
+                extension_worker("--large" in sys.argv)
+            elif "--remote" in sys.argv:
+                remote_worker()
+            elif "--tiles" in sys.argv:
                 tile_worker()
             else:
                 worker(Path(sys.argv[2]), sys.argv[3] == "model")

@@ -4,6 +4,7 @@ Start with the [current test report](../qualification.md) for package results. E
 
 | Report | Question |
 | --- | --- |
+| [23 · Windows host extension](23-windows-extension.md) | Can one CUDA allocation exceed the card's physical VRAM and survive a handoff? |
 | [22 · Restore or read from RAM](22-host-matvec.md) | When do repeated PyTorch reads outweigh a smaller restore on Windows? |
 | [21 · Mixed residency on Windows](21-host-residency.md) | Can an unchanged kernel read and write RAM and VRAM through the same CUDA pointer? |
 | [20 · Adaptive residency](20-adaptive.md) | When can two apps safely share a GPU without a handoff? What happens when measured memory runs low? |

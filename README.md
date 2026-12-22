@@ -160,7 +160,9 @@ On **Windows**, the new transfer pipeline cut median time for a Qwen image and t
 
 ## Will it work on my GPU?
 
-VRAMShift can help when your models run individually but hit [CUDA out of memory](docs/choosing.md#can-this-help-with-cuda-out-of-memory) together. Each workload must fit on its turn. Parked apps can use system RAM and, optionally, their original model files.
+VRAMShift can help when your models run individually but hit [CUDA out of memory](docs/choosing.md#can-this-help-with-cuda-out-of-memory) together. By default, each workload needs enough room on its turn. Parked apps can use system RAM and, optionally, their original model files.
+
+**What if a single allocation is larger than the GPU?** On Windows we tested a [25 GiB CUDA buffer on a 24 GiB RTX 4090](docs/experiments/23-windows-extension.md). A kernel wrote across the VRAM and RAM boundary. Another process used the GPU, then the original process verified every byte. In a separate test, Muse Glimmer used **2.48 GiB of RAM beyond its device allocation** with a 16 GiB VRAM budget and answered three questions during one ComfyUI render. This experimental [host extension](docs/cli.md#windows-host-extension) requires an explicit RAM budget and a supported allocator.
 
 **One GPU** is enough. The published hardware results cover individual NVIDIA cards.
 
@@ -178,7 +180,7 @@ Launch each app through VRAMShift from the start. Existing processes cannot join
 
 You can keep more models available than your GPU could hold by itself. On a PC with a discrete NVIDIA GPU, VRAM and system RAM stay physically separate. VRAMShift decides **which app gets the GPU** and coordinates the handoff. Moving data still takes time, and each active workload needs enough room to run.
 
-On Windows we stream data in both directions and check the restored bytes by default. On supported native Linux systems, [CUDA Unified Memory for llama.cpp](docs/linux.md#cuda-unified-memory-for-llamacpp) can also let NVIDIA move individual pages on demand while VRAMShift schedules the apps.
+On Windows we stream data in both directions and check the restored bytes by default. The optional host extension gives supported CUDA allocations one continuous address range, with part backed by GPU-accessible RAM. Repeated reads from RAM travel over PCIe. On supported native Linux systems, [CUDA Unified Memory for llama.cpp](docs/linux.md#cuda-unified-memory-for-llamacpp) can also let NVIDIA move individual pages on demand while VRAMShift schedules the apps.
 
 ### What if the models add up to more than VRAM and RAM combined?
 
@@ -204,6 +206,7 @@ The [Rust controller](runtime/) uses a [scheduling policy written in Lean](VRAMS
 
 | Technique | What it does |
 | --- | --- |
+| [RAM-backed CUDA allocations on Windows](docs/experiments/23-windows-extension.md) | A supported allocation can extend into system RAM. A separate adaptive policy can leave lightly used blocks in RAM across handoffs and bring them back to VRAM when reuse rises. |
 | [Demand paging on Linux](docs/experiments/19-unified-memory.md) | An idle llama.cpp process can yield the GPU while CUDA keeps its managed pages available for eviction. Pages that stay resident can skip the trip through RAM. |
 | [CUDA safe points](docs/experiments/13-safe-handoff.md#windows-handoff) | On Windows, VRAMShift checks that outstanding GPU work has finished and no new call slipped in. If the app is still busy, it keeps its turn. |
 | [Selective VRAM retention](docs/experiments/14-adaptive.md#how-a-turn-works) | The Windows controller reserves space for the incoming app and keeps parts of the paused model in any spare VRAM. Those blocks can skip the round trip through RAM. |

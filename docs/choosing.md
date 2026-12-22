@@ -16,7 +16,7 @@ VRAMShift is most useful when the LLM also supervises the work. A second client 
 
 Try each stage of the workflow alone, with the same context, resolution, batch size and model settings. If each stage works and keeping the LLM open leaves too little VRAM for image generation, [let the apps take turns](local-agent.md). VRAMShift can move tracked allocations to system RAM and restore them when the agent needs that app again.
 
-If one stage fails even on an idle GPU, first reduce that stage’s memory demand. Options include a smaller context, lower resolution, a quantized model or the app’s own CPU offloading. The GPU still has to hold the active working set, driver allocations and any memory the launcher cannot move.
+If one stage fails even on an idle GPU, first reduce that stage’s memory demand. Options include a smaller context, lower resolution, a quantized model or the app’s own CPU offloading. The GPU still needs room for device-only allocations, the CUDA context and scratch space. On native Linux, [CUDA Unified Memory](linux.md#cuda-unified-memory-for-llamacpp) can oversubscribe VRAM for eligible managed allocations. The [Windows host extension](cli.md#windows-host-extension) can place part of an ordinary private allocation in system RAM. Test your own allocator and output before relying on either path.
 
 ## Model swapping, GPU queues or CUDA memory management?
 

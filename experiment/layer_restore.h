@@ -66,6 +66,15 @@ __declspec(dllexport) CUresult CUDAAPI VRAMShiftLaunchLayerV1(
         }
         if (!SleepConditionVariableSRW(&changed, &gate, INFINITE, 0)) fault("layer-wait", GetLastError());
     }
+#ifdef NVSB_APP
+    if (remote_mode) {
+        admit_call(1);
+        for (unsigned i = 0; i < n; ++i) remote_access(deps[i], SIZE_MAX);
+        CUresult rc = real_LaunchKernel(f, gx, gy, gz, bx, by, bz, shared, stream, args, NULL);
+        leave();
+        return rc;
+    }
+#endif
     ReleaseSRWLockExclusive(&gate);
     return track_LaunchKernel(f, gx, gy, gz, bx, by, bz, shared, stream, args, NULL);
 }

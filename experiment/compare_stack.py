@@ -23,7 +23,11 @@ def main():
     parser.add_argument("--barriers", action="store_true")
     parser.add_argument("--backing-file", type=Path, help="Exact local source for the managed LLM")
     parser.add_argument("--transfer", help="Windows per-row transfer options for disposable workers")
+    parser.add_argument("--llm-memory", nargs=2, type=int, metavar=("VRAM_MIB", "HOST_MIB"),
+                        help="Bound one shared LLM and enable the Windows host extension")
     args = parser.parse_args()
+    if args.llm_memory and (args.mode == "native" or args.transfer or args.backing_file):
+        parser.error("Test the host extension separately on a shared LLM")
     root = Path(os.environ["LOCALAPPDATA"]) / "VRAMShift-Dev" / ("pair-" + uuid4().hex)
     root.mkdir(parents=True)
     print("Local trial", root, flush=True)
@@ -40,6 +44,10 @@ def main():
                 "LLAMA_API_KEY=@file:" + str(key) if line.startswith("LLAMA_API_KEY=") else line
                 for line in row["Variables"].splitlines()
             )
+            if args.llm_memory:
+                budget, host = args.llm_memory
+                row["BudgetMiB"] = str(budget)
+                row["Variables"] += f"\nVRAMSHIFT_TRANSFER=remote\nVRAMSHIFT_HOST_MIB={host}"
             if row["Standalone"]:
                 row["Arguments"] += " --sleep-idle-seconds 2"
         else:

@@ -42,6 +42,8 @@ Try this **opt-in pilot** if short replies interrupt local renders. VRAMShift st
 
 The controller requires an observed global managed allocation of at least 1 MiB, a supported driver and an active receive gate. A missing signal blocks startup. A fragmented idle probe or competing read defers handoff. Continuous polling can therefore delay a switch. The pilot assumes one allocation context and no independent background CUDA submissions after the server reports idle.
 
+**What the app sees.** A discrete 8 GiB GPU still reports its device capacity. VRAMShift does not add all system RAM to that value. On supported native Linux systems, [CUDA can oversubscribe VRAM](https://docs.nvidia.com/cuda/cuda-programming-guide/04-special-topics/unified-memory.html#gpu-memory-oversubscription) for managed allocations. An app can still limit its own allocations or offload layers based on a preflight check. [Current llama.cpp](https://github.com/ggml-org/llama.cpp/blob/master/ggml/src/ggml-cuda/ggml-cuda.cu#L3184-L3215) can use available Linux system memory as its free-memory estimate when unified memory is enabled. That behavior depends on the app build.
+
 CUDA can leave ordinary device allocations, workspaces and context memory resident. Allow headroom for these and for the next model. If your renderer runs out of memory or completion slows down, return to the default and compare using the same inputs.
 
 ### When the apps can already run together

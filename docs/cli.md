@@ -102,6 +102,23 @@ See the [sample llama.cpp and ComfyUI definitions](agents.md#add-apps-from-a-fil
 
 For shared rows, `status` shows how much optional backing is still in VRAM (`kept_bytes`), how much survived the last return (`last_kept_bytes`), and cumulative totals for host data prepared in advance (`prepared_bytes`) and protected or fingerprint-matched bytes skipped during saves (`reused_bytes`). Older runtimes and other platforms can return null or omit these fields. An app can be parked with zero bytes moved when its peer fits alongside it. Use instance IDs and the job result to confirm continuity. See [transfer behavior and limits](experiments/14-adaptive.md).
 
+### Windows host extension
+
+Experimental Windows source builds can give one shared CUDA app a larger allocation budget on **one GPU**. For a stopped row, open **Edit → Memory, address and environment**. Choose the device budget separately. Add the following lines to the environment, preserving other settings.
+
+```text
+VRAMSHIFT_TRANSFER=remote
+VRAMSHIFT_HOST_MIB=4096
+```
+
+With a device budget of 16384 MiB this exposes a 20480 MiB budget through intercepted `cuMemGetInfo`. The physical GPU size reported through other APIs stays unchanged. The extension accepts an even number from 2 to 16384 MiB. It reserves headroom for locked system RAM in the scheduler and allocates it on demand. The controller checks available RAM and commit before launch. It also accounts for the regular snapshots and transfer buffers. Keep room for other applications.
+
+A supported private `cuMemAlloc` request can span VRAM and RAM or use RAM alone. The RAM portion stays in place until freed. The device portion can be parked and restored at the original address. A preference for device-only scratch space can move the split earlier. Apps that require their own device handles, device-only pointer attributes, exported buffers, graph capture or async pools can still fail. Repeated access to RAM can be slow. Check the [tested scope](experiments/23-windows-extension.md) before using a new workload.
+
+Using only `VRAMSHIFT_TRANSFER=remote` enables adaptive placement without increasing the reported total. It uses up to 256 MiB of the worker's pinned snapshot allowance for eligible blocks. Only two consecutive low-use turns with observable access qualify. An opaque kernel makes the next placement conservative. The permanent host extension and these adaptive blocks have separate budgets. Use this mode separately from other transfer options or file backing.
+
+The CLI exposes `host_budget_mib` and the latest sampled `host_used_bytes` on a running row. Transfer events report `remote_bytes` for adaptive remaps. Agents should preview the row update, launch a disposable workload and compare its actual output, latency and peak RAM with a control. To revert, stop the row, remove the added lines, restore the previous device budget and start it again.
+
 ### Optional Windows transfers
 
 In a stopped shared row, choose **Edit → Memory, address and environment → Environment variables**. Add one line, keeping existing entries. Agents can append the same line to the row's `Variables` field through the usual preview and apply flow. Restart that row to apply the change. Remove the line and relaunch to return to the original settings.

@@ -107,3 +107,107 @@ theorem trace_refines [DecidableEq α] (es : List (Event α)) {m n : Memory α}
       rw [List.foldl_cons, ih hr, step_refines hs]
 
 end VRAMShift.Remote
+
+namespace VRAMShift.Remote
+
+/-- Two consecutive, completely observed low-use turns. A single opaque
+    launch cancels the sample. Refresh in VRAM after three remote turns. -/
+def select (eligible observed light previous refresh : Bool) : Bool :=
+  eligible && observed && light && previous && !refresh
+
+def eligibleTable := (List.range 32).map fun i =>
+  if select (i.testBit 0) (i.testBit 1) (i.testBit 2) (i.testBit 3) (i.testBit 4)
+  then 1 else 0
+
+theorem selected_iff (e o l p r : Bool) :
+    select e o l p r = true ↔
+      e = true ∧ o = true ∧ l = true ∧ p = true ∧ r = false := by
+  simp [select, and_assoc]
+
+/-- Saturate the observed byte count at the allocation size. No amount
+    of repeated use can turn a hot interval back into a light one. -/
+def usage (size : Nat) (requests : List Nat) :=
+  requests.foldl (fun n x => n + min x (size - n)) 0
+
+theorem usage_exact (size : Nat) (requests : List Nat) :
+    usage size requests = min requests.sum size := by
+  suffices ∀ n, n ≤ size → requests.foldl (fun a x => a + min x (size - a)) n =
+      min (n + requests.sum) size by simpa [usage] using this 0 (Nat.zero_le _)
+  induction requests with
+  | nil => intro n h; simp [Nat.min_eq_left h]
+  | cons x xs ih =>
+    intro n h
+    rw [List.foldl_cons, ih _ (by omega), List.sum_cons]
+    omega
+
+theorem light_bound (size : Nat) (requests : List Nat) (pos : 0 < size)
+    (light : usage size requests ≤ size / 8) : 8 * requests.sum ≤ size := by
+  rw [usage_exact] at light
+  omega
+
+end VRAMShift.Remote
+
+namespace VRAMShift.Remote
+
+/-- Quantities are in whole mapping granules. Device and locked host
+    budgets are independent. A host-only allocation has a zero prefix. -/
+def partition (device host requested : Nat) : Option (Nat × Nat) :=
+  let prefixSize := min device requested
+  let tail := requested - prefixSize
+  if 0 < requested ∧ tail ≤ host then some (prefixSize, tail) else none
+
+theorem partition_fits {d h n a b : Nat} (ok : partition d h n = some (a, b)) :
+    a ≤ d ∧ b ≤ h ∧ a + b = n ∧ (b > 0 → a = d) ∧
+    (d - a) + (h - b) + n = d + h := by
+  simp only [partition] at ok
+  split at ok
+  · simp only [Option.some.injEq, Prod.mk.injEq] at ok
+    omega
+  contradiction
+
+theorem over_budget {d h n : Nat} (excess : d + h < n) :
+    partition d h n = none := by
+  simp only [partition]
+  split
+  · omega
+  rfl
+
+/-- The two halves give exactly one location for every valid byte, even
+    for an operation spanning their boundary. -/
+theorem single_location {prefixSize tail offset : Nat} (inside : offset < prefixSize + tail) :
+    (offset < prefixSize ∧ ¬prefixSize ≤ offset) ∨
+    (prefixSize ≤ offset ∧ offset - prefixSize < tail ∧ prefixSize + (offset - prefixSize) = offset) := by
+  omega
+
+end VRAMShift.Remote
+
+namespace VRAMShift.Remote
+
+/-- Prefer keeping a device-only scratch allowance. Borrow it if the
+    preferred split cannot fit. Units are complete allocation granules. -/
+def withScratch (device host requested reserve : Nat) : Option (Nat × Nat) :=
+  match partition (device - reserve) host requested with
+  | some result => some result
+  | none => partition device host requested
+
+theorem scratch_fits {d h n r a b : Nat} (ok : withScratch d h n r = some (a,b)) :
+    a ≤ d ∧ b ≤ h ∧ a + b = n ∧ (d - a) + (h - b) + n = d + h := by
+  unfold withScratch at ok
+  split at ok
+  next x hp =>
+    cases ok
+    have f := partition_fits hp
+    omega
+  next => have f := partition_fits ok; omega
+
+theorem scratch_preserves_capacity (d h n r : Nat) :
+    (withScratch d h n r).isSome = true ↔ 0 < n ∧ n ≤ d + h := by
+  simp only [withScratch, partition]
+  by_cases hp : 0 < n ∧ n - min (d - r) n ≤ h
+  · rw [ite_eq_left hp]; simp; omega
+  · rw [ite_eq_right hp]
+    by_cases hf : 0 < n ∧ n - min d n ≤ h
+    · rw [ite_eq_left hf]; simp; omega
+    · rw [ite_eq_right hf]; simp; omega
+
+end VRAMShift.Remote

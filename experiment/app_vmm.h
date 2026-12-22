@@ -53,8 +53,9 @@ static void retain_backing(size_t room) {
     while (room && count) {
         size_t best = count;
         for (size_t i = 0; i < count; ++i)
-            if (blocks[i].span <= room && (best == count ||
-                (double_buffer && blocks[i].cost != blocks[best].cost ?
+            if (!blocks[i].remote && blocks[i].span <= room && (best == count ||
+                (blocks[i].candidate != blocks[best].candidate ? !blocks[i].candidate :
+                 double_buffer && blocks[i].cost != blocks[best].cost ?
                  blocks[i].cost > blocks[best].cost : blocks[i].span > blocks[best].span))) best = i;
         if (best == count) break;
         Block item = blocks[best];
@@ -146,7 +147,14 @@ static CUresult CUDAAPI track_MemCreate(CUmemGenericAllocationHandle *handle, si
         }
         return vmm_leave(rc);
     }
-    if (!n || n > remaining(device) || count == MAX_BLOCKS) return vmm_leave(CUDA_ERROR_OUT_OF_MEMORY);
+    if (!n || n > remaining(device) || count == MAX_BLOCKS) {
+#ifdef NVSB_APP
+        if (remote_mode)
+            fprintf(stderr, "VRAMShift: device-only mapping needs %zu bytes, %zu bytes available.\n",
+                    n, remaining(device));
+#endif
+        return vmm_leave(CUDA_ERROR_OUT_OF_MEMORY);
+    }
     Block b = { .origin=current, .device=device, .request = n, .span = n, .direct = 1 };
     CUresult rc = make_snapshot(&b);
     if (rc != CUDA_SUCCESS) return vmm_leave(rc);

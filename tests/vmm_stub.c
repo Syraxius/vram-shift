@@ -27,7 +27,7 @@ typedef struct {
     U64 peer_read,peer_write;
     size_t request, span;
     CUmemGenericAllocationHandle handle;
-    int direct, released, accessible, readonly, valid, pinned;
+    int direct, released, accessible, readonly, valid, pinned, remote, candidate;
     void *tags;
     size_t cost, heat;
 } Block;

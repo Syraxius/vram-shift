@@ -227,6 +227,9 @@ static void pipeline_range(size_t lane, size_t first, size_t end) {
     size_t next = 0;
     for (size_t i = first; i < end; ++i) {
         const Block *b = &blocks[i];
+#ifdef NVSB_APP
+        if (b->remote) continue;
+#endif
         for (size_t off = 0; off < b->request;) {
             size_t n = b->request - off;
             if (n > pool.chunk) n = pool.chunk;
@@ -306,6 +309,9 @@ static void verify_serial(int vectorize) {
 #endif
     for (size_t i = first; i < count; i++) {
         Block *b = &blocks[i];
+#ifdef NVSB_APP
+        if (b->remote) continue;
+#endif
         for (size_t off = 0; off < b->request; off += chunk) {
             size_t n = b->request - off;
             if (n > chunk) n = chunk;

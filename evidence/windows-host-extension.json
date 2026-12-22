@@ -1,0 +1,182 @@
+{
+  "date": "2026-12-22",
+  "base_commit": "f0b3b92",
+  "os": "Windows 11 build 26300",
+  "nvidia_driver": "621.47",
+  "python": "3.12.10",
+  "package": {
+    "cli_sha256": "359cd7dbb7fd3482ad00728b1f3e07ae6b67cf92c44e6f83e070636a4d618c18",
+    "hook_sha256": "9afe32dcaf1ca99f950a4fb0d3f5689467481f1767bb38fb8486921a189b1341",
+    "policy_sha256": "4ad1b1810e9f5bb35d0fa5fd446fdd6866c177ecbf555b3e25192db932259d2a",
+    "llama_server_sha256": "878a29c04350baa0b5df0d6908173527c234df1002ee368098e1a8497ff10081",
+    "comfyui": "0.49.0"
+  },
+  "gpu": "NVIDIA GeForce RTX 4090",
+  "total_mib": 24564,
+  "cuda_driver_api": 13050,
+  "allocations": [
+    {
+      "device_mib": 256,
+      "host_limit_mib": 128,
+      "prefix_mib": 224,
+      "ram_mib": 96,
+      "checked_mib": 320
+    },
+    {
+      "device_mib": 16384,
+      "host_limit_mib": 9280,
+      "prefix_mib": 16384,
+      "ram_mib": 9216,
+      "checked_mib": 25600
+    }
+  ],
+  "adaptive": {
+    "modes": [
+      "light",
+      "light",
+      "opaque",
+      "dense",
+      "light",
+      "light",
+      "dense",
+      "light",
+      "light",
+      "light",
+      "light",
+      "light",
+      "light",
+      "free"
+    ],
+    "remote_mib": [
+      0,
+      0,
+      64,
+      0,
+      0,
+      0,
+      64,
+      0,
+      0,
+      64,
+      64,
+      64,
+      0,
+      64
+    ]
+  },
+  "app_runs": {
+    "sequential": {
+      "passed": true,
+      "mode": "sequential",
+      "steps": [
+        2,
+        4,
+        6
+      ],
+      "graph_sha256": "85cd5480810b56615bfebdaf708fc4d0b7f5e5230a8ad4b606bfb666ac428f7a",
+      "round_trips": 0,
+      "same_instances": true,
+      "cleanup_complete": true,
+      "render_ms": 12719,
+      "total_ms": 17141,
+      "matches_control": null,
+      "frame_sha256": [
+        "a5d36fdea34c4653a14eec83673c16f57cb4733ad0c76ce67a670509b5a3489e"
+      ],
+      "reply_sha256": [
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748"
+      ],
+      "requests": [
+        {
+          "step": 2,
+          "sent_ms": 10484,
+          "first_token_ms": 6172,
+          "completion_ms": 6297,
+          "before_finish": false
+        },
+        {
+          "step": 4,
+          "sent_ms": 11094,
+          "first_token_ms": 5734,
+          "completion_ms": 5875,
+          "before_finish": false
+        },
+        {
+          "step": 6,
+          "sent_ms": 11734,
+          "first_token_ms": 5266,
+          "completion_ms": 5407,
+          "before_finish": false
+        }
+      ],
+      "llm_host_budget_mib": null,
+      "llm_host_observed_bytes": null,
+      "llm_saved_bytes": [
+        18626274688
+      ]
+    },
+    "extended": {
+      "passed": true,
+      "mode": "interrupt",
+      "steps": [
+        2,
+        4,
+        6
+      ],
+      "graph_sha256": "85cd5480810b56615bfebdaf708fc4d0b7f5e5230a8ad4b606bfb666ac428f7a",
+      "round_trips": 3,
+      "same_instances": true,
+      "cleanup_complete": true,
+      "render_ms": 33234,
+      "total_ms": 33234,
+      "matches_control": true,
+      "frame_sha256": [
+        "a5d36fdea34c4653a14eec83673c16f57cb4733ad0c76ce67a670509b5a3489e"
+      ],
+      "reply_sha256": [
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748",
+        "405251891a673840775eb8d61e4435fb90bd4a1650afd119eb2f24b831e95748"
+      ],
+      "requests": [
+        {
+          "step": 2,
+          "sent_ms": 10547,
+          "first_token_ms": 3562,
+          "completion_ms": 3968,
+          "before_finish": true
+        },
+        {
+          "step": 4,
+          "sent_ms": 18078,
+          "first_token_ms": 3281,
+          "completion_ms": 3687,
+          "before_finish": true
+        },
+        {
+          "step": 6,
+          "sent_ms": 25390,
+          "first_token_ms": 3360,
+          "completion_ms": 3750,
+          "before_finish": true
+        }
+      ],
+      "llm_host_budget_mib": 4096,
+      "llm_host_observed_bytes": 2659188736,
+      "llm_saved_bytes": [
+        16088989696,
+        16088989696,
+        16088989696,
+        16088989696
+      ],
+      "llm_device_budget_mib": 16384
+    }
+  },
+  "development_failures": [
+    "Earlier reference rejected before launch because the revision changed.",
+    "Glimmer startup ran out of memory prior to the scratch allowance.",
+    "Controller unit test rejected the initial telemetry format."
+  ]
+}

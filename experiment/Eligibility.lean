@@ -1,3 +1,4 @@
+import VRAMShift.Remote
 import VRAMShift.Groups
 import VRAMShift.Transfer
 
@@ -22,3 +23,5 @@ def main : IO Unit := do
   IO.println ("static const unsigned char file_gate[8] = {" ++ String.intercalate ", " disk ++ "};")
   IO.println ("static const unsigned char group_gate[8] = {" ++
     String.intercalate ", " (VRAMShift.Groups.gateTable.map toString) ++ "};")
+  IO.println ("static const unsigned char remote_gate[32] = {" ++
+    String.intercalate ", " (VRAMShift.Remote.eligibleTable.map toString) ++ "};")

@@ -1,5 +1,7 @@
 # Reproduce the recorded GPU checks
 
+The [Windows host extension record](windows-host-extension.json) separates the 25 GiB synthetic allocation from the lower-budget Glimmer and ComfyUI run. See [Experiment 23](../docs/experiments/23-windows-extension.md) for reproduction and limits.
+
 Run `python3 -B experiment/host_matvec.py --replay` for the [RTX 4090 timing samples](windows-host-matvec.json). [Experiment 22](../docs/experiments/22-host-matvec.md) separates the PyTorch benchmark from the packaged Glimmer and ComfyUI checks.
 
 Run `python3 -B -m unittest discover -s tests -p test_host_residency.py` to replay the [mixed RAM and VRAM result](windows-host-residency.json) on CPU. [Experiment 21](../docs/experiments/21-host-residency.md) covers the live Windows test and the copy counts.

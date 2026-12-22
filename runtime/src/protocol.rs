@@ -14,6 +14,8 @@ pub struct Report {
     pub delta: u64,
     pub checked: u64,
     pub early: u64,
+    pub remote: u64,
+    pub host: u64,
     pub disk: u64,
     // Real free and total MiB from a quiescent worker, never its virtual budget.
     pub room: Option<(u64, u64)>,
@@ -38,7 +40,11 @@ impl Report {
             (matches!(f.len(), 8 | 10 | 11)
                 || matches!(
                     (kind, f.len()),
-                    ("drained", 13) | ("copied", 16 | 17) | ("restored", 14 | 15) | ("backed", 12)
+                    ("status", 13)
+                        | ("drained", 13 | 15)
+                        | ("copied", 16 | 17)
+                        | ("restored", 14 | 15 | 16)
+                        | ("backed", 12)
                 ))
                 && f[0] == epoch,
             "Stale or incomplete gate response."
@@ -71,7 +77,7 @@ impl Report {
                 moved = f[10]
             }
         }
-        let room = if f.len() == 13 {
+        let room = if kind == "drained" && f.len() >= 13 {
             ensure!(
                 f[11] <= f[12] && f[12] <= u32::MAX as u64,
                 "Invalid device sample."
@@ -89,14 +95,40 @@ impl Report {
             moved,
             ..Self::default()
         };
-        if matches!(f.len(), 12 | 15 | 17) {
+        if matches!(
+            (kind, f.len()),
+            ("backed", 12) | ("restored", 15) | ("copied", 17)
+        ) {
             r.disk = *f.last().unwrap();
             ensure!(
                 r.disk <= bytes && r.disk % (2 << 20) == 0,
                 "Invalid backing length."
             );
         }
-        if f.len() >= 16 {
+        if matches!(
+            (kind, f.len()),
+            ("status", 13) | ("drained", 15) | ("restored", 16)
+        ) {
+            if kind == "restored" {
+                r.remote = f[15];
+                ensure!(
+                    r.remote > 0 && f[11..15] == [0; 4],
+                    "Ambiguous remote restore."
+                );
+            } else {
+                r.remote = f[f.len() - 2];
+                r.host = f[f.len() - 1];
+                ensure!(r.host <= 16384 << 20, "Invalid host extension.");
+            }
+            ensure!(
+                r.remote <= bytes.min(pinned).min(256 << 20) && r.remote % (2 << 20) == 0,
+                "Invalid remote backing."
+            );
+            if kind == "restored" {
+                r.moved -= r.remote;
+            }
+        }
+        if kind == "copied" && f.len() >= 16 {
             let (compared, same, zeros, filled, delta) = (f[11], f[12], f[13], f[14], f[15]);
             ensure!(
                 same <= compared
@@ -112,7 +144,7 @@ impl Report {
             r.zeros = zeros;
             r.filled = filled;
             r.delta = delta;
-        } else if f.len() >= 14 {
+        } else if kind == "restored" && f.len() >= 14 {
             ensure!(
                 f[11] <= bytes && f[12] <= bytes && f[13] <= bytes,
                 "Invalid restore accounting."
@@ -162,7 +194,7 @@ pub fn prefix_reply(line: &str, kind: &str, epoch: u64, limit: u64) -> Result<u6
 /// follows the original full-copy path.
 pub fn retention_plan(report: Report, cap_mib: u64) -> Option<(u64, u64, u64)> {
     let (free, total) = report.room?;
-    let movable = report.layout.2 >> 20;
+    let movable = report.layout.2.checked_sub(report.remote)? >> 20;
     if movable < 64 || total < movable || cap_mib > 20480 || cap_mib < 256 {
         return None;
     }
@@ -272,6 +304,35 @@ mod tests {
         }
     }
 
+    #[test]
+    fn remote_bytes_never_inflate_reclaimable_vram() {
+        let cap = 256 << 20;
+        let base = "7 2 134217728 134217728 0 0 0 0 134217728 67108864 0";
+        let restored = |s: &str| Report::parse(&format!("restored {base} {s}"), "restored", 7, cap);
+        let r = restored("0 0 0 0 67108864").unwrap();
+        assert_eq!((r.remote, r.moved, r.disk), (64 << 20, 64 << 20, 0));
+        for bad in [
+            "0 0 0 0 1",
+            "0 0 0 0 69206016",
+            "1 0 0 0 67108864",
+            "0 0 0 1 0",
+        ] {
+            assert!(restored(bad).is_err());
+        }
+        let d = Report::parse(
+            &format!("drained {base} 4096 8192 67108864 134217728"),
+            "drained",
+            7,
+            cap,
+        )
+        .unwrap();
+        assert_eq!(retention_plan(d, 1024).unwrap().1, 64);
+        assert_eq!(d.host, 128 << 20);
+        let status = |end: &str| Report::parse(&format!("status {base} {end}"), "status", 7, cap);
+        assert_eq!(status("0 134217728").unwrap().host, 128 << 20);
+        assert!(status("0 17179869185").is_err());
+        assert!(status("134217728 0").is_err());
+    }
     #[test]
     fn deferred_file_reports_are_epoch_and_tile_bound() {
         let report = |suffix: &str| {

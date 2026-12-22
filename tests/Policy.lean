@@ -138,3 +138,13 @@ example : Groups.grantGroup 2 (Groups.occupied [3]) = 0 := by decide
 example : Groups.ready 2 2 1 true = false := by decide
 example : Groups.ready 2 2 2 true = true := by decide
 example : Groups.ready 2 2 2 false = false := by decide
+
+example : Remote.select true true true true false = true := by decide
+example : Remote.select true false true true false = false := by decide
+example : Remote.select true true true true true = false := by decide
+example : Remote.usage 128 [16, 16, 16, 16] = 64 := by decide
+example : Remote.partition 16384 9280 25600 = some (16384, 9216) := by decide
+example : Remote.partition 0 64 64 = some (0, 64) := by decide
+example : Remote.partition 0 64 65 = none := by decide
+example : Remote.withScratch 256 128 320 32 = some (224, 96) := by decide
+example : Remote.withScratch 16384 9280 25600 1024 = some (16384, 9216) := by decide

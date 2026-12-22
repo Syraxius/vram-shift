@@ -42,6 +42,10 @@ typedef struct {
     unsigned char *actions;
     U64 *disk;
     size_t cost, heat;
+    CUmemGenericAllocationHandle host_handle;
+    size_t accessed;
+    unsigned remote_age;
+    int previous_light, candidate, remote;
 #endif
 } Block;
 static Block blocks[MAX_BLOCKS];
@@ -116,7 +120,7 @@ static void *entry(const char *name, int version) {
  X(EventCreate,2000) X(EventQuery,2000) \
  X(CtxSynchronize,2000) X(MemGetAllocationGranularity,10020) X(MemAddressReserve,10020) \
  X(MemAddressFree,10020) X(MemCreate,10020) X(MemMap,10020) X(MemRelease,10020) \
- X(MemSetAccess,10020) X(MemUnmap,10020) X(MemRetainAllocationHandle,11000)
+ X(MemSetAccess,10020) X(MemGetAccess,10020) X(MemUnmap,10020) X(MemRetainAllocationHandle,11000)
 #define TRACKED(X) \
  X(MemAlloc,3020) X(MemFree,3020) X(MemGetInfo,3020) \
  SUBMIT(X)
@@ -138,6 +142,9 @@ TRACKED(DECLARE)
 #include "gpu_identity.h"
 static void observe_context(CUcontext ctx);
 #include "transfer.h"
+#ifdef NVSB_APP
+#include "remote.h"
+#endif
 
 /* Only the separately compiled profiling DLL times API calls. The normal
  * build has no per-call clock, logging or extra environment switches. */
@@ -182,7 +189,7 @@ static void admit_call(int may_write) {
     ReleaseSRWLockExclusive(&gate);
 }
 
-static void begin_call(int may_write) {
+static void begin_observed(int may_write, int opaque) {
     START(entry_time);
     AcquireSRWLockExclusive(&gate);
     END(entry_time, gate);
@@ -191,6 +198,11 @@ static void begin_call(int may_write) {
        running. A graph may depend on precisely this host submission. */
     if (running && probing)
         SleepConditionVariableSRW(&changed, &gate, PROBE_MS + 16, 0);
+#ifdef NVSB_APP
+    if (opaque && remote_mode) remote_opaque = 1;
+#else
+    (void)opaque;
+#endif
     while (!running) {
         if (!requested) {
             requested = 1;
@@ -201,7 +213,8 @@ static void begin_call(int may_write) {
     admit_call(may_write);
 }
 
-static void enter(void) { begin_call(1); }
+static void begin_call(int may_write) { begin_observed(may_write, 0); }
+static void enter(void) { begin_observed(1, 1); }
 
 static void leave(void) {
     START(exit_time);
@@ -239,24 +252,36 @@ static CUresult CUDAAPI track_GraphLaunch(CUgraphExec g, CUstream s) {
     leave();
     return rc;
 }
-#define COPY(name,dst,src) \
- WRAP(name,(dst d,src p,size_t n),(d,p,n)) \
- WRAP(name##Async,(dst d,src p,size_t n,CUstream s),(d,p,n,s))
-COPY(Memcpy,CUdeviceptr,CUdeviceptr)
-COPY(MemcpyDtoD,CUdeviceptr,CUdeviceptr)
-COPY(MemcpyHtoD,CUdeviceptr,const void *)
-/* Device-to-host reads cannot mutate a private device mapping. */
-#define READ_WRAP(name, signature, args) \
- static CUresult CUDAAPI track_##name signature { \
-     begin_call(0); CUresult result = real_##name args; leave(); return result; \
+/* One-dimensional copies and fills have explicit access ranges. All
+ * other ordinary launches take the opaque path, including graph replay. */
+#ifdef NVSB_APP
+#define ACCESS(p,n) remote_access((CUdeviceptr)(uintptr_t)(p), (n))
+#else
+#define ACCESS(p,n) ((void)0)
+#endif
+#define RANGE_IMPL(prefix, fn, name, signature, args, write, ranges) \
+ static CUresult CUDAAPI prefix##name signature { \
+    begin_call(write); ranges; CUresult rc = fn##name args; leave(); return rc; \
  }
-READ_WRAP(MemcpyDtoH,(void *d,CUdeviceptr p,size_t n),(d,p,n))
-READ_WRAP(MemcpyDtoHAsync,(void *d,CUdeviceptr p,size_t n,CUstream s),(d,p,n,s))
-THREAD_WRAP(MemcpyDtoH,(void *d,CUdeviceptr p,size_t n),(d,p,n))
-THREAD_WRAP(MemcpyDtoHAsync,(void *d,CUdeviceptr p,size_t n,CUstream s),(d,p,n,s))
-COPY(MemsetD8,CUdeviceptr,unsigned char)
-COPY(MemsetD16,CUdeviceptr,unsigned short)
-COPY(MemsetD32,CUdeviceptr,unsigned int)
+#ifdef NVSB_APP
+#define RANGE_THREAD(name, signature, args, write, ranges) \
+ static PFN_cu##name thread_##name; \
+ RANGE_IMPL(per_thread_,thread_,name,signature,args,write,ranges)
+#else
+#define RANGE_THREAD(name, signature, args, write, ranges)
+#endif
+#define RANGE_PAIR(name,dst,src,write,ranges) \
+ RANGE_THREAD(name,(dst d,src p,size_t n),(d,p,n),write,ranges) \
+ RANGE_IMPL(track_,real_,name,(dst d,src p,size_t n),(d,p,n),write,ranges) \
+ RANGE_THREAD(name##Async,(dst d,src p,size_t n,CUstream s),(d,p,n,s),write,ranges) \
+ RANGE_IMPL(track_,real_,name##Async,(dst d,src p,size_t n,CUstream s),(d,p,n,s),write,ranges)
+RANGE_PAIR(Memcpy,CUdeviceptr,CUdeviceptr,1,ACCESS(d,n); ACCESS(p,n))
+RANGE_PAIR(MemcpyDtoD,CUdeviceptr,CUdeviceptr,1,ACCESS(d,n); ACCESS(p,n))
+RANGE_PAIR(MemcpyHtoD,CUdeviceptr,const void *,1,ACCESS(d,n))
+RANGE_PAIR(MemcpyDtoH,void *,CUdeviceptr,0,ACCESS(p,n))
+RANGE_PAIR(MemsetD8,CUdeviceptr,unsigned char,1,ACCESS(d,n))
+RANGE_PAIR(MemsetD16,CUdeviceptr,unsigned short,1,ACCESS(d,n > SIZE_MAX/2 ? SIZE_MAX : n*2))
+RANGE_PAIR(MemsetD32,CUdeviceptr,unsigned int,1,ACCESS(d,n > SIZE_MAX/4 ? SIZE_MAX : n*4))
 #define FILL_2D(name,t) \
  WRAP(name,(CUdeviceptr d,size_t pitch,t value,size_t w,size_t h),(d,pitch,value,w,h)) \
  WRAP(name##Async,(CUdeviceptr d,size_t pitch,t value,size_t w,size_t h,CUstream s),(d,pitch,value,w,h,s))
@@ -349,6 +374,7 @@ CAPTURE_HOOKS(per_thread_, thread_)
 static void drop_snapshot(Block *b) {
 #ifdef NVSB_APP
     forget_tiles(b);
+    if (b->host_handle) { remote_drop(b); return; }
     if (b->disk) {
         free(b->disk);
         if (!VirtualFree(b->snapshot, 0, MEM_RELEASE)) fault("file-release", -1);
@@ -363,6 +389,9 @@ static void drop_snapshot(Block *b) {
 
 static CUresult make_snapshot(Block *b) {
     size_t n = b->request;
+#ifdef NVSB_APP
+    if (remote_snapshot(b)) return CUDA_SUCCESS;
+#endif
     if (pin_limit && n <= pin_limit - pinned_bytes - cold_bytes) {
         CUresult host_rc = real_MemAllocHost((void **)&b->snapshot, n);
         if (host_rc == CUDA_SUCCESS) {
@@ -388,6 +417,7 @@ static CUresult make_snapshot(Block *b) {
 
 #ifdef NVSB_APP
 #include "app_vmm.h"
+#include "host_extension.h"
 #else
 #define incomplete_mapping() 0
 #define split_backing() ((void)0)
@@ -416,8 +446,19 @@ static CUresult allocate(CUdeviceptr *ptr, size_t n) {
         home.location.id = device;
         CUDA(real_MemGetAllocationGranularity(&gran, &home, CU_MEM_ALLOC_GRANULARITY_MINIMUM));
     }
-    if (!gran || gran > CAP || n > CAP - charge || count == MAX_BLOCKS) return CUDA_ERROR_OUT_OF_MEMORY;
+    if (!gran || gran > CAP || n > SIZE_MAX - gran) return CUDA_ERROR_OUT_OF_MEMORY;
     size_t span = ((n + gran - 1) / gran) * gran;
+#ifdef NVSB_APP
+    if (host_limit) {
+        size_t prefix = device_prefix(device, span);
+        if (prefix < span) {
+            CUresult rc = extend_allocation(ptr, span, prefix, current, device);
+            if (rc == CUDA_SUCCESS || span > remaining(device)) return rc;
+            /* Optional headroom failed. A normal allocation still fits. */
+        }
+    }
+#endif
+    if (n > CAP - charge || count == MAX_BLOCKS) return CUDA_ERROR_OUT_OF_MEMORY;
     if (span > remaining(device)) return CUDA_ERROR_OUT_OF_MEMORY;
 #ifdef NVSB_APP
     /* One client reservation, many independently reclaimable mappings.
@@ -496,7 +537,9 @@ static CUresult CUDAAPI track_MemFree(CUdeviceptr ptr) {
     while (i < count && blocks[i].ptr != ptr) i++;
     CUresult rc = CUDA_SUCCESS;
 #ifdef NVSB_APP
-    if (i < count && blocks[i].allocation == ptr && ptr) {
+    size_t ext = extension_index(ptr);
+    if (ext < extension_count) free_extension(ext);
+    else if (i < count && blocks[i].allocation == ptr && ptr) {
         CUDA(real_CtxSynchronize());
         size_t total = 0;
         for (size_t j = 0; j < count;) {
@@ -544,6 +587,12 @@ static CUresult CUDAAPI track_MemGetInfo(size_t *available, size_t *total) {
         if (gpu_count == 1 || (real_CtxGetDevice(&device) == CUDA_SUCCESS && allowed_device(device))) {
             *total = gpu_count == 1 ? CAP : limits[device];
             *available = remaining(device);
+#ifdef NVSB_APP
+            if (host_limit) {
+                *total += host_limit;
+                *available += extension_room();
+            }
+#endif
         } else hold_residency("unknown memory device");
         queries++;
         ReleaseSRWLockExclusive(&heap);
@@ -577,6 +626,10 @@ static void report(const char *name) {
         size_t n = strlen(line) - 1;
         snprintf(line+n, sizeof(line)-n, " %zu %zu %zu\n", charge, pinned_bytes,
                  !strcmp(name, "copied") ? copied_bytes : 0);
+        if (remote_mode && !strcmp(name, "status")) {
+            n = strlen(line) - 1;
+            snprintf(line+n, sizeof(line)-n, " %zu %zu\n", remote_bytes(), host_used);
+        }
         if (adaptive && !strcmp(name, "copied")) {
             n = strlen(line) - 1;
             snprintf(line+n, sizeof(line)-n, " %llu %llu %llu %llu %llu\n",
@@ -591,6 +644,10 @@ static void report(const char *name) {
             n = strlen(line) - 1;
             snprintf(line+n, sizeof(line)-n, " %zu\n", file_bytes());
         }
+        if (remote_mode && !strcmp(name, "restored") && remote_bytes()) {
+            n = strlen(line) - 1;
+            snprintf(line+n, sizeof(line)-n, " 0 %zu\n", remote_bytes());
+        }
         /* Measure after the gate closes, bypassing our synthetic memory
            view. Unknown headroom means zero optional retention. */
         if (adaptive && !strcmp(name, "drained")) {
@@ -599,6 +656,10 @@ static void report(const char *name) {
                 free_vram > total_vram) free_vram = total_vram = 0;
             n = strlen(line) - 1;
             snprintf(line+n, sizeof(line)-n, " %zu %zu\n", free_vram >> 20, total_vram >> 20);
+            if (remote_mode) {
+                n = strlen(line) - 1;
+                snprintf(line+n, sizeof(line)-n, " %zu %zu\n", remote_bytes(), host_used);
+            }
         }
     }
 #endif
@@ -617,6 +678,9 @@ static void unmap_checked(Block *b) {
         fault("mapping-still-present", -1);
     }
     if (rc != CUDA_ERROR_INVALID_VALUE && rc != CUDA_ERROR_NOT_FOUND) fault("mapping-probe", rc);
+#ifdef NVSB_APP
+    b->remote = 0;
+#endif
 }
 
 static void save_serial(void) {
@@ -635,7 +699,11 @@ static int map_range(size_t first, size_t end) {
         if (test_pressure && i == 1) {
             test_pressure = 0;
             rc = CUDA_ERROR_OUT_OF_MEMORY;
-        } else rc = map_block(&blocks[i]);
+        }
+#ifdef NVSB_APP
+        else if (remote_restore(&blocks[i])) rc = CUDA_SUCCESS;
+#endif
+        else rc = map_block(&blocks[i]);
         if (rc == CUDA_ERROR_OUT_OF_MEMORY) {
             while (i) unmap_checked(&blocks[--i]);
             return 0;
@@ -658,8 +726,12 @@ static void upload_serial(void) {
 #ifdef NVSB_APP
     first = restoring_first;
 #endif
-    for (size_t i = first; i < count; i++)
+    for (size_t i = first; i < count; i++) {
+#ifdef NVSB_APP
+        if (blocks[i].remote) continue;
+#endif
         CUDA(real_MemcpyHtoD(blocks[i].ptr, blocks[i].snapshot, blocks[i].request));
+    }
     CUDA(real_CtxSynchronize());
 }
 
@@ -705,7 +777,7 @@ static void save_range(size_t first, size_t end) {
         unsigned state = !!b->valid + 2 * !!b->readonly + 4 * (b->generation == mutations);
         /* The desktop only reuses a protected direct mapping. The broader
            generation shortcut stays isolated in the reference experiment. */
-        b->skip = reusable[state] && (incremental || (adaptive && b->direct && b->readonly));
+        b->skip = b->remote || (reusable[state] && (incremental || (adaptive && b->direct && b->readonly)));
 #else
         b->skip = 0;
 #endif
@@ -800,7 +872,7 @@ static int restore(void) {
 #ifdef NVSB_APP
     restoring_first = preloaded;
     restoring_end = count;
-    int allow_layers = layer_inputs && !split_allocations && !preloaded && !backing.threshold;
+    int allow_layers = !remote_mode && layer_inputs && !split_allocations && !preloaded && !backing.threshold;
     backing.failed = 0;
     if (backing.threshold && !commit_for_next_save()) {
         CUcontext popped;
@@ -808,6 +880,13 @@ static int restore(void) {
         return 0;
     }
     size_t first = allow_layers ? prioritize_layer(0) : 0;
+#endif
+#ifdef NVSB_APP
+    if (remote_mode && layer_inputs) {
+        for (size_t i = 0; i < count; i++)
+            for (size_t j = 0; j < layer_inputs; j++)
+                if (blocks[i].ptr == layer_first[j]) blocks[i].candidate = 0;
+    }
 #endif
     int mapped = map_all();
 #ifdef NVSB_APP
@@ -871,6 +950,13 @@ static DWORD WINAPI control(void *arg) {
     if (gpu_count == 1) {
         tile_options();
         backing_options();
+        const char *tiles = getenv("NVSB_TILES");
+        remote_mode = adaptive && !backing.threshold && tiles && !strcmp(tiles, "128");
+        const char *host = getenv("NVSB_HOST_MIB");
+        if (remote_mode && host && strlen(host) <= 5 && strspn(host, "0123456789") == strlen(host)) {
+            unsigned long mib = strtoul(host, NULL, 10);
+            if (mib >= 2 && mib <= 16384 && !(mib % 2)) host_limit = (size_t)mib << 20;
+        }
         /* Two banks of 2 MiB slots stay inside the old 32 MiB pin budget.
            This does not opt into speculative release or weaker checks. */
         if (adaptive && fast_save && chunk_bytes == DEFAULT_CHUNK) {
@@ -996,6 +1082,9 @@ static DWORD WINAPI control(void *arg) {
                 ReleaseSRWLockExclusive(&gate);
                 continue;
             }
+#ifdef NVSB_APP
+            remote_drain();
+#endif
             if (count) {
                 split_backing();
 #ifdef NVSB_APP

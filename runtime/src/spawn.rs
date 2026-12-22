@@ -29,8 +29,14 @@ impl Process {
     pub fn close(&self) -> Result<()> {
         let handle = self.handle.as_raw_handle();
         unsafe {
-            if self.alive() && TerminateProcess(handle, 1) == 0 && self.alive() {
-                bail!("Could not stop child.")
+            if self.alive() && TerminateProcess(handle, 1) == 0 {
+                // A child exiting after a CUDA error may already be terminating.
+                // Wait for its handle before reporting a second failure.
+                ensure!(
+                    WaitForSingleObject(handle, 10000) == WAIT_OBJECT_0,
+                    "Could not stop child."
+                );
+                return Ok(());
             }
             ensure!(
                 WaitForSingleObject(handle, 10000) == WAIT_OBJECT_0,
@@ -114,6 +120,7 @@ fn environment(
         );
     }
     vars.remove("VRAMSHIFT_TRANSFER");
+    vars.remove("VRAMSHIFT_HOST_MIB");
     vars.remove("VRAMSHIFT_BACKING_FILE");
     vars.remove("VRAMSHIFT_BACKING_FREE_MIB");
     vars.extend(catalog::env_vars(a, true)?);
@@ -130,7 +137,7 @@ fn environment(
             .collect::<Vec<_>>()
             .join(","),
     );
-    for suffix in ["BACKING_FILE", "BACKING_FREE_MIB"] {
+    for suffix in ["BACKING_FILE", "BACKING_FREE_MIB", "HOST_MIB"] {
         if let Some(value) = vars.remove(&format!("VRAMSHIFT_{suffix}")) {
             vars.insert(format!("NVSB_{suffix}"), value);
         }

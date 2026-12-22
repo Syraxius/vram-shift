@@ -30,6 +30,9 @@ fn integrity_changes_require_explicit_literal_flags() {
         114
     );
     assert!(catalog::transfer_flags("stream,stream").is_err());
+    assert_eq!(catalog::transfer_flags("remote").unwrap(), 128);
+    assert!(catalog::transfer_flags("remote,stream").is_err());
+    assert!(catalog::transfer_flags("gpu-check,remote").is_err());
     for value in [
         "inspect,delta",
         "gpu-check,inspect",
@@ -51,6 +54,36 @@ fn integrity_changes_require_explicit_literal_flags() {
 }
 
 #[test]
+fn host_extension_requires_explicit_and_bounded_remote_mode() {
+    let mut r = row();
+    for amount in [
+        "0",
+        "3",
+        "16386",
+        "@file:secret",
+        "$VALUE",
+        "-2",
+        "1024\nVRAMSHIFT_HOST_MIB=1024",
+    ] {
+        r.insert(
+            "Variables".into(),
+            format!("VRAMSHIFT_TRANSFER=remote\nVRAMSHIFT_HOST_MIB={amount}"),
+        );
+        assert!(catalog::env_vars(&r, false).is_err());
+    }
+    r.insert("Variables".into(), "VRAMSHIFT_HOST_MIB=128".into());
+    assert!(catalog::env_vars(&r, false).is_err());
+    r.insert(
+        "Variables".into(),
+        "VRAMSHIFT_HOST_MIB=128\nVRAMSHIFT_TRANSFER=remote".into(),
+    );
+    assert_eq!(
+        catalog::env_vars(&r, false).unwrap()["VRAMSHIFT_HOST_MIB"],
+        "128"
+    );
+}
+
+#[test]
 fn file_backing_requires_one_explicit_local_source() {
     let mut r = row();
     let source = r"VRAMSHIFT_BACKING_FILE=D:\weights\model.gguf";
@@ -68,6 +101,7 @@ fn file_backing_requires_one_explicit_local_source() {
         source,
         "VRAMSHIFT_BACKING_FREE_MIB=0",
         "VRAMSHIFT_TRANSFER=inspect",
+        "VRAMSHIFT_TRANSFER=remote",
     ] {
         r.insert("Variables".into(), format!("{source}\n{other}"));
         assert!(catalog::env_vars(&r, false).is_err());

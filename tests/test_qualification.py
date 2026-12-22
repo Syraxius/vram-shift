@@ -42,6 +42,9 @@ class EvidenceTests(unittest.TestCase):
         control, *runs = archive["stack"]
         self.assertTrue(control["passed"] and not control["backing"])
         self.assertEqual([t["kit"] for t in runs], [0,0,1,1])
+        # The README reports file coverage on the first park in the wider exact run.
+        first = next(e for e in runs[2]["transfer_bytes"] if e["role"] == "llm" and e["kind"] == "copied")
+        self.assertEqual((first["file_bytes"], first["logical_bytes"]), (14_237_564_928, 18_428_015_360))
         for t in runs:
             self.assertTrue(t["passed"] and t["backing"] and t["matches_control"])
             self.assertTrue(t["same_instances"] and t["cleanup_complete"])

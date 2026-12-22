@@ -120,7 +120,7 @@ On a longer Wan video render, one interruption cut the median wait for the first
 
 ## Will it work on my GPU?
 
-VRAMShift can help when your models run individually but hit [CUDA out of memory](docs/choosing.md#can-this-help-with-cuda-out-of-memory) together. Each workload must fit on its turn, with enough system RAM to hold the others.
+VRAMShift can help when your models run individually but hit [CUDA out of memory](docs/choosing.md#can-this-help-with-cuda-out-of-memory) together. Each workload must fit on its turn. Parked apps can use system RAM and, optionally, their original model files.
 
 The launcher requires `nvidia-smi` to report **exactly one NVIDIA GPU**. It cannot pool GPUs or choose between multiple cards.
 
@@ -131,6 +131,12 @@ The launcher requires `nvidia-smi` to report **exactly one NVIDIA GPU**. It cann
 | [Basalt RTX40](docs/benchmarks.md#should-i-try-it) | Tested with Qwen and DeepSeek on Windows and Qwen on Linux. The amount of VRAM reclaimed depends on cache settings. |
 
 Launch each app through VRAMShift from the start. Existing processes cannot join a session. This alpha covers selected CUDA paths. [Check the tested configurations](compatibility.json) and [known limits](docs/release.md#known-failure-boundaries) before running long jobs.
+
+### What if the models add up to more than VRAM and RAM combined?
+
+[File-backed snapshots](docs/cli.md#optional-windows-file-backing) can help when system RAM gets tight. In one Windows test, **77% of Glimmer’s snapshot** matched its original GGUF model file. VRAMShift released **13.26 GiB** of duplicate snapshot data, leaving **3.90 GiB** in private storage while ComfyUI ran.
+
+In principle, that lets you keep models open whose combined size exceeds physical VRAM plus RAM. Windows still needs space for a full save if an app changes every chunk. [See what we measured and what determines the limit](docs/experiments/16-file-backing.md#how-much-can-fit).
 
 ### Can I use two LLMs or add an audio model?
 

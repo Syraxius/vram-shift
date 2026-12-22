@@ -17,6 +17,17 @@ The installed build uses the wider search. The exact run backed **13.26 GiB** of
 
 One run per setting, warm local file, forced threshold and no deliberate RAM exhaustion. This does not establish behavior on a thrashing system or a slower disk. On this workload the combined runs without file backing in Experiment 15 averaged 26.35 seconds. Enable this feature for memory relief, with the extra latency in mind.
 
+## How much can fit?
+
+On the first park in the wider-search run with exact verification, the [saved counters](../../evidence/windows-file-4090.json) show 14,237,564,928 file-backed bytes out of 18,428,015,360 logical bytes. That is **13.26 GiB of 17.16 GiB**, or **77.3%**. The remaining **3.90 GiB** of snapshot data still needed private storage. Windows can cache the model file, so the change in free physical RAM varies.
+
+For several parked apps, add up the private portions of their snapshots, the active workload, pinned buffers and application overhead. The combined model data can exceed physical VRAM plus RAM if enough bytes are recoverable from files. This trial measured a single model's file coverage with a forced threshold. Testing that capacity limit requires a separate run with more model data than physical memory.
+
+Two limits matter when sizing a system.
+
+- The [Windows controller](../../runtime/src/windows.rs) budgets for a full writable snapshot before admitting a worker. The [worker](../../experiment/file_backing.h) reserves that capacity again before resuming because the app could write to every chunk on its next turn. Windows commit capacity and available physical RAM are separate checks.
+- Changed and unmatched data, pinned blocks and partial chunks can all require RAM. Matching uses the selected file, so the amount reusable depends on how closely the in-memory layout matches that file. [Linux streaming storage](../linux.md#experimental-streaming-storage) is a separate experimental option.
+
 ## How a chunk qualifies
 
 The [worker](../../experiment/file_backing.h) opens one user-selected local file with read access and only [read sharing](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-createfilew). It checks for a regular file on a fixed drive. A conflicting writer or writable mapping prevents opening it for backing. The worker keeps that handle until exit and reads by offset. It never reopens the name to restore released bytes.

@@ -74,6 +74,8 @@ Keep the image row at its default reserve and the video row at 8.5 GiB. With a s
 
 Inspect the printed worker log and its test directory. The [runner](../experiment/windows_soak.py) writes a line per completed job to `turns.jsonl` and a final `report.json`. For a separate day-long run, use `-Action MixedDay` on the same idle host. The runner freezes the harness, uses the lab lock and accepts the [stop marker](experiments/09-three-workers.md) between jobs. An interrupted duration test must start over.
 
+The mixed test sends a request after sampler step 2. A step can finish while the LLM waits for the GPU. The report counts replies before step 3 separately from those where step 3 arrives before the first token and step 4 follows the reply. Both require the original job to resume. Two steps while waiting, progress during the reply or a missing restore fail the check. The separate latency benchmark and candidate launcher checks still require a reply before step 3.
+
 The day test schedules 300 images and 100 videos over at least 86,400 seconds. It checks the original supervisor and all three worker identities, token digests, all decoded pixels and job continuity. Each job must restore at least 1 GiB for each of three transfers to answer, resume and follow up. It rejects missing event sequences and missed scheduling windows. Require a completed day, cleanup and at least 1,000 verified restores. Review per-process memory and handle counts after warmup, free disk, waits and retry counts before accepting a result. Output files intentionally consume disk over the run. Keep the raw traces private. The short probe, 320-trial comparison and paced hardware check answer separate questions.
 
 ## Opening the source and verifying the first public build

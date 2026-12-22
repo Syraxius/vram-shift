@@ -27,9 +27,16 @@ def verify_turn(events, transfers, cursor, llm_id, comfy_id, count):
         raise ValueError("Changed job or missing render events")
     if [e["value"] for e in events if e["event"] == "step"] != list(range(1, count+1)):
         raise ValueError("Missing or repeated sampler step")
-    expected = (["submitted", "execution_start", "step", "step", "request", "sent", "first_token",
-                 "response"] + ["step"] * (count-2) + ["execution_success", "followup"])
-    if [e["event"] for e in events] != expected:
+    # CUDA may complete a submitted step while the LLM is acquiring the GPU.
+    # Measure that case separately. Require a full step after the reply and
+    # reject progress during token generation or a second step while waiting.
+    kinds = [e["event"] for e in events]
+    prefix = ["submitted", "execution_start", "step", "step", "request", "sent"]
+    pending = int(kinds[len(prefix):len(prefix)+1] == ["step"])
+    resume_step = 3 + pending
+    expected = (prefix + ["step"] * pending + ["first_token", "response"]
+                + ["step"] * (count - resume_step + 1) + ["execution_success", "followup"])
+    if resume_step > count or kinds != expected:
         raise ValueError("Unexpected interruption order")
     new = [t for t in transfers if t["sequence"] > cursor]
     if [t["sequence"] for t in new] != list(range(cursor+1, cursor+1+len(new))):
@@ -39,7 +46,7 @@ def verify_turn(events, transfers, cursor, llm_id, comfy_id, count):
         raise ValueError("Expected model restores for the reply, resume and follow-up")
     # Count only the three required restores. Background cleanup by the
     # previous renderer may also produce transfer events.
-    return new[-1]["sequence"], 3
+    return new[-1]["sequence"], 3, resume_step
 
 
 def qualified(turns, restored, elapsed):
@@ -88,6 +95,7 @@ def exercise(lab, servers, llm, state, a, result):
         raise ValueError("Expected three original workers")
     started = time.monotonic()
     transitions = 0
+    replies_before_step_3 = 0
     full = lab.total == COUNT
     report = state.parent.parent / "turns.jsonl"
     seen = set()
@@ -125,8 +133,8 @@ def exercise(lab, servers, llm, state, a, result):
             new = [dict(sequence=t["sequence"], role=roles[t["row"]], kind=t["kind"],
                         size=t["bytes"]) for t in raw["transfers"] if t["sequence"] > cursor]
             result["failed_turn"]["transfers"] = new
-            cursor, n = verify_turn(timeline.events, raw["transfers"], cursor, a, b,
-                                    graph["14"]["inputs"]["steps"])
+            cursor, n, resume_step = verify_turn(
+                timeline.events, raw["transfers"], cursor, a, b, graph["14"]["inputs"]["steps"])
             job = timeline.events[0]["prompt_id"]
             if job in seen:
                 raise ValueError("Duplicate job")
@@ -134,7 +142,8 @@ def exercise(lab, servers, llm, state, a, result):
             clear_job(server, job)
             del result["failed_turn"]
             transitions += n
-            sample = dict(turn=turn, workload=name, elapsed_s=time.monotonic()-started, restores=n,
+            replies_before_step_3 += int(resume_step == 3)
+            sample = dict(turn=turn, workload=name, resume_step=resume_step, elapsed_s=time.monotonic()-started, restores=n,
                           rss={k:p.memory_info().rss for k,p in procs.items()},
                           handles={k:p.num_handles() for k,p in procs.items()}, transfers=new,
                           free_disk=shutil.disk_usage(report.parent).free, telemetry=raw["telemetry"],
@@ -143,7 +152,9 @@ def exercise(lab, servers, llm, state, a, result):
             trace.flush()
             lab.done += 1
             lab.update("Running", f"Mixed GPU test / {transitions} model restores")
-            result.update(turns=lab.done, model_restores=transitions, elapsed_s=sample["elapsed_s"])
+            result.update(turns=lab.done, model_restores=transitions, elapsed_s=sample["elapsed_s"],
+                          replies_before_step_3=replies_before_step_3,
+                          replies_before_step_4_only=lab.done - replies_before_step_3)
     result["duration_pass"] = qualified(lab.done, transitions, result["elapsed_s"])
     if full and not result["duration_pass"]:
         raise RuntimeError("Insufficient time or model transfers")

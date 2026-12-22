@@ -15,9 +15,9 @@
 
 **Keep multiple local AI apps running on one NVIDIA GPU, even when their models won’t fit in VRAM together.**
 
-Choose the [apps you use](#will-it-work-on-my-gpu), set their priorities and let them take turns automatically. You or your agent can switch between workloads without manually unloading models or restarting servers.
+Choose the [apps you use](#will-it-work-on-my-gpu), set their priorities and let them take turns automatically.
 
-For example, **you don’t have to unload your local LLM to run a ComfyUI workflow.** Even when there’s only enough VRAM for one model at a time, your agent can keep using that LLM to orchestrate the whole job.
+You no longer have to unload your local agent’s LLM just to generate an image in ComfyUI. With VRAMShift, **your local agent can orchestrate the entire ComfyUI workflow from a single prompt.**
 
 > “Generate a hot air balloon over a lake, then turn the image into a video.”
 

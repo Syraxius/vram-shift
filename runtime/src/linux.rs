@@ -160,7 +160,7 @@ mod checkpoint;
 type CudaFn = unsafe extern "C" fn(i32, *mut libc::c_void) -> i32;
 
 struct Worker {
-    child: Owned,
+    child: Guardian,
     pid: u32,
     born: u64,
     plan: groups::Placement,
@@ -251,14 +251,62 @@ pub fn guard(msg: &str) -> Result<()> {
     let pid = child.0.id();
 
     session::ready(pid)?;
-    child.0.wait()?;
+    // An orderly stop closes the supervisor's private input pipe. Reap
+    // our own app before exiting, even under a PID 1 that never waits.
+    // Parent-death signals remain the fallback for an abrupt crash.
+    let mut pipe = libc::pollfd {
+        fd: libc::STDIN_FILENO,
+        events: libc::POLLIN,
+        revents: 0,
+    };
+    while child.0.try_wait()?.is_none() {
+        // SAFETY: one live pollfd, valid throughout the call. No other
+        // messages are sent on this pipe after the launch description.
+        match unsafe { libc::poll(&mut pipe, 1, 250) } {
+            -1 => {
+                let error = std::io::Error::last_os_error();
+                if error.kind() != std::io::ErrorKind::Interrupted {
+                    return Err(error.into());
+                }
+            }
+            0 => (),
+            _ => return child.close(),
+        }
+    }
     Ok(())
+}
+
+struct Guardian {
+    process: Owned,
+}
+impl Guardian {
+    fn id(&self) -> u32 {
+        self.process.0.id()
+    }
+    fn close(&mut self) -> Result<()> {
+        self.process.0.stdin.take();
+        let start = Instant::now();
+        while self.process.0.try_wait()?.is_none() {
+            ensure!(
+                start.elapsed() < Duration::from_secs(10),
+                "Waiting for the app guardian to stop its worker."
+            );
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        Ok(())
+    }
+}
+impl Drop for Guardian {
+    fn drop(&mut self) {
+        // Also cover failures between launch and readiness.
+        let _ = self.close();
+    }
 }
 impl Worker {
     fn alive(&self) -> bool {
         host::started(self.engine) == Some(self.created)
             && host::started(self.pid) == Some(self.born)
-            && host::started(self.child.0.id()).is_some()
+            && host::started(self.child.id()).is_some()
     }
     fn spawn(a: &App, plan: &groups::Placement) -> Result<Self> {
         ensure!(
@@ -304,7 +352,8 @@ impl Worker {
                 Ok(())
             });
         }
-        let (child, pid, born) = session::custodian(cmd, &(a, plan, managed, n))?;
+        let (process, pid, born) = session::custodian(cmd, &(a, plan, managed, n))?;
+        let child = Guardian { process };
         drop(fd);
         let server = server::Server::new(a, pid)?;
         server.ready()?;
@@ -531,7 +580,7 @@ impl Engine {
                 let w = Worker::spawn(a, plan)?;
                 d.expect(&w, RUNNING)?;
                 state["instances"][key] = session::info(a, w.pid)?;
-                state["instances"][key]["guardian_pid"] = json!(w.child.0.id());
+                state["instances"][key]["guardian_pid"] = json!(w.child.id());
                 state["instances"][key]["engine_pid"] = json!(w.engine);
                 state["instances"][key]["engine_created"] = json!(w.created);
                 if w.managed {

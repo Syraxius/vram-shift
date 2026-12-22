@@ -430,7 +430,10 @@ def test(kit, work, custom, groups=False, managed=False, adaptive=False, persist
         for name in ("render", "writing"):
             (work / name).unlink(missing_ok=True)
         for row in live:
+            worker = status()[row]
             cli("stop", row, "--instance", live[row])
+            for pid in (worker["pid"], worker["guardian_pid"]):
+                assert not Path(f"/proc/{pid}").exists(), "Stop left an unreaped process"
     print("PASS simulated Linux driver timeout, three automatic resumes and busy stops")
 
 

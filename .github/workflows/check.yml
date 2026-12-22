@@ -7,8 +7,30 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    # Keep the package ABI independent of upgrades to the hosted runner.
+    container:
+      image: ubuntu:22.04@sha256:f8094bc50f643efc04935a4bc01e4050c7e117cfaefc6653c8215aa876f7762f
+    defaults:
+      run:
+        shell: bash
+    env:
+      DEBIAN_FRONTEND: noninteractive
     timeout-minutes: 35
     steps:
+      - name: Install Linux build dependencies
+        run: |
+          apt-get update
+          apt-get install -y ca-certificates curl git build-essential pkg-config libssl-dev zstd unzip procps file \
+            python3-pip python3-psutil libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
+            librsvg2-dev xvfb xauth dbus-x11 dpkg-dev
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Install Rust
+        run: |
+          curl -fsSL --retry 3 https://static.rust-lang.org/rustup/archive/1.29.4/x86_64-unknown-linux-gnu/rustup-init -o "$RUNNER_TEMP/rustup-init"
+          echo "dd881cd289f588cae10e098b675fe77e2dc66cba7246a2ef2381f33a0f363c13  $RUNNER_TEMP/rustup-init" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/rustup-init"
+          "$RUNNER_TEMP/rustup-init" -y --no-modify-path --profile minimal --component rustfmt --default-toolchain 1.100.1
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -24,10 +46,6 @@ jobs:
         with:
           node-version: '22'
           package-manager-cache: false
-      - name: Install desktop build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev python3-psutil xvfb dbus-x11 dpkg-dev
       - name: Build and exercise the desktop
         working-directory: desktop
         run: |
@@ -44,6 +62,7 @@ jobs:
           cd build
           sha256sum -c vramshift-linux-x64.tar.gz.sha256
           tar -xzf vramshift-linux-x64.tar.gz
+          bash ../packaging/check-glibc.sh vramshift-linux-x64
           XDG_CONFIG_HOME="$RUNNER_TEMP/ui-test" dbus-run-session -- xvfb-run -a vramshift-linux-x64/VRAMShift --check-ui
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

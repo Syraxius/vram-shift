@@ -25,6 +25,8 @@ The Start shortcut points at the installed directory containing `vramshiftctl.ex
 
 ## Linux
 
+Use an x86-64 desktop with glibc 2.35 or newer and the [Linux desktop dependencies](linux.md#launch-local-servers). Check the library version with `getconf GNU_LIBC_VERSION`.
+
 Open **vramshift-linux-amd64.deb** in the software installer, review dependencies and click Install. Launch VRAMShift Unified Memory from Applications. The package manager handles system permissions and dependencies. For an authorized system installation from a terminal use `sudo apt install ./vramshift-linux-amd64.deb`. Remove it with `sudo apt remove vramshift`. The package contains no post-install launch scripts and keeps settings in your account.
 
 For a per-user installation use the [portable Linux build](linux.md#launch-local-servers) and run `./install`. This avoids system changes and provides a rollback command. Choose one installation method. A per-user menu entry can take precedence over a system entry.

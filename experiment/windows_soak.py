@@ -21,13 +21,16 @@ def verify_turn(events, transfers, cursor, llm_id, comfy_id, count):
     """Count only restored model data. A new owner or grant alone does not count."""
     jobs = [e.get("prompt_id") for e in events
             if e["event"] in ("submitted", "execution_start", "step", "execution_success")]
-    if (any(a["ms"] > b["ms"] for a, b in zip(events, events[1:])) or
-            not all(jobs) or len(set(jobs)) != 1 or len(jobs) != count + 3 or
-            [e["event"] for e in events] !=
-            ["submitted", "execution_start", "step", "step", "request", "sent", "first_token",
-             "response"] + ["step"] * (count-2) + ["execution_success", "followup"] or
-            [e["value"] for e in events if e["event"] == "step"] != list(range(1, count+1))):
-        raise ValueError("Missing interruption or changed render")
+    if any(a["ms"] > b["ms"] for a, b in zip(events, events[1:])):
+        raise ValueError("Mixed workload timestamps went backwards")
+    if not all(jobs) or len(set(jobs)) != 1 or len(jobs) != count + 3:
+        raise ValueError("Changed job or missing render events")
+    if [e["value"] for e in events if e["event"] == "step"] != list(range(1, count+1)):
+        raise ValueError("Missing or repeated sampler step")
+    expected = (["submitted", "execution_start", "step", "step", "request", "sent", "first_token",
+                 "response"] + ["step"] * (count-2) + ["execution_success", "followup"])
+    if [e["event"] for e in events] != expected:
+        raise ValueError("Unexpected interruption order")
     new = [t for t in transfers if t["sequence"] > cursor]
     if [t["sequence"] for t in new] != list(range(cursor+1, cursor+1+len(new))):
         raise ValueError("Lost transfer records")
@@ -106,6 +109,9 @@ def exercise(lab, servers, llm, state, a, result):
             if turn:
                 llm.stream(Timeline(), True)
             timeline = Timeline()
+            # Keep the rejected trace in the private report. Only verified jobs
+            # belong in turns.jsonl, even when every output digest matches.
+            result["failed_turn"] = dict(turn=turn, workload=name, events=timeline.events)
             data = asyncio.run(render(server, graph, llm, "interrupt", timeline))
             raw = snapshot()
             if (identity(raw) != original or raw["telemetry"]["restarts"] or raw["telemetry"]["retries"]
@@ -118,6 +124,7 @@ def exercise(lab, servers, llm, state, a, result):
                 raise ValueError("Changed output or lost context")
             new = [dict(sequence=t["sequence"], role=roles[t["row"]], kind=t["kind"],
                         size=t["bytes"]) for t in raw["transfers"] if t["sequence"] > cursor]
+            result["failed_turn"]["transfers"] = new
             cursor, n = verify_turn(timeline.events, raw["transfers"], cursor, a, b,
                                     graph["14"]["inputs"]["steps"])
             job = timeline.events[0]["prompt_id"]
@@ -125,6 +132,7 @@ def exercise(lab, servers, llm, state, a, result):
                 raise ValueError("Duplicate job")
             seen.add(job)
             clear_job(server, job)
+            del result["failed_turn"]
             transitions += n
             sample = dict(turn=turn, workload=name, elapsed_s=time.monotonic()-started, restores=n,
                           rss={k:p.memory_info().rss for k,p in procs.items()},

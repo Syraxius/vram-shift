@@ -25,6 +25,16 @@ class SoakTests(unittest.TestCase):
         for patch in (dict(bytes=0), dict(sequence=35), dict(row="b"), dict(kind="copied")):
             with self.assertRaises(ValueError):
                 verify_turn(events, records[:-1] + [dict(records[-1], **patch)], 30, "a", "b", 3)
-        events[-2]["prompt_id"] = "different-job"
-        with self.assertRaises(ValueError):
-            verify_turn(events, records, 30, "a", "b", 3)
+        # Even a correct image and a full transfer sequence cannot substitute
+        # for a reply that interrupts the render before step three.
+        late = [dict(e) for e in events]
+        late[7], late[8] = dict(late[8], ms=7), dict(late[7], ms=8)
+        with self.assertRaisesRegex(ValueError, "interruption order"):
+            verify_turn(late, records, 30, "a", "b", 3)
+        for index, change, reason in ((8, dict(value=2), "sampler step"),
+                                      (3, dict(ms=0), "timestamps"),
+                                      (-2, dict(prompt_id="different-job"), "Changed job")):
+            case = events.copy()
+            case[index] = dict(case[index], **change)
+            with self.assertRaisesRegex(ValueError, reason):
+                verify_turn(case, records, 30, "a", "b", 3)

@@ -37,7 +37,7 @@ Use Python 3.10 or newer and an authenticated, current GitHub CLI with [attestat
 python tools/prepare_kit.py ../VRAMShift-portable --release "$(git describe --tags --exact-match HEAD)" --revision "$(git rev-parse HEAD)"
 ~~~
 
-**Development builds on Windows and native Linux.** Until a suitable release exists, use the [latest successful push to main](https://github.com/Syraxius/vramshift-unified-memory/actions/workflows/check.yml?query=branch%3Amain+event%3Apush+is%3Asuccess). The build badge can stay green while a newer commit is still building. The helper checks the exact commit. From a folder where you want a fresh checkout, run the following in PowerShell or Bash. Use `python3` on Linux.
+**Development builds on Windows and native Linux.** If you need a change newer than the published alpha, use the [latest successful push to main](https://github.com/Syraxius/vramshift-unified-memory/actions/workflows/check.yml?query=branch%3Amain+event%3Apush+is%3Asuccess). The build badge can stay green while a newer commit is still building. The helper checks the exact commit. From a folder where you want a fresh checkout, run the following in PowerShell or Bash. Use `python3` on Linux.
 
 ~~~sh
 git clone https://github.com/Syraxius/vramshift-unified-memory.git

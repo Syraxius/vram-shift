@@ -17,13 +17,13 @@ Click **Add app** for each server. Choose its actual executable and working fold
 
 Set the ComfyUI working folder to the directory containing main.py. Isolate tests with separate --user-directory, --temp-directory and --output-directory arguments. Use --extra-model-paths-config to reference local model files. Configure any required runtime library paths on the row. No models or CUDA toolkit are distributed in the kit.
 
-The guardian starts the server with a small child-only shared library. The library counts completed socket reads on the configured port and waits before returning a read to a parked server. It never inspects the bytes. The client keeps its usual URL. Any request, including a health poll, can trigger a restore. Avoid constant polling. The guardian checks /slots or /queue before checkpointing. The default and the alpha.1 candidate wait for current work to finish. A busy server can refuse a new launch. Clients still need sufficient timeouts.
+The guardian starts the server with a small child-only shared library. The library counts completed socket reads on the configured port and waits before returning a read to a parked server. It never inspects the bytes. The client keeps its usual URL. Any request, including a health poll, can trigger a restore. Avoid constant polling. The guardian checks /slots or /queue before checkpointing. By default, the launcher waits for current work to finish. A busy server can refuse a new launch. Clients still need sufficient timeouts.
 
 A direct request to an unguarded parked llama.cpp process failed on the test driver. The launcher therefore requires a successful readiness read through the gate. Static linking, alternative receive APIs, worker replacement, multiple CUDA children, profiler injection and direct attachment to existing processes are outside this pilot. An idle check cannot make every future receive path safe. Use a disposable session.
 
 ## Experimental render interruption
 
-A higher-priority llama.cpp request can pause a ComfyUI image or video job and return the GPU to that same job automatically. Use a [verified build from main](agents.md#check-a-package). The alpha.1 candidate only waits for idle. Try this with disposable work first. We have tested one GPU and driver combination.
+A higher-priority llama.cpp request can pause a ComfyUI image or video job and return the GPU to that same job automatically. Use [alpha.2 or a newer verified build](agents.md#check-a-package). Try this with disposable work first. We have tested one GPU and driver combination.
 
 Give llama.cpp higher priority. On the shared ComfyUI row, enable **Let higher-priority llama.cpp requests pause and resume this render** in Edit. For a CLI update use `{"LinuxPreempt":"true"}` on that row. Set it to `"false"` to remove the setting before using the same profile with an older build. Changes take effect on next launch. Start both rows before submitting work. Confirm `linux_preempt` in `status`. If `resume_pending` is true, leave the job alone while it waits for its GPU turn.
 

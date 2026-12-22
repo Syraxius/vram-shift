@@ -1,6 +1,6 @@
 # Changes
 
-## 0.1.0-alpha.2 · release candidate
+## [0.1.0-alpha.2](https://github.com/Syraxius/vramshift-unified-memory/releases/tag/v0.1.0-alpha.2) · experimental prerelease
 
 - Added automatic pairing for bounded Windows servers, a measured Linux peak setting and an explicit option to take turns.
 - Blocked duplicate launches after supervisor loss while surviving workers exit. The tray and CLI report the recovery state.

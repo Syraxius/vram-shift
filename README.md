@@ -1,6 +1,6 @@
 <h1 align="center"><img src="desktop/public/mark.svg" width="40" height="40" align="absmiddle" alt=""> VRAMShift Unified Memory</h1>
 
-<p align="center"><strong>Share NVIDIA GPU memory across local AI apps on Windows and Linux.</strong></p>
+<p align="center"><strong>Run more AI models than fit in VRAM. Keep your apps running.</strong></p>
 
 <p align="center">
   <a href="#will-it-work-on-my-gpu"><img src="https://img.shields.io/badge/CUDA-Windows_%2B_Linux-3975bb" alt="CUDA on Windows and Linux"></a>
@@ -11,22 +11,22 @@
 
 <p align="center">
   <a href="https://github.com/Syraxius/vramshift-unified-memory/actions/workflows/check.yml?query=branch%3Amain"><img src="https://github.com/Syraxius/vramshift-unified-memory/actions/workflows/check.yml/badge.svg?branch=main" alt="Builds and tests" align="absmiddle"></a>
-  &nbsp; <a href="LICENSE">Apache 2.0</a> &nbsp;·&nbsp; <a href="docs/alpha.md">Experimental alpha</a> &nbsp;·&nbsp; <strong><a href="#setup-with-an-agent">Let your agent set it up</a></strong>
+  &nbsp; <a href="LICENSE">Apache 2.0</a> &nbsp;·&nbsp; <a href="https://github.com/Syraxius/vramshift-unified-memory/releases/tag/v0.1.0-alpha.2">Download alpha.2</a> &nbsp;·&nbsp; <strong><a href="#setup-with-an-agent">Let your agent set it up</a></strong>
 </p>
 
-**Keep your local LLM running while ComfyUI generates images and video, even when the models won’t fit in VRAM together.**
+**Keep local LLMs, image generators and video models running on one NVIDIA GPU, even when they won’t all fit in VRAM together.**
 
-Unloading your LLM to make room for a render also takes your local agent offline. With VRAMShift, you can keep your agent running to orchestrate the whole workflow from one prompt.
+If each app runs on its own but you [run out of VRAM](docs/choosing.md#can-this-help-with-cuda-out-of-memory) when you open another, launch your [apps](#will-it-work-on-my-gpu) through VRAMShift on **Windows or Linux**. Set their priorities once and let them take turns automatically. No more manually unloading models or restarting servers.
+
+VRAMShift works at the **CUDA layer**, moving data between VRAM and system RAM. You can **oversubscribe VRAM** across supported apps like llama.cpp, Basalt and ComfyUI while your tools keep using their usual APIs. No code changes or API proxy required.
+
+**One GPU. Two renders in progress. One local LLM ready to answer.** On a 24 GiB RTX 4090, Muse Glimmer started replying in **1.22 seconds** and finished its 24-token reply in **1.66 seconds**. Both renders resumed. [Medians from three Windows runs](#what-ran-on-one-gpu).
+
+**Let your local agent orchestrate the whole workflow from one prompt.**
 
 > “Generate a hot air balloon over a lake, then turn the image into a video.”
 
-Your agent uses a **local LLM** to direct a **local image model**, review the still and pass it to a **local video model**. Ask a question halfway through a long render and the LLM can answer. **ComfyUI transparently resumes video generation after your agent replies.**
-
-Choose the [apps you use](#will-it-work-on-my-gpu), set their priorities and let them take turns automatically. VRAMShift lets you **oversubscribe VRAM** at the CUDA layer by moving data between GPU memory and system RAM. Supported apps keep their usual APIs. No code changes or API proxy required.
-
-**One GPU. Two local renders in progress. One local LLM ready to answer. No manual loading/unloading/restarts.**
-
-With both renders in progress, Muse Glimmer started replying in **1.22 seconds** and finished its 24-token reply in **1.66 seconds**. Both jobs resumed. [Medians from three Windows runs on a 24 GiB RTX 4090](#what-ran-on-one-gpu).
+Your agent uses a **local LLM** to direct a **local image model**, review the still and pass it to a **local video model**. If you need to change direction or troubleshoot halfway through, the LLM can answer. With [interruption enabled](#will-it-work-on-my-gpu), **ComfyUI transparently resumes the same video job after your agent replies.**
 
 **[Set up with an agent](#setup-with-an-agent)** · [Install on Windows or Linux](#quick-start) · [Benchmarks](#benchmarks) · [Compatibility](#will-it-work-on-my-gpu) · [Docs](docs/README.md)
 
@@ -61,7 +61,7 @@ Paste this into a coding agent with access to your machine. It can use your exis
 
 ```text
 Set up https://github.com/Syraxius/vramshift-unified-memory
-using AGENTS.md and a verified build. Check my GPU and find
+using AGENTS.md and a verified release. Check my GPU and find
 the local AI apps I already have. Show me which can share
 the GPU and ask which to add, including all ready apps.
 Keep my settings and running jobs intact. Propose a small
@@ -74,12 +74,12 @@ The [setup skill](skills/vramshift-setup/SKILL.md) covers verification and rollb
 
 ## Quick start
 
-Until the first [published release](https://github.com/Syraxius/vramshift-unified-memory/releases), [prepare a verified development installer](docs/install.md#verify-a-development-download) or [build from source](docs/alpha.md#reproduce-the-desktop).
+[**Download VRAMShift Unified Memory alpha.2**](https://github.com/Syraxius/vramshift-unified-memory/releases/tag/v0.1.0-alpha.2) for Windows or Linux. The installers and portable kits have GitHub build attestations. [Verify your download](docs/install.md#verify-a-release-download) or [build from source](docs/alpha.md#reproduce-the-desktop).
 
-| Platform | Install |
-| --- | --- |
-| [Windows x64](docs/install.md#windows) | Run `VRAMShift-Setup-x64.exe` and open **VRAMShift Unified Memory Preview** from Start. |
-| [Linux x64](docs/install.md#linux) | Install the Debian package on Ubuntu, Mint or Debian, or use the [portable kit](docs/linux.md#launch-local-servers). |
+| Platform | Installer | Portable |
+| --- | --- | --- |
+| [Windows x64](docs/install.md#windows) | [Windows Setup (.exe)](https://github.com/Syraxius/vramshift-unified-memory/releases/download/v0.1.0-alpha.2/VRAMShift-Setup-x64.exe) | [Windows ZIP](https://github.com/Syraxius/vramshift-unified-memory/releases/download/v0.1.0-alpha.2/vramshift-windows-x64.zip) |
+| [Linux x64](docs/install.md#linux) | [Debian / Ubuntu (.deb)](https://github.com/Syraxius/vramshift-unified-memory/releases/download/v0.1.0-alpha.2/vramshift-linux-amd64.deb) | [Linux tarball](https://github.com/Syraxius/vramshift-unified-memory/releases/download/v0.1.0-alpha.2/vramshift-linux-x64.tar.gz) |
 
 1. **Check the GPU.** In [Diagnostics](tray/README.md#check-gpu-sharing), run the small sharing test while your GPU is idle.
 2. **Add your apps.** Choose **Add app**, enter each launch command and set its priority. Give the LLM higher priority if you want it to answer mid-render.
@@ -181,7 +181,7 @@ We tested on a **24 GiB RTX 4090** and an **8 GiB RTX 4070 Laptop**. [Multiple G
 | Platform | What to use |
 | --- | --- |
 | [Windows 11](docs/qualification.md) | Start llama.cpp and ComfyUI through VRAMShift. Give llama.cpp higher priority to interrupt supported image and video renders. |
-| [Native Linux](docs/linux.md) | Supported servers switch at idle by default. To let higher-priority llama.cpp requests [pause and resume ComfyUI](docs/linux.md#experimental-render-interruption), use a verified `main` build and opt in on the ComfyUI row. |
+| [Native Linux](docs/linux.md) | Supported servers switch at idle by default. To let higher-priority llama.cpp requests [pause and resume ComfyUI](docs/linux.md#experimental-render-interruption), enable interruption on the ComfyUI row in alpha.2. |
 | [Basalt RTX40](docs/benchmarks.md#should-i-try-it) | Tested with Qwen and DeepSeek on Windows and Qwen on Linux. The amount of VRAM reclaimed depends on cache settings. |
 
 Launch each app through VRAMShift from the start. Existing processes cannot join a session. This alpha covers selected CUDA paths. [Check the tested configurations](compatibility.json) and [known limits](docs/release.md#known-failure-boundaries) before running long jobs.

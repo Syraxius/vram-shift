@@ -62,6 +62,6 @@ For the developer model fixtures, run `experiment/compare_stack.py` with `--pack
 
 ## Failure history and verification boundary
 
-An initial app comparison refused a reference from a different revision. A new reference resolved that check. The initial 16 GiB trial then ran out of device memory at startup. Reserving device workspace addressed the observed failure. The synthetic test alone missed that need. A controller unit test also exposed ambiguity in an all-zero telemetry extension. The worker now omits the extension when no bytes are mapped remotely and the parser rejects the ambiguous message.
+An initial app comparison refused a reference from a different revision. A new reference resolved that check. The initial 16 GiB trial then ran out of device memory at startup. Reserving device workspace addressed the observed failure. The allocation test alone did not reveal the extra workspace Glimmer needs at startup. A controller unit test also exposed ambiguity in an all-zero telemetry extension. The worker now omits the extension when no bytes are mapped remotely and the parser rejects the ambiguous message.
 
 Lean verifies the placement table, access accounting, partition budgets and the logical effect of remaps and writes under the synchronization and mapping assumptions. [CPU tests](../../tests/remote_stub.c) inject mapping, access, allocation and rollback failures against the native code. The actual driver, hook coverage and application behavior remain outside those proofs.

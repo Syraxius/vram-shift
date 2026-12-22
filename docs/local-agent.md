@@ -111,6 +111,7 @@ A parked LLM cannot wake itself. The **agent host** is the program that runs too
 | --- | --- |
 | `completed` | Read that prompt’s output metadata. Fetch and check the actual image or video before starting the next stage. |
 | `failed` | Inspect the job error locally. Preserve the original job ID and report what needs attention. |
+| `unconfirmed` | The watched instance disappeared, changed or needs intervention. Available from alpha.3. Check [recovery status](recovery.md) and the original outputs. Never assume that the job failed. |
 | `timeout` | Check the queue and last progress for this ID. If it’s still advancing, watch the same ID again. If it appears stuck, alert the user or ask the LLM to diagnose. |
 
 A timeout means the deadline passed without a confirmed outcome. It does **not** prove a hang. On a nonzero exit, check the server, connection and instance identity. Never resubmit, cancel, or restart a job solely because of an alarm or a watcher error. A restarted host can resume watching the saved IDs. Deduplicate any subsequent action by instance and prompt ID.

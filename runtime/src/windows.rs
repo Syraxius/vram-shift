@@ -37,6 +37,7 @@ struct Worker {
     kept: u64,
     last_kept: u64,
     preparing: bool,
+    repaired: bool,
     staged: u64,
     overlap: bool,
     stream: bool,
@@ -133,10 +134,20 @@ impl Worker {
                 .recv_timeout(timeout)
                 .context("Gate timed out or disconnected.")?;
             let kind = line.split_ascii_whitespace().next().unwrap_or("");
+            if action == "restore" && kind == "repaired" {
+                ensure!(
+                    !self.repaired && line.trim_end() == format!("repaired {epoch}"),
+                    "Stale repair notice."
+                );
+                self.repaired = true;
+                continue;
+            }
             if kind == expected
                 || matches!(
                     (action, kind),
-                    ("restore", "pressure") | ("pause", "busy" | "blocked") | ("status", "blocked")
+                    ("restore", "pressure" | "backing")
+                        | ("pause", "busy" | "blocked")
+                        | ("status", "blocked")
                 )
             {
                 ensure!(
@@ -234,6 +245,7 @@ impl Engine {
     fn park(&mut self, state: &mut V, target: Option<&str>) -> Result<bool> {
         let (kind, drained) = self.command("pause", "drained", state)?;
         if kind != "drained" {
+            recovery::worker(state, self.owner.as_ref().unwrap(), "safe_point", "waiting");
             self.phase = "Waiting for safe point";
             return Ok(false);
         }
@@ -367,6 +379,7 @@ impl Engine {
         );
         self.ack("parked")?;
         let key = self.owner.take().unwrap();
+        recovery::cleared(state, &key, "parked");
         self.workers.get_mut(&key).unwrap().snapshot = Some(layout);
         Ok(true)
     }
@@ -412,6 +425,7 @@ impl Engine {
                 Ok(())
             })();
             if let Err(e) = result {
+                recovery::worker(state, &key, "worker_exited", "intervention");
                 self.retire(&key, state)?;
                 state["warning"] = json!(format!("{key} · {e}"));
             }
@@ -429,11 +443,21 @@ impl Engine {
         // Any queued preparation acknowledgement carries the parked epoch.
         self.workers.get_mut(key).unwrap().epoch = self.policy.as_ref().unwrap().epoch;
         ensure!(r.layout == layout, "Layout changed during restore.");
-        if kind == "pressure" {
+        if matches!(kind.as_str(), "pressure" | "backing") {
             ensure!(layout.0 > 0, "Invalid pressure report.");
             self.ack("rollback")?;
             self.workers.get_mut(key).unwrap().retry =
                 Some(Instant::now() + Duration::from_secs(3));
+            recovery::worker(
+                state,
+                key,
+                if kind == "backing" {
+                    "backing_unavailable"
+                } else {
+                    "memory_pressure"
+                },
+                "waiting",
+            );
             self.retries += 1;
             self.owner = None;
             self.trim(state)?;
@@ -452,6 +476,11 @@ impl Engine {
         let w = self.workers.get_mut(key).unwrap();
         if let Some(ts) = w.pending.take() {
             self.max_wait = self.max_wait.max(ts.elapsed().as_millis());
+        }
+        if std::mem::take(&mut w.repaired) {
+            recovery::worker(state, key, "verification_repaired", "recovered");
+        } else {
+            recovery::cleared(state, key, "resumed");
         }
         w.retry = None;
         w.last_kept = w.kept;
@@ -498,6 +527,7 @@ impl Engine {
                 match w.exchange("back", "backed", w.epoch, None) {
                     Ok((_, r)) if Some(r.layout) == w.snapshot => w.backed = r.disk,
                     _ => {
+                        recovery::worker(state, &key, "transfer_failed", "intervention");
                         self.retire(&key, state)?;
                         state["warning"] = json!("Parked worker lost during memory check.");
                     }
@@ -508,6 +538,12 @@ impl Engine {
             let rank = self.workers[key].rank;
             let (kind, status) = self.command("status", "status", state)?;
             if kind == "blocked" {
+                recovery::worker(
+                    state,
+                    self.owner.as_ref().unwrap(),
+                    "unsupported_path",
+                    "waiting",
+                );
                 self.phase = "Unsupported CUDA path";
                 return Ok(());
             }
@@ -648,6 +684,7 @@ impl Engine {
     fn poll(&mut self, state: &mut V) -> Result<()> {
         for key in self.workers.keys().cloned().collect::<Vec<_>>() {
             if let Err(e) = self.workers.get_mut(&key).unwrap().poll() {
+                recovery::worker(state, &key, "worker_exited", "intervention");
                 self.retire(&key, state)?;
                 state["warning"] = json!(format!("{key} · {e}"));
             }
@@ -663,6 +700,7 @@ impl Engine {
             // An interrupted transition is never retried against an unknown
             // mapping. Confirm this instance's exit before granting a sibling.
             if let Some(key) = self.owner.clone() {
+                recovery::worker(state, &key, "transfer_failed", "intervention");
                 self.retire(&key, state)?
             }
             return Err(e);
@@ -828,6 +866,7 @@ impl Engine {
             Some(Arc::new(Server::new(a, process.pid)?))
         };
         state["instances"][&key] = session::info(a, process.pid)?;
+        state["instances"][&key]["guardian_pid"] = json!(process.guard.as_ref().map(|g| g.0.id()));
         self.workers.insert(
             key.clone(),
             Worker {
@@ -852,6 +891,7 @@ impl Engine {
                 kept: 0,
                 last_kept: 0,
                 preparing: false,
+                repaired: false,
                 staged: 0,
                 overlap: !self.multi && flags & 32 != 0,
                 stream: flags & 64 != 0,

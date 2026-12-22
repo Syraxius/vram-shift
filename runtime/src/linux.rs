@@ -161,6 +161,8 @@ type CudaFn = unsafe extern "C" fn(i32, *mut libc::c_void) -> i32;
 
 struct Worker {
     child: Owned,
+    pid: u32,
+    born: u64,
     plan: groups::Placement,
     gate: Gate,
     managed: bool,
@@ -198,9 +200,64 @@ fn basalt(pid: u32, dir: &str) -> Result<u32> {
     ensure!(matches.len() == 1, "Expected one local Basalt engine.");
     Ok(*matches.first().unwrap())
 }
+pub fn guard(msg: &str) -> Result<()> {
+    let (a, plan, managed, n): (App, groups::Placement, bool, i32) = serde_json::from_str(msg)?;
+    ensure!(n > 2, "Missing gate.");
+    catalog::validate(&a, false)?;
+    let mut cmd = session::command(&a)?;
+    if managed {
+        cmd.env("GGML_CUDA_ENABLE_UNIFIED_MEMORY", "1");
+    } else if a["Adapter"] == "llama" {
+        ensure!(
+            env::var_os("GGML_CUDA_ENABLE_UNIFIED_MEMORY").is_none(),
+            "Remove inherited GGML_CUDA_ENABLE_UNIFIED_MEMORY or select managed mode."
+        );
+    }
+    let parent = std::process::id();
+
+    if plan.multi_host {
+        cmd.env("CUDA_VISIBLE_DEVICES", plan.ids.join(","));
+    }
+    cmd.env_remove("VRAMSHIFT_CHECKPOINT")
+        .env_remove("VRAMSHIFT_BACKING_FILE")
+        .env_remove("VRAMSHIFT_BACKING_FREE_MIB")
+        .env("NVSB_ACTIVITY_FD", n.to_string())
+        .env("NVSB_ACTIVITY_PORT", catalog::port(&a)?.to_string())
+        .env(
+            "LD_PRELOAD",
+            root()?.join(if managed {
+                "build/managed.so"
+            } else {
+                "build/activity.so"
+            }),
+        );
+    // Only async-signal-safe syscalls between fork and exec. The counter
+    // descriptor stays close-on-exec in the parent.
+    unsafe {
+        cmd.pre_exec(move || {
+            if libc::fcntl(n, libc::F_SETFD, 0) < 0
+                || libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL, 0, 0, 0) != 0
+                || libc::getppid() != parent as i32
+            {
+                return Err(std::io::Error::from_raw_os_error(libc::ECHILD));
+            }
+            Ok(())
+        });
+    }
+    let mut child = Owned(cmd.spawn()?);
+    unsafe {
+        libc::close(n);
+    }
+    let pid = child.0.id();
+
+    session::ready(pid)?;
+    child.0.wait()?;
+    Ok(())
+}
 impl Worker {
     fn alive(&self) -> bool {
         host::started(self.engine) == Some(self.created)
+            && host::started(self.pid) == Some(self.born)
             && host::started(self.child.0.id()).is_some()
     }
     fn spawn(a: &App, plan: &groups::Placement) -> Result<Self> {
@@ -232,35 +289,10 @@ impl Worker {
             None
         };
         let (gate, fd) = Gate::create()?;
-        let mut cmd = session::command(a)?;
-        if managed {
-            cmd.env("GGML_CUDA_ENABLE_UNIFIED_MEMORY", "1");
-        } else if a["Adapter"] == "llama" {
-            ensure!(
-                env::var_os("GGML_CUDA_ENABLE_UNIFIED_MEMORY").is_none(),
-                "Remove inherited GGML_CUDA_ENABLE_UNIFIED_MEMORY or select managed mode."
-            );
-        }
-        let parent = std::process::id();
         let n = fd.as_raw_fd();
-        if plan.multi_host {
-            cmd.env("CUDA_VISIBLE_DEVICES", plan.ids.join(","));
-        }
-        cmd.env_remove("VRAMSHIFT_CHECKPOINT")
-            .env_remove("VRAMSHIFT_BACKING_FILE")
-            .env_remove("VRAMSHIFT_BACKING_FREE_MIB")
-            .env("NVSB_ACTIVITY_FD", n.to_string())
-            .env("NVSB_ACTIVITY_PORT", catalog::port(a)?.to_string())
-            .env(
-                "LD_PRELOAD",
-                root()?.join(if managed {
-                    "build/managed.so"
-                } else {
-                    "build/activity.so"
-                }),
-            );
-        // Only async-signal-safe syscalls between fork and exec. The counter
-        // descriptor stays close-on-exec in the parent.
+        let mut cmd = Command::new(env::current_exe()?);
+        let parent = std::process::id();
+        // The launcher is the only parent allowed to supply this shared gate.
         unsafe {
             cmd.pre_exec(move || {
                 if libc::fcntl(n, libc::F_SETFD, 0) < 0
@@ -272,9 +304,8 @@ impl Worker {
                 Ok(())
             });
         }
-        let child = Owned(cmd.spawn()?);
+        let (child, pid, born) = session::custodian(cmd, &(a, plan, managed, n))?;
         drop(fd);
-        let pid = child.0.id();
         let server = server::Server::new(a, pid)?;
         server.ready()?;
         ensure!(
@@ -295,6 +326,8 @@ impl Worker {
         let created = host::started(engine).context("Worker exited during launch")?;
         Ok(Self {
             child,
+            pid,
+            born,
             plan: plan.clone(),
             gate,
             storage,
@@ -319,6 +352,7 @@ pub struct Engine {
     // From the first restore call until confirmed admission or rollback,
     // the GPU set cannot be offered to a different engine.
     uncertain: Option<String>,
+    pending_rollback: bool,
     runtime: Option<(Driver, Policy)>,
     since: Option<Instant>,
     retry: Option<Instant>,
@@ -398,25 +432,29 @@ impl Engine {
             .iter()
             .map(|c| c["total"].as_u64().unwrap())
             .sum::<u64>();
-        ensure!(
-            host::ram()? > required + 2048,
-            "Insufficient available RAM for checkpoint."
-        );
+        if host::ram()? <= required + 2048 {
+            recovery::worker(state, &key, "memory_pressure", "waiting");
+            bail!("Insufficient available RAM for checkpoint.");
+        }
         p.permit("pause", w.rank)?;
         let before_probe = w.gate.count();
         let busy = !w.server.idle()?;
         if busy {
-            let rank = request.context("Waiting for an idle server before switching.")?;
-            ensure!(
-                p.call(&format!(
-                    "interrupt {} {} {} {}",
-                    class(w.rank),
-                    p.epoch,
-                    class(rank),
-                    u8::from(w.preempt)
-                ))? == "ok",
-                "Waiting for an idle server before switching."
-            );
+            let Some(rank) = request else {
+                recovery::worker(state, &key, "safe_point", "waiting");
+                bail!("Waiting for an idle server before switching.");
+            };
+            if p.call(&format!(
+                "interrupt {} {} {} {}",
+                class(w.rank),
+                p.epoch,
+                class(rank),
+                u8::from(w.preempt)
+            ))? != "ok"
+            {
+                recovery::worker(state, &key, "safe_point", "waiting");
+                bail!("Waiting for an idle server before switching.");
+            }
         }
         w.baseline = w.gate.count();
         let t = Instant::now();
@@ -448,7 +486,19 @@ impl Engine {
                 return Err(e);
             }
         }
-        freeze_mode(&w.gate, w.managed, |name| d.call(w, name))?;
+        if let Err(e) = freeze_mode(&w.gate, w.managed, |name| d.call(w, name)) {
+            if w.storage.as_ref().is_some_and(|s| s.borrow().incomplete())
+                || d.expect(w, RUNNING).is_err()
+            {
+                recovery::worker(state, &key, "checkpoint_unconfirmed", "intervention");
+                self.uncertain = Some(key.clone());
+                self.pending_rollback = false;
+            } else {
+                recovery::worker(state, &key, "safe_point", "waiting");
+            }
+            return Err(e);
+        }
+        recovery::cleared(state, &key, "parked");
         w.resume = busy;
         state["instances"][&key]["resume_pending"] = json!(busy);
         for op in ["pause", "drained", "copied", "parked"] {
@@ -480,7 +530,8 @@ impl Engine {
             if let Some((a, plan)) = app {
                 let w = Worker::spawn(a, plan)?;
                 d.expect(&w, RUNNING)?;
-                state["instances"][key] = session::info(a, w.child.0.id())?;
+                state["instances"][key] = session::info(a, w.pid)?;
+                state["instances"][key]["guardian_pid"] = json!(w.child.0.id());
                 state["instances"][key]["engine_pid"] = json!(w.engine);
                 state["instances"][key]["engine_created"] = json!(w.created);
                 if w.managed {
@@ -493,6 +544,7 @@ impl Engine {
                 if !w.managed {
                     d.expect(w, PARKED)?;
                     self.uncertain = Some(key.into());
+                    self.pending_rollback = true;
                     d.call(w, "Restore")?;
                 }
                 d.expect(w, LOCKED)?;
@@ -502,6 +554,14 @@ impl Engine {
         if let Err(e) = prepared {
             // Roll the grant back only when another lease is safe to issue.
             if app.is_none() {
+                recovery::worker(state, key, "restore_deferred", "waiting");
+                ensure!(
+                    !self.workers[key]
+                        .storage
+                        .as_ref()
+                        .is_some_and(|s| s.borrow().incomplete()),
+                    "Incomplete checkpoint restore."
+                );
                 d.expect(
                     &self.workers[key],
                     if self.workers[key].managed {
@@ -510,12 +570,14 @@ impl Engine {
                         PARKED
                     },
                 )?;
-                self.uncertain = None;
             }
             p.ack("rollback", rank)?;
+            self.uncertain = None;
+            self.pending_rollback = false;
             return Err(e);
         }
         self.uncertain = Some(key.into());
+        self.pending_rollback = false;
         let w = self.workers.get_mut(key).unwrap();
         p.ack("restored", rank)?;
         p.permit("open", rank)?;
@@ -534,6 +596,13 @@ impl Engine {
             "Worker admission refused."
         );
         p.opened(rank)?;
+        if app.is_none() {
+            if w.storage.as_mut().is_some_and(|s| s.get_mut().confirmed()) {
+                recovery::worker(state, key, "verification_repaired", "recovered");
+            } else {
+                recovery::cleared(state, key, "resumed");
+            }
+        }
         w.pending = None;
         w.resume = false;
         state["instances"][key]["resume_pending"] = json!(false);
@@ -642,16 +711,15 @@ impl Engine {
     fn retire(&mut self, key: &str, state: &mut V) -> Result<()> {
         let w = self.workers.get_mut(key).context("Worker exited.")?;
         w.child.close()?;
-        if w.engine != w.child.0.id() {
-            let t = Instant::now();
-            while host::started(w.engine) == Some(w.created) {
-                ensure!(t.elapsed().as_secs() < 10, "Basalt engine still running.");
-                std::thread::sleep(Duration::from_millis(50))
-            }
+        let t = Instant::now();
+        while host::started(w.engine) == Some(w.created) || host::started(w.pid) == Some(w.born) {
+            ensure!(t.elapsed().as_secs() < 10, "App engine still running.");
+            std::thread::sleep(Duration::from_millis(10))
         }
         if self.owner.as_deref() == Some(key) || self.uncertain.as_deref() == Some(key) {
             self.runtime.as_mut().unwrap().1.ack("departed", w.rank)?;
             self.uncertain = None;
+            self.pending_rollback = false;
             self.owner = None;
             state["owner"] = V::Null;
         }
@@ -677,6 +745,7 @@ impl Engine {
         for key in self.workers.keys().cloned().collect::<Vec<_>>() {
             let w = self.workers.get_mut(&key).unwrap();
             if !w.alive() {
+                recovery::worker(state, &key, "worker_exited", "intervention");
                 self.retire(&key, state)?;
                 continue;
             }
@@ -699,10 +768,42 @@ impl Engine {
     }
     pub fn tick(&mut self, state: &mut V) -> Result<()> {
         if let Some(key) = self.uncertain.clone() {
-            if !self.workers[&key].alive() {
+            let w = &self.workers[&key];
+            if !w.alive() {
+                recovery::worker(state, &key, "worker_exited", "intervention");
                 return self.retire(&key, state);
             }
-            state["instances"][&key]["gpu"] = json!("Restore unconfirmed");
+            let (d, p) = self.runtime.as_mut().unwrap();
+            if self.pending_rollback
+                && !w.storage.as_ref().is_some_and(|s| s.borrow().incomplete())
+                && d.expect(w, PARKED).is_ok()
+            {
+                // Only reconcile a failed restore before admission. Never
+                // repeat Restore or Unlock after an ambiguous completion.
+                p.ack("rollback", w.rank)?;
+                self.pending_rollback = false;
+                self.uncertain = None;
+                state["instances"][&key]["gpu"] = json!("Parked");
+                recovery::worker(state, &key, "restore_deferred", "waiting");
+                self.retry = Some(Instant::now() + Duration::from_secs(1));
+                return Ok(());
+            }
+            let saving = self.owner.as_ref() == Some(&key);
+            recovery::worker(
+                state,
+                &key,
+                if saving {
+                    "checkpoint_unconfirmed"
+                } else {
+                    "restore_unconfirmed"
+                },
+                "intervention",
+            );
+            state["instances"][&key]["gpu"] = json!(if saving {
+                "Checkpoint unconfirmed"
+            } else {
+                "Restore unconfirmed"
+            });
             bail!("Unconfirmed GPU restore. Keeping the group reserved.")
         }
         if self.workers.is_empty() {

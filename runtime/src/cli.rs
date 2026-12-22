@@ -10,6 +10,7 @@ pub const HELP: &str = "vramshiftctl — VRAMShift Unified Memory local JSON con
   preview FILE
   apply FILE --preview HASH
   start ID --revision REV
+  resume ID --revision REV --checkpoint FILE --sha256 HASH
   stop ID (--instance INSTANCE | --token TOKEN)
   watch ID --instance INSTANCE --prompt PROMPT_ID --timeout SECONDS
   check-gpu
@@ -37,6 +38,9 @@ pub fn parse(args: &[String]) -> Result<V> {
             v["id"] = json!(id);
             v["app"] = read_json(path.as_ref())?;
             v["revision"] = json!(rev)
+        }
+        ["resume", id, "--revision", rev, "--checkpoint", path, "--sha256", expected] => {
+            v = json!({"op":"start","id":id,"revision":rev,"checkpoint":recovery::checkpoint(path,expected)?});
         }
         ["remove" | "start", id, "--revision", rev] => {
             v["id"] = json!(id);
@@ -160,7 +164,7 @@ fn list(rows: &[App], state: &V, desktop: bool) -> Result<V> {
                 "exclusive":a.contains_key("Exclusive"), "admission_mib": live["admission_mib"], "budget_mib":a["BudgetMiB"].parse::<u32>()?, "auto_pin":a["AutoPin"]=="true",
                 "linux_preempt":a.contains_key("LinuxPreempt"), "managed_memory":live["managed_memory"]==true, "resume_pending":live["resume_pending"]==true,
                 "port":p, "status":status, "pid":live["pid"], "owner":owner, "instance_id":instance_id(live),
-                "gpu_uuids":live["gpu_uuids"], "tracked_mib":live["tracked"], "parked_mib":live["snapshot"],
+                "accepts_checkpoint":catalog::env_vars(a,false).is_ok_and(|m|m.contains_key("VRAMSHIFT_ACCEPT_CHECKPOINT")),"guardian_pid":live["guardian_pid"], "gpu_uuids":live["gpu_uuids"], "tracked_mib":live["tracked"], "parked_mib":live["snapshot"],
                 "host_budget_mib":live["host_budget_mib"], "host_used_bytes":live["host_used_bytes"],
                 "file_backed_bytes":live["file_backed_bytes"], "kept_bytes":live["kept_bytes"], "last_kept_bytes":live["last_kept_bytes"],
                 "prepared_bytes":live["prepared_bytes"], "reused_bytes":live["reused_bytes"]
@@ -171,7 +175,7 @@ fn list(rows: &[App], state: &V, desktop: bool) -> Result<V> {
     events.drain(..events.len().saturating_sub(32));
     let mut v = json!({"platform":host::OS,"revision":revision(rows),"rows":result,"device":host::device().unwrap_or(json!({})),"lab":host::lab()});
     v["gpu_check"] = json!(diagnostics::recent(&v["device"]));
-    for key in ["recovery", "adaptive"] {
+    for key in ["recovery", "adaptive", "scheduler"] {
         if state[key].is_object() {
             v[key] = state[key].clone();
         }
@@ -317,6 +321,13 @@ pub fn dispatch(q: V, desktop: bool) -> Result<V> {
             let mut request = json!({"op":op,"id":id,"revision":revision(&rows)});
             if op == "start" {
                 validate(a, false)?;
+                if !q["checkpoint"].is_null() {
+                    ensure!(
+                        !desktop,
+                        "Use the resume command with a verified checkpoint."
+                    );
+                    request["checkpoint"] = q["checkpoint"].clone();
+                }
                 if a["Standalone"] == "false" {
                     host::ensure_idle_lab()?;
                 }

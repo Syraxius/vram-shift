@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/Syraxius/vramshift-unified-memory/actions/workflows/check.yml?query=branch%3Amain"><img src="https://github.com/Syraxius/vramshift-unified-memory/actions/workflows/check.yml/badge.svg?branch=main" alt="Builds and tests" align="absmiddle"></a>
-  &nbsp; <a href="LICENSE">Apache 2.0</a> &nbsp;·&nbsp; <a href="https://github.com/Syraxius/vramshift-unified-memory/releases/tag/v0.1.0-alpha.2">Download alpha.2</a> &nbsp;·&nbsp; <strong><a href="#setup-with-an-agent">Let your agent set it up</a></strong>
+  &nbsp; <a href="LICENSE">Apache 2.0</a> &nbsp;·&nbsp; <a href="https://github.com/Syraxius/vramshift-unified-memory/releases/tag/v0.1.0-alpha.3">Download alpha.3</a> &nbsp;·&nbsp; <strong><a href="#setup-with-an-agent">Let your agent set it up</a></strong>
 </p>
 
 **Keep local LLMs, image generators and video models running on one NVIDIA GPU, even when they won’t all fit in VRAM together.**
@@ -74,12 +74,12 @@ The [setup skill](skills/vramshift-setup/SKILL.md) covers verification and rollb
 
 ## Quick start
 
-[**Download VRAMShift Unified Memory alpha.2**](https://github.com/Syraxius/vramshift-unified-memory/releases/tag/v0.1.0-alpha.2) for Windows or Linux. The installers and portable kits have GitHub build attestations. [Verify your download](docs/install.md#verify-a-release-download) or [build from source](docs/alpha.md#reproduce-the-desktop).
+[**Download VRAMShift Unified Memory alpha.3**](https://github.com/Syraxius/vramshift-unified-memory/releases/tag/v0.1.0-alpha.3) for Windows or Linux. The installers and portable kits have GitHub build attestations. [Verify your download](docs/install.md#verify-a-release-download) or [build from source](docs/alpha.md#reproduce-the-desktop).
 
 | Platform | Installer | Portable |
 | --- | --- | --- |
-| [Windows x64](docs/install.md#windows) | [Windows Setup (.exe)](https://github.com/Syraxius/vramshift-unified-memory/releases/download/v0.1.0-alpha.2/VRAMShift-Setup-x64.exe) | [Windows ZIP](https://github.com/Syraxius/vramshift-unified-memory/releases/download/v0.1.0-alpha.2/vramshift-windows-x64.zip) |
-| [Linux x64](docs/install.md#linux) | [Debian / Ubuntu (.deb)](https://github.com/Syraxius/vramshift-unified-memory/releases/download/v0.1.0-alpha.2/vramshift-linux-amd64.deb) | [Linux tarball](https://github.com/Syraxius/vramshift-unified-memory/releases/download/v0.1.0-alpha.2/vramshift-linux-x64.tar.gz) |
+| [Windows x64](docs/install.md#windows) | [Windows Setup (.exe)](https://github.com/Syraxius/vramshift-unified-memory/releases/download/v0.1.0-alpha.3/VRAMShift-Setup-x64.exe) | [Windows ZIP](https://github.com/Syraxius/vramshift-unified-memory/releases/download/v0.1.0-alpha.3/vramshift-windows-x64.zip) |
+| [Linux x64](docs/install.md#linux) | [Debian / Ubuntu (.deb)](https://github.com/Syraxius/vramshift-unified-memory/releases/download/v0.1.0-alpha.3/vramshift-linux-amd64.deb) | [Linux tarball](https://github.com/Syraxius/vramshift-unified-memory/releases/download/v0.1.0-alpha.3/vramshift-linux-x64.tar.gz) |
 
 1. **Check the GPU.** In [Diagnostics](tray/README.md#check-gpu-sharing), run the small sharing test while your GPU is idle.
 2. **Add your apps.** Choose **Add app**, enter each launch command and set its priority. Give the LLM higher priority if you want it to answer mid-render.
@@ -181,7 +181,7 @@ Open [Compatibility](tray/README.md#check-compatibility) to see your GPU, driver
 | Platform | What to use |
 | --- | --- |
 | [Windows 11](docs/qualification.md) | Start llama.cpp and ComfyUI through VRAMShift. Give llama.cpp higher priority to interrupt supported image and video renders. |
-| [Native Linux](docs/linux.md) | Supported servers switch at idle by default. To let higher-priority llama.cpp requests [pause and resume ComfyUI](docs/linux.md#experimental-render-interruption), enable interruption on the ComfyUI row in alpha.2. |
+| [Native Linux](docs/linux.md) | Supported servers switch at idle by default. To let higher-priority llama.cpp requests [pause and resume ComfyUI](docs/linux.md#experimental-render-interruption), enable interruption on the ComfyUI row in alpha.3. |
 | [Basalt RTX40](docs/benchmarks.md#should-i-try-it) | Tested with Qwen and DeepSeek on Windows and Qwen on Linux. The amount of VRAM reclaimed depends on cache settings. |
 
 Launch each app through VRAMShift from the start. Existing processes cannot join a session. This alpha covers selected CUDA paths. [Check the tested configurations](compatibility.json) and [known limits](docs/release.md#known-failure-boundaries) before running long jobs.
@@ -213,6 +213,14 @@ Clients connect directly to your servers. On Windows, VRAMShift transparently in
 
 When a higher-priority app needs the GPU, VRAMShift waits for a safe point. It can save the paused app’s data in RAM, then restore it at the same GPU addresses. With [file backing](docs/experiments/16-file-backing.md) enabled, it can read unchanged blocks from the original model file on an SSD. Changed blocks stay in RAM. The model file is read-only.
 
+### What happens if the scheduler stops mid-render?
+
+Starting with **alpha.3**, each managed app has its own guardian. If the scheduler exits, VRAMShift reconnects a new one while the apps keep their processes and GPU assignments. Your agent can keep watching the original job. VRAMShift never resubmits the prompt.
+
+We [stopped the scheduler twice on an RTX 4090](evidence/windows-scheduler-recovery-4090.json) with three CUDA test workers running. All three kept their original processes. All six readbacks matched the original data.
+
+Open **Activity** or run `vramshiftctl status` to see what recovered and what needs attention. If an app itself crashes, continuing from a saved file requires [an app that supports checkpoints](docs/recovery.md#resume-an-app-checkpoint). [See how recovery works](docs/recovery.md).
+
 ## Inside a GPU handoff
 
 The [Rust controller](runtime/) runs a [scheduling policy written in Lean](VRAMShift/Desktop.lean). Some of the following optimizations are [opt-in](docs/cli.md#optional-windows-transfers). The best combination depends on your workload.
@@ -230,6 +238,7 @@ The [Rust controller](runtime/) runs a [scheduling policy written in Lean](VRAMS
 | [RAM-backed CUDA allocations](docs/experiments/23-windows-extension.md) | A supported Windows allocation can span VRAM and RAM in one continuous address range. A CUDA kernel can read and write both parts. |
 | [Linux checkpointing](docs/linux.md#experimental-render-interruption) and [demand paging](docs/experiments/19-unified-memory.md) | Pause and restore supported CUDA processes. For eligible managed allocations, let the NVIDIA driver migrate pages on demand. |
 | [GPU verification](docs/experiments/18-word-check.md) | Performance mode checks 64 KiB regions on the GPU. A CPU replay of the checks detected all 62.9 million injected changes across six patterns. The default policy compares every restored byte. |
+| [Restore verification and recovery](docs/recovery.md) | An eligible copy that fails verification gets one more attempt with a full byte comparison. If the result remains uncertain, VRAMShift keeps the affected work from resuming. |
 | [Formal verification](docs/verification.md#what-lean-verifies) | Lean proves properties of the scheduling and memory models, including restore budgets and data preservation under stated assumptions. Tests and GPU traces check the implementation. |
 
 ## Evaluate or contribute

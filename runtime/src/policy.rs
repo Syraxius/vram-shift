@@ -1,39 +1,17 @@
 //! Replay Lean decisions after a policy exit. Never replay device operations.
 use super::*;
-use std::{
-    io::{BufRead, BufReader},
-    process::{Child, ChildStdout},
-};
-struct Engine {
-    child: Child,
-    stdout: BufReader<ChildStdout>,
-}
-impl Drop for Engine {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-    }
-}
+use scheduler::Pipe as Engine;
 impl Engine {
     fn open(path: &Path, retired: u64) -> Result<Self> {
-        let mut child = silent(Command::new(path).arg("--live").arg(retired.to_string()))
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .spawn()?;
-        let stdout = BufReader::new(child.stdout.take().unwrap());
-        let mut engine = Self { child, stdout };
+        let mut engine = Self::launch(
+            Command::new(path).arg("--live").arg(retired.to_string()),
+            128,
+        )?;
         ensure!(
             engine.send("choose image llm")? == "llm",
             "Invalid Lean policy."
         );
         Ok(engine)
-    }
-    fn send(&mut self, s: &str) -> Result<String> {
-        writeln!(self.child.stdin.as_mut().context("Policy stopped.")?, "{s}")?;
-        let mut reply = String::new();
-        self.stdout.by_ref().take(128).read_line(&mut reply)?;
-        ensure!(reply.ends_with('\n'), "Incomplete policy response.");
-        Ok(reply.trim().to_string())
     }
 }
 pub struct Policy {
@@ -184,26 +162,47 @@ impl Policy {
         if waiting.is_empty() {
             return Ok(None);
         }
+        if let Some(reply) = scheduler::select(rank, elapsed, idle, self.rapid, waiting) {
+            // A temporary outage means no new selection. Keep the current
+            // owner and let the heartbeat reconcile a fresh scheduler.
+            return Ok(reply.unwrap_or(None));
+        }
+        let q = waiting
+            .iter()
+            .map(|(r, t)| (*r, t.elapsed().as_millis() as u64))
+            .collect::<Vec<_>>();
+        Ok(self
+            .choose(rank, elapsed as u64, idle, self.rapid, &q)?
+            .checked_sub(1))
+    }
+    pub fn choose(
+        &mut self,
+        rank: u8,
+        elapsed: u64,
+        idle: u64,
+        rapid: u8,
+        waiting: &[(u8, u64)],
+    ) -> Result<usize> {
         let ages = waiting
             .iter()
-            .map(|(r, t)| format!("{}/{}", class(*r), t.elapsed().as_millis()))
+            .map(|(r, t)| format!("{}/{t}", class(*r)))
             .collect::<Vec<_>>()
             .join(" ");
         let n = self
             .call(&format!("pick {rank} {elapsed} {idle} {ages}"))?
             .parse::<usize>()?;
         ensure!(n <= waiting.len(), "Invalid policy selection.");
-        if n > 0 && rank > 0 && self.rapid >= 3 {
-            let (requested, since) = waiting[n - 1];
-            let age = since.elapsed().as_millis();
-            let rapid = self.rapid;
-            let cmd = format!("cool {rapid} {elapsed} {rank} {requested} {age}");
-            match self.call(&cmd)?.as_str() {
-                "wait" => return Ok(None),
+        if n > 0 && rank > 0 && rapid >= 3 {
+            let (requested, age) = waiting[n - 1];
+            match self
+                .call(&format!("cool {rapid} {elapsed} {rank} {requested} {age}"))?
+                .as_str()
+            {
+                "wait" => return Ok(0),
                 "ok" => (),
                 _ => bail!("Invalid cooldown decision."),
             }
         }
-        Ok(n.checked_sub(1))
+        Ok(n)
     }
 }

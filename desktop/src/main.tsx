@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
 import "./style.css";
+import { RecoveryLog, type Recovery } from "./recovery";
 import { Compatibility, gib } from "./compatibility";
 
 const blank = {
@@ -57,7 +58,7 @@ export type Board = {
   platform: string;
   rows: Row[];
   warning: string;
-  recovery?: { blocked: boolean; live_pids: number[] };
+  recovery?: Recovery;
   adaptive?: { mode: "concurrent" | "draining" | "exclusive" };
   device: {
     device?: string;
@@ -787,6 +788,9 @@ function Dashboard() {
             </button>
           )}
         </nav>
+        {board && !editor && tab !== "Activity" && (
+          <RecoveryLog board={board} show={view} />
+        )}
         {(error || board?.warning || note) && !editor && (
           <aside role={error ? "alert" : "status"}>
             {error || board?.warning || note}
@@ -814,25 +818,28 @@ function Dashboard() {
             add={add}
           />
         ) : tab === "Activity" ? (
-          <section>
-            <h2>Recent GPU transfers</h2>
-            {!board.events.length ? (
-              <p>Completed handoffs will appear here during a session.</p>
-            ) : (
-              [...board.events].reverse().map((e, i) => (
-                <div key={i} className="event">
-                  <small>{e.at || "Turn " + e.epoch}</small>
-                  <b>
-                    {rows.find((r) => r.app.Id === e.row)?.app.Name ??
-                      "Closed app"}
-                  </b>
-                  <span>{e.action || e.kind}</span>
-                  <span>{e.mib != null ? gib(e.mib) : ""}</span>
-                  <b>{Math.round(e.ms)} ms</b>
-                </div>
-              ))
-            )}
-          </section>
+          <>
+            <RecoveryLog board={board} />
+            <section>
+              <h2>Recent GPU transfers</h2>
+              {!board.events.length ? (
+                <p>Completed handoffs will appear here during a session.</p>
+              ) : (
+                [...board.events].reverse().map((e, i) => (
+                  <div key={i} className="event">
+                    <small>{e.at || "Turn " + e.epoch}</small>
+                    <b>
+                      {rows.find((r) => r.app.Id === e.row)?.app.Name ??
+                        "Closed app"}
+                    </b>
+                    <span>{e.action || e.kind}</span>
+                    <span>{e.mib != null ? gib(e.mib) : ""}</span>
+                    <b>{Math.round(e.ms)} ms</b>
+                  </div>
+                ))
+              )}
+            </section>
+          </>
         ) : !rows.length ? (
           <section>
             <h2>Add your first application</h2>

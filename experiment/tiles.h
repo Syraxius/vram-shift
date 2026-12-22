@@ -155,8 +155,15 @@ static void check_tags(size_t first, size_t end) {
             const Block *b = &blocks[first];
             if (!b->tags) continue;
             size_t n = tag_count(b->request);
-            if (memcmp(b->tags, scratch_tags + cursor, n * sizeof(Tag)))
-                fault("restore-fingerprint", -1);
+            if (memcmp(b->tags, scratch_tags + cursor, n * sizeof(Tag))) {
+#ifdef NVSB_APP
+                repair_block(b);
+                enqueue_scan(b, cursor);
+                collect_scans(cursor + n);
+                if (memcmp(b->tags, scratch_tags + cursor, n * sizeof(Tag)))
+#endif
+                    fault("restore-fingerprint", -1);
+            }
             stats.checked += b->request;
             cursor += n;
         }

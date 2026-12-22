@@ -1,5 +1,13 @@
 # Changes
 
+## [0.1.0-alpha.3](https://github.com/Syraxius/vramshift-unified-memory/releases/tag/v0.1.0-alpha.3) · scheduler recovery
+
+- Added a guardian for each managed app. The scheduler can restart while the apps keep their processes and GPU assignments. All six readbacks matched in a [three-worker RTX 4090 test](evidence/windows-scheduler-recovery-4090.json) with two scheduler terminations.
+- Kept the supervisor running through malformed commands and temporary status or reply failures. A command receipt lets the client recover a result without repeating the operation.
+- Added one verified retry for eligible memory copies. An uncertain restore keeps the affected work from resuming.
+- Added [recovery history](docs/recovery.md) to Activity and the JSON CLI. Agents can detect an unconfirmed job and explicitly resume a stopped, checkpoint-aware app with a verified file.
+- Added [Lean proofs](VRAMShift/Recovery.lean) for command replay protection, scheduler replacement and restore admission, plus Windows and Linux fault tests.
+
 ## [0.1.0-alpha.2](https://github.com/Syraxius/vramshift-unified-memory/releases/tag/v0.1.0-alpha.2) · experimental prerelease
 
 - Added automatic pairing for bounded Windows servers, a measured Linux peak setting and an explicit option to take turns.

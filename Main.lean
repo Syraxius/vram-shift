@@ -5,6 +5,7 @@ import VRAMShift.Transfer
 import VRAMShift.Managed
 import VRAMShift.Launch
 import VRAMShift.Residency
+import VRAMShift.Recovery
 
 open VRAMShift
 

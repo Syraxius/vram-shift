@@ -34,6 +34,7 @@ Run these after the executable above. Each operation returns one JSON object on 
 | `check-gpu` | Run the [three-worker check](../tray/README.md#check-gpu-sharing) on an idle GPU. Expect status passed, completed 5, workers 3 and 75,497,472 verified bytes. |
 | `export-diagnostics` | Save local counters and the GPU check summary. Returns a local path. Review before sharing. |
 | `start ID --revision REV` | Launch one row. Returns `pid`, `instance_id` and the legacy private `token`. |
+| `resume ID --revision REV --checkpoint FILE --sha256 HASH` | Start a stopped [checkpoint-aware app](recovery.md#resume-an-app-checkpoint) with a verified file. Available from alpha.3. |
 | `stop ID --instance INSTANCE` | Stop the observed instance only. A replacement process invalidates the old ID. The original `--token TOKEN` form remains supported. |
 
 **REV** is the catalog revision returned by `status` or `get`. Read it again after writes. If it changes unexpectedly, compare the new row with the intended change before retrying. The **instance ID** identifies a particular launch. A stale stop must never be retried against a new instance without checking intent. A busy refusal means leave the app running.
@@ -53,6 +54,8 @@ On a standalone Linux test row, [try managed allocation](linux.md#experimental-m
 For the [native Linux managed-memory pilot](linux.md#cuda-unified-memory-for-llamacpp), add `VRAMSHIFT_CHECKPOINT=managed` to `Variables` on a stopped shared llama.cpp row. Preserve the other lines. Check `managed_memory` on the running instance. On events with this flag, `Saved` means a confirmed lock and `Restored` means an unlock. These times measure the handoff. CUDA can move pages later. Use the `sequence` field to follow the sliding event window within one session. A gap requires a new observation.
 
 ## Recover after an unexpected exit
+
+Starting with alpha.3, VRAMShift exposes [recovery events](recovery.md#what-agents-should-watch) in `status` and **Activity**. The scheduler can restart independently while the supervisor keeps the current workers. If the same job is still running, continue watching its original identifiers.
 
 If the tray closes, reopen it and inspect `status` before relaunching anything. The supervisor can keep serving requests independently. If the supervisor itself exits with active rows, the next `status` reports `recovery.affected`, `recovery.live_pids` and `recovery.blocked`. The launcher compares process lifetimes when available. It refuses a fresh session while an earlier worker is still present. Inspect the processes and save any recoverable work. Close them through their own controls. Never kill a process solely by its recorded PID.
 

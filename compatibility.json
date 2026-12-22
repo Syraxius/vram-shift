@@ -14,11 +14,12 @@
     "package_helper": "runtime/Cargo.toml",
     "cli": {
       "reference": "docs/cli.md",
+      "recovery": "docs/recovery.md",
       "windows": "vramshiftctl.exe",
       "linux": "vramshiftctl",
       "requires_gui": false,
       "output": "json",
-      "commands": ["status", "get", "watch", "check", "check-gpu", "export-diagnostics", "preview", "apply", "add", "update", "remove", "start", "stop"],
+      "commands": ["status", "get", "watch", "check", "check-gpu", "export-diagnostics", "preview", "apply", "add", "update", "remove", "start", "resume", "stop"],
       "catalog_guard": "--revision",
       "stop_guard": "--instance"
     },
@@ -38,7 +39,7 @@
   },
   "design": {
     "windows_handoff": "safe point during supported CUDA workloads",
-    "linux_handoff": "idle by default, opt-in ComfyUI interruption on alpha.2 or main",
+    "linux_handoff": "idle by default, opt-in ComfyUI interruption on alpha.2 or later",
     "proxy_required":false,
     "client_endpoints":"unchanged",
     "resident_workers":"one active owner per physical GPU",
@@ -84,7 +85,7 @@
      "evidence":["docs/experiments/19-unified-memory.md","evidence/unified-memory.json","experiment/managed_pressure.py"]},
     {"id":"linux-render-interrupt","os":"linux","gpu":"RTX 4070 Laptop 8 GiB","status":"pilot",
      "supports":["ComfyUI interrupted by higher priority llama.cpp","Qwen3 4B","Qwen Image 2.1","Wan 2.1 1.3B","automatic resume without polling"],
-     "limits":["explicit LinuxPreempt opt-in on alpha.2 or main","one device and driver 595.112.07","two interrupted trials per workflow","short replies","alpha.1 candidate waits for idle"],
+     "limits":["explicit LinuxPreempt opt-in on alpha.2 or later","one device and driver 595.112.07","two interrupted trials per workflow","short replies","alpha.1 candidate waits for idle"],
      "evidence":["docs/linux.md","evidence/linux-interrupt-4070/wan-0.json","evidence/linux-interrupt-4070/wan-1.json","evidence/linux-interrupt-4070/wan-2.json","evidence/linux-interrupt-4070/qwen-0.json","evidence/linux-interrupt-4070/qwen-1.json","evidence/linux-interrupt-4070/qwen-2.json","evidence/linux-interrupt-4070/wan-pressure.json","tools/check_stack.py","packaging/linux_resume_smoke.py"]},
     {"id":"windows-repeated-8g5","os":"windows","gpu":"RTX 4090","status":"historical-trial",
      "supports":["320 observations on 9486f4e","8.5 GiB Wan reserve","paired timing and pixel checks"],

@@ -110,6 +110,9 @@ def gate():
             epoch = "0"
         room = " 1728 8192" if action == "pause" and not Path("duplex").exists() else ""
         if answer == "restored":
+            if Path("repair").exists():
+                Path("repair").unlink()
+                send(f"repaired {epoch}")
             room = f" 0 {prefix} 0"
             prefix = 0
         idle = 0 if Path("active").exists() else 5000
@@ -262,18 +265,24 @@ def exercise(kit, folder, groups=False, adaptive=False, compare=False, automatic
             cmd(op="start", id=row, revision=board["revision"])
             wait(lambda s: s["owner"] == key)
         both = wait(lambda s: s["instances"][a]["snapshot"] == 64)
+        from recovery_smoke import interrupt_scheduler
+        assert len({both["instances"][k]["guardian_pid"] for k in (a, b)}) == 2
+        interrupt_scheduler(cli, state)
         assert both["instances"][a]["kept_bytes"] == 64 << 20
         (folder/"second/busy").touch()
         assert "busy" in cmd(False, op="stop", id=ids[1], token=both["instances"][b]["token"])
         (folder/"second/busy").unlink()
+        (folder/"first/repair").touch()
         (folder/"first/pressure").touch()
         (folder/"first/request").touch()
         trimmed = wait(lambda s: s["telemetry"]["retries"] == 1 and s["owner"] is None)
         assert all(trimmed["instances"][key]["snapshot"] == 128 and
                    not trimmed["instances"][key]["kept_bytes"] for key in (a,b))
+        assert trimmed["recovery"]["active"]["app:"+ids[0]]["code"] == "memory_pressure"
         assert trimmed["instances"][a]["prepared_bytes"] == 16 << 20
         after = wait(lambda s: s["owner"] == a and s["telemetry"]["restored"] == 128 << 20)
         assert all(after["instances"][k]["pid"] == both["instances"][k]["pid"] for k in (a,b))
+        assert any(e["code"] == "verification_repaired" for e in after["recovery"]["events"])
         for name in ("first","second"):
             (folder/name/"duplex").touch()
         # Roll back a preloaded prefix when mapping the suffix fails.
@@ -290,6 +299,7 @@ def exercise(kit, folder, groups=False, adaptive=False, compare=False, automatic
         (folder/"second/request").touch()
         final = wait(lambda s: s["owner"] == b and a not in s["instances"])
         assert final["instances"][b]["pid"] == both["instances"][b]["pid"]
+        assert final["recovery"]["active"]["app:"+ids[0]]["code"] == "transfer_failed"
         assert (folder/"second/discarded").exists()
         print("PASS simulated Windows handoff, authenticated readiness, busy stop, preparation, retention, pressure rollback, trim, stale reply isolation and same-PID resume")
     finally:

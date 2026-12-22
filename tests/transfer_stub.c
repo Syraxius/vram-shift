@@ -25,6 +25,7 @@ typedef struct {
 
 static Block blocks[13];
 static size_t count, resources, calls, oom_at, readbacks, corrupt;
+static int persistent;
 static jmp_buf failure;
 static void fault(const char *operation, int code) {
     if (!strcmp(operation, "restore-compare") && code == -1) longjmp(failure, 1);
@@ -74,12 +75,16 @@ static CUresult real_StreamSynchronize(CUstream s) {
         memcpy(s->upload_dst, s->upload_src, s->upload_n);
     }
     memcpy(s->readback_dst, s->readback_src, s->readback_n);
-    if (++readbacks == corrupt) ((unsigned char *)s->readback_dst)[s->readback_n-1] ^= 1;
+    if (++readbacks == corrupt || (persistent && readbacks > corrupt)) ((unsigned char *)s->readback_dst)[s->readback_n-1] ^= 1;
     memset(s, 0, sizeof *s);
     return CUDA_SUCCESS;
 }
 static CUresult real_MemcpyDtoH(void *dst, CUdeviceptr src, size_t n) {
     memcpy(dst, (const void *)src, n);
+    return CUDA_SUCCESS;
+}
+static CUresult real_MemcpyHtoD(CUdeviceptr dst, const void *src, size_t n) {
+    memcpy((void *)dst, src, n);
     return CUDA_SUCCESS;
 }
 #include "../experiment/transfer.h"
@@ -187,6 +192,10 @@ int main(void) {
     blocks[0] = (Block){(uintptr_t)a, 399, b, 0, 0};
     assert(pool_init());
     corrupt = readbacks + 7; /* last chunk of the final partial ring */
+    pipeline(TRANSFER_SLOTS);
+    assert(readbacks == corrupt + 1 && !memcmp(a,b,399));
+    corrupt = readbacks + 7;
+    persistent = 1;
     if (!setjmp(failure)) {
         pipeline(TRANSFER_SLOTS);
         abort();

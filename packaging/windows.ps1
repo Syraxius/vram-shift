@@ -102,6 +102,8 @@ if ($LASTEXITCODE) { throw 'Standalone launcher test failed' }
 if ($LASTEXITCODE) { throw 'Simulated handoff test failed' }
 & python -B "$PSScriptRoot\agent_smoke.py" $stage
 if ($LASTEXITCODE) { throw 'Headless launcher test failed' }
+& python -B "$PSScriptRoot\recovery_smoke.py" $stage
+if ($LASTEXITCODE) { throw 'Supervisor recovery test failed' }
 $originalData = $env:LOCALAPPDATA
 try {
     $env:LOCALAPPDATA = Join-Path $native ('clean-' + [guid]::NewGuid().ToString('N'))

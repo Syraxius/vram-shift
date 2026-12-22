@@ -33,6 +33,7 @@ python3 packaging/manifest.py "$stage" "$rev"
 "$stage/check"
 python3 -B packaging/installation_test.py "$stage"
 python3 -B packaging/agent_smoke.py "$stage"
+python3 -B packaging/recovery_smoke.py "$stage"
 python3 -B packaging/controller_smoke.py "$stage"
 python3 -B packaging/linux_resume_smoke.py "$stage"
 XDG_CONFIG_HOME="$work/test-profile" "$stage/VRAMShift" --check-controller

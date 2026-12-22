@@ -12,6 +12,7 @@ static int prefetch_banks;
 #define DEFAULT_CHUNK ((size_t)4 << 20)
 typedef struct {
     CUstream stream;
+    CUdeviceptr destination;
     unsigned char *upload, *readback, *host;
     size_t size;
     /* Prepared bytes belong to this exact parked snapshot, once only. */
@@ -34,6 +35,8 @@ static TransferPool pool;
 static size_t chunk_bytes = DEFAULT_CHUNK;
 #ifdef NVSB_APP
 static int pool_init(void);
+static volatile LONG repaired;
+static void repair_block(const Block *b);
 #include "tiles.h"
 #endif
 
@@ -55,6 +58,24 @@ static int equal_bytes(const unsigned char *a, const unsigned char *b, size_t n)
 
 #ifdef NVSB_APP
 #include "file_backing.h"
+
+/* A scan mismatch is recoverable only from an intact local snapshot.
+ * The caller also repeats the original GPU check before publication. */
+static void repair_block(const Block *b) {
+    if (!b->valid || !b->snapshot || b->remote) fault("restore-fingerprint", -1);
+    unsigned char *scratch = malloc(TILE_BYTES);
+    if (!scratch) fault("scratch", -1);
+    for (size_t off = 0; off < b->request; off += TILE_BYTES) {
+        if (disk_source(b, off)) fault("restore-fingerprint", -1);
+        size_t n = b->request - off;
+        if (n > TILE_BYTES) n = TILE_BYTES;
+        CUDA(real_MemcpyHtoD(b->ptr + off, b->snapshot + off, n));
+        CUDA(real_MemcpyDtoH(scratch, b->ptr + off, n));
+        if (!equal_bytes(scratch, b->snapshot + off, n)) fault("restore-compare", -1);
+    }
+    free(scratch);
+    InterlockedExchange(&repaired, 1);
+}
 #endif
 
 static void pool_destroy(void) {
@@ -155,8 +176,18 @@ static void complete(TransferSlot *slot) {
         return; /* check_tags must succeed before any admission. */
     }
 #endif
-    if (!equal_bytes(slot->host, slot->readback, slot->size))
-        fault("restore-compare", -1);
+    if (!equal_bytes(slot->host, slot->readback, slot->size)) {
+        /* One ordered recopy after a successful fence. A CUDA error or
+         * second mismatch is terminal. Never retry an unknown command. */
+        if (slot->upload != slot->host) memcpy(slot->upload, slot->host, slot->size);
+        CUDA(real_MemcpyHtoDAsync(slot->destination, slot->upload, slot->size, slot->stream));
+        CUDA(real_MemcpyDtoHAsync(slot->readback, slot->destination, slot->size, slot->stream));
+        CUDA(real_StreamSynchronize(slot->stream));
+        if (!equal_bytes(slot->host, slot->readback, slot->size)) fault("restore-compare", -1);
+#ifdef NVSB_APP
+        InterlockedExchange(&repaired, 1);
+#endif
+    }
     slot->size = 0;
 }
 
@@ -238,6 +269,7 @@ static void pipeline_range(size_t lane, size_t first, size_t end) {
             if (lane == TRANSFER_SLOTS || index % TRANSFER_SLOTS == lane) {
                 TransferSlot *slot = &pool.slots[index];
                 complete(slot);
+                slot->destination = b->ptr + off;
                 slot->host = b->snapshot + off;
                 slot->size = n;
                 const void *src = slot->host;
@@ -317,8 +349,14 @@ static void verify_serial(int vectorize) {
             if (n > chunk) n = chunk;
             CUDA(real_MemcpyDtoH(scratch, b->ptr + off, n));
             if (vectorize ? !equal_bytes(scratch, b->snapshot + off, n) :
-                            memcmp(scratch, b->snapshot + off, n) != 0)
-                fault("restore-compare", -1);
+                            memcmp(scratch, b->snapshot + off, n) != 0) {
+                CUDA(real_MemcpyHtoD(b->ptr + off, b->snapshot + off, n));
+                CUDA(real_MemcpyDtoH(scratch, b->ptr + off, n));
+                if (!equal_bytes(scratch, b->snapshot + off, n)) fault("restore-compare", -1);
+#ifdef NVSB_APP
+                InterlockedExchange(&repaired, 1);
+#endif
+            }
         }
     }
     free(scratch);

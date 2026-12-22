@@ -65,7 +65,14 @@ int cuMemcpyDtoHAsync_v2(void *dst,void *src,size_t n,void *s){
     memcpy(dst,src,n); return s!=&mapping;
 }
 int cuMemcpyHtoDAsync_v2(void *dst,void *src,size_t n,void *s){
-    memcpy(dst,src,n); return s!=&mapping;
+    static int injected;
+    memcpy(dst,src,n);
+#ifdef PERSISTENT
+    if (n) ((unsigned char*)dst)[n-1]^=1;
+#else
+    if (!injected++ && n) ((unsigned char*)dst)[n-1]^=1;
+#endif
+    return s!=&mapping;
 }
 int cuMemsetD8Async(void *dst,unsigned char value,size_t n,void *s){
     assert(!value); clears++; memset(dst,value,n); return s!=&mapping;
@@ -234,10 +241,10 @@ def serve(port):
     HTTPServer(("127.0.0.1", port), Handler).serve_forever()
 
 
-def test(kit, work, custom, groups=False, managed=False, adaptive=False):
+def test(kit, work, custom, groups=False, managed=False, adaptive=False, persistent=False):
     subprocess.run(
         ["cc", "-shared", "-fPIC", "-x", "c", "-", "-o", work / "libcuda.so.1"],
-        input=(GROUP_DRIVER if groups else ("#define MANAGED\n" if managed else "#define ADAPTIVE\n" if adaptive else "") + DRIVER).encode(),
+        input=(GROUP_DRIVER if groups else ("#define PERSISTENT\n" if persistent else "#define MANAGED\n" if managed else "#define ADAPTIVE\n" if adaptive else "") + DRIVER).encode(),
         check=True,
     )
     smi = work / "nvidia-smi"
@@ -314,6 +321,38 @@ def test(kit, work, custom, groups=False, managed=False, adaptive=False):
         for row in (a, b):
             live[row] = cli("start", row, "--revision", applied["revision"])["instance_id"]
         assert status()[a]["managed_memory"] == managed and not status()[b]["managed_memory"]
+        if persistent:
+            # Leave the request outstanding on the closed gate. A second
+            # corrupted readback must never publish an owner or be replayed.
+            with socket.create_connection(("127.0.0.1", ports[0]), timeout=5) as sock:
+                sock.sendall(b"GET /completion HTTP/1.0\r\n\r\n")
+                wait_for(lambda rows: rows[a]["status"] == "Restore unconfirmed")
+                s = cli("status")
+                assert s["recovery"]["active"]["app:"+a]["code"]=="restore_unconfirmed"
+                assert not any(r["owner"] for r in s["rows"])
+                from recovery_smoke import interrupt_scheduler
+                interrupt_scheduler(kit/"vramshiftctl", work/"vramshift/runtime.json")
+                assert not any(r["owner"] for r in status().values())
+                assert {k:r["instance_id"] for k,r in status().items()}==live
+            # An agent watching the other parked app must learn that the
+            # original job is unconfirmed when that exact process goes away.
+            instance = live[b]
+            with subprocess.Popen([kit / "vramshiftctl", "watch", b, "--instance", instance,
+                                   "--prompt", "original-job", "--timeout", "9"],
+                                  env=env, stdout=subprocess.PIPE) as watcher:
+                # The watcher creates its deadline thread after binding.
+                deadline = time.monotonic() + 5
+                while len(list(Path(f"/proc/{watcher.pid}/task").glob("*"))) < 2:
+                    assert watcher.poll() is None and time.monotonic() < deadline
+                    time.sleep(.02)
+                cli("stop", b, "--instance", instance)
+                live.pop(b)
+                result, _ = watcher.communicate(timeout=6)
+                assert watcher.returncode == 0
+                assert json.loads(result)["result"] == dict(event="unconfirmed", id=b,
+                    instance_id=instance, prompt_id="original-job")
+            print("PASS persistent corruption stays fenced across restart and a lost job stays unconfirmed")
+            return
         if adaptive:
             wait_for(lambda rows: rows[a]["owner"] and rows[b]["owner"])
             assert cli("status")["adaptive"]["mode"] == "concurrent"
@@ -372,12 +411,20 @@ def test(kit, work, custom, groups=False, managed=False, adaptive=False):
             assert conn.getresponse().read() == b"{}"
             conn.close()
             wait_for(lambda rows: rows[a]["owner"] and rows[b]["resume_pending"])
+            if _ == 0:
+                from recovery_smoke import interrupt_scheduler
+                assert len({r["guardian_pid"] for r in status().values()}) == 2
+                interrupt_scheduler(kit/"vramshiftctl", work/"vramshift/runtime.json")
             assert "interrupted" in cli("stop", b, "--instance", live[b], ok=False)
             (work / "writing").unlink()
             # Query the controller only. An HTTP probe to the renderer would
             # itself generate demand and hide a stuck resume.
             wait_for(lambda rows: rows[b]["owner"] and not rows[b]["resume_pending"])
             assert {k: r["instance_id"] for k, r in status().items()} == live
+        if custom:
+            events = json.loads((work/"vramshift/runtime.json").read_text())["recovery"]["events"]
+            assert any(e["code"]=="verification_repaired" for e in events), events
+            print("PASS one corrupt upload repaired before admission")
         assert "busy" in cli("stop", b, "--instance", live[b], ok=False)
     finally:
         for name in ("render", "writing"):
@@ -393,6 +440,8 @@ if __name__ == "__main__":
     else:
         with tempfile.TemporaryDirectory() as directory:
             test(Path(sys.argv[1]).resolve(), Path(directory), False, adaptive=True)
+        with tempfile.TemporaryDirectory() as directory:
+            test(Path(sys.argv[1]).resolve(), Path(directory), True, persistent=True)
         for custom in (False, True):
             with tempfile.TemporaryDirectory() as directory:
                 test(Path(sys.argv[1]).resolve(), Path(directory), custom)

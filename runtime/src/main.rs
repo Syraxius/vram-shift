@@ -23,6 +23,8 @@ mod linux;
 mod policy;
 #[cfg(any(windows, test))]
 mod protocol;
+mod recovery;
+mod scheduler;
 mod server;
 mod session;
 #[cfg(windows)]
@@ -148,6 +150,36 @@ fn main() {
     let args = env::args().skip(1).collect::<Vec<_>>();
     let result = match args.first().map(String::as_str) {
         Some("--device-order") => groups::cuda_order(),
+        Some("--app-guardian") => {
+            // The launch description is private to one anonymous pipe.
+            use std::io::BufRead;
+            let mut msg = String::new();
+            let outcome = (|| -> Result<()> {
+                std::io::stdin()
+                    .lock()
+                    .take(LIMIT as u64)
+                    .read_line(&mut msg)?;
+                ensure!(msg.ends_with('\n'), "Incomplete launch specification.");
+                #[cfg(windows)]
+                spawn::guard(&msg)?;
+                #[cfg(unix)]
+                linux::guard(&msg)?;
+                Ok(())
+            })();
+            // Stdout after the handshake is exclusively the CUDA protocol.
+            if outcome.is_err() {
+                std::process::exit(1)
+            }
+            return;
+        }
+        Some("--scheduler") => {
+            // The protocol has no terminal JSON envelope. If the guardian
+            // closes its pipe, exit without another write to stdout.
+            if scheduler::run().is_err() {
+                std::process::exit(1)
+            }
+            return;
+        }
         Some("--guardian") => session::serve().map(|_| V::Null),
         Some("--desktop") => read_json(Path::new("-")).and_then(|v| cli::dispatch(v, true)),
         Some("--worker") => kit::worker(&args[1..]),

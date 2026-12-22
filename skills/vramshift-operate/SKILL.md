@@ -14,3 +14,9 @@ Use the verified kit as the desktop user. Run `.\vramshiftctl.exe` on Windows or
 5. Re-read status after changes and verify the intended result. Refresh the revision before each write. On a conflict inspect the changes before deciding whether the original request still applies. Report what changed and which processes remain. Keep credentials, private paths, raw tokens and launch arguments out of shared output.
 
 A running process is separate from a verified GPU handoff. For a handoff request use the [real-workload checks](../../docs/agents.md#verify-a-real-handoff).
+
+## Recover an interrupted session
+
+Read [recovery status](../../docs/recovery.md#what-agents-should-watch) before changing anything. If the scheduler restarted and the instance ID still matches, keep watching the same job. Check the app's history and saved files on `unconfirmed`, `intervention` or an unknown command outcome. Never automatically replay a prompt or restart a busy worker.
+
+For a user-requested continuation, check that `--help` lists `resume`, the row is stopped and `accepts_checkpoint` is true. Only use a trusted app checkpoint with a previously recorded digest. Follow the [checkpoint protocol](../../docs/recovery.md#resume-an-app-checkpoint) and verify continuation in the app itself. A new instance ID confirms a new process only.

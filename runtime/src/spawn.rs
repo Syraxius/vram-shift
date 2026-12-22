@@ -3,7 +3,7 @@
 use super::*;
 use catalog::App;
 use std::{
-    io::{BufRead, BufReader, PipeWriter},
+    io::{BufRead, BufReader},
     os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle},
     ptr::{null, null_mut},
     sync::mpsc::{self, Receiver},
@@ -14,7 +14,8 @@ pub struct Process {
     pub pid: u32,
     handle: OwnedHandle,
     pub events: Receiver<String>,
-    pub send: PipeWriter,
+    pub send: Box<dyn Write + Send>,
+    pub guard: Option<session::Owned>,
 }
 fn ok(value: i32) -> Result<()> {
     if value == 0 {
@@ -123,7 +124,10 @@ fn environment(
     vars.remove("VRAMSHIFT_HOST_MIB");
     vars.remove("VRAMSHIFT_BACKING_FILE");
     vars.remove("VRAMSHIFT_BACKING_FREE_MIB");
+    vars.remove("VRAMSHIFT_RESUME_FILE");
+    vars.remove("VRAMSHIFT_RESUME_SHA256");
     vars.extend(catalog::env_vars(a, true)?);
+    vars.extend(recovery::app_environment(a));
     let cap: u64 = limits.iter().sum();
     if plan.multi_host {
         vars.insert("CUDA_VISIBLE_DEVICES".into(), plan.ids.join(","));
@@ -159,6 +163,7 @@ fn environment(
         ("NVSB_APP_TARGET", target.display().to_string()),
         ("NVSB_CAP_MIB", cap.to_string()),
         ("NVSB_PINNED_MIB", pins.to_string()),
+        ("NVSB_RECOVERY", "1".to_string()),
         ("NVSB_REPORT_V2", "1".to_string()),
         ("NVSB_ADAPTIVE", "1".to_string()),
         ("NVSB_LAB_SAVE", "1".to_string()),
@@ -185,7 +190,7 @@ impl Drop for Attributes {
         unsafe { DeleteProcThreadAttributeList(self.0) }
     }
 }
-pub fn launch(a: &App, plan: &groups::Placement, limits: &[u64], pins: u64) -> Result<Process> {
+fn launch_native(a: &App, plan: &groups::Placement, limits: &[u64], pins: u64) -> Result<Process> {
     let (input, send) = std::io::pipe()?;
     let (reader, output) = std::io::pipe()?;
     let log = session::log(data()?.join(format!("{}.log", a["Id"])))?;
@@ -255,9 +260,15 @@ pub fn launch(a: &App, plan: &groups::Placement, limits: &[u64], pins: u64) -> R
     let child = Process {
         pid: pi.dwProcessId,
         handle,
-        send,
+        send: Box::new(send),
+        guard: None,
         events,
     };
+    relay(reader, tx)?;
+    Ok(child)
+}
+
+fn relay(reader: impl Read + Send + 'static, tx: mpsc::SyncSender<String>) -> Result<()> {
     std::thread::Builder::new().spawn(move || {
         let mut r = BufReader::new(reader);
         loop {
@@ -271,5 +282,53 @@ pub fn launch(a: &App, plan: &groups::Placement, limits: &[u64], pins: u64) -> R
             }
         }
     })?;
-    Ok(child)
+    Ok(())
+}
+
+/// Own exactly one process and its private CUDA pipes. Other workers and
+/// the replaceable scheduler can't access either end of these handles.
+pub fn guard(msg: &str) -> Result<()> {
+    let (a, plan, limits, pins): (App, groups::Placement, Vec<u64>, u64) =
+        serde_json::from_str(msg)?;
+    catalog::validate(&a, false)?;
+    let mut app = launch_native(&a, &plan, &limits, pins)?;
+    session::ready(app.pid)?;
+    let mut send = std::mem::replace(&mut app.send, Box::new(std::io::sink()));
+    std::thread::Builder::new().spawn(move || {
+        let _ = std::io::copy(&mut std::io::stdin().lock(), &mut send);
+        // EOF closes the gate's input. The app cannot receive new grants.
+    })?;
+    while let Ok(event) = app.events.recv() {
+        writeln!(std::io::stdout(), "{event}")?;
+    }
+    Ok(())
+}
+
+pub fn launch(a: &App, plan: &groups::Placement, limits: &[u64], pins: u64) -> Result<Process> {
+    let (mut guard, pid, birth) =
+        session::custodian(Command::new(env::current_exe()?), &(a, plan, limits, pins))?;
+    // The custodian retains the original handle until the gate disconnects.
+    let h = unsafe {
+        OpenProcess(
+            PROCESS_TERMINATE | PROCESS_QUERY_INFORMATION | PROCESS_VM_READ | PROCESS_SYNCHRONIZE,
+            0,
+            pid,
+        )
+    };
+    ensure!(!h.is_null(), "Missing application handle.");
+    let handle = unsafe { OwnedHandle::from_raw_handle(h) };
+    ensure!(
+        host::started(pid) == Some(birth),
+        "Stale application handle."
+    );
+    let (tx, events) = mpsc::sync_channel(128);
+    relay(guard.0.stdout.take().unwrap(), tx)?;
+    let send = Box::new(guard.0.stdin.take().unwrap());
+    Ok(Process {
+        pid,
+        handle,
+        events,
+        send,
+        guard: Some(guard),
+    })
 }

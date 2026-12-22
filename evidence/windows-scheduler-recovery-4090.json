@@ -1,0 +1,24 @@
+{
+  "test": "windows-cuda-scheduler-recovery",
+  "schema": 1,
+  "utc": "2026-12-22T14:13:26+00:00",
+  "device": "NVIDIA GeForce RTX 4090",
+  "driver": "621.47",
+  "revision": "dev-recovery",
+  "manifest_sha256": "9bbb4e584e1aac086dde104c235a5f30281f642b65ff730b885866079a0a1b3f",
+  "private_bytes_per_worker": 8388608,
+  "rounds": [
+    {
+      "restarts": 1,
+      "original_instances": 3,
+      "verified_readbacks": 3,
+      "generation": 2
+    },
+    {
+      "restarts": 2,
+      "original_instances": 3,
+      "verified_readbacks": 3,
+      "generation": 3
+    }
+  ]
+}

@@ -29,6 +29,7 @@ test.beforeEach(async ({ page }) => {
       scenario &&
       scenario !== "linux" &&
       scenario !== "groups" &&
+      scenario !== "recovery" &&
       scenario !== "lost"
     )
       rows.length = 0;
@@ -55,6 +56,30 @@ test.beforeEach(async ({ page }) => {
       },
       events: [],
     };
+    if (scenario === "recovery") {
+      const issue = {
+        scope: "app:1",
+        phase: "waiting",
+        code: "memory_pressure",
+        sequence: 2,
+      };
+      data.recovery = {
+        blocked: false,
+        live_pids: [],
+        active: { "app:1": issue },
+        events: [
+          {
+            scope: "scheduler",
+            phase: "recovered",
+            code: "scheduler_restarted",
+            sequence: 1,
+          },
+          issue,
+        ],
+      };
+      rows[1].instance = { pid: 458, token: "session", snapshot: 8561 };
+      rows[1].status = "Parked";
+    }
     if (scenario === "lost") {
       data.recovery = { blocked: true, live_pids: [111] };
       data.warning = "Supervisor lost. Check previous processes [111].";
@@ -469,4 +494,24 @@ test("Linux peak control preserves unrelated variables and supports exclusive fa
   await page.getByLabel(/Always take turns/).uncheck();
   await peak.fill("");
   await expect(vars).toHaveValue("EXISTING=keep");
+});
+
+test("active recovery links to app-specific history", async ({ page }) => {
+  await page.goto("/?recovery");
+  await expect(page.locator(".recovery-summary")).toContainText(
+    "Image studio · Waiting for memory",
+  );
+  await page.getByRole("button", { name: "View activity" }).click();
+  const history = page.getByRole("region", { name: "Recovery history" });
+  await expect(history.locator(".recovery-item").first()).toContainText(
+    "Image studio",
+  );
+  await expect(
+    history.getByText("Scheduler reconnected to the running apps."),
+  ).toBeVisible();
+  await expect(history.getByText("Recovered", { exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 560, height: 650 });
+  expect(
+    await history.evaluate((node) => node.scrollWidth <= node.clientWidth),
+  ).toBeTruthy();
 });

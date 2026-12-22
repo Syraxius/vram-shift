@@ -239,6 +239,20 @@ pub fn env_vars(a: &App, expand: bool) -> Result<App> {
             );
             continue;
         }
+        ensure!(
+            !matches!(
+                k.as_str(),
+                "VRAMSHIFT_RESUME_FILE" | "VRAMSHIFT_RESUME_SHA256"
+            ),
+            "Use the resume command for checkpoints."
+        );
+        if k == "VRAMSHIFT_ACCEPT_CHECKPOINT" {
+            ensure!(
+                v == "1" && out.insert(k, v.into()).is_none(),
+                "Use VRAMSHIFT_ACCEPT_CHECKPOINT=1 once."
+            );
+            continue;
+        }
         if k == "VRAMSHIFT_WORKING_SET_MIB" {
             ensure!(
                 a["Standalone"] == "false"

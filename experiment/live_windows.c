@@ -1001,10 +1001,21 @@ static DWORD WINAPI control(void *arg) {
             END(restore_time, transfer);
             if (success) {
                 phase = RESTORED;
+#ifdef NVSB_APP
+                if (InterlockedExchange(&repaired, 0) && getenv("NVSB_RECOVERY")) {
+                    char notice[64];
+                    snprintf(notice, sizeof notice, "repaired %llu\n", epoch);
+                    send_line(notice);
+                }
+#endif
                 report("restored");
             } else {
                 phase = RETRY;
-                report("pressure");
+#ifdef NVSB_APP
+                if (backing.failed && getenv("NVSB_RECOVERY")) report("backing");
+                else
+#endif
+                    report("pressure");
             }
         } else if (epoch != id) fault("epoch", -1);
 #ifdef NVSB_APP

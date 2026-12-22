@@ -117,7 +117,10 @@ impl FileStore {
             readers.jobs.push(thread::Builder::new().spawn(move || {
                 for (i, pos) in requests {
                     let mut data = vec![0; TILE];
-                    let result = file.read_exact_at(&mut data, pos).map(|()| (i, data));
+                    let result = file
+                        .read_exact_at(&mut data, pos)
+                        .or_else(|_| file.read_exact_at(&mut data, pos))
+                        .map(|()| (i, data));
                     if tx.send(result).is_err() {
                         break;
                     }

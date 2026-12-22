@@ -10,6 +10,7 @@
 | Run a local LLM while ComfyUI renders | [Quick start](../README.md#quick-start) and [desktop controls](../tray/README.md) |
 | Install or configure with a coding agent | [Setup and verification](agents.md) |
 | Download and install on Windows or Linux | [Installers and portable kits](install.md) |
+| Recover a running workflow | [Scheduler recovery, job status and app checkpoints](recovery.md) |
 | Manage apps without the tray | [JSON CLI](cli.md) and [operations skill](../skills/vramshift-operate/SKILL.md) |
 | Run on a Linux workstation or laptop | [Native Linux prerequisites and tests](linux.md) |
 | Choose between a model proxy, a GPU queue and CUDA memory sharing | [Compare approaches](choosing.md) |

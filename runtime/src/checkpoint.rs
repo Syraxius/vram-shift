@@ -115,6 +115,7 @@ pub(super) struct Storage {
     backing: Option<FileStore>,
     length: usize,
     poisoned: bool,
+    repaired: bool,
 }
 
 impl Storage {
@@ -156,6 +157,7 @@ impl Storage {
             backing,
             length: 0,
             poisoned: false,
+            repaired: false,
         };
         storage.with_context(|s| {
             for slot in &mut s.slots {
@@ -190,7 +192,7 @@ impl Storage {
         result
     }
 
-    fn finish_slot(&mut self, index: usize, restore: bool) -> Result<()> {
+    fn finish_slot(&mut self, index: usize, restore: bool, d: &DeviceData) -> Result<()> {
         let slot = &mut self.slots[index];
         let Some(i) = slot.pending else { return Ok(()) };
         let n = TILE.min(self.length - i * TILE);
@@ -206,7 +208,29 @@ impl Storage {
                         std::slice::from_raw_parts(slot.buffer.cast::<u8>(), n) == bytes
                     }
                 };
-                ensure!(ok, "CUDA custom restore disagreed with snapshot.");
+                if !ok {
+                    // Only an equality mismatch after a successful event wait
+                    // can be retried. Never reissue a failed driver operation.
+                    match &self.chunks[i] {
+                        Tile::Ram(expected) => {
+                            std::ptr::copy_nonoverlapping(expected.as_ptr(), slot.buffer.cast(), n)
+                        }
+                        Tile::Zero => slot.buffer.write_bytes(0, n),
+                        // This bank still holds the immutable file tile.
+                        Tile::File(_) => {}
+                    }
+                    let dst = d.address + (i * TILE) as u64;
+                    check((self.api.upload)(dst, slot.buffer, n, d.stream))?;
+                    check((self.api.download)(slot.buffer.add(TILE), dst, n, d.stream))?;
+                    check((self.api.record)(slot.event, d.stream))?;
+                    check((self.api.wait)(slot.event))?;
+                    ensure!(
+                        std::slice::from_raw_parts(slot.buffer.cast::<u8>(), n)
+                            == std::slice::from_raw_parts(slot.buffer.cast::<u8>().add(TILE), n),
+                        "CUDA custom restore disagreed with snapshot."
+                    );
+                    self.repaired = true;
+                }
             } else {
                 self.chunks[i] = if bytes.iter().all(|&b| b == 0) {
                     Tile::Zero
@@ -249,7 +273,7 @@ impl Storage {
         };
         for i in 0..self.chunks.len() {
             let bank = i % BANKS;
-            self.finish_slot(bank, restore)?;
+            self.finish_slot(bank, restore, d)?;
             let slot = &mut self.slots[bank];
             let n = TILE.min(d.size - i * TILE);
             let dst = d.address + (i * TILE) as u64;
@@ -280,11 +304,19 @@ impl Storage {
             slot.pending = Some(i);
         }
         for bank in 0..BANKS {
-            self.finish_slot(bank, restore)?;
+            self.finish_slot(bank, restore, d)?;
         }
         Ok(())
     }
 
+    pub(super) fn incomplete(&self) -> bool {
+        self.poisoned
+    }
+    pub(super) fn confirmed(&mut self) -> bool {
+        self.chunks.clear();
+        self.length = 0;
+        std::mem::take(&mut self.repaired)
+    }
     pub(super) fn operate(&mut self, pid: i32, restore: bool) -> Result<()> {
         ensure!(
             !self.poisoned,
@@ -336,10 +368,6 @@ impl Storage {
                 }
                 check((s.api.complete)(info.handle))?;
                 s.poisoned = false;
-                if restore {
-                    s.chunks.clear();
-                    s.length = 0;
-                }
             }
             Ok(())
         })?;

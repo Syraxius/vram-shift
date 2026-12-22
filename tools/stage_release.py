@@ -11,7 +11,7 @@ if __package__:
 else:
     import prepare_kit as kit
 
-TAG = "v0.1.0-alpha.2"
+TAG = "v0.1.0-alpha.3"
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = set(kit.NAMES.values()) | set(kit.INSTALLERS.values())
 
@@ -20,14 +20,26 @@ def release_notes(revision, number, builds):
     base = f"https://github.com/{kit.REPO}"
     tree = f"{base}/blob/{revision}"
     notes = [
-        "Let a local LLM plan, supervise and review a ComfyUI render on one NVIDIA GPU. "
-        "Both apps keep their own APIs. The agent host can use `vramshiftctl watch` to receive "
-        "a completion, failure or deadline event for one prompt.",
+        "## Keep your AI apps running through a scheduler restart",
+        "",
+        "Each managed app now has its own guardian. If the scheduler exits, VRAMShift reconnects "
+        "a replacement while your apps keep their processes and GPU assignments.",
+        "",
+        f"On an RTX 4090, [three CUDA workers survived two scheduler terminations]({tree}/evidence/windows-scheduler-recovery-4090.json). "
+        "All six readbacks matched the original data.",
+        "",
+        "- Open **Activity** or run `vramshiftctl status` to see recovery events.",
+        "- Eligible memory copies get one verified retry. An uncertain restore keeps the affected work paused or stops the affected worker.",
+        "- `watch` can report `unconfirmed` if a job loses its original instance. VRAMShift never resubmits prompts.",
+        f"- Use [`vramshiftctl resume`]({tree}/docs/recovery.md#resume-an-app-checkpoint) with a trusted file saved by a checkpoint-aware app.",
+        "",
+        f"[Recovery guide]({tree}/docs/recovery.md) · [Install or upgrade]({tree}/docs/install.md) · "
+        f"[Changes since alpha.2]({base}/compare/v0.1.0-alpha.2...{TAG})",
         "",
         f"[See the local agent run]({tree}/docs/local-agent.md#one-job-two-wake-ups) · "
         f"[Check your setup]({tree}/docs/choosing.md) · [JSON CLI]({tree}/docs/cli.md)",
         "",
-        "This experimental preview requires fresh app launches, sufficient host RAM and a "
+        "Finish active jobs and close the tray before upgrading. This experimental preview requires fresh app launches, sufficient host RAM and a "
         "supported workload. Windows can interrupt selected renders. On Linux, enable interruption on the ComfyUI row for tested llama.cpp pairs. "
         "Wan pixels can vary with free VRAM. A driver or supervisor failure can lose work.",
         "",

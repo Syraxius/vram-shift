@@ -137,7 +137,7 @@ fn mask_of(all: &[String], ids: &[String]) -> Result<u64> {
     Ok(mask)
 }
 
-#[derive(Clone)]
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct Placement {
     pub ids: Vec<String>,
     pub mask: u64,

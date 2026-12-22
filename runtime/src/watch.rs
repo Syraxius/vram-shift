@@ -92,17 +92,34 @@ pub fn run(args: &[String]) -> Result<V> {
                 .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_')),
         "Invalid prompt ID."
     );
+    // Reject a bad identity at entry. A disappearance after binding has
+    // a different meaning: the job outcome is now unknown.
+    let bound_to = target(&session::snapshot()?, id, instance)?;
     let (row, token, key) = (id.clone(), instance.clone(), prompt.clone());
     let event = wait(seconds.parse().context("Invalid timeout.")?, move || {
-        let (pid, port, parked) = target(&session::snapshot()?, &row, &token)?;
+        let state = session::snapshot()?;
+        let scope = format!("app:{row}");
+        if state["recovery"]["active"][&scope]["phase"] == "intervention" {
+            return Ok(Some("unconfirmed"));
+        }
+        let Ok((pid, port, parked)) = target(&state, &row, &token) else {
+            return Ok(Some("unconfirmed"));
+        };
+        if (pid, port) != (bound_to.0, bound_to.1) {
+            return Ok(Some("unconfirmed"));
+        }
         // On Linux even a health check can cause the parked renderer to reclaim the GPU.
         if cfg!(unix) && parked {
             return Ok(None);
         }
-        let reply = server::Server::history(pid, port, &key)?;
-        let (after, bound, _) = target(&session::snapshot()?, &row, &token)?;
-        ensure!((pid, port) == (after, bound), "Watched process changed.");
-        outcome(&reply, &key)
+        let reply = server::Server::history(pid, port, &key);
+        let after = session::snapshot()?;
+        if after["recovery"]["active"][&scope]["phase"] == "intervention"
+            || !matches!(target(&after,&row,&token), Ok((p,b,_)) if (p,b)==(pid,port))
+        {
+            return Ok(Some("unconfirmed"));
+        }
+        outcome(&reply?, &key)
     })?;
     Ok(json!({"event":event,"id":id,"instance_id":instance,"prompt_id":prompt}))
 }

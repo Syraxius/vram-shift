@@ -38,7 +38,7 @@ Run these after the executable above. Each operation returns one JSON object on 
 
 **REV** is the catalog revision returned by `status` or `get`. Read it again after writes. If it changes unexpectedly, compare the new row with the intended change before retrying. The **instance ID** identifies a particular launch. A stale stop must never be retried against a new instance without checking intent. A busy refusal means leave the app running.
 
-Linux builds from `main` accept the optional `LinuxPreempt` field on shared ComfyUI rows. See [scope and rollback](linux.md#experimental-render-interruption). Status reports `linux_preempt` for the catalog setting and `resume_pending` for an interrupted live job. Leave a pending render running.
+On native Linux with [alpha.2](install.md) or a newer verified build, set `{"LinuxPreempt":"true"}` on the shared ComfyUI row to enable interruption at its next launch. See [scope and rollback](linux.md#experimental-render-interruption). Status reports `linux_preempt` for the catalog setting and `resume_pending` for an interrupted live job. Leave a pending render running.
 
 On a shared Windows row, `VRAMSHIFT_PINNED_MIB` sets a host snapshot cap in MiB. Use `0` for pageable storage or `auto` for a headroom-based limit. An explicit numeric cap must fit the app’s GPU budget. The legacy spelling `NVSB_PINNED_MIB` is accepted. Supplying both is an error.
 

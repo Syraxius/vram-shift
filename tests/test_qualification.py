@@ -1,7 +1,9 @@
 import json
 from pathlib import Path
+import runpy
 import tempfile
 import unittest
+from unittest.mock import Mock, patch
 
 from experiment.interrupt_evidence import validate
 from experiment.qualification import MODES, check_three_way, check_trial, check_transfers, compare, replay
@@ -34,6 +36,26 @@ def trial(mode, trial=0):
     return dict(steps=3, manifest="A", workload="qwen", mode=mode, trial=trial, order="llm-image",
                 context=16384, pids=[111], final_pids=[111], pixels_sha256="a", reply_digest="b",
                 events=sorted(events, key=lambda e:e["ms"]))
+
+
+class GateSmokeTests(unittest.TestCase):
+    def test_snapshot_retries_only_transient_access_denials(self):
+        read = runpy.run_path(str(ROOT / "packaging/gate_smoke.py"))["read_snapshot"]
+        state = Mock()
+        with patch("time.sleep") as sleep:
+            state.read_bytes.side_effect = [PermissionError(), b'{"owner":"second"}']
+            self.assertEqual(read(state), {"owner": "second"})
+            sleep.assert_called_once_with(.02)
+            sleep.reset_mock()
+            state.read_bytes.side_effect = PermissionError()
+            self.assertRaises(PermissionError, read, state)
+            self.assertEqual(sleep.call_count, 5)
+            sleep.reset_mock()
+            state.read_bytes.side_effect = [b'{"owner":']
+            self.assertRaises(json.JSONDecodeError, read, state)
+            state.read_bytes.side_effect = FileNotFoundError()
+            self.assertRaises(FileNotFoundError, read, state)
+            sleep.assert_not_called()
 
 
 class EvidenceTests(unittest.TestCase):

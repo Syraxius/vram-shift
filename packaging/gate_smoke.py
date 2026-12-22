@@ -98,6 +98,17 @@ def gate():
             size = tracked = 2 * unit
 
 
+def read_snapshot(state):
+    # Windows can briefly deny reads while the supervisor replaces runtime.json.
+    for attempt in range(6):
+        try:
+            return json.loads(state.read_bytes())
+        except PermissionError:
+            if attempt == 5:
+                raise
+            time.sleep(.02)
+
+
 def exercise(kit, folder):
     import _winapi
 
@@ -123,7 +134,7 @@ def exercise(kit, folder):
 
     def wait(predicate):
         for _ in range(250):
-            snapshot = json.loads(state.read_bytes())
+            snapshot = read_snapshot(state)
             if predicate(snapshot):
                 return snapshot
             time.sleep(.05)
@@ -186,7 +197,7 @@ def exercise(kit, folder):
         # runtime.json disappears before the supervisor reaps its Lean child.
         # Wait on the actual process before removing either executable on Windows.
         rows = cmd(op="list")["rows"]
-        pid = json.loads(state.read_bytes())["pid"] if state.exists() else None
+        pid = read_snapshot(state)["pid"] if state.exists() else None
         handle = _winapi.OpenProcess(_winapi.SYNCHRONIZE, False, pid) if pid else None
         try:
             for row in rows:

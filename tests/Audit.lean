@@ -2,6 +2,7 @@ import Lean
 import Main
 import VRAMShift.TransferProofs
 import VRAMShift.UnifiedProofs
+import VRAMShift.Remote
 
 open Lean
 

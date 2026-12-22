@@ -1,5 +1,7 @@
 # Reproduce the recorded GPU checks
 
+Run `python3 -B -m unittest discover -s tests -p test_host_residency.py` to replay the [mixed RAM and VRAM result](windows-host-residency.json) on CPU. [Experiment 21](../docs/experiments/21-host-residency.md) covers the live Windows test and the copy counts.
+
 Run `python3 tools/replay_unified.py` to check the [Windows transfer and Linux managed-memory trials](unified-memory.json). The [experiment notes](../docs/experiments/19-unified-memory.md) describe which builds and settings to compare.
 
 **Historical measurements.** The initial public snapshot includes development reports collected before publication. Original revision labels, file names, input hashes and failed trials are retained for audit. Those commit IDs refer to private development history and cannot be checked out from the public repository. The included records support offline replay. They do not qualify a newly built release.

@@ -1,9 +1,18 @@
 import VRAMShift.Groups
 import VRAMShift.Unified
+import VRAMShift.Remote
 import VRAMShift.TransferProofs
 import VRAMShift.Managed
 import VRAMShift.Residency
 open VRAMShift VRAMShift.Job
+
+-- A remote write supersedes the stale value in the old device copy.
+private def remapped := Remote.store (Unified.Page.mk 41 9 false) 42
+example : (Remote.finish remapped ⟨true, true, true, 42, false⟩).map Unified.read = some 42 := by decide
+example : (Remote.finish remapped ⟨true, true, true, 9, false⟩).isNone := by decide
+example : (Remote.finish remapped ⟨true, false, true, 42, true⟩).isNone := by decide
+example : (Remote.finish remapped ⟨true, true, false, 42, false⟩).isNone := by decide
+example : (Remote.finish remapped ⟨true, true, false, 42, true⟩).map Unified.read = some 42 := by decide
 
 private def activeManaged : Residency.Session := ⟨some ⟨llm, .running⟩, 7⟩
 example : Unified.release activeManaged llm 7 true true true true = some ⟨none, 7⟩ := by decide

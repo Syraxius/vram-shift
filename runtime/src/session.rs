@@ -144,6 +144,22 @@ pub fn command(a: &App) -> Result<Command> {
         .stdin(Stdio::null())
         .stdout(file.try_clone()?)
         .stderr(file);
+    #[cfg(target_os = "linux")]
+    if catalog::env_vars(a, false)?.contains_key("VRAMSHIFT_ALLOCATOR") {
+        ensure!(
+            env::var_os("LD_PRELOAD").is_none() && env::var_os("CUDA_INJECTION64_PATH").is_none(),
+            "Remove other preload libraries."
+        );
+        let base = root()?;
+        let library = base.join("build/allocator.so");
+        let path = library.to_str().context("Invalid preload path.")?;
+        ensure!(
+            !path.contains([' ', ':', '\t', '\n'])
+                && kit::inventory(&base)?.0["files"]["build/allocator.so"].is_string(),
+            "Install the verified allocator kit in a path without spaces or colons."
+        );
+        cmd.env("LD_PRELOAD", path);
+    }
     silent(&mut cmd);
     Ok(cmd)
 }

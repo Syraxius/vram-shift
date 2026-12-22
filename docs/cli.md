@@ -40,6 +40,10 @@ Run these after the executable above. Each operation returns one JSON object on 
 
 Linux builds from `main` accept the optional `LinuxPreempt` field on shared ComfyUI rows. See [scope and rollback](linux.md#experimental-render-interruption). Status reports `linux_preempt` for the catalog setting and `resume_pending` for an interrupted live job. Leave a pending render running.
 
+**Experimental shared pairs on a single GPU.** Measure each workload's peak first, including startup, its largest inputs and scratch space. Add `VRAMSHIFT_WORKING_SET_MIB=<peak>` on its own line in each stopped shared row's `Variables`. Replace `<peak>` with an integer from 256 to 20480. On Windows, match the row's explicit `BudgetMiB`. Preserve other settings. The first two eligible workers can run concurrently. When space is tight, normal priority scheduling applies. Check `result.adaptive.mode` in the `status` reply and the per-row `owner` flags. The mode can be `concurrent`, `draining` while waiting for a safe point, or `exclusive`. `low_samples` counts consecutive low readings and reaches 2 immediately in an emergency. Remove the variable and restart the affected workers to return to the default. [Capacity rules, tradeoffs and tests](experiments/20-adaptive.md)
+
+On a standalone Linux test row, [try managed allocation](linux.md#experimental-managed-allocation-for-standalone-apps) with `VRAMSHIFT_ALLOCATOR=managed`. This setting cannot be combined with shared checkpointing.
+
 For the [native Linux managed-memory pilot](linux.md#cuda-unified-memory-for-llamacpp), add `VRAMSHIFT_CHECKPOINT=managed` to `Variables` on a stopped shared llama.cpp row. Preserve the other lines. Check `managed_memory` on the running instance. On events with this flag, `Saved` means a confirmed lock and `Restored` means an unlock. These times measure the handoff. CUDA can move pages later. Use the `sequence` field to follow the sliding event window within one session. A gap requires a new observation.
 
 ## Choose GPUs for an app

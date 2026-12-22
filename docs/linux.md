@@ -50,6 +50,16 @@ If both apps can complete work together and you do not need priority scheduling,
 
 Compare using the [concurrent test](test-your-stack.md#run-once). On the [tested small model pair](experiments/19-unified-memory.md#when-the-apps-can-run-concurrently) both standalone settings finished sooner than taking turns. Workloads that compete for the same VRAM or require predictable priority can still benefit from scheduled handoffs.
 
+### Experimental managed allocation for standalone apps
+
+For an existing standalone app that calls the dynamic CUDA runtime, try `VRAMSHIFT_ALLOCATOR=managed` in that row's **Environment variables**. Use a disposable profile first. The kit checks its library manifest before launch. Keep other preload and CUDA injection libraries disabled. The kit path must contain no spaces or colons.
+
+The opt-in library redirects ordinary `cudaMalloc` calls of at least 1 MiB to `cudaMallocManaged` when exactly one visible GPU reports concurrent managed access. Smaller allocations and unsupported devices keep ordinary allocation. CUDA decides where pages reside. Allocation failures propagate to the app. The original `cudaFree` works for both kinds.
+
+Use this only for apps that tolerate managed pointers. CUDA IPC, memory export, device-only pointer assumptions, graph capture, static linking, async pools and direct driver allocations are outside this experiment. The setting affects the launched process and can propagate to child processes. A successful launch alone does not establish that the app made an eligible call. Verify pointer types and compare real output. [Probe and measurements](experiments/20-adaptive.md)
+
+Standalone keeps the app outside the shared scheduler. For a scheduled llama.cpp process use the [managed handoff](#cuda-unified-memory-for-llamacpp) instead. To roll back, remove the variable and relaunch the app.
+
 ### Experimental streaming storage
 
 By default the NVIDIA driver stores each process checkpoint. On a disposable shared Linux row, set `VRAMSHIFT_CHECKPOINT=stream` under **Edit → Environment variables** to test [CUDA 13.5 custom storage](https://docs.nvidia.com/cuda/cuda-driver-api/cuda_driver_api/group__CUDA__CHECKPOINT.html). This requires compatible driver symbols, exactly one visible device, and extra GPU memory for the controller's primary context. It does not enable render interruption by itself. Leave it unset for the native results below.

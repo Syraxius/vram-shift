@@ -560,6 +560,12 @@ impl Engine {
     pub fn contains(&self, key: &str) -> bool {
         self.workers.contains_key(key)
     }
+    // The router already received the joint admission grant from Lean.
+    pub fn authorize_pair(&mut self) -> Result<()> {
+        ensure!(self.empty(), "Shared lease needs a fresh worker.");
+        self.runtime = Some((Driver::new()?, Policy::new()?));
+        Ok(())
+    }
     pub fn authorize(&mut self, mask: u64, occupied: u64) -> Result<()> {
         ensure!(
             self.uncertain.is_none(),

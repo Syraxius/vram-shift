@@ -144,6 +144,8 @@ On an **8 GiB RTX 4070 Laptop** running native Linux, we alternated driver check
 
 Video finished **25% sooner**. For images, the agent answered sooner and the render took 3.54 s longer. That’s why the Linux setting is optional. If your apps can already run together, [test Standalone first](docs/experiments/19-unified-memory.md#when-the-apps-can-run-concurrently). On this laptop it delivered the quickest replies without scheduling priorities.
 
+**When both workloads fit**, an [experimental adaptive pair](docs/experiments/20-adaptive.md) can keep both on the GPU and return to priority scheduling when memory gets tight. In three Linux video runs with a 2 GiB ComfyUI reserve, median first token fell from 2.27 seconds to 38 ms. With ComfyUI’s default reserve, two of three runs switched back to taking turns.
+
 On **Windows**, the new transfer pipeline cut median time for a Qwen image and three replies from **38.78 to 36.20 s** on an RTX 4090 with full byte verification. [Three runs per setting, output hashes and hardware details](docs/experiments/19-unified-memory.md)
 
 ### What ran on one GPU?

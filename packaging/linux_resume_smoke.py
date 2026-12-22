@@ -17,7 +17,11 @@ DRIVER = r"""
 static int owner, state[2], pid[2], next, fail = 1;
 static int *entry(int p) {
     for (int i=0; i<next; i++) if(pid[i]==p) return &state[i];
+#ifdef ADAPTIVE
+    if (next==2) return NULL;
+#else
     if (next==2 || owner) return NULL;
+#endif
     owner=p; pid[next]=p;
     return &state[next++];
 }
@@ -103,6 +107,9 @@ int cuCheckpointProcessGetState(int p, int *out) {
     *out=*s; return 0;
 }
 int cuCheckpointProcessLock(int p, uint32_t *args) {
+#ifdef ADAPTIVE
+    owner=p;
+#endif
     if (p!=owner || *entry(p)!=0 || !args || args[0]!=1800) return 1;
     for (int i=1; i<16; i++) if (args[i]) return 1;
     if (next==2 && fail) { fail=0; return 909; }
@@ -227,15 +234,17 @@ def serve(port):
     HTTPServer(("127.0.0.1", port), Handler).serve_forever()
 
 
-def test(kit, work, custom, groups=False, managed=False):
+def test(kit, work, custom, groups=False, managed=False, adaptive=False):
     subprocess.run(
         ["cc", "-shared", "-fPIC", "-x", "c", "-", "-o", work / "libcuda.so.1"],
-        input=(GROUP_DRIVER if groups else ("#define MANAGED\n" if managed else "") + DRIVER).encode(),
+        input=(GROUP_DRIVER if groups else ("#define MANAGED\n" if managed else "#define ADAPTIVE\n" if adaptive else "") + DRIVER).encode(),
         check=True,
     )
     smi = work / "nvidia-smi"
     smi.write_text(f"#!/bin/sh\necho {A},fixture,0,128,128,0\n" +
                    (f"echo {B},fixture,0,256,256,0\n" if groups else ""))
+    if adaptive:
+        smi.write_text(f'#!/bin/sh\nfree=8192\n[ -f "{work}/low" ] && free=230\necho {A},fixture,0,8192,$free,0\n')
     smi.chmod(0o700)
     env = dict(
         os.environ,
@@ -284,6 +293,9 @@ def test(kit, work, custom, groups=False, managed=False):
         )
         for i, mode in enumerate(("llama", "comfy", "llama") if groups else ("llama","comfy"))
     ]
+    if adaptive:
+        for row in rows:
+            row["Variables"] = "VRAMSHIFT_WORKING_SET_MIB=3400"
     if custom:
         for row in rows:
             row["Variables"] = "VRAMSHIFT_CHECKPOINT=stream"
@@ -302,6 +314,21 @@ def test(kit, work, custom, groups=False, managed=False):
         for row in (a, b):
             live[row] = cli("start", row, "--revision", applied["revision"])["instance_id"]
         assert status()[a]["managed_memory"] == managed and not status()[b]["managed_memory"]
+        if adaptive:
+            wait_for(lambda rows: rows[a]["owner"] and rows[b]["owner"])
+            assert cli("status")["adaptive"]["mode"] == "concurrent"
+            (work / "low").touch()
+            wait_for(lambda rows: rows[a]["owner"] and not rows[b]["owner"])
+            (work / "low").unlink()
+            assert cli("status")["adaptive"] == dict(mode="exclusive", low_samples=2)
+            conn = http.client.HTTPConnection("127.0.0.1", ports[1], timeout=8)
+            conn.request("GET", "/queue")
+            assert conn.getresponse().status == 200
+            conn.close()
+            wait_for(lambda rows: rows[b]["owner"] and not rows[a]["owner"])
+            assert {k: r["instance_id"] for k, r in status().items()} == live
+            print("PASS Linux joint admission, sustained pressure, latched exclusive resume")
+            return
         if groups:
             c = others[0]
             def owners():
@@ -364,6 +391,8 @@ if __name__ == "__main__":
     if sys.argv[-2] == "--port":
         serve(int(sys.argv[-1]))
     else:
+        with tempfile.TemporaryDirectory() as directory:
+            test(Path(sys.argv[1]).resolve(), Path(directory), False, adaptive=True)
         for custom in (False, True):
             with tempfile.TemporaryDirectory() as directory:
                 test(Path(sys.argv[1]).resolve(), Path(directory), custom)

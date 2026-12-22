@@ -20,6 +20,13 @@ class NativeTests(unittest.TestCase):
                                    "tests/tiles_stub.c", "-o", program], cwd=ROOT, timeout=90, check=True)
         subprocess.run([program], check=True, timeout=5)
 
+    def test_windows_cold_weight_lifetime(self):
+        compiler = ["cc"] if shutil.which("cc") else ["zig", "cc"]
+        program = self.program.with_name("cold-test")
+        subprocess.run(compiler + ["-std=gnu11", "-Wall", "-Wextra", "-Werror", "-O2",
+                                   "tests/cold_stub.c", "-o", program], cwd=ROOT, timeout=90, check=True)
+        subprocess.run([program], check=True, timeout=5)
+
     def test_windows_layer_restore(self):
         compiler = ["cc"] if shutil.which("cc") else ["zig", "cc"]
         program = self.program.with_name("layer-test")

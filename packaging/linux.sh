@@ -15,6 +15,7 @@ cp LICENSE NOTICE "$stage/"
 cp packaging/licenses/runtime.md "$stage/notices/"
 cp .lake/build/bin/vramshift-policy build/libnvsb.so "$stage/build/"
 cc -O2 -fPIC -shared -Wall -Werror experiment/linux_activity.c -ldl -o "$stage/build/activity.so"
+cc -O2 -fPIC -shared -pthread -Wall -Werror experiment/linux_allocator.c -ldl -o "$stage/build/allocator.so"
 cc -O2 -fPIC -shared -pthread -Wall -Werror experiment/linux_managed.c -ldl -o "$stage/build/managed.so"
 cp "${DESKTOP_EXE:-desktop/src-tauri/target/release/vramshift-desktop}" "$stage/VRAMShift"
 cargo build --release --locked --manifest-path runtime/Cargo.toml

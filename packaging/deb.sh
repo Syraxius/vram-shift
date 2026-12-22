@@ -39,7 +39,7 @@ Architecture: amd64
 Description: Local GPU sharing for NVIDIA workloads
 EOF
 # Derive versioned library dependencies for the actual distribution used to build.
-deps=$(dpkg-shlibdeps -O "$app/VRAMShift" "$app/vramshiftctl" "$app"/build/{activity.so,managed.so,libnvsb.so,vramshift-policy} | sed -n 's/^shlibs:Depends=//p')
+deps=$(dpkg-shlibdeps -O "$app/VRAMShift" "$app/vramshiftctl" "$app"/build/{activity.so,managed.so,allocator.so,libnvsb.so,vramshift-policy} | sed -n 's/^shlibs:Depends=//p')
 test -n "$deps"
 cat > "$root/DEBIAN/control" <<EOF
 Package: vramshift

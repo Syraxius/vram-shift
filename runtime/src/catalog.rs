@@ -223,6 +223,26 @@ pub fn env_vars(a: &App, expand: bool) -> Result<App> {
             );
             continue;
         }
+        if k == "VRAMSHIFT_WORKING_SET_MIB" {
+            ensure!(
+                a["Standalone"] == "false"
+                    && matches!(v.parse::<u32>(), Ok(256..=20480))
+                    && (!cfg!(windows) || a["BudgetMiB"] == v)
+                    && out.insert(k, v.to_owned()).is_none(),
+                "Use one measured shared peak (256–20480 MiB). Match the explicit budget on Windows."
+            );
+            continue;
+        }
+        if k == "VRAMSHIFT_ALLOCATOR" {
+            ensure!(
+                cfg!(target_os = "linux")
+                    && v == "managed"
+                    && a["Standalone"] == "true"
+                    && out.insert(k, v.to_owned()).is_none(),
+                "Managed allocation requires a standalone Linux app."
+            );
+            continue;
+        }
         if k == "VRAMSHIFT_CHECKPOINT" {
             ensure!(
                 cfg!(target_os = "linux")

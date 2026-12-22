@@ -48,7 +48,9 @@ def select(state, llm, comfy, mode):
         ),
         "Check launch modes, ports and status.",
     )
-    if mode == "interrupt" and state["platform"] == "Linux":
+    if mode == "pressure":
+        require(state["platform"] == "Linux", "Use a Linux pressure trace.")
+    if mode in ("interrupt", "pressure") and state["platform"] == "Linux":
         require(
             b.get("linux_preempt"), "Enable experimental Linux interruption on a disposable row first."
         )
@@ -100,6 +102,23 @@ def transfers(before, after, a, b, count):
         pairs == (turn * count if count else turn[:2]), "Expected complete GPU round trips for this job."
     )
     return count
+
+
+def pressure_trace(before, after, llm, comfy, state):
+    """Require a real Linux pressure transition and a complete resume for every save pair."""
+    require(state == {"mode": "exclusive", "low_samples": 2}, "Expected an exclusive pressure fallback.")
+    events = fresh_transfers(before, after)
+    pairs = [(e["row"], e["action"]) for e in events]
+    require(pairs and pairs[0] in ((llm, "Saved"), (comfy, "Saved")), "Missing pressure release.")
+    saved = pairs[0][0]
+    other = comfy if saved == llm else llm
+    for i, event in enumerate(pairs[1:]):
+        expected = (other, "Saved") if i % 2 == 0 else (saved, "Restored")
+        require(event == expected, "Incomplete pressure handoff.")
+        if i % 2:
+            saved, other = other, saved
+    require(len(pairs) % 2 == 1 and other == comfy, "Renderer was not restored.")
+    return sum(pair == (comfy, "Restored") for pair in pairs)
 
 
 def linux_trace(before, after, llm, comfy, count):
@@ -349,7 +368,12 @@ class Trial:
             self.start(args.comfy)
             self.active = True
             self.check_empty()
-            before = self.status()["transfers"]
+            status = self.status()
+            before = status["transfers"]
+            if args.mode in ("adaptive", "pressure"):
+                require((status.get("adaptive") or {}).get("mode") == "concurrent"
+                        and sum(bool(r["owner"]) for r in status["rows"]) == 2,
+                        "Expected two co-resident workers at the start.")
             asyncio.run(self.probe(reference, before))
             self.status()
             self.result["same_instances"] = True
@@ -433,11 +457,11 @@ class Trial:
                 if pending and step >= pending[0]:
                     require(step == pending.pop(0), "Missed the requested step.")
                     requests.append(dict(step=step, sent_ms=ms(time.monotonic() - start)))
-                    if args.mode in ("interrupt", "concurrent"):
+                    if args.mode in ("interrupt", "concurrent", "adaptive", "pressure"):
                         tasks.append(asyncio.create_task(asyncio.to_thread(self.ask)))
         self.result["render_ms"] = ms(finish - start)
         require(not pending and last == self.total, "Missing progress or cached workflow.")
-        if args.mode in ("interrupt", "concurrent"):
+        if args.mode in ("interrupt", "concurrent", "adaptive", "pressure"):
             replies = await asyncio.gather(*tasks)
 
         else:
@@ -448,7 +472,18 @@ class Trial:
         recent = self.status()["transfers"] if scheduled else []
         self.check_empty()
         self.active = False
-        if scheduled:
+        if args.mode in ("adaptive", "pressure"):
+            status = self.status()
+            self.result["adaptive"] = status.get("adaptive")
+            if args.mode == "adaptive" and (self.result["adaptive"] or {}).get("mode") == "concurrent":
+                require(sum(bool(r["owner"]) for r in status["rows"]) == 2,
+                        "Expected two co-resident workers at completion.")
+                require(not fresh_transfers(before, recent), "Unexpected transfer during concurrent execution.")
+                self.result["round_trips"] = 0
+            else:
+                require(status["platform"] == "Linux", "Unexpected Windows handoff.")
+                self.result["round_trips"] = pressure_trace(before, recent, args.llm, row, self.result["adaptive"])
+        elif scheduled:
             count = len(requests) if args.mode == "interrupt" else 0
             if self.result["hardware"]["platform"] == "Linux":
                 self.result["checkpoints"] = linux_trace(before, recent, args.llm, row, count)
@@ -475,7 +510,7 @@ class Trial:
                 before_finish=end < finish,
             )
             if args.mode != "concurrent":
-                require(req["before_finish"] == (args.mode == "interrupt"), "Reply missed render window.")
+                require(req["before_finish"] == (args.mode in ("interrupt", "adaptive", "pressure")), "Reply missed render window.")
         self.result["total_ms"] = max(
             self.result["render_ms"], max(req["sent_ms"] + req["completion_ms"] for req in requests)
         )
@@ -513,7 +548,7 @@ def main(trial_type=Trial):
     parser.add_argument("--node", default="14")
     parser.add_argument("--steps", type=int, nargs="+", default=[2])
     parser.add_argument("--key-file", type=Path)
-    parser.add_argument("--mode", choices=["native", "concurrent", "sequential", "interrupt"],
+    parser.add_argument("--mode", choices=["native", "concurrent", "sequential", "interrupt", "adaptive", "pressure"],
                         default="sequential", help="concurrent uses two standalone rows without sleep or unloading")
     parser.add_argument("--timeout", type=int, default=900)
     parser.add_argument("--reference", type=Path)

@@ -28,6 +28,22 @@ print(f"PASS {len(cases)} scheduler commands")
 
 # The live authorization query must be read-only and tied to the current lease.
 live = [
+    ("coexist 8192 7511 4312 3200 3800", "denied"),
+    ("coexist 8192 7800 4312 3200 3800", "ok"),
+    ("coexist 8192 7800 4311 3200 3800", "denied"),
+    ("coexist 8192 7800 6000 4900 4900", "denied"),
+    ("coexist 8192 7800 9000 2000 2000", "denied"),
+    ("reserve 20480 5000", "15480"),
+    ("reserve 256 256", "256"),
+    ("cool 3 649 3 2 1499", "wait"),
+    ("cool 3 650 3 2 1499", "ok"),
+    ("cool 3 200 3 2 1500", "ok"),
+    ("cool 4 100 2 3 0", "ok"),
+    ("cool 2 100 3 2 0", "ok"),
+    ("pressure 95 0", "2"),
+    ("pressure 96 0", "1"),
+    ("pressure 255 1", "2"),
+    ("pressure 256 1", "0"),
     ("uvm-lock llm 1 1 1 1 42 43", "denied"),
     ("claim llm", "llm 1"),
     ("uvm-lock llm 1 1 1 1 42 43", "denied"),
@@ -51,4 +67,4 @@ result = run([ROOT / ".lake/build/bin/vramshift-policy", "--live"],
 for (command, expected), actual in zip(live, result.stdout.splitlines(), strict=True):
     if actual != expected:
         raise RuntimeError(f"{command} expected {expected}, received {actual}")
-print(f"PASS {len(live)} managed-memory commands")
+print(f"PASS {len(live)} live policy commands")

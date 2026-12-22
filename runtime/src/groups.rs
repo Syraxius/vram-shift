@@ -204,9 +204,72 @@ pub struct Request {
     pub llama: bool,
 }
 
+// Slot zero is a second independent lease on physical mask 1. It exists
+// only on a single-device host after an explicit joint admission decision.
+const COMPANION: u64 = 0;
+fn physical(slot: u64) -> u64 {
+    slot.max(1)
+}
+
+#[derive(Default)]
+struct Adaptive {
+    peaks: BTreeMap<String, u64>,
+    initial: u64,
+    concurrent: bool,
+    sample: Option<Instant>,
+    pressure: u64,
+    policy: Option<policy::Policy>,
+}
+
+impl Adaptive {
+    fn policy(&mut self) -> Result<&mut policy::Policy> {
+        if self.policy.is_none() {
+            self.policy = Some(policy::Policy::new()?);
+        }
+        Ok(self.policy.as_mut().unwrap())
+    }
+    fn admit(&mut self, hw: &V, key: &str, incoming: u64) -> Result<bool> {
+        let Some(live) = self.peaks.get(key).copied() else {
+            return Ok(false);
+        };
+        let total = hw["total"].as_u64().context("Missing capacity")?;
+        let free = hw["free"].as_u64().context("Missing headroom")?;
+        let initial = self.initial;
+        Ok(self.policy()?.call(&format!(
+            "coexist {total} {initial} {free} {live} {incoming}"
+        ))? == "ok")
+    }
+    fn sample(&mut self, all: &[String]) -> Result<()> {
+        if !self.concurrent
+            || self
+                .sample
+                .is_some_and(|t| t.elapsed() < Duration::from_millis(750))
+        {
+            return Ok(());
+        }
+        self.sample = Some(Instant::now());
+        let hw = host::hardware()?;
+        ensure!(
+            inventory(&hw) == all,
+            "Device changed during shared operation."
+        );
+        let free = hw["free"].as_u64().context("Missing headroom")?;
+        let prev = self.pressure;
+        self.pressure = self
+            .policy()?
+            .call(&format!("pressure {free} {prev}"))?
+            .parse()?;
+        if self.pressure >= 2 {
+            self.concurrent = false;
+        }
+        Ok(())
+    }
+}
+
 #[derive(Default)]
 pub struct Router {
     all: Vec<String>,
+    adaptive: Adaptive,
     engines: BTreeMap<u64, Engine>,
     retry: BTreeMap<u64, Instant>,
 }
@@ -214,11 +277,20 @@ impl Router {
     fn conflicts(&self, mask: u64) -> Vec<u64> {
         self.engines
             .iter()
-            .filter(|(k, e)| **k != mask && **k & mask != 0 && e.occupied())
+            .filter(|(k, e)| **k != mask && physical(**k) & physical(mask) != 0 && e.occupied())
             .map(|(k, _)| *k)
             .collect()
     }
     fn acquire(&mut self, mask: u64, req: Option<&Request>, state: &mut V) -> Result<()> {
+        if self.adaptive.concurrent {
+            // Each private engine has already been admitted by the joint
+            // budget rule. An exclusive grant cannot admit this overlap.
+            ensure!(
+                self.all.len() == 1 && self.engines.len() == 2,
+                "Invalid shared pair."
+            );
+            return Ok(());
+        }
         let conflicts = self.conflicts(mask);
         for k in &conflicts {
             self.engines.get_mut(k).unwrap().can_yield(req, state)?;
@@ -230,19 +302,40 @@ impl Router {
             .engines
             .iter()
             .filter(|(k, e)| **k != mask && e.occupied())
-            .fold(0, |m, (k, _)| m | k);
-        ensure!(
-            mask != 0 && mask & occupied == 0,
-            "GPU group is still busy."
-        );
+            .fold(0, |m, (k, _)| m | physical(*k));
+        ensure!(physical(mask) & occupied == 0, "GPU group is still busy.");
         self.engines
             .get_mut(&mask)
             .unwrap()
-            .authorize(mask, occupied)
+            .authorize(physical(mask), occupied)
     }
     fn sync(&mut self, state: &mut V) {
         self.engines.retain(|_, e| !e.empty());
         self.retry.retain(|mask, _| self.engines.contains_key(mask));
+        if self.engines.len() < 2 {
+            if let Some(engine) = self.engines.remove(&COMPANION) {
+                self.engines.insert(1, engine);
+                self.retry.clear();
+            }
+            self.adaptive.concurrent = false;
+        }
+        self.adaptive
+            .peaks
+            .retain(|key, _| self.engines.values().any(|e| e.contains(key)));
+        state["adaptive"] = if self.adaptive.peaks.is_empty() {
+            V::Null
+        } else {
+            let mode = if self.adaptive.concurrent {
+                "concurrent"
+            } else if self.engines.contains_key(&COMPANION)
+                && self.engines.values().all(|e| e.occupied())
+            {
+                "draining"
+            } else {
+                "exclusive"
+            };
+            json!({"mode": mode, "low_samples": self.adaptive.pressure})
+        };
         let owners: Vec<_> = self
             .engines
             .values()
@@ -256,10 +349,12 @@ impl Router {
         state["owners"] = json!(owners);
         if self.engines.is_empty() {
             self.all.clear();
+            self.adaptive = Adaptive::default();
         }
     }
     pub fn start(&mut self, a: &App, state: &mut V) -> Result<V> {
-        let all = inventory(&host::hardware()?);
+        let hw = host::hardware()?;
+        let all = inventory(&hw);
         ensure!(
             self.engines.is_empty() || self.all == all,
             "GPU inventory changed. Finish the existing session first."
@@ -267,7 +362,35 @@ impl Router {
         self.all = all;
         #[allow(unused_mut)]
         let mut plan = Placement::plan(a, &self.all)?;
-        let mask = plan.mask;
+        let peak = catalog::env_vars(a, false)?
+            .get("VRAMSHIFT_WORKING_SET_MIB")
+            .map(|s| s.parse::<u64>())
+            .transpose()?;
+        ensure!(
+            peak.is_none() || self.all.len() == 1,
+            "Adaptive admission needs one physical GPU."
+        );
+        if self.engines.is_empty() {
+            self.adaptive.initial = hw["free"].as_u64().context("Missing initial headroom")?;
+        }
+        let mut mask = plan.mask;
+        let instances = state["instances"]
+            .as_object()
+            .unwrap()
+            .values()
+            .filter(|i| i["adapter"] != "standalone")
+            .count();
+        ensure!(instances < 32, "At most 32 shared apps.");
+        let key = catalog::binding(a)?;
+        if let (Some(incoming), Some(engine)) = (peak, self.engines.get(&1)) {
+            if instances == 1 && self.engines.len() == 1 && engine.occupied() {
+                if let Some(owner) = engine.owner.as_deref() {
+                    if self.adaptive.admit(&hw, owner, incoming)? {
+                        mask = COMPANION;
+                    }
+                }
+            }
+        }
         #[cfg(windows)]
         for (k, e) in &self.engines {
             if *k != mask {
@@ -276,16 +399,12 @@ impl Router {
                 plan.reserved.1 += pins;
             }
         }
-        ensure!(
-            state["instances"]
-                .as_object()
-                .unwrap()
-                .values()
-                .filter(|i| i["adapter"] != "standalone")
-                .count()
-                < 32,
-            "At most 32 shared apps."
-        );
+        // The third launch returns to exclusive scheduling before it can start.
+        self.adaptive.concurrent = mask == COMPANION;
+        if self.adaptive.concurrent {
+            self.adaptive.pressure = 0;
+            self.adaptive.sample = None;
+        }
         self.engines.entry(mask).or_default();
         let result = (|| {
             // A fresh launch never counts as an interruptible LLM request.
@@ -300,7 +419,13 @@ impl Router {
                 self.acquire(mask, Some(&request), state)?;
             }
             let engine = self.engines.get_mut(&mask).unwrap();
+            if mask == COMPANION {
+                engine.authorize_pair()?;
+            }
             let mut v = engine.start(a, state, &plan)?;
+            if let Some(peak) = peak {
+                self.adaptive.peaks.insert(key, peak);
+            }
             v["gpu_uuids"] = json!(plan.ids);
             Ok(v)
         })();
@@ -318,7 +443,7 @@ impl Router {
         result
     }
     fn step(&mut self, mask: u64, state: &mut V) -> Result<()> {
-        if !self.engines[&mask].occupied() {
+        if !self.adaptive.concurrent && !self.engines[&mask].occupied() {
             if self.conflicts(mask).is_empty() {
                 self.acquire(mask, None, state)?;
             } else {
@@ -336,7 +461,33 @@ impl Router {
         self.engines.get_mut(&mask).unwrap().tick(state)
     }
     pub fn tick(&mut self, state: &mut V) -> Result<()> {
-        let mut failure = Ok(());
+        let mut failure = self.adaptive.sample(&self.all);
+        if failure.is_err() {
+            // A lost memory reading cannot authorize a new concurrent grant.
+            self.adaptive.concurrent = false;
+        }
+        if !self.adaptive.concurrent
+            && self.engines.contains_key(&COMPANION)
+            && self.engines.values().all(|e| e.occupied())
+        {
+            // Latch exclusive until one process leaves. Prefer the lower
+            // priority worker, but permit an idle peer to yield instead.
+            let mut slots = [COMPANION, 1];
+            slots.sort_by_key(|slot| {
+                self.engines[slot]
+                    .owner
+                    .as_ref()
+                    .and_then(|k| state["instances"][k]["rank"].as_u64())
+                    .unwrap_or(4)
+            });
+            for slot in slots {
+                let engine = self.engines.get_mut(&slot).unwrap();
+                if engine.can_yield(None, state).is_ok() {
+                    failure = engine.yield_group(None, state);
+                    break;
+                }
+            }
+        }
         for mask in self.engines.keys().copied().collect::<Vec<_>>() {
             if let Err(e) = self.step(mask, state) {
                 failure = Err(e)

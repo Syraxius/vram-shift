@@ -41,12 +41,12 @@ typedef struct {
     void *tags;
     unsigned char *actions;
     U64 *disk;
-    size_t cost;
+    size_t cost, heat;
 #endif
 } Block;
 static Block blocks[MAX_BLOCKS];
 static size_t count, charge, bytes, gran;
-static size_t pinned_bytes, pin_limit;
+static size_t pinned_bytes, pin_limit, cold_bytes;
 static int extended_reports, fast_save, incremental;
 #ifdef NVSB_APP
 static int adaptive;
@@ -363,7 +363,7 @@ static void drop_snapshot(Block *b) {
 
 static CUresult make_snapshot(Block *b) {
     size_t n = b->request;
-    if (pin_limit && n <= pin_limit - pinned_bytes) {
+    if (pin_limit && n <= pin_limit - pinned_bytes - cold_bytes) {
         CUresult host_rc = real_MemAllocHost((void **)&b->snapshot, n);
         if (host_rc == CUDA_SUCCESS) {
             b->pinned = 1;
@@ -710,7 +710,12 @@ static void save_range(size_t first, size_t end) {
         b->skip = 0;
 #endif
 #ifdef NVSB_APP
-        copied_bytes += plan_save(b);
+        int observed = delta_tiles && b->valid && b->tags;
+        size_t moved = plan_save(b);
+        // Recent dirty traffic predicts the cost of another eviction. Score
+        // only prior observations, never use heat for a correctness decision.
+        b->heat = b->heat / 2 + (observed && b->tags && moved ? 512 : 0);
+        copied_bytes += moved;
         invalidate_written_tiles(b);
 #else
         if (!b->skip) copied_bytes += b->request;
@@ -783,6 +788,7 @@ static void protect_range(size_t first, size_t end) {
 #include "group_memory.h"
 
 #ifdef NVSB_APP
+#include "cold.h"
 #include "layer_restore.h"
 #endif
 
@@ -801,7 +807,7 @@ static int restore(void) {
         CUDA(real_CtxPopCurrent(&popped));
         return 0;
     }
-    size_t first = allow_layers ? prioritize_layer() : 0;
+    size_t first = allow_layers ? prioritize_layer(0) : 0;
 #endif
     int mapped = map_all();
 #ifdef NVSB_APP

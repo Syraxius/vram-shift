@@ -12,6 +12,7 @@ static CUdeviceptr layer_first[MAX_LAYER_INPUTS];
 static int layer_ready(const CUdeviceptr *bases, unsigned n) {
     if (!layer_checked) return 0;
     for (unsigned k = 0; k < n; ++k) {
+        if (cold_present(bases[k])) continue;
         size_t i = 0;
         while (i < count + held && blocks[i].ptr != bases[k]) ++i;
         if (i == count + held || (i >= layer_checked && i < count)) return 0;
@@ -56,16 +57,22 @@ __declspec(dllexport) CUresult CUDAAPI VRAMShiftLaunchLayerV1(
                 return rc;
             }
         }
+        // A later layer can steer the next batch while an upload is in
+        // flight. Only one bounded hint is queued. Every waiter rechecks
+        // the complete dependency list after each publication.
+        if (layer_checked && !layer_inputs && !incompatible) {
+            memcpy(layer_first, deps, n * sizeof(*deps));
+            layer_inputs = n;
+        }
         if (!SleepConditionVariableSRW(&changed, &gate, INFINITE, 0)) fault("layer-wait", GetLastError());
     }
     ReleaseSRWLockExclusive(&gate);
     return track_LaunchKernel(f, gx, gy, gz, bx, by, bz, shared, stream, args, NULL);
 }
 
-/* Move the first requested layer to the front before mapping. Reordering
- * changes no addresses or sizes. Hidden handles are outside this prefix. */
-static size_t prioritize_layer(void) {
-    size_t first = 0;
+/* Only reorder the untouched suffix under the gate, between completed
+ * batches. A published prefix and retained handles stay in place. */
+static size_t prioritize_layer(size_t first) {
     for (size_t k = 0; k < layer_inputs; ++k) {
         for (size_t i = first; i < count; ++i) {
             if (blocks[i].ptr != layer_first[k]) continue;
@@ -75,6 +82,7 @@ static size_t prioritize_layer(void) {
             break;
         }
     }
+    layer_inputs = 0;
     return first;
 }
 
@@ -94,6 +102,7 @@ static void restore_layers(size_t first) {
         layer_checked = end < count ? end : 0;
         if (layer_checked) WakeAllConditionVariable(&changed);
         start = end;
-        ++end;
+        end = prioritize_layer(start);
+        if (end == start) ++end;
     }
 }

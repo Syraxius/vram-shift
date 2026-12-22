@@ -44,6 +44,8 @@ pub struct Policy {
     opened: Option<(String, u64)>,
     pub epoch: u64,
     pub restarts: u64,
+    last_open: Option<Instant>,
+    rapid: u8,
     certified: Option<(u64, u64)>,
 }
 pub fn class(rank: u8) -> &'static str {
@@ -71,6 +73,8 @@ impl Policy {
             epoch: 0,
             restarts: 0,
             certified: None,
+            last_open: None,
+            rapid: 0,
         })
     }
     #[cfg(windows)]
@@ -159,6 +163,15 @@ impl Policy {
     pub fn opened(&mut self, rank: u8) -> Result<()> {
         self.permit("open", rank)?;
         self.opened = Some((class(rank).into(), self.epoch));
+        self.rapid = if self
+            .last_open
+            .is_some_and(|t| t.elapsed() < Duration::from_millis(1200))
+        {
+            self.rapid.saturating_add(1)
+        } else {
+            0
+        };
+        self.last_open = Some(Instant::now());
         Ok(())
     }
     pub fn pick(
@@ -180,6 +193,17 @@ impl Policy {
             .call(&format!("pick {rank} {elapsed} {idle} {ages}"))?
             .parse::<usize>()?;
         ensure!(n <= waiting.len(), "Invalid policy selection.");
+        if n > 0 && rank > 0 && self.rapid >= 3 {
+            let (requested, since) = waiting[n - 1];
+            let age = since.elapsed().as_millis();
+            let rapid = self.rapid;
+            let cmd = format!("cool {rapid} {elapsed} {rank} {requested} {age}");
+            match self.call(&cmd)?.as_str() {
+                "wait" => return Ok(None),
+                "ok" => (),
+                _ => bail!("Invalid cooldown decision."),
+            }
+        }
         Ok(n.checked_sub(1))
     }
 }

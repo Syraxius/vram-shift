@@ -121,7 +121,7 @@ def read_snapshot(state):
             time.sleep(.02)
 
 
-def exercise(kit, folder, groups=False):
+def exercise(kit, folder, groups=False, adaptive=False, compare=False):
     import _winapi
 
     cli = folder / "vramshiftctl.exe"
@@ -133,6 +133,9 @@ def exercise(kit, folder, groups=False):
     lines = f'System.Console.WriteLine("{A},CPU fixture,0,8192,8192,0");'
     if groups:
         lines += f'System.Console.WriteLine("{B},CPU fixture,0,4096,4096,0");'
+    if adaptive:
+        lines = (f'if(System.IO.File.Exists(@"{folder / "low"}"))'
+                 f'System.Console.WriteLine("{A},CPU fixture,0,8192,90,0");else ' + lines)
     source.write_text("class Probe{static void Main(){" + lines + "}}")
     subprocess.run([compiler, "/nologo", "/out:"+str(folder/"nvidia-smi.exe"), source], check=True)
     env = dict(os.environ, LOCALAPPDATA=str(folder), PATH=str(folder)+os.pathsep+os.environ["PATH"])
@@ -177,11 +180,38 @@ def exercise(kit, folder, groups=False):
             app.update(Adapter="llama", Variables="LLAMA_API_KEY=@file:" + str(folder/"access"))
             app["Arguments"] += f" --port {port} --ctx-size 131072 --mmproj file"
         app["Variables"] = (app.get("Variables", "") + "\nVRAMSHIFT_TRANSFER=overlap").strip()
+        if adaptive:
+            app["Variables"] += "\nVRAMSHIFT_WORKING_SET_MIB=256"
         cmd(op="save", app=app, revision=cmd(op="list")["revision"])
     board = cmd(op="list")
     ids = [row["app"]["Id"] for row in board["rows"]]
     a, b = ids[0], f"port{port}"
     try:
+        if compare:
+            for row in ids:
+                cmd(op="start", id=row, revision=board["revision"])
+            first = wait(lambda s: b in s["owners"])
+            initial = len(first.get("transfers", []))
+            for key, name in [(a, "first"), (b, "second")] * 3:
+                if key not in read_snapshot(state)["owners"]:
+                    (folder / name / "request").touch()
+                snapshot = wait(lambda s: key in s["owners"])
+                assert all(snapshot["instances"][k]["pid"] == first["instances"][k]["pid"] for k in (a,b))
+            ops = [r["kind"] for r in snapshot.get("transfers", [])[initial:]]
+            assert ops == ([] if adaptive else ["copied", "restored"] * 6), ops
+            print("PASS simulated Windows alternating requests", len(ops), "transfer events")
+            return
+        if adaptive:
+            for row in ids:
+                cmd(op="start", id=row, revision=board["revision"])
+            pair = wait(lambda s: set(s["owners"]) == {a, b})
+            assert pair["adaptive"]["mode"] == "concurrent"
+            (folder / "low").touch()
+            single = wait(lambda s: s["owner"] == b and s["adaptive"]["mode"] == "exclusive")
+            assert single["adaptive"]["low_samples"] == 2
+            assert all(single["instances"][k]["pid"] == pair["instances"][k]["pid"] for k in (a,b))
+            print("PASS Windows joint admission, emergency pressure handoff and stable processes")
+            return
         if groups:
             a, b, split, invalid = ids
             def start(row, ok=True):
@@ -267,6 +297,11 @@ if __name__ == "__main__":
     if sys.argv[1] == "--gate":
         gate()
     else:
+        for adaptive in (False, True):
+            with tempfile.TemporaryDirectory(prefix="pair smoke ") as path:
+                exercise(Path(sys.argv[1]).resolve(), Path(path), adaptive=adaptive, compare=True)
+        with tempfile.TemporaryDirectory(prefix="adaptive smoke ") as path:
+            exercise(Path(sys.argv[1]).resolve(), Path(path), adaptive=True)
         with tempfile.TemporaryDirectory(prefix="gate smoke ") as path:
             exercise(Path(sys.argv[1]).resolve(), Path(path))
         with tempfile.TemporaryDirectory(prefix="group smoke ") as path:

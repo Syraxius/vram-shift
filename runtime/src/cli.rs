@@ -205,6 +205,9 @@ fn list(rows: &[App], state: &V, desktop: bool) -> Result<V> {
             }
         }
         v["transfers"] = V::Array(events);
+        if state["adaptive"].is_object() {
+            v["adaptive"] = state["adaptive"].clone();
+        }
         if let Some(lab) = v["lab"].as_object_mut() {
             lab.retain(|k, _| {
                 matches!(

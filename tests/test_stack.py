@@ -15,6 +15,7 @@ from tools.check_stack import (
     compare,
     identities,
     linux_trace,
+    pressure_trace,
     select,
     sha,
     transfers,
@@ -105,6 +106,18 @@ class StackTests(unittest.TestCase):
         a.update(pid=123, instance_id="new")
         self.assertRaises(Refused, identities, state, {"llama": ("old", 123)}, "v1")
         self.assertRaises(Refused, identities, state, {"llama": ("new", 123)}, "v2")
+
+    def test_pressure_release_requires_a_complete_handoff(self):
+        state = dict(mode="exclusive", low_samples=2)
+        events = [dict(row=k, action=a) for k, a in (
+            ("q", "Saved"), ("img", "Saved"), ("q", "Restored"),
+            ("q", "Saved"), ("img", "Restored"))]
+        self.assertEqual(pressure_trace([], events, "q", "img", state), 1)
+        for broken in ([], events[:-1], events[1:], events[::-1], events + events):
+            with self.assertRaises(Refused):
+                pressure_trace([], broken, "q", "img", state)
+        with self.assertRaises(Refused):
+            pressure_trace([], events, "q", "img", dict(mode="concurrent", low_samples=0))
 
     def test_transfers_must_be_new_ordered_and_complete(self):
         turn = [

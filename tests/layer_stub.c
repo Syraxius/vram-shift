@@ -50,6 +50,7 @@ static int launch(CUfunction f,unsigned a,unsigned b,unsigned c,unsigned x,unsig
 }
 #define real_LaunchKernel launch
 #define track_LaunchKernel(...) (ordinary++, launch(__VA_ARGS__))
+static int cold_present(CUdeviceptr p) { return p == 64; }
 #include "../experiment/layer_restore.h"
 static void attempt(CUdeviceptr b, unsigned pending) {
     CUdeviceptr deps[]={1,b};
@@ -68,6 +69,7 @@ int main(void) {
     layer_checked=1;
     attempt(1,2);
     attempt(2,0);
+    attempt(64,2);
     attempt(4,2); /* retained */
     attempt(5,0);
     assert(ordinary==2);
@@ -75,7 +77,10 @@ int main(void) {
     current=NULL; attempt(1,0); current=context;
     attempt(0,0);
     layer_first[0]=3; layer_first[1]=3; layer_first[2]=4; layer_inputs=3;
-    assert(prioritize_layer()==1 && blocks[0].ptr==3 && blocks[3].ptr==4);
+    assert(prioritize_layer(0)==1 && blocks[0].ptr==3 && blocks[3].ptr==4);
+    layer_first[0]=3; layer_first[1]=1; layer_inputs=2;
+    assert(prioritize_layer(1)==2 && blocks[0].ptr==3 && blocks[1].ptr==1 &&
+           blocks[2].ptr==2 && blocks[3].ptr==4 && !layer_inputs);
     gate=1; layer_checked=0;
     restore_layers(1);
     assert(gate && checked==count && protected==count && !layer_checked && changed==2);

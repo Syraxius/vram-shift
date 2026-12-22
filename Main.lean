@@ -1,3 +1,4 @@
+import VRAMShift.Adaptive
 import VRAMShift.Groups
 import VRAMShift.Unified
 import VRAMShift.Transfer
@@ -77,6 +78,17 @@ def serve {α : Type} (start : α) (process : α → List String → Option (α 
 
 def liveStep (s : Residency.Session) (cmd : List String) : Option (Residency.Session × String) := do
   match cmd with
+  | ["coexist", total, initial, free, live, incoming] =>
+    let ok := Adaptive.join (← total.toNat?) (← initial.toNat?) (← free.toNat?) (← live.toNat?) (← incoming.toNat?)
+    return (s, if ok then "ok" else "denied")
+  | ["cool", rapid, age, owner, request, waiting] =>
+    let hold := Adaptive.cool (← rapid.toNat?) (← age.toNat?) (← owner.toNat?)
+      (← request.toNat?) (← waiting.toNat?)
+    return (s, if hold then "wait" else "ok")
+  | ["pressure", free, prev] =>
+    return (s, toString (Adaptive.pressure (← free.toNat?) (← prev.toNat?)))
+  | ["reserve", peak, kept] =>
+    return (s, toString (Adaptive.reserve (← peak.toNat?) (← kept.toNat?)))
   | ["uvm-lock", name, id, idle, closed, ready, start, observed] =>
     let quiet := Unified.quiet (← start.toNat?) (← observed.toNat?)
     let allow := Unified.mayLock s (← parseJob name) (← id.toNat?)

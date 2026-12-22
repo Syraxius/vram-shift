@@ -108,6 +108,42 @@ fn stream_checkpoint_requires_explicit_linux_opt_in() {
     assert!(catalog::validate(&r, true).is_err());
 }
 
+#[test]
+fn adaptive_settings_need_individual_opt_in() {
+    let mut r = row();
+    let peak = "VRAMSHIFT_WORKING_SET_MIB=3200";
+    let alloc = "VRAMSHIFT_ALLOCATOR=managed";
+    r.insert("Standalone".into(), "false".into());
+    r.insert("BudgetMiB".into(), "3200".into());
+    for bad in [
+        alloc.to_string(),
+        format!("{peak}\n{peak}"),
+        "VRAMSHIFT_WORKING_SET_MIB=255".into(),
+        "VRAMSHIFT_WORKING_SET_MIB=20481".into(),
+    ] {
+        r.insert("Variables".into(), bad);
+        assert!(catalog::env_vars(&r, false).is_err());
+    }
+    r.insert("Variables".into(), peak.into());
+    for expand in [true, false] {
+        assert_eq!(
+            catalog::env_vars(&r, expand).unwrap()["VRAMSHIFT_WORKING_SET_MIB"],
+            "3200"
+        );
+    }
+    r.insert("BudgetMiB".into(), "0".into());
+    assert_eq!(catalog::env_vars(&r, false).is_err(), cfg!(windows));
+    r.insert("Standalone".into(), "true".into());
+    assert!(catalog::env_vars(&r, false).is_err());
+    r.insert("Variables".into(), alloc.into());
+    assert_eq!(
+        catalog::env_vars(&r, false).is_ok(),
+        cfg!(target_os = "linux")
+    );
+    r.insert("Variables".into(), format!("{alloc}\n{alloc}"));
+    assert!(catalog::env_vars(&r, false).is_err());
+}
+
 #[cfg(target_os = "linux")]
 #[test]
 fn managed_handoff_is_opt_in_and_never_mixed_with_checkpoint() {

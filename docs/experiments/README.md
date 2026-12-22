@@ -4,6 +4,7 @@ Start with the [current test report](../qualification.md) for package results. E
 
 | Report | Question |
 | --- | --- |
+| [20 · Adaptive residency](20-adaptive.md) | When can two apps safely share a GPU without a handoff? What happens when measured memory runs low? |
 | [19 · CUDA Unified Memory](19-unified-memory.md) | Can driver paging shorten Linux handoffs, and can Windows improve full readback within the same pinned memory budget? |
 | [18 · Detecting paired changes](18-word-check.md) | Can the GPU detect two changed words without a full readback? |
 | [17 · Streaming restores](17-stream.md) | How quickly can the same agent workflow finish with VRAMShift, native coordination or llama-swap? |

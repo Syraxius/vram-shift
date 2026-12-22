@@ -42,7 +42,7 @@ static size_t retention_cost(const Block *b) {
         if (n > TILE_BYTES) n = TILE_BYTES;
         value += n * (b->pinned ? 1 : disk_source(b, off) ? 3 : 2);
     }
-    return value * 1024 / b->span;
+    return value * 1024 / b->span + b->heat;
 }
 
 /* Only whole eligible mappings may enter the retained suffix. */

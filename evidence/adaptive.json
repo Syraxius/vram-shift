@@ -1,0 +1,384 @@
+{
+  "schema": 1,
+  "hardware": {
+    "platform": "Linux",
+    "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU",
+    "driver": "595.112.07",
+    "total_mib": 8188
+  },
+  "comfy_reserve_gib": 2,
+  "graph_sha256": "e893ef18f848234ad72bd2431ef1d7d4add3ae1d084a5e693d273156dc2d1fc7",
+  "steps": [
+    5,
+    20,
+    35
+  ],
+  "frame_sha256": [
+    "f2c0961c0d49271e319f117fa295c8eac9d5860f14f7bb36b7ce49dc51267352",
+    "b2f90185c0791cf4e578e765b6e062d8255dcce4e7282fc4e75eda975b56c356",
+    "0537d0b94b6f816904673023fa03d5b2e545e0c50fe1395c8e0ed5db789e4423",
+    "dcb1e6b7e3d4f709272361ce7e74a823aa7e46fafd4d2e7a9713cf560a41dad2",
+    "12dd1eb5c9f103b29099ad659499ae9d4305fa227801c95d0e065e501cf2914b",
+    "dafb0328bfa45d3abbb1750564546a065a07b4e31e4c59671a5bea8aeb278b14",
+    "b152fdae0eb42ded67fd73254af39ab085dba24f6ec7dc0cf1ec2edb5cbd013d",
+    "d6e8fdb65ccab46e8c2fb0eb9e1a991d89a6c05ae88802d5e14819d9cd0257bf",
+    "7580d535655092750b98391bbf60af4594402327bdd5b10ef5ff29ce06d65ce9"
+  ],
+  "reply_sha256": [
+    "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+    "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+    "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df"
+  ],
+  "artifacts": {
+    "exclusive": {
+      "build/vramshift-policy": "4e0cac8519b077f5ea7badcabf3f1784bc44a3c7c74db2975e57e8a19892fd5f",
+      "vramshiftctl": "75c08b309a7ed7ba38c93bb9c0afbd020a8a62ab77a6267c8c6e11a7c3422370",
+      "manifest.json": "c6b52d2370e30fa704c0b83ec77bd3af76327181146be3bd3858eef584ee84df"
+    },
+    "joint": {
+      "build/vramshift-policy": "758483efe1ef20678cd8493d6c1d70171e2daa4aae48938a375fb2aecbf3d801",
+      "vramshiftctl": "e26eab500a74dab74562fcebfa756514fd6c38f4db45c14eb23854e0cd346016",
+      "manifest.json": "6ade3384d742f5292fcfc9c73b00af1df0ee9f48218ba5fd5d96a63b111da4d0",
+      "build/allocator.so": "e448b4497bf3f70fb9a3a0f332328fd534d0af4aac224a989fa6d88feb4a0c37"
+    }
+  },
+  "batches": {
+    "exclusive": [
+      {
+        "mode": "exclusive",
+        "round_trips": 3,
+        "total_ms": 27489,
+        "first_token_ms": [
+          2271,
+          2269,
+          2268
+        ],
+        "completion_ms": [
+          2358,
+          2355,
+          2354
+        ],
+        "sent_ms": [
+          6734,
+          13339,
+          19958
+        ]
+      },
+      {
+        "mode": "exclusive",
+        "round_trips": 3,
+        "total_ms": 28169,
+        "first_token_ms": [
+          2281,
+          2268,
+          2268
+        ],
+        "completion_ms": [
+          2367,
+          2354,
+          2354
+        ],
+        "sent_ms": [
+          7282,
+          13900,
+          20503
+        ]
+      },
+      {
+        "mode": "exclusive",
+        "round_trips": 3,
+        "total_ms": 27510,
+        "first_token_ms": [
+          2270,
+          2269,
+          2268
+        ],
+        "completion_ms": [
+          2356,
+          2355,
+          2362
+        ],
+        "sent_ms": [
+          6685,
+          13300,
+          19920
+        ]
+      }
+    ],
+    "joint": [
+      {
+        "mode": "concurrent",
+        "round_trips": 0,
+        "total_ms": 12972,
+        "first_token_ms": [
+          41,
+          38,
+          37
+        ],
+        "completion_ms": [
+          230,
+          221,
+          224
+        ],
+        "sent_ms": [
+          4898,
+          7345,
+          9794
+        ]
+      },
+      {
+        "mode": "concurrent",
+        "round_trips": 0,
+        "total_ms": 13084,
+        "first_token_ms": [
+          40,
+          38,
+          37
+        ],
+        "completion_ms": [
+          230,
+          224,
+          224
+        ],
+        "sent_ms": [
+          4974,
+          7422,
+          9881
+        ]
+      },
+      {
+        "mode": "concurrent",
+        "round_trips": 0,
+        "total_ms": 13141,
+        "first_token_ms": [
+          46,
+          38,
+          38
+        ],
+        "completion_ms": [
+          233,
+          225,
+          227
+        ],
+        "sent_ms": [
+          4978,
+          7440,
+          9909
+        ]
+      }
+    ],
+    "exclusive_recheck": [
+      {
+        "mode": "exclusive",
+        "round_trips": 3,
+        "total_ms": 28042,
+        "first_token_ms": [
+          2270,
+          2258,
+          2258
+        ],
+        "completion_ms": [
+          2357,
+          2352,
+          2353
+        ],
+        "sent_ms": [
+          7102,
+          13720,
+          20323
+        ]
+      }
+    ],
+    "default_before": [
+      {
+        "mode": "exclusive",
+        "round_trips": 3,
+        "total_ms": 32434,
+        "first_token_ms": [
+          2658,
+          2635,
+          2635
+        ],
+        "completion_ms": [
+          2744,
+          2719,
+          2719
+        ],
+        "sent_ms": [
+          10082,
+          17235,
+          24363
+        ]
+      },
+      {
+        "mode": "exclusive",
+        "round_trips": 3,
+        "total_ms": 32988,
+        "first_token_ms": [
+          2835,
+          2655,
+          2644
+        ],
+        "completion_ms": [
+          2922,
+          2742,
+          2730
+        ],
+        "sent_ms": [
+          10170,
+          17565,
+          24708
+        ]
+      },
+      {
+        "mode": "exclusive",
+        "round_trips": 3,
+        "total_ms": 28415,
+        "first_token_ms": [
+          2682,
+          2648,
+          2646
+        ],
+        "completion_ms": [
+          2769,
+          2734,
+          2732
+        ],
+        "sent_ms": [
+          6175,
+          13381,
+          20554
+        ]
+      }
+    ],
+    "default_after": [
+      {
+        "mode": "exclusive",
+        "round_trips": 3,
+        "total_ms": 27172,
+        "first_token_ms": [
+          2571,
+          2573,
+          2563
+        ],
+        "completion_ms": [
+          2657,
+          2660,
+          2649
+        ],
+        "sent_ms": [
+          4893,
+          11981,
+          19043
+        ]
+      },
+      {
+        "mode": "concurrent",
+        "round_trips": 0,
+        "total_ms": 16389,
+        "first_token_ms": [
+          46,
+          38,
+          37
+        ],
+        "completion_ms": [
+          256,
+          226,
+          224
+        ],
+        "sent_ms": [
+          8313,
+          10761,
+          13210
+        ]
+      },
+      {
+        "mode": "exclusive",
+        "round_trips": 3,
+        "total_ms": 25002,
+        "first_token_ms": [
+          2138,
+          2034,
+          2025
+        ],
+        "completion_ms": [
+          2225,
+          2120,
+          2111
+        ],
+        "sent_ms": [
+          5038,
+          11504,
+          17774
+        ]
+      }
+    ]
+  },
+  "default_reserve_mib": 400,
+  "working_set_mib": {
+    "joint": [
+      3150,
+      3980
+    ],
+    "default_after": [
+      3200,
+      3800
+    ]
+  },
+  "validation": {
+    "same_instances": true,
+    "matched_sequential": true,
+    "all_replies_before_finish": true,
+    "matched_warmup": true
+  },
+  "probes": {
+    "plain": {
+      "write_ms": [
+        8.538,
+        9.759,
+        9.747
+      ],
+      "types": [
+        2,
+        2
+      ],
+      "torch": {
+        "version": "2.11.0+cu128",
+        "types": [
+          2,
+          2
+        ],
+        "output_sha256": "966caef030ed75833d3a5babb83797c6d02dbd6eb8185d09ca6e0b624312cd96",
+        "ms": [
+          19.046,
+          19.029,
+          18.934
+        ]
+      }
+    },
+    "managed": {
+      "write_ms": [
+        9.798,
+        9.792,
+        9.805
+      ],
+      "types": [
+        2,
+        3
+      ],
+      "torch": {
+        "version": "2.11.0+cu128",
+        "types": [
+          3,
+          3
+        ],
+        "output_sha256": "966caef030ed75833d3a5babb83797c6d02dbd6eb8185d09ca6e0b624312cd96",
+        "ms": [
+          19.026,
+          19.071,
+          18.967
+        ]
+      }
+    }
+  }
+}

@@ -60,6 +60,7 @@ def worker(kit, model):
         check(d.cuCtxSynchronize)
         protect(ptr, 1)
 
+    cold = "--cold" in sys.argv
     if model:
         dll = c.WinDLL(str(kit / "build/nvsb-apps.dll"))
         launch = dll.VRAMShiftLaunchLayerV1
@@ -69,6 +70,12 @@ def worker(kit, model):
             props = (c.c_uint32 * 8)(1, 0, 1, 0)
             ptr, handle = c.c_uint64(), c.c_uint64()
             size, zero = c.c_size_t(SIZE), c.c_uint64()
+            if cold and i == 3:
+                src = (c.c_uint32 * (SIZE // 4)).from_buffer_copy((i + 1).to_bytes(4, "little") * (SIZE // 4))
+                check(dll.VRAMShiftColdV1, c.byref(ptr), src, size)
+                weights.append(ptr)
+                del src
+                continue
             check(d.cuMemAddressReserve, c.byref(ptr), size, zero, zero, zero)
             check(d.cuMemCreate, c.byref(handle), size, props, zero)
             check(d.cuMemMap, ptr, size, zero, handle, zero)
@@ -111,6 +118,9 @@ def worker(kit, model):
         if mode == "rewrite":
             fill(weights[0], 11)
             step = 20
+        if model and cold and mode == "release":
+            check(dll.VRAMShiftFreeColdV1, weights[-1])
+            require(dll.VRAMShiftFreeColdV1(weights[-1]) != 0, "Repeated release accepted")
         dest = Path(f"pass-{turn}")
         Path("tmp-result").write_text(json.dumps(dict(pending=ahead, first_ms=round(first_ms, 2))))
         Path("tmp-result").replace(dest)
@@ -190,6 +200,11 @@ def exercise(kit, root, tiles=False, disk=False):
         args = ["-B", str(Path(__file__).resolve()), "--worker", str(kit), name]
         apps.append(dict(Name=name, Id=name, Rank=str(3-i), Adapter="cuda", BudgetMiB="512",
                          File=sys._base_executable, Folder=str(path), Arguments=subprocess.list2cmdline(args)))
+        if "--cold" in sys.argv:
+            apps[-1]["Arguments"] += " --cold"
+            apps[-1]["AutoPin"] = "true"
+        if "--fit" in sys.argv:
+            apps[-1]["Variables"] = "VRAMSHIFT_WORKING_SET_MIB=512"
         if tiles:
             apps[-1]["Variables"] = "VRAMSHIFT_TRANSFER=split,zero,delta,gpu-check,overlap,stream"
             apps[-1]["Arguments"] += " --tiles"
@@ -236,7 +251,7 @@ def exercise(kit, root, tiles=False, disk=False):
             require(name in snapshot["instances"], f"{name} exited at turn {turn}: {snapshot.get('warning')}")
             return False
         wait_for(finished)
-        wait_for(lambda: state()["owner"] == name)
+        wait_for(lambda: name in state().get("owners", []))
         return json.loads(result.read_bytes())
 
     def current():
@@ -245,6 +260,28 @@ def exercise(kit, root, tiles=False, disk=False):
     try:
         start("model")
         start("peer")
+        if "--fit" in sys.argv:
+            require(state()["adaptive"]["mode"] == "concurrent", "Joint admission failed")
+            before = state().get("transfers", [])
+            for _ in range(3):
+                work("model")
+                work("peer")
+            require(before == state().get("transfers", []), "A co-resident worker was evicted")
+            op("stop", id="model", token=started["model"][1])
+            wait_for(lambda: state().get("owner") == "peer")
+            work("peer")
+            require(state()["instances"]["peer"]["pid"] == started["peer"][0], "Peer restarted")
+            print("PASS joint admission, alternating demand, no transfers, original owner stopped first")
+            return
+        if "--cold" in sys.argv:
+            require(current()["kept_bytes"] == 4 * SIZE, "Mapped weight charged to device")
+            start("third")
+            for mode in ["ordinary", "layers"] * 3 + ["release"]:
+                result = work("model", mode)
+                work("peer")
+                print("cold", mode, result, flush=True)
+            print("PASS 64 MiB host weight, every output byte and guarded release")
+            return
         if tiles:
             start("third")
             work("model")

@@ -29,7 +29,7 @@ typedef struct {
     CUmemGenericAllocationHandle handle;
     int direct, released, accessible, readonly, valid, pinned;
     void *tags;
-    size_t cost;
+    size_t cost, heat;
 } Block;
 static Block blocks[MAX_BLOCKS];
 static size_t device_charge[2],count, charge, bytes, snapshots;
@@ -79,6 +79,11 @@ int main(void) {
     count=2;
     retain_backing(2048);
     CHECK(count==1 && blocks[1].ptr==4096 && held==1);
+    join_backing();
+    blocks[0].ptr=8192;
+    blocks[0].heat=512;
+    retain_backing(2048);
+    CHECK(count==1 && blocks[1].ptr==8192 && held==1);
     join_backing(); count=0; double_buffer=0;
     for (unsigned i = 0; i < 8; ++i)
         CHECK(reusable[i] == ((i & 1) && (i & 6)));

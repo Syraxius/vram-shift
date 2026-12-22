@@ -234,9 +234,23 @@ impl Engine {
         // preloaded bytes. A group release must free all optional backing.
         if let Some(target) = target.filter(|_| !self.multi) {
             if self.workers.len() == 2 && self.workers.values().all(|w| w.retry.is_none()) {
-                if let Some((free, movable, need)) =
-                    protocol::retention_plan(drained, self.workers[target].cap)
-                {
+                // Charge the peer only for its missing allocation budget. A retained
+                // span is acknowledged by both layouts and stays mapped until grant.
+                let peer = &self.workers[target];
+                let peak = peer.cap;
+                let kept = peer.kept >> 20;
+                let mut reserve = peak;
+                if kept > 0 && (256..=20480).contains(&peak) && peer.snapshot.is_some() {
+                    reserve = self
+                        .policy()
+                        .call(&format!("reserve {peak} {kept}"))?
+                        .parse()?;
+                    ensure!(
+                        reserve <= peak && reserve + kept >= peak,
+                        "Invalid resident credit."
+                    );
+                }
+                if let Some((free, movable, need)) = protocol::retention_plan(drained, reserve) {
                     let limit = self
                         .policy()
                         .call(&format!("retain {free} {movable} {need}"))?
@@ -559,6 +573,12 @@ impl Engine {
         self.workers.values().fold((0, 0), |(cap, pins), w| {
             (cap + w.cap + 32, pins + w.pins + 32)
         })
+    }
+    // The router already received the joint admission grant from Lean.
+    pub fn authorize_pair(&mut self) -> Result<()> {
+        ensure!(self.empty(), "Shared lease needs a fresh worker.");
+        self.policy = Some(Policy::new()?);
+        Ok(())
     }
     pub fn authorize(&mut self, mask: u64, occupied: u64) -> Result<()> {
         if self.policy.is_none() {

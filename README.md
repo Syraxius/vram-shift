@@ -17,7 +17,7 @@
 
 Choose the [apps you use](#will-it-work-on-my-gpu), set their priorities and let them take turns automatically. You or your agent can switch between workloads without manually unloading models or restarting servers.
 
-For example, unloading your LLM to make room for an image model also takes your local agent offline. With VRAMShift, you can give it the whole job in one prompt.
+For example, **you don’t have to unload your local LLM to run a ComfyUI workflow.** Even when there’s only enough VRAM for one model at a time, your agent can keep using that LLM to orchestrate the whole job.
 
 > “Generate a hot air balloon over a lake, then turn the image into a video.”
 

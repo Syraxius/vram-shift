@@ -1,5 +1,7 @@
 # Reproduce the recorded GPU checks
 
+Run `python3 tools/evaluate.py --os windows` to check the [Codex session](agent-4090/codex-session.json) against the [uncut capture](../docs/media/agent-session.mp4) and replay [four coding trials](coding-4090.json). The live dashboard recorded from the experimental harness uses the packaged controller at `7277b96`. [Experiment 25](../docs/experiments/25-coding.md) covers the 26K-token follow-up.
+
 Run `python3 tools/replay_three.py` for [three live Windows workers using Performance mode](three-performance.json). The replay checks the sampler events, reply timing, output hashes and restore counters. [Experiment 24](../docs/experiments/24-three-performance.md) explains the differences from the earlier setup.
 
 The [Windows host extension record](windows-host-extension.json) separates the 25 GiB synthetic allocation from the lower-budget Glimmer and ComfyUI run. See [Experiment 23](../docs/experiments/23-windows-extension.md) for reproduction and limits.

@@ -28,7 +28,7 @@ $python = "$env:VRAMSHIFT_COMFY_ROOT\.venv\Scripts\python.exe"
 & $python -B "$checkout\experiment\tray_check.py" --package $PWD
 ```
 
-Use `experiment/tray_check.py --package KIT --workload wan` for the video. Both real-render checks verify that the host receives a deadline alarm and then completion for the same job. Run `experiment/packaged_basalt.py --package KIT --alias unbound --out windows-basalt-qwen.json` and repeat with `--alias deepseek --out windows-basalt-deepseek.json` using the test interpreter. The two Basalt tests use a disposable local credential and an isolated catalog. DeepSeek uses a 24 GiB test cache. They check both restores and the identities of both workers.
+Use `experiment/tray_check.py --package KIT --workload wan` for the video. Both real-render checks verify that the host receives a deadline alarm and then completion for the same job. Run `experiment/packaged_basalt.py --package KIT --alias unbound --require-restore --out windows-basalt-qwen.json` and repeat with `--alias deepseek --out windows-basalt-deepseek.json` using the test interpreter. The two Basalt tests use a disposable local credential and an isolated catalog. DeepSeek uses a 24 GiB test cache. The qualification option uses a 2 GiB tensor peer and reserves the available budget for each worker to exercise a physical restore in each direction. A smaller peer can leave all the model data resident. That run tests continuity but cannot satisfy the two-restore check.
 
 The package build exercises inventory verification, both shortcut targets, rollback, removal of each target, and preservation of unrecognized files in a disposable directory. It uses the same payload in both slots. For two different **trusted** kits, use the [upgrade fixture](../packaging/UpgradeSmoke.cs). It executes each kit's installer methods with a temporary shortcut and profile. It does not exercise the Windows confirmation dialogs or create an account.
 
@@ -61,6 +61,20 @@ See the [preview draft](preview.md), [current measurements](qualification.md) an
 The matrix uses the development harness and the candidate’s native DLL and Lean executable. It does not exercise the packaged Rust controller. Run the packaged hardware and real-app checks separately. Keep an in-progress matrix on its original build.
 
 For the current Windows comparison use `packaging/qualify.ps1 -Stage $kit -Python $python -Action Matrix` on the provisioned host. The defaults use ten repetitions, an 8.5 GiB Wan reserve and pageable snapshot storage. Read the lab counters in CLI status. To pause, follow the [checkpoint procedure](experiments/09-three-workers.md). Pass `-Resume RUN_ID` with the same stage to reuse the frozen sources, settings and observations. A stopped or failed group remains incomplete. Run `python tools/matrix_report.py RUN_DIRECTORY` to inspect it without changing the trial.
+
+### Mixed workload endurance
+
+Use a provisioned Windows development host with a free 24 GiB GPU, 128 GiB RAM and room for the private test outputs. Keep external GPU jobs stopped. Run the three-job probe first to check an image, a video and a second image in the same processes. It uses the packaged controller with a 131K Glimmer server, a Qwen Image server and a Wan video server. Each renderer has its own settings and uses `--cache-none` so a repeated prompt goes through all sampler steps.
+
+~~~powershell
+./packaging/qualify.ps1 -Stage $kit -Python $python -Action MixedProbe
+~~~
+
+Keep the image row at its default reserve and the video row at 8.5 GiB. With a shared 8.5 GiB reserve on the Windows test host, ComfyUI offloaded part of Qwen while the standalone control loaded it fully. Their decoded image hashes differed. Keeping two independent server configurations restored the reference outputs without relaxing the check.
+
+Inspect the printed worker log and its test directory. The [runner](../experiment/windows_soak.py) writes a line per completed job to `turns.jsonl` and a final `report.json`. For a separate day-long run, use `-Action MixedDay` on the same idle host. The runner freezes the harness, uses the lab lock and accepts the [stop marker](experiments/09-three-workers.md) between jobs. An interrupted duration test must start over.
+
+The day test schedules 300 images and 100 videos over at least 86,400 seconds. It checks the original supervisor and all three worker identities, token digests, all decoded pixels and job continuity. Each job must restore at least 1 GiB for each of three transfers to answer, resume and follow up. It rejects missing event sequences and missed scheduling windows. Require a completed day, cleanup and at least 1,000 verified restores. Review per-process memory and handle counts after warmup, free disk, waits and retry counts before accepting a result. Output files intentionally consume disk over the run. Keep the raw traces private. The short probe, 320-trial comparison and paced hardware check answer separate questions.
 
 ## Opening the source and verifying the first public build
 

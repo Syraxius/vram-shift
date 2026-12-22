@@ -7,6 +7,10 @@ import time
 import uuid
 
 
+class StopRequested(Exception):
+    """The operator asked to stop after the current job."""
+
+
 class Lab:
     def __init__(self, name, total, root=None):
         self.name, self.total = name, total

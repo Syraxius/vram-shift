@@ -18,7 +18,7 @@ from residency import require
 from server_client import listener
 
 
-def exercise(package, alias, folder, report):
+def exercise(package, alias, folder, report, require_restore=False):
     require(not listener(8090), "Leave the existing Basalt server alone")
     env = dict(os.environ, LOCALAPPDATA=str(folder), TEMP=str(folder), TMP=str(folder))
     key = secrets.token_hex(32)
@@ -51,6 +51,13 @@ def exercise(package, alias, folder, report):
                  Rank="2", Adapter="cuda", BudgetMiB="512", Arguments=subprocess.list2cmdline(
                      ["-B", str(Path(__file__).with_name("row_smoke.py").resolve()), "--worker",
                       str(LOCAL / ".venv/Lib/site-packages")]))]
+    if require_restore:
+        # Reserve the available GPU budget in both directions. Otherwise a
+        # small tensor peer can leave all of Basalt resident on a 24 GiB card.
+        for app in apps:
+            app["BudgetMiB"] = "0"
+        apps[1]["Arguments"] += " --large-tensor"
+        report.update(budget_mode="automatic", tensor_mib=2048)
     data = folder / "VRAMShift"
     data.mkdir()
     (data / "apps.v1.json").write_text(json.dumps(dict(schema=1, apps=apps)))
@@ -106,6 +113,8 @@ def exercise(package, alias, folder, report):
         kept = {r: end[r].get("last_kept_bytes", 0) for r in ("model", "tensor")}
         report["kept_bytes_on_return"] = kept
         rows = report["restored_rows"]
+        if require_restore:
+            require(rows == ["model", "tensor"], "Both workers must restore for qualification")
         require(report["first"] == report["second"] and report["grants"] == 4 and not report["retries"]
                 and rows == [r for r in ("model", "tensor") if r in rows]
                 and all(size > 0 for size in report["restored_mib"])
@@ -122,11 +131,13 @@ if __name__ == "__main__":
     parser.add_argument("--package", required=True, type=Path)
     parser.add_argument("--alias", choices=("unbound", "deepseek"), required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--require-restore", action="store_true",
+                        help="Use full automatic budgets and require two physical restores")
     args = parser.parse_args()
     result = dict(passed=False)
     with args.out.open("x") as target:
         try:
             with tempfile.TemporaryDirectory(prefix="vramshift-basalt-") as temp:
-                exercise(args.package.resolve(), args.alias, Path(temp), result)
+                exercise(args.package.resolve(), args.alias, Path(temp), result, args.require_restore)
         finally:
             json.dump(result, target, indent=2)

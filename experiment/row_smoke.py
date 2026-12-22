@@ -13,8 +13,8 @@ import xml.etree.ElementTree as ET
 def worker():
     sys.path.insert(0, sys.argv[2])
     import torch
-    # 64 MiB spans four complete turns through the restore pool.
-    size = 8 << 20
+    # A larger peer tests physical returns when a 64 MiB tensor can stay resident.
+    size = (256 if "--large-tensor" in sys.argv[3:] else 8) << 20
     value = torch.arange(size, device="cuda", dtype=torch.int64)
     for _ in range(3600):
         if Path("read").exists():

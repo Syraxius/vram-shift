@@ -1,6 +1,7 @@
 """Windows real app check through the packaged row controller, with an isolated catalog."""
 import argparse
 import asyncio
+from contextlib import ExitStack
 from hashlib import sha256
 import json
 import os
@@ -30,7 +31,7 @@ class LocalRenderer(Renderer):
         self.port, self.out = port, out
 
 
-def main(package, workload, agent_loop=False, video_models=None, coding=None, record=None):
+def main(package, workload, agent_loop=False, video_models=None, coding=None, record=None, soak=None):
     # The packaged controller uses Windows byte-range locks. Keep control
     # files on a local Windows volume even when the checkout lives on WSL.
     root = Path(os.environ["LOCALAPPDATA"]) / "VRAMShift-Dev" / ("tray-trial-" + uuid4().hex)
@@ -49,21 +50,35 @@ def main(package, workload, agent_loop=False, video_models=None, coding=None, re
             raise RuntimeError(reply["error"])
         return reply["result"]
     rows = {}
-    for adapter in ("llama", "comfy"):
+    fresh = None
+    targets = ("llama", "comfy", "video") if soak else ("llama", "comfy")
+    for role in targets:
+        adapter = "comfy" if role == "video" else role
         entry = next(p for p in defaults() if p["Adapter"] == adapter)
         entry.pop("Id", None)
         port = port_of(entry)
+        if role == "video":
+            from inference import vacant_port
+            fresh = vacant_port()
+            entry["Name"] += " Video"
+            entry["Arguments"] = entry["Arguments"].replace("--port " + str(port), "--port " + str(fresh))
+            entry["Url"] = entry["Url"].replace(":" + str(port), ":" + str(fresh))
+            entry["Rank"] = 1
+            port = fresh
         require(port and not listener(port), "Leave existing service alone")
         if adapter == "llama":
             entry["Variables"] = "\n".join(
                 ("LLAMA_API_KEY=@file:" + str(root / "trial.key") if line.startswith("LLAMA_API_KEY=") else line)
                 for line in entry["Variables"].splitlines())
         else:
-            (root / "user").mkdir()
+            output = root / role if soak else root
+            (output / "user").mkdir(parents=True)
             entry["Arguments"] += " " + subprocess.list2cmdline([
-                "--output-directory", str(root), "--user-directory", str(root / "user"),
-                "--temp-directory", str(root / "temp")])
-            if workload == "wan" or video_models:
+                "--output-directory", str(output), "--user-directory", str(output / "user"),
+                "--temp-directory", str(output / "temp")])
+            if soak:
+                entry["Arguments"] += " --cache-none"
+            if role == "video" or (not soak and (workload == "wan" or video_models)):
                 if video_models:
                     (root / "input").mkdir()
                     entry["Arguments"] += " " + subprocess.list2cmdline(["--input-directory", str(root / "input")])
@@ -78,7 +93,8 @@ def main(package, workload, agent_loop=False, video_models=None, coding=None, re
     plan = agent("preview", config)
     applied = agent("apply", config, "--preview", plan["preview"])
     for entry in applied["changes"]:
-        rows[entry["adapter"]] = entry["id"], entry["port"]
+        role = "video" if fresh is not None and entry["port"] == fresh else entry["adapter"]
+        rows[role] = entry["id"], entry["port"]
     require(all(c["action"] == "keep" for c in agent("preview", config)["changes"]), "Duplicate configuration")
 
     def instances():
@@ -128,11 +144,24 @@ def main(package, workload, agent_loop=False, video_models=None, coding=None, re
         if not agent_loop:
             llm.stream(Timeline(), True)
         renderer_id = start(b)
+        if soak:
+            start(rows["video"][0])
         before = instances()
-        require(set(before) == {a, b}, "Missing rows")
+        require(set(before) == {r for r, _ in rows.values()}, "Missing rows")
         result["budgets_mib"] = {k:before[row]["budget"] for k,(row,_) in rows.items()}
-        print("Both rows started", result["budgets_mib"], flush=True)
+        print("Rows started", result["budgets_mib"], flush=True)
         server = LocalRenderer(image_port, root.resolve())
+        if soak:
+            from windows_soak import exercise
+            servers = {kind: (rows[role][0], LocalRenderer(rows[role][1], root / role))
+                       for kind, role in (("qwen", "comfy"), ("wan", "video"))}
+            exercise(soak, servers, llm, state, a, result)
+            stop(rows["video"][0])
+            stop(b)
+            stop(a)
+            require(not instances(), "Workers left running")
+            result.update(cleanup_complete=True, passed=True)
+            return
         graph = json.loads((GRAPHS / (workload + ".json")).read_bytes())
         result["frames"] = graph["9"]["inputs"].get("length", 1)
         if agent_loop:
@@ -220,15 +249,13 @@ def main(package, workload, agent_loop=False, video_models=None, coding=None, re
         result["passed"] = True
         print("PASS 131K,", coding or "interrupt", workload, "individual stop and follow-up", result["cached"], flush=True)
     finally:
-        (root / "report.json").write_text(json.dumps(result, indent=2))
-        try:
-            stop(b)
-        finally:
-            try:
-                stop(a)
-            finally:
-                config.unlink(missing_ok=True)
-                (root / "trial.key").unlink(missing_ok=True)
+        # Attempt all cleanup even when a worker or a report write fails.
+        with ExitStack() as cleanup:
+            cleanup.callback((root / "trial.key").unlink, missing_ok=True)
+            cleanup.callback(config.unlink, missing_ok=True)
+            for row, _ in rows.values():
+                cleanup.callback(stop, row)
+            (root / "report.json").write_text(json.dumps(result, indent=2))
 
 
 if __name__ == "__main__":

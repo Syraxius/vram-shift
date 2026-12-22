@@ -45,6 +45,14 @@ def gate():
     if "--port" in sys.argv:
         class Probe(BaseHTTPRequestHandler):
             def do_GET(self):
+                if self.path in ("/system_stats", "/queue"):
+                    body = json.dumps({"devices": [{"type": "cuda"}], "queue_running": [],
+                                       "queue_pending": []}).encode()
+                    self.send_response(200)
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
                 if self.headers.get("Authorization") != "Bearer fixture":
                     self.send_error(401)
                     return
@@ -121,7 +129,7 @@ def read_snapshot(state):
             time.sleep(.02)
 
 
-def exercise(kit, folder, groups=False, adaptive=False, compare=False):
+def exercise(kit, folder, groups=False, adaptive=False, compare=False, automatic=False):
     import _winapi
 
     cli = folder / "vramshiftctl.exe"
@@ -163,6 +171,9 @@ def exercise(kit, folder, groups=False, adaptive=False, compare=False):
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
+        with socket.socket() as peer:
+            peer.bind(("127.0.0.1", 0))
+            render_port = peer.getsockname()[1]
     (folder / "access").write_text("fixture")
     entries = [("first", "2"), ("second", "3")]
     masks = {"first": A, "second": B, "split": B + "," + A, "bad": A + "," + A}
@@ -179,13 +190,17 @@ def exercise(kit, folder, groups=False, adaptive=False, compare=False):
         elif name == "second":
             app.update(Adapter="llama", Variables="LLAMA_API_KEY=@file:" + str(folder/"access"))
             app["Arguments"] += f" --port {port} --ctx-size 131072 --mmproj file"
-        app["Variables"] = (app.get("Variables", "") + "\nVRAMSHIFT_TRANSFER=overlap").strip()
-        if adaptive:
+        elif automatic:
+            app.update(Adapter="comfy")
+            app["Arguments"] += f" --port {render_port}"
+        if not automatic:
+            app["Variables"] = (app.get("Variables", "") + "\nVRAMSHIFT_TRANSFER=overlap").strip()
+        if adaptive and not automatic:
             app["Variables"] += "\nVRAMSHIFT_WORKING_SET_MIB=256"
         cmd(op="save", app=app, revision=cmd(op="list")["revision"])
     board = cmd(op="list")
     ids = [row["app"]["Id"] for row in board["rows"]]
-    a, b = ids[0], f"port{port}"
+    a, b = (f"port{render_port}" if automatic else ids[0]), f"port{port}"
     try:
         if compare:
             for row in ids:
@@ -206,6 +221,8 @@ def exercise(kit, folder, groups=False, adaptive=False, compare=False):
                 cmd(op="start", id=row, revision=board["revision"])
             pair = wait(lambda s: set(s["owners"]) == {a, b})
             assert pair["adaptive"]["mode"] == "concurrent"
+            if automatic:
+                assert [pair["instances"][k]["admission_mib"] for k in (a,b)] == [2304,2304]
             (folder / "low").touch()
             single = wait(lambda s: s["owner"] == b and s["adaptive"]["mode"] == "exclusive")
             assert single["adaptive"]["low_samples"] == 2
@@ -302,6 +319,8 @@ if __name__ == "__main__":
                 exercise(Path(sys.argv[1]).resolve(), Path(path), adaptive=adaptive, compare=True)
         with tempfile.TemporaryDirectory(prefix="adaptive smoke ") as path:
             exercise(Path(sys.argv[1]).resolve(), Path(path), adaptive=True)
+        with tempfile.TemporaryDirectory(prefix="auto pairing ") as path:
+            exercise(Path(sys.argv[1]).resolve(), Path(path), adaptive=True, automatic=True)
         with tempfile.TemporaryDirectory(prefix="gate smoke ") as path:
             exercise(Path(sys.argv[1]).resolve(), Path(path))
         with tempfile.TemporaryDirectory(prefix="group smoke ") as path:

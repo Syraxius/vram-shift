@@ -3,7 +3,7 @@
 param(
     [Parameter(Mandatory=$true)][string]$Stage,
     [Parameter(Mandatory=$true)][string]$Python,
-    [ValidateSet('Prepare','Three','Matrix')][string]$Action = 'Prepare',
+    [ValidateSet('Prepare','Three','Matrix','MixedProbe','MixedDay')][string]$Action = 'Prepare',
     [string]$Resume = '',
     [ValidateRange(0,24)][double]$WanReserveGiB = 8.5,
     [ValidateSet('0','auto')][string]$Pins = '0',
@@ -67,7 +67,11 @@ if ($Action -eq 'Prepare') { Write-Output $folder; exit 0 }
 $options = @('-B','-u')
 $env:NVSB_LAB_SAVE = '1'
 Remove-Item -LiteralPath Env:NVSB_LAB_DELTA -ErrorAction SilentlyContinue
-if ($Action -eq 'Three') {
+if ($Action -in 'MixedProbe','MixedDay') {
+    Remove-Item -LiteralPath Env:NVSB_LAB_SAVE -ErrorAction SilentlyContinue
+    $options += @('experiment\windows_soak.py','--execute','--package', ('"' + $Stage + '"'))
+    if ($Action -eq 'MixedDay') { $options += '--day' }
+} elseif ($Action -eq 'Three') {
     $options += @('experiment\three_way.py','--execute','--reserve-vram',$reserve)
 } else {
     $options += @('experiment\matrix.py','--execute','--parallel-save','--pins',$Pins,

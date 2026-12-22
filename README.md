@@ -3,6 +3,7 @@
 <p align="center"><strong>Multiple AI workloads. One GPU. Zero restarts.</strong></p>
 
 <p align="center">
+  <a href="#will-it-work-on-my-gpu"><img src="https://img.shields.io/badge/CUDA-Windows_%2B_Linux-3975bb" alt="CUDA on Windows and Linux"></a>
   <a href="runtime/"><img src="https://img.shields.io/badge/Controller_%2B_CLI-100%25_Rust-b94728?logo=rust&amp;logoColor=white" alt="Controller and CLI written in 100% Rust"></a>
   <a href="docs/verification.md#what-lean-verifies"><img src="https://img.shields.io/badge/Formal_verification-Lean_4-405db8" alt="Formal verification of scheduling and memory handoffs in Lean 4"></a>
   <a href="docs/verification.md#run-the-checks"><img src="https://img.shields.io/badge/Unit_tests-Rust_%2B_Python-087f70" alt="Rust and Python unit tests"></a>
@@ -10,7 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/Syraxius/vram-shift/actions/workflows/check.yml?query=branch%3Amain"><img src="https://github.com/Syraxius/vram-shift/actions/workflows/check.yml/badge.svg?branch=main" alt="Builds and tests" align="absmiddle"></a>
-  &nbsp; <a href="LICENSE">Apache 2.0</a> &nbsp;·&nbsp; <a href="docs/alpha.md">Experimental alpha</a>
+  &nbsp; <a href="LICENSE">Apache 2.0</a> &nbsp;·&nbsp; <a href="docs/alpha.md">Experimental alpha</a> &nbsp;·&nbsp; <strong><a href="#setup-with-an-agent">Let your agent set it up</a></strong>
 </p>
 
 **Keep multiple local AI apps running on one NVIDIA GPU, even when their models won’t fit in VRAM together.**
@@ -25,7 +26,7 @@ Your own agent uses a **local LLM** to prompt a **local image model**, review th
 
 Your agent can keep working and handle issues as they come up. Ask “How’s it going?” halfway through a supported render. **After your agent replies, ComfyUI transparently resumes video generation from where it paused.**
 
-VRAMShift lets you **oversubscribe VRAM** by moving data between VRAM and system RAM at the **CUDA layer**. Supported apps keep their usual APIs. No code changes or API proxy required.
+VRAMShift lets you **oversubscribe VRAM** on **Windows and Linux**. It works at the **CUDA layer**, so supported apps keep their usual APIs. No code changes or API proxy required.
 
 **Other ways to use VRAMShift**
 
@@ -40,9 +41,19 @@ VRAMShift lets you **oversubscribe VRAM** by moving data between VRAM and system
 
 [**Play the 54-second animation**](docs/media/walkthrough.gif?raw=true) · [Full-size video](docs/media/walkthrough.mp4) · [Still](docs/media/walkthrough.png) · [How the animation works](docs/walkthrough.md) · [Watch a real GPU handoff](docs/media/handoff-4090.webm)
 
+## Why VRAMShift?
+
+| What you can do | How it works |
+| --- | --- |
+| **Skip server restarts** | Three replies and an image took [29.18 s with VRAMShift Performance vs 88.70 s with llama-swap](#benchmarks) on a Windows RTX 4090. Both model servers stayed running with VRAMShift. |
+| **Use less system RAM** | [File-backed snapshots](#what-if-the-models-add-up-to-more-than-vram-and-ram-combined) can help when the models add up to more than VRAM and RAM combined. In one Windows test, reusing the original file released **13.26 GiB** of duplicate snapshot data. |
+| **Bring your own AI apps** | [Windows and native Linux](#will-it-work-on-my-gpu) support CUDA workloads across multiple processes. Pick the servers, models and priorities that fit your workflow. |
+| **Automate setup and operation** | [Agent skills](docs/agents.md) and a [Rust CLI](docs/cli.md) let your agent discover apps, preview changes and manage individual workloads without opening the tray. |
+| **Check the guarantees** | [Lean proofs](docs/verification.md#what-lean-verifies) cover scheduling and memory transfer rules. [Tests and hardware traces](evidence/README.md) check the implementation and compare restored outputs. |
+
 ## Setup with an agent
 
-**Paste this into a coding agent that can access your machine.** Start with the apps and models you already use.
+**Paste this into a coding agent that can access your machine.** It can check your GPU, verify the Windows or Linux package and suggest a test using your own apps and models.
 
 ```text
 Set up https://github.com/Syraxius/vram-shift using AGENTS.md and a verified build.
@@ -97,7 +108,9 @@ python tools/prepare_kit.py ../VRAMShift-portable --main --revision "$(git rev-p
 
 ### When your agent needs an answer before it can continue
 
-**Three LLM replies and one finished image in 29.18 seconds on one RTX 4090.** ComfyUI rendered Qwen Image in four stages. At steps 2, 4 and 6, the next stage had to wait for Muse Glimmer to reply. Every method produced the same three replies and the same image pixels.
+**Three LLM replies and one finished image in 29.18 seconds on one RTX 4090.** Keeping both servers running with VRAMShift Performance took **67% less time** than replacing servers with llama-swap v285 in this test.
+
+ComfyUI rendered Qwen Image in four stages. At steps 2, 4 and 6, the next stage had to wait for Muse Glimmer to reply. Every method produced the same three replies and the same image pixels.
 
 ![Mean workflow time on Windows. VRAMShift Performance took 29.18 seconds, VRAMShift Conservative 41.02, native llama.cpp sleep and ComfyUI unload 73.53, and llama-swap v285 88.70.](docs/media/workflow-time.svg)
 
@@ -155,7 +168,7 @@ You choose the combination. Give each server its own port and priority. The laun
 
 ## How VRAMShift shares GPU memory
 
-Your editor talks directly to llama.cpp and your browser opens ComfyUI as usual. On Windows, VRAMShift intercepts supported CUDA calls inside each app.
+Clients talk directly to your existing servers. On Windows, VRAMShift intercepts supported CUDA calls inside each app. On native Linux, it uses [CUDA process checkpoints](docs/linux.md#experimental-render-interruption). The diagram shows one Windows setup.
 
 ![VS Code, a chat app and a browser connect directly to llama.cpp, Basalt and ComfyUI. VRAMShift sits between those apps and CUDA, moving data between GPU VRAM and system RAM.](docs/media/windows-handoff.svg)
 
@@ -163,7 +176,7 @@ When a higher-priority app needs the GPU, VRAMShift waits for a safe point and m
 
 ## Inside a GPU handoff
 
-The [Rust controller](runtime/) coordinates which app gets the GPU next. How quickly that app can answer depends in part on how much data has to move.
+The [Rust controller](runtime/) uses a [scheduling policy written in Lean](VRAMShift/Desktop.lean) to decide which app gets the GPU next. GitHub Actions checks the proofs and audits their axiom dependencies. The [test suite](docs/verification.md#run-the-checks) also exercises the controller, simulates failed handoffs and replays real GPU traces.
 
 | Technique | What it does |
 | --- | --- |

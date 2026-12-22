@@ -9,8 +9,12 @@ import sys
 from tempfile import TemporaryDirectory
 import time
 
-from driver_client import check
-from residency import require
+if __package__:
+    from .driver_client import check
+    from .residency import require
+else:
+    from driver_client import check
+    from residency import require
 
 SIZE = 64 << 20
 # Each layer reads its own immutable weight buffer and updates a shared output.
@@ -36,6 +40,17 @@ ADD = b"""
     ret;
 }
 """
+
+
+def read_published(path):
+    """Windows can briefly deny opening a file during atomic replacement."""
+    for attempt in range(6):
+        try:
+            return path.read_bytes()
+        except PermissionError:
+            if attempt == 5:
+                raise
+            time.sleep(.02)
 
 
 def worker(kit, model):
@@ -90,7 +105,7 @@ def worker(kit, model):
         marker = Path(f"go-{turn}")
         while not marker.exists():
             time.sleep(.005)
-        mode = marker.read_text()
+        mode = read_published(marker).decode("ascii")
         ahead = []
         t = time.perf_counter()
         if model:
@@ -162,7 +177,7 @@ def tile_worker():
             time.sleep(.005)
         check(d.cuMemcpyDtoH_v2, out, device, c.c_size_t(size))
         require(out.raw == expected, "Changed tile, zero fill or partial tail was lost")
-        mode = marker.read_text()
+        mode = read_published(marker).decode("ascii")
         if mode == "pair":
             for i in (pair, pair+4):
                 expected[i] ^= 0x80
@@ -221,15 +236,7 @@ def exercise(kit, root, tiles=False, disk=False):
         return response["result"]
 
     def state():
-        # A Windows replace can briefly deny opening the old state file.
-        # Keep persistent access errors and malformed snapshots visible.
-        for attempt in range(6):
-            try:
-                return json.loads((data / "runtime.json").read_bytes())
-            except PermissionError:
-                if attempt == 5:
-                    raise
-                time.sleep(.02)
+        return json.loads(read_published(data / "runtime.json"))
 
     def start(name):
         op("start", id=name, revision=op("list")["revision"])
@@ -252,7 +259,7 @@ def exercise(kit, root, tiles=False, disk=False):
             return False
         wait_for(finished)
         wait_for(lambda: name in state().get("owners", []))
-        return json.loads(result.read_bytes())
+        return json.loads(read_published(result))
 
     def current():
         return state()["instances"]["model"]

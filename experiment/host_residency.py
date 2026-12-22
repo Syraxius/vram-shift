@@ -39,7 +39,10 @@ def properties(tier):
 
 class Cuda:
     """Single issuer, one isolated primary context, GPU 0 and NUMA node 0."""
-    def __init__(self, stack):
+    def __init__(self, stack, size=SIZE):
+        if size not in (SIZE, 128 << 20):
+            raise ValueError("expected a 2 or 128 MiB block")
+        self.size = size
         if c.sizeof(c.c_void_p) != 8:
             raise RuntimeError("requires 64-bit Python")
         if os.name == "nt":
@@ -52,8 +55,8 @@ class Cuda:
         for tier in (DEVICE, HOST_NUMA):
             gran = c.c_size_t()
             check(d.cuMemGetAllocationGranularity, c.byref(gran), c.byref(properties(tier)), 0)
-            if not gran.value or SIZE % gran.value:
-                raise RuntimeError("2 MiB mapping unsupported")
+            if not gran.value or self.size % gran.value:
+                raise RuntimeError(f"{size} byte mapping unsupported")
         ctx, module, self.kernel = c.c_void_p(), c.c_void_p(), c.c_void_p()
         check(d.cuDevicePrimaryCtxRetain, c.byref(ctx), 0)
         stack.callback(check, d.cuDevicePrimaryCtxRelease_v2, 0)
@@ -64,8 +67,8 @@ class Cuda:
         check(d.cuModuleGetFunction, c.byref(self.kernel), module, b"invert")
         # Two consecutive client mappings and a private staging address.
         self.base = U64()
-        check(d.cuMemAddressReserve, c.byref(self.base), U64(3 * SIZE), U64(), U64(), U64())
-        stack.callback(check, d.cuMemAddressFree, self.base, U64(3 * SIZE))
+        check(d.cuMemAddressReserve, c.byref(self.base), U64(3 * self.size), U64(), U64(), U64())
+        stack.callback(check, d.cuMemAddressFree, self.base, U64(3 * self.size))
         self.params = (c.c_void_p * 1)(c.addressof(self.base))
 
     def device(self):
@@ -75,11 +78,11 @@ class Cuda:
         return {"gpu": name.value.decode(), "cuda_driver_api": version.value}
 
     def address(self, i):
-        return U64(self.base.value + i * SIZE)
+        return U64(self.base.value + i * self.size)
 
     def create(self, tier):
         handle = U64()
-        check(self.d.cuMemCreate, c.byref(handle), U64(SIZE), c.byref(properties(tier)), U64())
+        check(self.d.cuMemCreate, c.byref(handle), U64(self.size), c.byref(properties(tier)), U64())
         return handle
 
     def release(self, handle):
@@ -87,10 +90,10 @@ class Cuda:
 
     def map(self, i, handle, tier):
         d, addr = self.d, self.address(i)
-        check(d.cuMemMap, addr, U64(SIZE), U64(), handle, U64())
+        check(d.cuMemMap, addr, U64(self.size), U64(), handle, U64())
         try:
             desc = Access(Location(DEVICE, 0), RW)
-            check(d.cuMemSetAccess, addr, U64(SIZE), c.byref(desc), U64(1))
+            check(d.cuMemSetAccess, addr, U64(self.size), c.byref(desc), U64(1))
             flags, actual, props = U64(), U64(), Properties()
             check(d.cuMemGetAccess, c.byref(flags), c.byref(desc.location), addr)
             check(d.cuMemRetainAllocationHandle, c.byref(actual), addr)
@@ -105,13 +108,13 @@ class Cuda:
             raise
 
     def unmap(self, i):
-        check(self.d.cuMemUnmap, self.address(i), U64(SIZE))
+        check(self.d.cuMemUnmap, self.address(i), U64(self.size))
 
     def drain(self):
         check(self.d.cuCtxSynchronize)
 
     def copy(self, dst, src):
-        check(self.d.cuMemcpyDtoD_v2, self.address(dst), self.address(src), U64(SIZE))
+        check(self.d.cuMemcpyDtoD_v2, self.address(dst), self.address(src), U64(self.size))
         self.drain()
 
     def upload(self, data):
@@ -119,8 +122,8 @@ class Cuda:
         self.drain()
 
     def read(self, i):
-        out = c.create_string_buffer(SIZE)
-        check(self.d.cuMemcpyDtoH_v2, out, self.address(i), U64(SIZE))
+        out = c.create_string_buffer(self.size)
+        check(self.d.cuMemcpyDtoH_v2, out, self.address(i), U64(self.size))
         return out.raw
 
     def invert(self, length):

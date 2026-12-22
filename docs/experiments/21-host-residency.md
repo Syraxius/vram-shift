@@ -4,7 +4,7 @@
 
 [Recorded result](../../evidence/windows-host-residency.json) · [Driver API fixture](../../experiment/host_residency.py) · [Lean model](../../VRAMShift/Remote.lean) · [Failure tests](../../tests/test_host_residency.py)
 
-This is a feasibility test. The installed Windows launcher and its default restore policy are unchanged.
+See the [PyTorch timing comparison](22-host-matvec.md) for the effect of repeated reads. This is a feasibility test. The installed Windows launcher and its default restore policy are unchanged.
 
 ## What Linux taught us
 

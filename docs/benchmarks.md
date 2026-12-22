@@ -30,14 +30,16 @@ The [strengthened checks](experiments/18-word-check.md#replaying-accidental-chan
 
 ## Three questions during one render
 
-This test used one continuous ComfyUI graph and its own reference image. Each request arrived during sampling. The first two runs used the Performance configuration. The control queued the requests until the render finished. Times below are seconds from each question to the first token. The final column measures elapsed time through both the image and the last reply.
+The [test client](../tools/check_stack.py) starts a timer at each sampler milestone in one continuous ComfyUI job. In the Performance runs it asks Glimmer immediately and the render pauses for each reply. In the queued control, the client records the same milestones, lets ComfyUI finish the image, then asks all three questions in order. Each timer stops at the first token of its own reply. The final column includes the image and all three complete replies.
 
-| When Glimmer answered | Step 2 | Step 4 | Step 6 | All work done |
+| When Glimmer answered | Step 2 (s) | Step 4 (s) | Step 6 (s) | All work done (s) |
 | --- | ---: | ---: | ---: | ---: |
-| During rendering, run 1 | 3.281 | 1.859 | 2.032 | 28.157 |
-| During rendering, run 2 | 3.547 | 2.000 | 1.782 | 28.719 |
-| **During rendering, mean** | **3.41** | **1.93** | **1.91** | **28.44** |
-| After rendering, one control | 7.625 | 7.156 | 6.687 | 20.719 |
+| Pause to answer, run 1 | 3.281 | 1.859 | 2.032 | 28.157 |
+| Pause to answer, run 2 | 3.547 | 2.000 | 1.782 | 28.719 |
+| **Pause to answer, mean** | **3.41** | **1.93** | **1.91** | **28.44** |
+| Wait for render, one control | 7.625 | 7.156 | 6.687 | 20.719 |
+
+**Where did the 7.16 seconds at step 4 go?** The render had 1.828 s left. The next 5.328 s included switching the GPU back to Glimmer, answering the first question and starting the second reply. The queued control restored Glimmer with full byte readback. The pause runs used Performance transfers. The chart compares both workflows end to end, so the difference includes both scheduling and transfer settings.
 
 [Raw requests and transfer counters](../evidence/windows-word-check-4090.json) · [Conservative on the earlier build](experiments/17-stream.md#three-interruptions-during-a-single-render) · [Reproduce both workflows](experiments/18-word-check.md#reproduce)
 

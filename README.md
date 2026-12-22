@@ -13,17 +13,19 @@
   &nbsp; <a href="LICENSE">Apache 2.0</a> &nbsp;·&nbsp; <a href="docs/alpha.md">Experimental alpha</a>
 </p>
 
-**Oversubscribe your VRAM. Keep your local AI agent available.**
+**Keep your local LLM running while ComfyUI generates images and video.**
 
-Run multiple AI apps on one NVIDIA GPU. When the models won’t fit in VRAM together, they take turns automatically. No manual model loading, unloading or app restarts.
+Unloading your LLM frees up VRAM for ComfyUI. It also takes your local agent offline before it can review the image and start the video.
+
+VRAMShift keeps both apps running on **one NVIDIA GPU**. Even when the models won’t fit in VRAM together, you can give your agent the whole job in one prompt.
 
 > “Generate a hot air balloon over a lake, then turn the image into a video.”
 
-Your agent uses a **local LLM** to direct a **local image model**, review the still and pass it to a **local video model**.
+Your agent uses a **local LLM** to prompt a **local image model**, review the still and pass it to a **local video model**. [See a complete run with Muse Glimmer, Qwen Image and Wan](docs/local-agent.md#from-a-still-to-a-video).
 
-Your LLM server stays running. Halfway through the render, ask “How’s it going?” **After your agent replies, ComfyUI transparently resumes video generation from where it paused.** If the render runs long, [a timer can wake your agent](docs/local-agent.md#one-job-two-wake-ups) to decide whether to wait or alert you.
+Ask “How’s it going?” halfway through a supported render. **After your agent replies, ComfyUI transparently resumes video generation from where it paused.** [A timer can also wake your agent](docs/local-agent.md#one-job-two-wake-ups) if a job runs long.
 
-VRAMShift moves data between VRAM and system RAM **at the CUDA layer**. [Supported apps](#will-it-work-on-my-gpu) like llama.cpp, ComfyUI and Basalt keep their usual APIs. No code changes or API proxy required.
+VRAMShift lets you **oversubscribe VRAM** by moving data between GPU and system memory at the **CUDA layer**. [Supported apps](#will-it-work-on-my-gpu) like llama.cpp, ComfyUI and Basalt take turns automatically. No manual model swaps, app restarts, code changes or API proxy.
 
 **[Set up with an agent](#setup-with-an-agent)** · [Quick start](#quick-start) · [Benchmarks](#benchmarks) · [Compatibility](#will-it-work-on-my-gpu) · [Docs](docs/README.md)
 
@@ -98,11 +100,11 @@ The chart shows averages after warmup on Windows with 24 GiB of VRAM. We ran Per
 
 ### When a question comes in mid-render
 
-**Glimmer started answering in 1.91–3.41 seconds** on average, depending on when we asked. In this test, ComfyUI ran one continuous job. It resumed the same render after each reply and matched the control image pixel for pixel.
+**Ask halfway through an eight-step render.** At step 4, Glimmer started answering in **1.93 s** on average when ComfyUI paused. When the question waited for the image to finish, the first token arrived **7.16 s** after we asked.
 
-![Mean time to first token at steps 2, 4 and 6 was 3.41, 1.93 and 1.91 seconds during rendering. Queuing the questions until the render finished took 7.63, 7.16 and 6.69 seconds.](docs/media/first-token.svg)
+![Time from asking to the first token at steps 2, 4 and 6. Pausing the render took 3.41, 1.93 and 1.91 seconds on average. Waiting for the render, GPU handoff and queued replies took 7.63, 7.16 and 6.69 seconds.](docs/media/first-token.svg)
 
-In two **Performance** runs, the image and three replies took **28.44 s** on average. Queuing the replies until the render finished took **20.72 s** in one control run. [See the timings for each request](docs/benchmarks.md#three-questions-during-one-render).
+ComfyUI resumed the same job after each reply and matched the control image pixel for pixel. **Performance** finished the image and three replies in **28.44 s** on average over two runs. The queued control used full readback and finished all the work sooner, in **20.72 s**. [See how the two workflows differ](docs/benchmarks.md#three-questions-during-one-render).
 
 On a longer Wan video render, one interruption cut the median wait for the first token from **161 seconds to 4.2 seconds** and added **8 seconds** to the render. [10 runs per mode on an earlier build](docs/qualification.md#320-trials-on-one-rtx-4090) · Windows RTX 4090 · Glimmer at 131K context
 
@@ -141,6 +143,20 @@ Your editor talks directly to llama.cpp and your browser opens ComfyUI as usual.
 ![VS Code, a chat app and a browser connect directly to llama.cpp, Basalt and ComfyUI. VRAMShift sits between those apps and CUDA, moving data between GPU VRAM and system RAM.](docs/media/windows-handoff.svg)
 
 When a higher-priority app needs the GPU, VRAMShift waits for a safe point and moves tracked data from VRAM to system RAM. Before the paused app resumes, VRAMShift restores and verifies the data at the same GPU addresses. The trade-off is transfer time. [See how much time a switch costs](docs/qualification.md#how-much-time-did-interrupting-save).
+
+## Inside a GPU handoff
+
+The [Rust controller](runtime/) coordinates which app gets the GPU next. How quickly that app can answer depends in part on how much data has to move.
+
+| Technique | What it does |
+| --- | --- |
+| [CUDA safe points](docs/experiments/13-safe-handoff.md#windows-handoff) | On Windows, VRAMShift checks that outstanding GPU work has finished and no new call slipped in. If the app is still busy, it keeps its turn. |
+| [Selective VRAM retention](docs/experiments/14-adaptive.md#how-a-turn-works) | The Windows controller reserves space for the incoming app and keeps parts of the paused model in any spare VRAM. Those blocks can skip the round trip through RAM. |
+| [Streaming restores](docs/experiments/17-stream.md#what-changed) | With streaming and overlap enabled on Windows, the LLM can start moving back into VRAM as the renderer releases space in 512 MiB increments. Execution waits for verification. |
+| [GPU memory verification](docs/experiments/18-word-check.md) | The Windows Performance configuration checks 64 KiB regions on the GPU. In the CPU replay, the same checks detected all 62.9 million injected changes across six test patterns. |
+| [File-backed snapshots](docs/experiments/16-file-backing.md) | Under RAM pressure, Windows can reuse bytes from a local model file after checking that they match the snapshot byte for byte. |
+| [CUDA checkpointing on Linux](docs/linux.md#experimental-render-interruption) | With interruption enabled, the Rust controller can checkpoint a ComfyUI process, let llama.cpp answer and restore the same render automatically. |
+| [Formal verification with Lean](docs/verification.md#what-lean-verifies) | Lean proves properties of the scheduling and transfer models, including bounds on how much VRAM a restore can use before the outgoing app finishes saving. |
 
 ## Evaluate or contribute
 

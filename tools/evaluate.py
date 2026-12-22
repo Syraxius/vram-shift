@@ -375,6 +375,16 @@ def word_results(archive, previous):
         if prefix and [s["graph_sha256"] for s in before["segments"]] != [s["graph_sha256"] for s in current["segments"]]:
             raise ValueError("Different benchmark stages")
         results[ref] = sample(current, mode, bool(prefix), current)
+        if not prefix:
+            events = current["transfer_bytes"]
+            expected_handoff = [("llm", "copied"), ("renderer", "copied"), ("llm", "restored")]
+            if ([(e["role"], e["kind"]) for e in events] != expected_handoff
+                    or events[-1]["readback_bytes"] != events[-1]["logical_bytes"] or events[-1]["gpu_checked_bytes"] != 0):
+                raise ValueError("Expected a single handoff with full readback in the queued control")
+            remaining = [current["render_ms"] - q["sent_ms"] for q in current["requests"]]
+            if any(not 0 < delay < wait for delay, wait in zip(remaining, results[ref]["wait_ms"])):
+                raise ValueError("Expected questions during rendering and first tokens after it")
+            results[ref]["remaining_render_ms"] = remaining
         for version, control in (("old", before), ("new", current)):
             name = prefix + version
             rows = [sample(runs[f"{name}{i}"], "interrupt", bool(prefix), control) for i in range(1, n+1)]

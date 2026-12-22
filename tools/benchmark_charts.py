@@ -62,29 +62,36 @@ def elapsed(replay):
 
 def latency(replay):
     checks = replay["word_check"]
-    series = [("During render", MINT, checks["new"]["mean_wait_ms"]),
-              ("After render", LAVENDER, checks["control"]["wait_ms"])]
-    elements = []
-    description = []
+    paused = checks["new"]["mean_wait_ms"]
+    queued = checks["control"]["wait_ms"]
+    remaining = checks["control"]["remaining_render_ms"]
+    start, scale = 290, 60
+    elements = [label(30, 81, "Both timers start when you ask mid-render and stop at the first token.", 19)]
+    description = ["Each wait starts with a question during an eight-step ComfyUI render."]
     for tick in range(0, 9, 2):
-        y = 278 - tick * 23
-        elements += [f'<path d="M78 {y}H870" stroke="{GRID}"/>',
-                     label(60, y+6, f"{tick} s", 16, anchor="end")]
+        x = start + tick * scale
+        elements += [f'<path d="M{x} 135V387" stroke="{MUTED if tick == 0 else GRID}"/>',
+                     label(x, 122, f"{tick} s" if tick else "You ask", 17, WHITE if not tick else MUTED, "middle")]
     for i, step in enumerate((2, 4, 6)):
-        x = 210 + i * 264
-        elements.append(label(x, 312, f"Step {step}", 19, WHITE, "middle", 600))
-    for i, (name, color, waits) in enumerate(series):
-        x = 530 + i * 186
-        elements += [bar(x, 31, 16, 16, color), label(x+26, 46, name, 18, WHITE)]
-        description.append(f"{name} at steps 2, 4 and 6 took " + ", ".join(map(seconds, waits)) + ".")
-        for j, ms in enumerate(waits):
-            x = 158 + j * 264 + i * 104
-            height = ms * 23 / 1000
-            top = 278 - height
-            elements += [bar(x-42, top, 84, height, color),
-                         bar(x-45, top-30, 90, 24, "#0e1e31"),
-                         label(x, round(top-11, 2), seconds(ms), 20, color, "middle", 700)]
-    return figure("Time to the first token", " ".join(description), 338, elements)
+        y = 154 + 90 * i
+        description.append(f"At step {step}, pausing to answer took {seconds(paused[i])}. "
+                           f"Queuing the reply took {seconds(queued[i])} including {seconds(remaining[i])} to finish rendering.")
+        elements.append(label(30, y+23, f"Step {step}", 20, WHITE, weight=700))
+        for name, center, ms, color in (("Pause to answer", y, paused[i], MINT),
+                                       ("Wait for render", y+34, queued[i], LAVENDER)):
+            width = ms * scale / 1000
+            elements += [label(115, center+6, name, 18, WHITE),
+                         bar(start, center-13, width, 26, color),
+                         bar(round(start+width+6, 2), center-13, 84, 26, "#0e1e31"),
+                         label(round(start+width+12, 2), center+7, seconds(ms), 20, color, weight=700)]
+        wait = remaining[i] * scale / 1000
+        elements += [bar(start, y+21, wait, 26, GOLD),
+                     label(round(start+wait/2, 2), y+39, "Render", 15, "#102238", "middle", 700),
+                     label(round(start+(wait+queued[i]*scale/1000)/2, 2), y+39,
+                           "GPU handoff + reply queue", 15, "#102238", "middle", 700)]
+    elements += [label(30, 425, "Pause to answer · Performance, 2-run mean", 17, MINT),
+                 label(870, 425, "Wait for render · Full readback, 1 run", 17, LAVENDER, "end")]
+    return figure("How long until the LLM starts answering?", " ".join(description), 448, elements)
 
 
 if __name__ == "__main__":

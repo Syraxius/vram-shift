@@ -1,43 +1,57 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 338" width="900" height="338" role="img">
-<title>Time to the first token</title>
-<desc>During render at steps 2, 4 and 6 took 3.41 s, 1.93 s, 1.91 s. After render at steps 2, 4 and 6 took 7.63 s, 7.16 s, 6.69 s.</desc>
-<rect width="900" height="338" rx="18" fill="#0e1e31"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 448" width="900" height="448" role="img">
+<title>How long until the LLM starts answering?</title>
+<desc>Each wait starts with a question during an eight-step ComfyUI render. At step 2, pausing to answer took 3.41 s. Queuing the reply took 7.63 s including 2.53 s to finish rendering. At step 4, pausing to answer took 1.93 s. Queuing the reply took 7.16 s including 1.83 s to finish rendering. At step 6, pausing to answer took 1.91 s. Queuing the reply took 6.69 s including 1.14 s to finish rendering.</desc>
+<rect width="900" height="448" rx="18" fill="#0e1e31"/>
 <g font-family="Segoe UI, Arial, Liberation Sans, sans-serif">
-<text x="30" y="46" font-size="25" fill="#f2f7ff" text-anchor="start" font-weight="700">Time to the first token</text>
-<path d="M78 278H870" stroke="#2a4059"/>
-<text x="60" y="284" font-size="16" fill="#b3c7de" text-anchor="end" font-weight="400">0 s</text>
-<path d="M78 232H870" stroke="#2a4059"/>
-<text x="60" y="238" font-size="16" fill="#b3c7de" text-anchor="end" font-weight="400">2 s</text>
-<path d="M78 186H870" stroke="#2a4059"/>
-<text x="60" y="192" font-size="16" fill="#b3c7de" text-anchor="end" font-weight="400">4 s</text>
-<path d="M78 140H870" stroke="#2a4059"/>
-<text x="60" y="146" font-size="16" fill="#b3c7de" text-anchor="end" font-weight="400">6 s</text>
-<path d="M78 94H870" stroke="#2a4059"/>
-<text x="60" y="100" font-size="16" fill="#b3c7de" text-anchor="end" font-weight="400">8 s</text>
-<text x="210" y="312" font-size="19" fill="#f2f7ff" text-anchor="middle" font-weight="600">Step 2</text>
-<text x="474" y="312" font-size="19" fill="#f2f7ff" text-anchor="middle" font-weight="600">Step 4</text>
-<text x="738" y="312" font-size="19" fill="#f2f7ff" text-anchor="middle" font-weight="600">Step 6</text>
-<rect x="530" y="31.00" width="16.00" height="16.00" rx="5" fill="#58e6ca"/>
-<text x="556" y="46" font-size="18" fill="#f2f7ff" text-anchor="start" font-weight="400">During render</text>
-<rect x="116" y="199.48" width="84.00" height="78.52" rx="5" fill="#58e6ca"/>
-<rect x="113" y="169.48" width="90.00" height="24.00" rx="5" fill="#0e1e31"/>
-<text x="158" y="188.48" font-size="20" fill="#58e6ca" text-anchor="middle" font-weight="700">3.41 s</text>
-<rect x="380" y="233.62" width="84.00" height="44.38" rx="5" fill="#58e6ca"/>
-<rect x="377" y="203.62" width="90.00" height="24.00" rx="5" fill="#0e1e31"/>
-<text x="422" y="222.62" font-size="20" fill="#58e6ca" text-anchor="middle" font-weight="700">1.93 s</text>
-<rect x="644" y="234.14" width="84.00" height="43.86" rx="5" fill="#58e6ca"/>
-<rect x="641" y="204.14" width="90.00" height="24.00" rx="5" fill="#0e1e31"/>
-<text x="686" y="223.14" font-size="20" fill="#58e6ca" text-anchor="middle" font-weight="700">1.91 s</text>
-<rect x="716" y="31.00" width="16.00" height="16.00" rx="5" fill="#b3a6ff"/>
-<text x="742" y="46" font-size="18" fill="#f2f7ff" text-anchor="start" font-weight="400">After render</text>
-<rect x="220" y="102.62" width="84.00" height="175.38" rx="5" fill="#b3a6ff"/>
-<rect x="217" y="72.62" width="90.00" height="24.00" rx="5" fill="#0e1e31"/>
-<text x="262" y="91.62" font-size="20" fill="#b3a6ff" text-anchor="middle" font-weight="700">7.63 s</text>
-<rect x="484" y="113.41" width="84.00" height="164.59" rx="5" fill="#b3a6ff"/>
-<rect x="481" y="83.41" width="90.00" height="24.00" rx="5" fill="#0e1e31"/>
-<text x="526" y="102.41" font-size="20" fill="#b3a6ff" text-anchor="middle" font-weight="700">7.16 s</text>
-<rect x="748" y="124.20" width="84.00" height="153.80" rx="5" fill="#b3a6ff"/>
-<rect x="745" y="94.20" width="90.00" height="24.00" rx="5" fill="#0e1e31"/>
-<text x="790" y="113.2" font-size="20" fill="#b3a6ff" text-anchor="middle" font-weight="700">6.69 s</text>
+<text x="30" y="46" font-size="25" fill="#f2f7ff" text-anchor="start" font-weight="700">How long until the LLM starts answering?</text>
+<text x="30" y="81" font-size="19" fill="#b3c7de" text-anchor="start" font-weight="400">Both timers start when you ask mid-render and stop at the first token.</text>
+<path d="M290 135V387" stroke="#b3c7de"/>
+<text x="290" y="122" font-size="17" fill="#f2f7ff" text-anchor="middle" font-weight="400">You ask</text>
+<path d="M410 135V387" stroke="#2a4059"/>
+<text x="410" y="122" font-size="17" fill="#b3c7de" text-anchor="middle" font-weight="400">2 s</text>
+<path d="M530 135V387" stroke="#2a4059"/>
+<text x="530" y="122" font-size="17" fill="#b3c7de" text-anchor="middle" font-weight="400">4 s</text>
+<path d="M650 135V387" stroke="#2a4059"/>
+<text x="650" y="122" font-size="17" fill="#b3c7de" text-anchor="middle" font-weight="400">6 s</text>
+<path d="M770 135V387" stroke="#2a4059"/>
+<text x="770" y="122" font-size="17" fill="#b3c7de" text-anchor="middle" font-weight="400">8 s</text>
+<text x="30" y="177" font-size="20" fill="#f2f7ff" text-anchor="start" font-weight="700">Step 2</text>
+<text x="115" y="160" font-size="18" fill="#f2f7ff" text-anchor="start" font-weight="400">Pause to answer</text>
+<rect x="290" y="141.00" width="204.84" height="26.00" rx="5" fill="#58e6ca"/>
+<rect x="500.84" y="141.00" width="84.00" height="26.00" rx="5" fill="#0e1e31"/>
+<text x="506.84" y="161" font-size="20" fill="#58e6ca" text-anchor="start" font-weight="700">3.41 s</text>
+<text x="115" y="194" font-size="18" fill="#f2f7ff" text-anchor="start" font-weight="400">Wait for render</text>
+<rect x="290" y="175.00" width="457.50" height="26.00" rx="5" fill="#b3a6ff"/>
+<rect x="753.5" y="175.00" width="84.00" height="26.00" rx="5" fill="#0e1e31"/>
+<text x="759.5" y="195" font-size="20" fill="#b3a6ff" text-anchor="start" font-weight="700">7.63 s</text>
+<rect x="290" y="175.00" width="151.86" height="26.00" rx="5" fill="#ffc181"/>
+<text x="365.93" y="193" font-size="15" fill="#102238" text-anchor="middle" font-weight="700">Render</text>
+<text x="594.68" y="193" font-size="15" fill="#102238" text-anchor="middle" font-weight="700">GPU handoff + reply queue</text>
+<text x="30" y="267" font-size="20" fill="#f2f7ff" text-anchor="start" font-weight="700">Step 4</text>
+<text x="115" y="250" font-size="18" fill="#f2f7ff" text-anchor="start" font-weight="400">Pause to answer</text>
+<rect x="290" y="231.00" width="115.77" height="26.00" rx="5" fill="#58e6ca"/>
+<rect x="411.77" y="231.00" width="84.00" height="26.00" rx="5" fill="#0e1e31"/>
+<text x="417.77" y="251" font-size="20" fill="#58e6ca" text-anchor="start" font-weight="700">1.93 s</text>
+<text x="115" y="284" font-size="18" fill="#f2f7ff" text-anchor="start" font-weight="400">Wait for render</text>
+<rect x="290" y="265.00" width="429.36" height="26.00" rx="5" fill="#b3a6ff"/>
+<rect x="725.36" y="265.00" width="84.00" height="26.00" rx="5" fill="#0e1e31"/>
+<text x="731.36" y="285" font-size="20" fill="#b3a6ff" text-anchor="start" font-weight="700">7.16 s</text>
+<rect x="290" y="265.00" width="109.68" height="26.00" rx="5" fill="#ffc181"/>
+<text x="344.84" y="283" font-size="15" fill="#102238" text-anchor="middle" font-weight="700">Render</text>
+<text x="559.52" y="283" font-size="15" fill="#102238" text-anchor="middle" font-weight="700">GPU handoff + reply queue</text>
+<text x="30" y="357" font-size="20" fill="#f2f7ff" text-anchor="start" font-weight="700">Step 6</text>
+<text x="115" y="340" font-size="18" fill="#f2f7ff" text-anchor="start" font-weight="400">Pause to answer</text>
+<rect x="290" y="321.00" width="114.42" height="26.00" rx="5" fill="#58e6ca"/>
+<rect x="410.42" y="321.00" width="84.00" height="26.00" rx="5" fill="#0e1e31"/>
+<text x="416.42" y="341" font-size="20" fill="#58e6ca" text-anchor="start" font-weight="700">1.91 s</text>
+<text x="115" y="374" font-size="18" fill="#f2f7ff" text-anchor="start" font-weight="400">Wait for render</text>
+<rect x="290" y="355.00" width="401.22" height="26.00" rx="5" fill="#b3a6ff"/>
+<rect x="697.22" y="355.00" width="84.00" height="26.00" rx="5" fill="#0e1e31"/>
+<text x="703.22" y="375" font-size="20" fill="#b3a6ff" text-anchor="start" font-weight="700">6.69 s</text>
+<rect x="290" y="355.00" width="68.40" height="26.00" rx="5" fill="#ffc181"/>
+<text x="324.2" y="373" font-size="15" fill="#102238" text-anchor="middle" font-weight="700">Render</text>
+<text x="524.81" y="373" font-size="15" fill="#102238" text-anchor="middle" font-weight="700">GPU handoff + reply queue</text>
+<text x="30" y="425" font-size="17" fill="#58e6ca" text-anchor="start" font-weight="400">Pause to answer · Performance, 2-run mean</text>
+<text x="870" y="425" font-size="17" fill="#b3a6ff" text-anchor="end" font-weight="400">Wait for render · Full readback, 1 run</text>
 </g>
 </svg>

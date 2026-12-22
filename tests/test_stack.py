@@ -231,6 +231,7 @@ class StackTests(unittest.TestCase):
         self.assertEqual(stats["new"]["mean_ms"], 28438)
         self.assertEqual(stats["new"]["mean_wait_ms"], [3414, 1929.5, 1907])
         self.assertEqual(stats["control"]["wait_ms"], [7625, 7156, 6687])
+        self.assertEqual(stats["control"]["remaining_render_ms"], [2531, 1828, 1140])
         for mode in ("ram", "disk"):
             event = archive["paired_change"][mode]
             self.assertEqual(event["bytes"], 2 << 20)
@@ -240,6 +241,8 @@ class StackTests(unittest.TestCase):
             (runs["new1"]["transfer_bytes"][2], {"gpu_checked_bytes": 1}),
             (runs["new2"], {"total_ms": 1}),
             (runs["control"], {"frame_sha256": ["other"]}),
+            (runs["control"], {"render_ms": runs["control"]["requests"][-1]["sent_ms"]}),
+            (runs["control"]["transfer_bytes"][-1], {"readback_bytes": 0}),
             (runs["staged-native"]["segments"][0], {"graph_sha256": "other"}),
             (archive, {"order": archive["order"][:-1]}),
         ):

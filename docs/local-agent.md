@@ -4,6 +4,17 @@ Your local LLM can write an image prompt, but keeping it open leaves too little 
 
 > Render a red ceramic teapot and an ivory cup in a rainy harbor. Look at the finished image and tell me whether the steam is coming from the teapot or the cup. Keep everything on this computer.
 
+## Example setup for Codex and ComfyUI
+
+Use this example if you already have the models and a way for Codex to call ComfyUI. [VRAMShift manages the GPU apps](agents.md#which-apps-should-i-launch). You keep your usual Codex workspace and tools.
+
+1. **Serve Muse Glimmer 1.5 with llama.cpp.** Use a vision-enabled launch profile. Start llama.cpp and ComfyUI through VRAMShift on separate ports. Give llama.cpp higher priority if you want it to answer during a supported render.
+2. **Connect Codex to the local LLM.** Point your [Codex model provider](https://developers.openai.com/codex/config-reference/) at the llama.cpp server’s local API. Check that your build handles a Responses API request, a tool call and an image input before starting a long job.
+3. **Generate the still with Qwen Image 2.1.** Give Codex access to a trusted local ComfyUI tool or client. Have it submit the [image workflow](../workflows/qwen.json) with your installed weights, track the returned job ID and send the finished PNG to Glimmer for review.
+4. **Animate the approved still with Wan 2.1.** Use a [Wan 2.1 image-to-video workflow](https://comfyanonymous.github.io/ComfyUI_examples/wan/) with matching I2V weights. Pass the reviewed PNG as the starting image. Have the agent track the video job and return the output path.
+
+The [recorded run below](#from-a-still-to-a-video) used a dedicated test client and Wan 2.2 TI2V. The [separate Wan 2.1 test](experiments/09-three-workers.md) measured three apps sharing a GPU.
+
 ## From a still to a video
 
 [![The still Glimmer reviewed before animating it](../evidence/rust-pilot/teapot.png)](media/teapot.mp4)

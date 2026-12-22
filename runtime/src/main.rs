@@ -13,6 +13,7 @@ use std::{
 mod catalog;
 mod cli;
 mod diagnostics;
+mod groups;
 mod host;
 #[cfg(unix)]
 mod install;
@@ -146,6 +147,7 @@ fn main() {
     }
     let args = env::args().skip(1).collect::<Vec<_>>();
     let result = match args.first().map(String::as_str) {
+        Some("--device-order") => groups::cuda_order(),
         Some("--guardian") => session::serve().map(|_| V::Null),
         Some("--desktop") => read_json(Path::new("-")).and_then(|v| cli::dispatch(v, true)),
         Some("--worker") => kit::worker(&args[1..]),

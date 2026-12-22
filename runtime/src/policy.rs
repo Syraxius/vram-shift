@@ -44,6 +44,7 @@ pub struct Policy {
     opened: Option<(String, u64)>,
     pub epoch: u64,
     pub restarts: u64,
+    certified: Option<(u64, u64)>,
 }
 pub fn class(rank: u8) -> &'static str {
     match rank {
@@ -69,6 +70,7 @@ impl Policy {
             opened: None,
             epoch: 0,
             restarts: 0,
+            certified: None,
         })
     }
     #[cfg(windows)]
@@ -105,6 +107,18 @@ impl Policy {
             _ => (),
         }
         Ok(reply)
+    }
+    pub fn authorize(&mut self, mask: u64, occupied: u64) -> Result<()> {
+        // A pure Lean decision over the same two sets is reusable.
+        if self.certified == Some((mask, occupied)) {
+            return Ok(());
+        }
+        ensure!(
+            mask != 0 && self.call(&format!("group {mask} {occupied}"))? == mask.to_string(),
+            "GPU group denied."
+        );
+        self.certified = Some((mask, occupied));
+        Ok(())
     }
     pub fn claim(&mut self, rank: u8) -> Result<()> {
         let name = class(rank);

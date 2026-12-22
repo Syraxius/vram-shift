@@ -138,6 +138,7 @@ type CudaFn = unsafe extern "C" fn(i32, *mut libc::c_void) -> i32;
 
 struct Worker {
     child: Owned,
+    plan: groups::Placement,
     gate: Gate,
     storage: Option<std::cell::RefCell<checkpoint::Storage>>,
     server: server::Server,
@@ -178,7 +179,7 @@ impl Worker {
         host::started(self.engine) == Some(self.created)
             && host::started(self.child.0.id()).is_some()
     }
-    fn spawn(a: &App) -> Result<Self> {
+    fn spawn(a: &App, plan: &groups::Placement) -> Result<Self> {
         ensure!(
             env::var_os("LD_PRELOAD").is_none() && env::var_os("CUDA_INJECTION64_PATH").is_none(),
             "Remove other preload libraries."
@@ -195,6 +196,9 @@ impl Worker {
         let mut cmd = session::command(a)?;
         let parent = std::process::id();
         let n = fd.as_raw_fd();
+        if plan.multi_host {
+            cmd.env("CUDA_VISIBLE_DEVICES", plan.ids.join(","));
+        }
         cmd.env_remove("VRAMSHIFT_CHECKPOINT")
             .env_remove("VRAMSHIFT_BACKING_FILE")
             .env_remove("VRAMSHIFT_BACKING_FREE_MIB")
@@ -231,6 +235,7 @@ impl Worker {
         let created = host::started(engine).context("Worker exited during launch")?;
         Ok(Self {
             child,
+            plan: plan.clone(),
             gate,
             storage,
             server,
@@ -249,7 +254,10 @@ impl Worker {
 #[derive(Default)]
 pub struct Engine {
     workers: BTreeMap<String, Worker>,
-    owner: Option<String>,
+    pub(super) owner: Option<String>,
+    // From the first restore call until confirmed admission or rollback,
+    // the GPU set cannot be offered to a different engine.
+    uncertain: Option<String>,
     runtime: Option<(Driver, Policy)>,
     since: Option<Instant>,
     retry: Option<Instant>,
@@ -306,18 +314,21 @@ fn demand(owner: bool, resume: bool, baseline: u32, count: u32) -> bool {
 }
 
 impl Engine {
-    fn park(&mut self, state: &mut V, selected: Option<&str>) -> Result<()> {
+    fn park(&mut self, state: &mut V, request: Option<u8>) -> Result<()> {
         let Some(key) = self.owner.clone() else {
             return Ok(());
         };
-        let request = selected
-            .and_then(|k| self.workers.get(k))
-            .filter(|target| target.server.mode == "llama" && target.alive())
-            .map(|target| target.rank);
         let w = self.workers.get_mut(&key).unwrap();
         let (d, p) = self.runtime.as_mut().unwrap();
+        let hw = host::hardware()?;
+        let required = w
+            .plan
+            .cards(&hw)?
+            .iter()
+            .map(|c| c["total"].as_u64().unwrap())
+            .sum::<u64>();
         ensure!(
-            host::ram()? > host::hardware()?["total"].as_u64().unwrap() + 2048,
+            host::ram()? > required + 2048,
             "Insufficient available RAM for checkpoint."
         );
         p.permit("pause", w.rank)?;
@@ -349,11 +360,16 @@ impl Engine {
         record(state, &key, "Saved", p.epoch, t);
         Ok(())
     }
-    fn grant(&mut self, key: &str, app: Option<&App>, state: &mut V) -> Result<()> {
+    fn grant(
+        &mut self,
+        key: &str,
+        app: Option<(&App, &groups::Placement)>,
+        state: &mut V,
+    ) -> Result<()> {
         ensure!(self.owner.is_none(), "Lease still held.");
         let t = Instant::now();
         let (d, p) = self.runtime.as_mut().unwrap();
-        let rank = if let Some(a) = app {
+        let rank = if let Some((a, _)) = app {
             a["Rank"].parse()?
         } else {
             self.workers[key].rank
@@ -361,14 +377,16 @@ impl Engine {
         p.claim(rank)?;
         p.permit("restore", rank)?;
         let prepared = (|| -> Result<()> {
-            if let Some(a) = app {
-                let w = Worker::spawn(a)?;
+            if let Some((a, plan)) = app {
+                let w = Worker::spawn(a, plan)?;
                 d.expect(&w, RUNNING)?;
                 state["instances"][key] = session::info(a, w.child.0.id())?;
                 self.workers.insert(key.into(), w);
             } else {
                 let w = &self.workers[key];
+                w.plan.cards(&host::hardware()?)?;
                 d.expect(w, PARKED)?;
+                self.uncertain = Some(key.into());
                 d.call(w, "Restore")?;
                 d.expect(w, LOCKED)?;
             }
@@ -378,10 +396,12 @@ impl Engine {
             // Roll the grant back only when another lease is safe to issue.
             if app.is_none() {
                 d.expect(&self.workers[key], PARKED)?;
+                self.uncertain = None;
             }
             p.ack("rollback", rank)?;
             return Err(e);
         }
+        self.uncertain = Some(key.into());
         let w = self.workers.get_mut(key).unwrap();
         p.ack("restored", rank)?;
         p.permit("open", rank)?;
@@ -403,6 +423,7 @@ impl Engine {
         w.pending = None;
         w.resume = false;
         state["instances"][key]["resume_pending"] = json!(false);
+        self.uncertain = None;
         self.owner = Some(key.into());
         self.since = Some(Instant::now());
         state["instances"][key]["gpu"] = json!("Running");
@@ -418,13 +439,84 @@ impl Engine {
         w.gate.hold(false);
         Ok(())
     }
-    pub fn start(&mut self, a: &App, state: &mut V) -> Result<V> {
+    pub fn occupied(&self) -> bool {
+        self.owner.is_some() || self.uncertain.is_some()
+    }
+    pub fn empty(&self) -> bool {
+        self.workers.is_empty()
+    }
+    pub fn contains(&self, key: &str) -> bool {
+        self.workers.contains_key(key)
+    }
+    pub fn authorize(&mut self, mask: u64, occupied: u64) -> Result<()> {
+        ensure!(
+            self.uncertain.is_none(),
+            "Unconfirmed GPU restore. Keep the group reserved."
+        );
         if self.runtime.is_none() {
             self.runtime = Some((Driver::new()?, Policy::new()?));
         }
+        self.runtime.as_mut().unwrap().1.authorize(mask, occupied)
+    }
+    pub fn interest(&mut self, state: &mut V) -> Result<Option<groups::Request>> {
+        let mut waiting = self.collect(state)?;
+        waiting.sort_by_key(|r| r.2);
+        let q = waiting.iter().map(|r| (r.1, r.2)).collect::<Vec<_>>();
+        Ok(self
+            .runtime
+            .as_mut()
+            .unwrap()
+            .1
+            .pick(0, 0, 0, &q)?
+            .map(|i| {
+                let (key, rank, since) = &waiting[i];
+                groups::Request {
+                    rank: *rank,
+                    since: *since,
+                    llama: self.workers[key].server.mode == "llama",
+                }
+            }))
+    }
+    pub fn can_yield(&mut self, req: Option<&groups::Request>, _: &mut V) -> Result<()> {
+        let w = &self.workers[self.owner.as_ref().context("Unconfirmed GPU restore.")?];
+        let requester = req.filter(|r| r.llama).map(|r| r.rank);
+        if let Some(r) = req {
+            let elapsed = self.since.unwrap().elapsed().as_millis();
+            ensure!(
+                elapsed >= 350
+                    && self
+                        .runtime
+                        .as_mut()
+                        .unwrap()
+                        .1
+                        .pick(w.rank, elapsed, 250, &[(r.rank, r.since)])?
+                        .is_some(),
+                "Waiting for GPU group."
+            );
+        }
+        if !w.server.idle()? {
+            let p = &mut self.runtime.as_mut().unwrap().1;
+            ensure!(
+                requester.is_some()
+                    && p.call(&format!(
+                        "interrupt {} {} {} {}",
+                        class(w.rank),
+                        p.epoch,
+                        class(requester.unwrap()),
+                        u8::from(w.preempt)
+                    ))? == "ok",
+                "Waiting for an idle server before switching."
+            );
+        }
+        Ok(())
+    }
+    pub fn yield_group(&mut self, req: Option<&groups::Request>, state: &mut V) -> Result<()> {
+        self.park(state, req.filter(|r| r.llama).map(|r| r.rank))
+    }
+    pub fn start(&mut self, a: &App, state: &mut V, plan: &groups::Placement) -> Result<V> {
         self.park(state, None)?;
         let key = catalog::binding(a)?;
-        self.grant(&key, Some(a), state)?;
+        self.grant(&key, Some((a, plan)), state)?;
         Ok(state["instances"][&key].clone())
     }
     fn retire(&mut self, key: &str, state: &mut V) -> Result<()> {
@@ -437,8 +529,9 @@ impl Engine {
                 std::thread::sleep(Duration::from_millis(50))
             }
         }
-        if self.owner.as_deref() == Some(key) {
+        if self.owner.as_deref() == Some(key) || self.uncertain.as_deref() == Some(key) {
             self.runtime.as_mut().unwrap().1.ack("departed", w.rank)?;
+            self.uncertain = None;
             self.owner = None;
             state["owner"] = V::Null;
         }
@@ -459,14 +552,7 @@ impl Engine {
         }
         self.retire(key, state)
     }
-    pub fn tick(&mut self, state: &mut V) -> Result<()> {
-        if self.workers.is_empty() {
-            return Ok(());
-        }
-        if self.retry.is_some_and(|time| time > Instant::now()) {
-            return Ok(());
-        }
-        self.retry = Some(Instant::now() + Duration::from_secs(1));
+    fn collect(&mut self, state: &mut V) -> Result<Vec<(String, u8, Instant)>> {
         let mut waiting = vec![];
         for key in self.workers.keys().cloned().collect::<Vec<_>>() {
             let w = self.workers.get_mut(&key).unwrap();
@@ -489,6 +575,24 @@ impl Engine {
                 waiting.push((key, w.rank, since));
             }
         }
+        Ok(waiting)
+    }
+    pub fn tick(&mut self, state: &mut V) -> Result<()> {
+        if let Some(key) = self.uncertain.clone() {
+            if !self.workers[&key].alive() {
+                return self.retire(&key, state);
+            }
+            state["instances"][&key]["gpu"] = json!("Restore unconfirmed");
+            bail!("Unconfirmed GPU restore. Keeping the group reserved.")
+        }
+        if self.workers.is_empty() {
+            return Ok(());
+        }
+        if self.retry.is_some_and(|time| time > Instant::now()) {
+            return Ok(());
+        }
+        self.retry = Some(Instant::now() + Duration::from_secs(1));
+        let mut waiting = self.collect(state)?;
         if waiting.is_empty() && self.owner.is_none() {
             // Fall back to idle workers only in the absence of real demand.
             waiting.extend(
@@ -510,7 +614,10 @@ impl Engine {
                     .1
                     .pick(rank, elapsed, 250, &q)?
                 {
-                    self.park(state, Some(&waiting[i].0))?;
+                    let target = &self.workers[&waiting[i].0];
+                    let requester =
+                        (target.server.mode == "llama" && target.alive()).then_some(target.rank);
+                    self.park(state, requester)?;
                     self.grant(&waiting[i].0, None, state)?;
                 }
             }

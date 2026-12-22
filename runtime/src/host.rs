@@ -167,7 +167,7 @@ pub fn stop_trial(q: &V) -> Result<V> {
 
 pub fn hardware() -> Result<V> {
     let mut p = silent(Command::new("nvidia-smi").args([
-        "--query-gpu=name,driver_version,memory.total,memory.free,utilization.gpu",
+        "--query-gpu=uuid,name,driver_version,memory.total,memory.free,utilization.gpu",
         "--format=csv,noheader,nounits",
     ]))
     .stdout(Stdio::piped())
@@ -185,14 +185,29 @@ pub fn hardware() -> Result<V> {
     let out = p.wait_with_output()?;
     ensure!(out.status.success(), "GPU query failed");
     let s = std::str::from_utf8(&out.stdout)?.trim();
-    let f = s.split(',').map(str::trim).collect::<Vec<_>>();
-    ensure!(
-        f.len() == 5 && s.lines().count() == 1,
-        "Requires one NVIDIA GPU"
-    );
-    let (total, free) = (f[2].parse::<u64>()?, f[3].parse::<u64>()?);
-    ensure!(free <= total, "Invalid GPU memory");
-    Ok(json!({"device":f[0],"driver":f[1],"total":total,"free":free,"usage":f[4].parse::<u32>()?}))
+    parse_inventory(s)
+}
+
+pub(crate) fn parse_inventory(s: &str) -> Result<V> {
+    let mut cards = Vec::new();
+    let mut known = HashSet::new();
+    for row in s.lines() {
+        let f = row.split(',').map(str::trim).collect::<Vec<_>>();
+        ensure!(
+            f.len() == 6 && cards.len() < 64,
+            "Expected 1–64 NVIDIA GPUs with UUIDs."
+        );
+        let id = groups::uuid(f[0])?;
+        ensure!(known.insert(id.clone()), "Duplicate GPU UUID.");
+        let (total, free) = (f[3].parse::<u32>()?, f[4].parse::<u32>()?);
+        ensure!(free <= total && total > 0, "Invalid GPU memory");
+        cards.push(json!({"uuid":id,"device":f[1],"driver":f[2],"total":total,"free":free,"usage":f[5].parse::<u32>()?}));
+    }
+    ensure!(!cards.is_empty(), "No NVIDIA GPU found.");
+    // Legacy fields describe a single physical card, never pooled VRAM.
+    let mut v = cards[0].clone();
+    v["cards"] = json!(cards);
+    Ok(v)
 }
 #[cfg(unix)]
 pub fn ram() -> Result<u64> {

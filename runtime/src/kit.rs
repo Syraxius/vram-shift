@@ -50,6 +50,8 @@ pub fn verify() -> Result<V> {
         p.call("pick 3 3000 0 video/60000 llm/500")? == "1",
         "Policy fairness check failed."
     );
+    p.authorize(3, 4)?;
+    ensure!(p.call("group 3 2")? == "0", "Group overlap was accepted.");
     p.claim(3)?;
     p.restart_test()?;
     ensure!(p.call("claim image")? == "denied", "Duplicate grant");
@@ -68,6 +70,12 @@ pub fn verify() -> Result<V> {
     )
 }
 pub fn require_idle(hw: &V) -> Result<()> {
+    if let Some(cards) = hw["cards"].as_array() {
+        for card in cards {
+            require_idle(card)?;
+        }
+        return Ok(());
+    }
     ensure!(
         hw["free"].as_u64().is_some_and(|x| x >= 1500)
             && hw["usage"].as_u64().is_some_and(|x| x <= 20),
@@ -327,37 +335,63 @@ pub fn worker(args: &[String]) -> Result<V> {
             );
             let local: unsafe extern "system" fn(*mut u8, u64, usize) -> i32 =
                 std::mem::transmute(ptr);
-            let mut ptr = 0;
-            ensure!(alloc(&mut ptr, 8 * MIB) == 0, "CUDA allocation failed");
-            let mut src = vec![0u8; 8 * MIB];
-            getrandom::fill(&mut src)
-                .map_err(|_| anyhow::anyhow!("Cannot initialize test input."))?;
+            let mut n = 0;
+            let count = d.get::<unsafe extern "system" fn(*mut i32) -> i32>(b"cuDeviceGetCount")?;
             ensure!(
-                write(ptr, src.as_ptr(), src.len()) == 0,
-                "CUDA write failed"
+                count(&mut n) == 0
+                    && (1..=64).contains(&n)
+                    && env::var("NVSB_GPU_IDS")?.split(',').count() == n as usize,
+                "CUDA group size changed."
             );
-            let (mut left, mut total) = (0, 0);
-            ensure!(
-                info(&mut left, &mut total) == 0 && total == 256 * MIB && left == 248 * MIB,
-                "Incorrect memory view."
-            );
-            let mut out = vec![0; 8 * MIB];
+            // Split exactly 8 MiB across every visible GPU. Check each
+            // context and pointer again after every whole-process restore.
+            let mut buffers = Vec::new();
+            for ordinal in 0..n {
+                if ordinal > 0 {
+                    ensure!(
+                        retain(&mut ctx, ordinal) == 0 && set(ctx) == 0,
+                        "CUDA context unavailable."
+                    );
+                }
+                let base = 8 * MIB / n as usize;
+                let len = base + usize::from((ordinal as usize) < 8 * MIB % n as usize);
+                let mut ptr = 0;
+                ensure!(alloc(&mut ptr, len) == 0, "CUDA allocation failed");
+                let mut src = vec![0u8; len];
+                getrandom::fill(&mut src)
+                    .map_err(|_| anyhow::anyhow!("Cannot initialize test input."))?;
+                ensure!(write(ptr, src.as_ptr(), len) == 0, "CUDA write failed");
+                let (mut left, mut total) = (0, 0);
+                ensure!(
+                    info(&mut left, &mut total) == 0
+                        && total == 256 * MIB
+                        && left <= total - len
+                        && left >= 248 * MIB,
+                    "Incorrect memory view."
+                );
+                let mut out = vec![0; len];
+                ensure!(
+                    copy(out.as_mut_ptr(), ptr, len) == 0 && out == src,
+                    "Initial CUDA output mismatch."
+                );
+                buffers.push((ctx, ptr, src, out));
+            }
             let dir = Path::new(args.get(1).context("Missing directory")?);
-            ensure!(
-                copy(out.as_mut_ptr(), ptr, out.len()) == 0 && out == src,
-                "Initial CUDA output mismatch."
-            );
             fs::File::create_new(dir.join("ready"))?;
             for i in 0..rounds {
                 while !dir.join(i.to_string()).is_file() {
                     std::thread::sleep(Duration::from_millis(10));
                 }
-                out.fill(0);
                 let read = if i % 2 == 0 { local } else { *copy };
-                ensure!(
-                    read(out.as_mut_ptr(), ptr, out.len()) == 0 && out == src,
-                    "CUDA readback mismatch after restore {i}."
-                );
+                for (context, pointer, input, out) in &mut buffers {
+                    out.fill(0);
+                    ensure!(
+                        set(*context) == 0
+                            && read(out.as_mut_ptr(), *pointer, out.len()) == 0
+                            && out == input,
+                        "CUDA readback mismatch after restore {i}."
+                    );
+                }
                 fs::File::create_new(dir.join(format!("{i}.pass")))?;
             }
             loop {

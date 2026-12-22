@@ -2,11 +2,8 @@
 //! Commands and replies use atomic renames in the user's private profile. The
 //! nonce targets one supervisor lifetime and no child action is replayed.
 use super::*;
-#[cfg(unix)]
-use crate::linux::Engine;
-#[cfg(windows)]
-use crate::windows::Engine;
 use catalog::App;
+use groups::Router as Engine;
 use std::collections::BTreeMap;
 use std::process::Child;
 use std::thread::sleep;

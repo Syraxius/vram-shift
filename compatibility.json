@@ -8,6 +8,7 @@
   "agent_setup": {
     "instructions": "docs/agents.md",
     "skills": ["skills/vramshift-setup/SKILL.md", "skills/vramshift-discover/SKILL.md", "skills/vramshift-add-app/SKILL.md", "skills/vramshift-operate/SKILL.md", "skills/vramshift-workflow/SKILL.md"],
+    "install_guide": "docs/install.md",
     "discovery": "skills/vramshift-discover/scripts/discover.py",
     "local_workflow": "docs/local-agent.md",
     "package_helper": "runtime/Cargo.toml",
@@ -29,13 +30,18 @@
     "private_preview_attested": false,
     "windows_authenticode_signed": false
   },
-  "device_scope": {"vendor":"NVIDIA","gpu_count":1,"device":0,"vmm_required":true},
+  "device_scope": {
+    "vendor":"NVIDIA","vmm_required":true,"hardware_validated_gpu_count":1,
+    "multi_gpu":{"status":"experimental","validation":"simulated","physical_test":"pending",
+      "placement":"original GPU UUID and CUDA order","unit":"one managed worker process",
+      "configuration":"CUDA_VISIBLE_DEVICES","guide":"docs/gpu-groups.md"}
+  },
   "design": {
     "windows_handoff": "safe point during supported CUDA workloads",
     "linux_handoff": "idle by default, opt-in ComfyUI interruption on main",
     "proxy_required":false,
     "client_endpoints":"unchanged",
-    "resident_workers":1,
+    "resident_workers":"one active owner per physical GPU",
     "backing":"host RAM",
     "handoff":"demand-driven",
     "restore_check":"full byte readback",
@@ -160,7 +166,7 @@
      "supports":[],"limits":["simulated capacity checks only"],
      "evidence":["tests/test_desktop.py","docs/experiments/08-handoff-cost.md"]}
   ],
-  "unsupported":["arbitrary CUDA programs","multiple GPUs","SSD spill","driver reset recovery","supervisor loss recovery","macOS","AMD","automatic attachment"],
+  "unsupported":["arbitrary CUDA programs","distributed multi-process models","cross-GPU migration","SSD spill","driver reset recovery","supervisor loss recovery","macOS","AMD","automatic attachment"],
   "qualification": {"minimum_paired_trials_per_order":10,"solo_median_slowdown_must_be_below":0.05,
                     "require_positive_long_render_ttft_saving":true,"require_pixel_equality":true,
                     "required_vram_gib":[[24],[12,16]],"minimum_soak_hours":24,"minimum_switches":1000}

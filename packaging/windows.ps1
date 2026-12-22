@@ -112,5 +112,17 @@ try {
 $package = Join-Path $Work 'vramshift-windows-x64.zip'
 & python -B "$PSScriptRoot\archive.py" $stage $package
 if ($LASTEXITCODE) { throw 'Portable archive verification failed' }
-(Get-FileHash -LiteralPath $package).Hash.ToLower() + '  vramshift-windows-x64.zip' | Set-Content -Encoding ASCII -LiteralPath "$package.sha256"
+function Write-ReleaseDigest([string]$File) {
+    $digest = (Get-FileHash -LiteralPath $File).Hash.ToLowerInvariant()
+    $name = Split-Path -Leaf $File
+    [IO.File]::WriteAllText("$File.sha256", "$digest  $name`n", [Text.Encoding]::ASCII)
+}
+Write-ReleaseDigest $package
+$bundle = Join-Path $Work 'VRAMShift-Setup-x64.exe'
+& $compiler /nologo /warnaserror+ /target:winexe /platform:x64 /optimize+ /define:BUNDLED /reference:System.Web.Extensions.dll /reference:System.IO.Compression.dll /reference:Microsoft.CSharp.dll "/resource:$package,portable.zip" "/out:$bundle" "/win32icon:$root\desktop\src-tauri\icons\icon.ico" "$PSScriptRoot\Setup.cs" "$native\Identity.cs"
+if ($LASTEXITCODE) { throw 'Self-contained installer build failed' }
+Protect-ReleaseBinary $bundle
+$test = Start-Process -FilePath $bundle -ArgumentList '--test' -PassThru -WindowStyle Hidden -Wait
+if ($test.ExitCode) { throw 'Bundled installer test failed' }
+Write-ReleaseDigest $bundle
 Write-Output $stage

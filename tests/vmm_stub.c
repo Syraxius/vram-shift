@@ -11,7 +11,8 @@ enum { CUDA_SUCCESS = 0, CUDA_ERROR_OUT_OF_MEMORY = 2,
        CU_MEM_ACCESS_FLAGS_PROT_READ = 1, CU_MEM_LOCATION_TYPE_HOST_NUMA = 3, CU_MEM_ACCESS_FLAGS_PROT_READWRITE = 3 };
 typedef uint64_t U64, CUdeviceptr, CUmemGenericAllocationHandle;
 typedef void *CUcontext;
-typedef int CUresult;
+typedef int CUresult, CUdevice;
+#define CU_MEM_ACCESS_FLAGS_PROT_NONE 0
 typedef struct { int type, id; } Location;
 typedef struct {
     int type, requestedHandleTypes, win32HandleMetaData;
@@ -21,6 +22,9 @@ typedef struct {
 typedef struct { Location location; int flags; } CUmemAccessDesc;
 typedef struct {
     CUdeviceptr ptr;
+    CUcontext origin;
+    CUdevice device;
+    U64 peer_read,peer_write;
     size_t request, span;
     CUmemGenericAllocationHandle handle;
     int direct, released, accessible, readonly, valid, pinned;
@@ -28,7 +32,7 @@ typedef struct {
     size_t cost;
 } Block;
 static Block blocks[MAX_BLOCKS];
-static size_t count, charge, bytes, snapshots;
+static size_t device_charge[2],count, charge, bytes, snapshots;
 static int heap, incompatible, active, failure;
 static CUcontext context = &heap;
 static const CUmemAllocationProp prop = { .type = 1, .location = {1, 0} };
@@ -37,6 +41,10 @@ static void leave(void) { CHECK(!--active); }
 static void AcquireSRWLockExclusive(int *p) { CHECK(!(*p)++); }
 static void ReleaseSRWLockExclusive(int *p) { CHECK(!--*p); }
 static void hold_residency(const char *why) { CHECK(why); incompatible = 1; }
+static size_t gpu_count=1;
+static int allowed_device(int id) { return (size_t)id<gpu_count; }
+static int real_CtxGetDevice(int *d) { *d=0;return 0; }
+static size_t remaining(int id) { CHECK(allowed_device(id)); return CAP-charge; }
 static int real_CtxGetCurrent(void **p) { *p = context; return 0; }
 static void drop_snapshot(Block *b) { CHECK(b->span && snapshots--); }
 static int make_snapshot(Block *b) { CHECK(b->span); snapshots++; return 0; }
@@ -87,6 +95,17 @@ int main(void) {
     CHECK(!track_MemMap(2048, 2048, 0, b, 0));
     CHECK(!track_MemRelease(b) && incomplete_mapping());
     CHECK(!track_MemSetAccess(2048, 2048, &access, 1) && !incomplete_mapping());
+    gpu_count=2;
+    CUmemAccessDesc access_list[] = {access, {{1,1},CU_MEM_ACCESS_FLAGS_PROT_READWRITE}};
+    CHECK(!track_MemSetAccess(2048,2048,access_list,2));
+    CHECK(!incompatible && blocks[1].peer_write==2 && blocks[1].device==0);
+    access_list[1].flags=CU_MEM_ACCESS_FLAGS_PROT_READ;
+    CHECK(!track_MemSetAccess(2048,2048,&access_list[1],1));
+    CHECK(blocks[1].peer_read==2 && !blocks[1].peer_write);
+    access_list[1].flags=CU_MEM_ACCESS_FLAGS_PROT_NONE;
+    CHECK(!track_MemSetAccess(2048,2048,&access_list[1],1));
+    CHECK(!blocks[1].peer_read && !blocks[1].peer_write && !incomplete_mapping());
+    gpu_count=1;
     for (int i = 0; i < 100; i++) {
         split_backing();
         CHECK(count == 1 && blocks[0].ptr == 2048 && held == 1 && charge == 3072);

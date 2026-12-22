@@ -27,6 +27,8 @@ These are client configuration examples. [Hardware results](qualification.md) na
 
 ## Check a package
 
+For [single-file installers](install.md), use the same trusted commit and add `--installer` to the verification command. The installer is downloaded but never launched by the helper. Use the portable kit for per-user headless operation with no administrator rights.
+
 Use Python 3.10 or newer and an authenticated, current GitHub CLI with [attestation verification](https://cli.github.com/manual/gh_attestation_verify). Choose a new portable directory under an existing user-owned folder.
 
 **Published releases.** Check [GitHub Releases](https://github.com/Syraxius/vram-shift/releases) for a published alpha. From the trusted tag checkout use the tag and its full commit. The helper verifies that the tag resolves to that commit and downloads only this system’s archive and sidecar. This path works after the original Actions artifacts expire.

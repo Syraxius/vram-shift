@@ -39,7 +39,10 @@ fn fingerprint(device: &V) -> Result<String> {
         manifest,
         device["device"],
         device["driver"],
-        device["total"]
+        device["total"],
+        device["cards"]
+            .as_array()
+            .map(|c| c.iter().map(|d| &d["uuid"]).collect::<Vec<_>>())
     ]))?))
 }
 pub fn recent(device: &V) -> Option<V> {

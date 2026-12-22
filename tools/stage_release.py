@@ -1,4 +1,4 @@
-"""Stage both verified assets for review. Only --draft writes to GitHub. Never publish."""
+"""Stage verified packages for review. Only --draft writes to GitHub. Never publish."""
 import argparse
 import hashlib
 import json
@@ -13,6 +13,7 @@ else:
 
 TAG = "v0.1.0-alpha.1"
 ROOT = Path(__file__).resolve().parents[1]
+ASSETS = set(kit.NAMES.values()) | set(kit.INSTALLERS.values())
 
 
 def release_notes(revision, number, builds):
@@ -36,12 +37,14 @@ def release_notes(revision, number, builds):
         "",
         f"Source [`{revision}`]({base}/tree/{revision}) · [Build {number}]({base}/actions/runs/{number})",
         "",
-        "| Archive | SHA-256 |", "| --- | --- |",
+        "| Download | SHA-256 |", "| --- | --- |",
         *[f"| {name} | `{data['sha256']}` |" for name, data in builds.items()],
         "",
     ]
     if all(build["github_attestation_verified"] for build in builds.values()):
-        notes.append("Both archives have verified GitHub build attestations. "
+        notes.insert(0, f"[Download for Windows x64]({base}/releases/download/{TAG}/{kit.INSTALLERS['windows']}) · "
+                        f"[Download for Debian / Ubuntu x64]({base}/releases/download/{TAG}/{kit.INSTALLERS['linux']})\n")
+        notes.append("All packages have verified GitHub build attestations. "
                      "The Windows executables have no Authenticode signature.")
     else:
         notes.append("PRIVATE REHEARSAL ONLY. These binaries have no attestation.")
@@ -49,9 +52,9 @@ def release_notes(revision, number, builds):
 
 
 def create_draft(directory, revision, builds):
-    if set(builds) != set(kit.NAMES.values()) or not all(
+    if set(builds) != ASSETS or not all(
             b["github_attestation_verified"] is True and b["revision"] == revision for b in builds.values()):
-        raise ValueError("Both platform attestations must match the release commit")
+        raise ValueError("Both installers and portable packages must match the attested release commit")
     repo = json.loads(kit.gh("api", f"repos/{kit.REPO}"))
     if repo["full_name"] != kit.REPO or repo["visibility"] != "public":
         raise ValueError("Draft creation requires the public upstream")
@@ -91,6 +94,19 @@ def stage(target, revision, *, unattested_private=False, draft=False):
             for name in (archive.name, archive.name + ".sha256"):
                 (base/name).rename(output/name)
             builds[archive.name] = result
+            if not unattested_private:
+                downloads = base / "downloads"
+                downloads.mkdir()
+                ready = base / "installer"
+                result = kit.prepare_installer(downloads, ready, revision, system, number, None, False)
+                result.pop("installer")
+                name = kit.INSTALLERS[system]
+                for suffix in ("", ".sha256"):
+                    (ready / (name + suffix)).rename(output / (name + suffix))
+                builds[name] = result
+        if not unattested_private:
+            # Preview only. The publicly hosted download links live in the release notes.
+            (output/"index.html").write_bytes((ROOT/"packaging/downloads.html").read_bytes())
         (output/"notes.md").write_text(release_notes(revision, number, builds), encoding="utf-8")
         (output/"review.json").write_text(json.dumps(builds, indent=2) + "\n", encoding="utf-8")
         output.rename(target)

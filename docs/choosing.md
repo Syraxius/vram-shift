@@ -30,7 +30,9 @@ Start with the behavior your applications need. Each project below has its own s
 | Experiment with CUDA process checkpointing directly | NVIDIA's [cuda-checkpoint](https://github.com/NVIDIA/cuda-checkpoint#readme) provides a utility and examples for the driver interfaces. | Verify the driver and process features on your own device. |
 | Keep the original client endpoints and interrupt ComfyUI sampling for a local LLM | VRAMShift has measured handoffs on [Windows with an RTX 4090](qualification.md) and [native Linux with an RTX 4070 Laptop](linux.md#experimental-render-interruption). | Verify the actual allocator, process identities, spare host memory, response time and output identity on your own stack. Linux interruption requires a build from `main` and an explicit opt-in. |
 
-Choose a smaller model or a sequential workflow when both applications can wait and a handoff would cost more than the remaining render. A need for hard isolation, multi-GPU scheduling, transparent attachment to an already running process or recovery from a driver reset rules out this alpha.
+For one model split across GPUs in a single process, see the [experimental GPU group scheduler](gpu-groups.md). The performance comparisons here use a single card.
+
+Choose a smaller model or a sequential workflow when both applications can wait and a handoff would cost more than the remaining render. A need for hard isolation, distributed multi-process scheduling, transparent attachment to an already running process or recovery from a driver reset rules out this alpha.
 
 ## How to compare fairly
 

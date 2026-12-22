@@ -12,11 +12,22 @@ import threading
 import time
 
 
+A="GPU-00000000-0000-0000-0000-000000000001"
+B="GPU-00000000-0000-0000-0000-000000000002"
+
+
 def gate():
     import msvcrt
     source = msvcrt.open_osfhandle(int(os.environ["NVSB_READ"]), os.O_RDONLY | os.O_BINARY)
     sink = msvcrt.open_osfhandle(int(os.environ["NVSB_WRITE"]), os.O_WRONLY | os.O_BINARY)
-    assert os.environ["NVSB_CAP_MIB"] == "256" and os.environ["NVSB_REPORT_V2"] == "1"
+    ids = os.environ["NVSB_GPU_IDS"]
+    if Path("mask").is_file():
+        assert ids == Path("mask").read_text() == os.environ["CUDA_VISIBLE_DEVICES"]
+    else:
+        assert "CUDA_VISIBLE_DEVICES" not in os.environ
+    width = len(ids.split(","))
+    assert os.environ["NVSB_GPU_CAPS"] == ",".join(["256"] * width)
+    assert int(os.environ["NVSB_CAP_MIB"]) == 256 * width and os.environ["NVSB_REPORT_V2"] == "1"
     assert Path(os.environ["NVSB_APP_TARGET"]).samefile(sys.executable)
 
     def send(line):
@@ -93,7 +104,8 @@ def gate():
         if answer == "restored":
             room = f" 0 {prefix} 0"
             prefix = 0
-        send(f"{answer} {epoch} {size // unit} {size} {size} 1 1 5000 0 {tracked} 0 {size if action == 'copy' else 0}{room}")
+        idle = 0 if Path("active").exists() else 5000
+        send(f"{answer} {epoch} {size // unit} {size} {size} 1 1 {idle} 0 {tracked} 0 {size if action == 'copy' else 0}{room}")
         if action == "open":
             size = tracked = 2 * unit
 
@@ -109,7 +121,7 @@ def read_snapshot(state):
             time.sleep(.02)
 
 
-def exercise(kit, folder):
+def exercise(kit, folder, groups=False):
     import _winapi
 
     cli = folder / "vramshiftctl.exe"
@@ -118,9 +130,13 @@ def exercise(kit, folder):
     compiler = Path(os.environ["WINDIR"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
     # A private search path keeps this independent of drivers and GPU load.
     source = folder / "fixture.cs"
-    source.write_text('class Probe{static void Main(){System.Console.WriteLine("CPU fixture,0,8192,8192,0");}}')
+    lines = f'System.Console.WriteLine("{A},CPU fixture,0,8192,8192,0");'
+    if groups:
+        lines += f'System.Console.WriteLine("{B},CPU fixture,0,4096,4096,0");'
+    source.write_text("class Probe{static void Main(){" + lines + "}}")
     subprocess.run([compiler, "/nologo", "/out:"+str(folder/"nvidia-smi.exe"), source], check=True)
     env = dict(os.environ, LOCALAPPDATA=str(folder), PATH=str(folder)+os.pathsep+os.environ["PATH"])
+    env.pop("CUDA_VISIBLE_DEVICES", None)
     state = folder / "VRAMShift/runtime.json"
 
     def cmd(ok=True, **request):
@@ -145,12 +161,19 @@ def exercise(kit, folder):
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
     (folder / "access").write_text("fixture")
-    for name, rank in [("first", "2"), ("second", "3")]:
+    entries = [("first", "2"), ("second", "3")]
+    masks = {"first": A, "second": B, "split": B + "," + A, "bad": A + "," + A}
+    if groups:
+        entries += [("split", "3"), ("bad", "3")]
+    for name, rank in entries:
         path = folder/name
         path.mkdir()
         app = dict(Name=name, Rank=rank, File=sys._base_executable, Adapter="cuda",
                    Folder=str(path), Arguments=f'-B "{Path(__file__).resolve()}" --gate', BudgetMiB="256")
-        if name == "second":
+        if groups:
+            app["Variables"] = "CUDA_VISIBLE_DEVICES=" + masks[name]
+            (path / "mask").write_text(masks[name])
+        elif name == "second":
             app.update(Adapter="llama", Variables="LLAMA_API_KEY=@file:" + str(folder/"access"))
             app["Arguments"] += f" --port {port} --ctx-size 131072 --mmproj file"
         app["Variables"] = (app.get("Variables", "") + "\nVRAMSHIFT_TRANSFER=overlap").strip()
@@ -159,6 +182,35 @@ def exercise(kit, folder):
     ids = [row["app"]["Id"] for row in board["rows"]]
     a, b = ids[0], f"port{port}"
     try:
+        if groups:
+            a, b, split, invalid = ids
+            def start(row, ok=True):
+                return cmd(ok, op="start", id=row, revision=board["revision"])
+            start(a)
+            start(b)
+            before = wait(lambda s: set(s["owners"]) == {a, b})
+            assert "Repeated GPU" in start(invalid, False)
+            assert {r["app"]["Id"] for r in cmd(op="list")["rows"] if r["owner"]} == {a,b}
+            start(split)
+            both = wait(lambda s: s["owners"] == [split])
+            assert both["instances"][split]["gpu_uuids"] == [B,A]
+            assert all(both["instances"][k]["snapshot"] == 128 for k in (a,b))
+            # A fresh low-priority request cannot displace a busy split owner.
+            (folder / "split/active").touch()
+            (folder / "first/request").touch()
+            pending = wait(lambda s: s["instances"][a]["gpu"]=="Waiting")
+            assert pending["owners"] == [split]
+            time.sleep(.35)
+            assert read_snapshot(state)["owners"] == [split]
+            (folder / "split/active").unlink()
+            (folder / "second/request").touch()
+            restored = wait(lambda s: set(s["owners"]) == {a,b})
+            assert all(restored["instances"][k]["pid"] == before["instances"][k]["pid"] for k in (a,b))
+            (folder / "split/request").touch()
+            joined = wait(lambda s: s["owners"] == [split])
+            assert both["instances"][split]["pid"] == joined["instances"][split]["pid"]
+            print("PASS simulated Windows independent GPUs, atomic join, reverse order, same-PID split and rejoin")
+            return
         for row, key in zip(ids, (a,b)):
             cmd(op="start", id=row, revision=board["revision"])
             wait(lambda s: s["owner"] == key)
@@ -217,3 +269,5 @@ if __name__ == "__main__":
     else:
         with tempfile.TemporaryDirectory(prefix="gate smoke ") as path:
             exercise(Path(sys.argv[1]).resolve(), Path(path))
+        with tempfile.TemporaryDirectory(prefix="group smoke ") as path:
+            exercise(Path(sys.argv[1]).resolve(), Path(path), True)

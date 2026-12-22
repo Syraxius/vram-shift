@@ -1,4 +1,4 @@
-//! One per-user broker, one Lean lease, many rows of any priority.
+//! One Lean lease per physical GPU group, many rows of any priority.
 use super::*;
 use catalog::App;
 use policy::Policy;
@@ -165,7 +165,8 @@ impl Worker {
 pub struct Engine {
     workers: BTreeMap<String, Worker>,
     policy: Option<Policy>,
-    owner: Option<String>,
+    pub(super) owner: Option<String>,
+    multi: bool,
     since: Option<Instant>,
     last: Option<Instant>,
     phase: &'static str,
@@ -220,7 +221,7 @@ impl Engine {
         let rank = self.workers[self.owner.as_ref().unwrap()].rank;
         self.policy().ack(event, rank)
     }
-    fn park(&mut self, state: &mut V, target: &str) -> Result<bool> {
+    fn park(&mut self, state: &mut V, target: Option<&str>) -> Result<bool> {
         let (kind, drained) = self.command("pause", "drained", state)?;
         if kind != "drained" {
             self.phase = "Waiting for safe point";
@@ -231,100 +232,105 @@ impl Engine {
         let key = self.owner.clone().unwrap();
         let mut layout = drained.layout;
         self.workers.get_mut(&key).unwrap().adaptive = drained.room.is_some();
-        if self.workers.len() == 2 && self.workers.values().all(|w| w.retry.is_none()) {
-            if let Some((free, movable, need)) =
-                protocol::retention_plan(drained, self.workers[target].cap)
-            {
-                let limit = self
-                    .policy()
-                    .call(&format!("retain {free} {movable} {need}"))?
-                    .parse::<u64>()?;
-                ensure!(
-                    limit <= movable.min(free + movable - need),
-                    "Invalid retention budget."
-                );
-                if limit > 0 {
-                    let rank = self.workers[&key].rank;
-                    self.policy().permit("keep", rank)?;
-                    let w = self.workers.get_mut(&key).unwrap();
-                    let (_, kept) = w.exchange("keep", "kept", w.epoch, Some(limit))?;
-                    w.kept = protocol::retained_span(drained, kept, limit)?;
-                    layout = kept.layout;
+        // Only a peer on the very same physical card can spend retained or
+        // preloaded bytes. A group release must free all optional backing.
+        if let Some(target) = target.filter(|_| !self.multi) {
+            if self.workers.len() == 2 && self.workers.values().all(|w| w.retry.is_none()) {
+                if let Some((free, movable, need)) =
+                    protocol::retention_plan(drained, self.workers[target].cap)
+                {
+                    let limit = self
+                        .policy()
+                        .call(&format!("retain {free} {movable} {need}"))?
+                        .parse::<u64>()?;
+                    ensure!(
+                        limit <= movable.min(free + movable - need),
+                        "Invalid retention budget."
+                    );
+                    if limit > 0 {
+                        let rank = self.workers[&key].rank;
+                        self.policy().permit("keep", rank)?;
+                        let w = self.workers.get_mut(&key).unwrap();
+                        let (_, kept) = w.exchange("keep", "kept", w.epoch, Some(limit))?;
+                        w.kept = protocol::retained_span(drained, kept, limit)?;
+                        layout = kept.layout;
+                    }
                 }
             }
-        }
-        // A partial spill releases physical space, never a lease. Bind
-        // the upload budget to the exact parked peer and its old epoch.
-        let peer_layout = self.workers[target].snapshot.unwrap_or_default();
-        let mut preload = 0;
-        if self.workers[&key].overlap
-            && self.workers[target].overlap
-            && !self.workers[target].backing
-            && self.workers[target].retry.is_none()
-            && (self.workers.len() == 2 || self.workers.values().all(|w| w.kept == 0))
-            && layout.0 > 1
-            && layout.2 >= 128 << 20
-            && peer_layout.2 >= 64 << 20
-        {
-            let rank = self.workers[&key].rank;
-            self.policy().permit("spill", rank)?;
-            let rolling =
-                self.workers[&key].stream && self.workers[target].stream && layout.2 >= 1024 << 20;
-            let mut limit = if rolling { 512 << 20 } else { layout.2 / 2 };
-            let mut prior = 0;
-            let mut issued = 0;
-            loop {
-                let released = self.workers.get_mut(&key).unwrap().spill(limit, rolling)?;
-                ensure!(
-                    released >= prior && released <= layout.2,
-                    "Invalid release credit."
-                );
-                prior = released;
-                let budget = self
-                    .policy()
-                    .call(&format!("preload {released} {}", peer_layout.2))?
-                    .parse::<u64>()?;
-                ensure!(
-                    budget <= released.min(peer_layout.2),
-                    "Invalid preload budget."
-                );
-                let mib = budget >> 20;
-                if !rolling {
-                    preload = mib;
-                    break;
-                }
-                if mib > issued {
-                    let peer = self.workers.get_mut(target).unwrap();
-                    peer.windows.push_back(mib);
-                    // The FIFO can hold the entire bounded sequence (at most 40 messages).
-                    // A departing peer cannot invalidate an in-progress snapshot.
-                    if writeln!(peer.process.send, "loadto {} {mib}", peer.epoch).is_err() {
+            // A partial spill releases physical space, never a lease. Bind
+            // the upload budget to the exact parked peer and its old epoch.
+            let peer_layout = self.workers[target].snapshot.unwrap_or_default();
+            let mut preload = 0;
+            if self.workers[&key].overlap
+                && self.workers[target].overlap
+                && !self.workers[target].backing
+                && self.workers[target].retry.is_none()
+                && (self.workers.len() == 2 || self.workers.values().all(|w| w.kept == 0))
+                && layout.0 > 1
+                && layout.2 >= 128 << 20
+                && peer_layout.2 >= 64 << 20
+            {
+                let rank = self.workers[&key].rank;
+                self.policy().permit("spill", rank)?;
+                let rolling = self.workers[&key].stream
+                    && self.workers[target].stream
+                    && layout.2 >= 1024 << 20;
+                let mut limit = if rolling { 512 << 20 } else { layout.2 / 2 };
+                let mut prior = 0;
+                let mut issued = 0;
+                loop {
+                    let released = self.workers.get_mut(&key).unwrap().spill(limit, rolling)?;
+                    ensure!(
+                        released >= prior && released <= layout.2,
+                        "Invalid release credit."
+                    );
+                    prior = released;
+                    let budget = self
+                        .policy()
+                        .call(&format!("preload {released} {}", peer_layout.2))?
+                        .parse::<u64>()?;
+                    ensure!(
+                        budget <= released.min(peer_layout.2),
+                        "Invalid preload budget."
+                    );
+                    let mib = budget >> 20;
+                    if !rolling {
+                        preload = mib;
                         break;
                     }
-                    issued = mib;
+                    if mib > issued {
+                        let peer = self.workers.get_mut(target).unwrap();
+                        peer.windows.push_back(mib);
+                        // The FIFO can hold the entire bounded sequence (at most 40 messages).
+                        // A departing peer cannot invalidate an in-progress snapshot.
+                        if writeln!(peer.process.send, "loadto {} {mib}", peer.epoch).is_err() {
+                            break;
+                        }
+                        issued = mib;
+                    }
+                    if limit + (512 << 20) >= layout.2 || issued >= peer_layout.2 >> 20 {
+                        break;
+                    }
+                    limit += 512 << 20;
                 }
-                if limit + (512 << 20) >= layout.2 || issued >= peer_layout.2 >> 20 {
-                    break;
-                }
-                limit += 512 << 20;
             }
-        }
-        // The next worker prepares host buffers in parallel with our save.
-        // Its reply precedes its restore reply on the same FIFO. A dead peer
-        // must not terminate the current owner during a successful save.
-        let peer = self.workers.get_mut(target).unwrap();
-        if preload > 0 {
-            peer.preload_limit = Some(preload << 20);
-            let _ = writeln!(peer.process.send, "preload {} {preload}", peer.epoch);
-        } else if !peer.backing
-            && peer.windows.is_empty()
-            && layout.1 > 0
-            && peer.adaptive
-            && peer.retry.is_none()
-            && !peer.preparing
-            && peer.snapshot.is_some_and(|s| s.1 >= 16 << 20)
-        {
-            peer.preparing = writeln!(peer.process.send, "prepare {}", peer.epoch).is_ok();
+            // The next worker prepares host buffers in parallel with our save.
+            // Its reply precedes its restore reply on the same FIFO. A dead peer
+            // must not terminate the current owner during a successful save.
+            let peer = self.workers.get_mut(target).unwrap();
+            if preload > 0 {
+                peer.preload_limit = Some(preload << 20);
+                let _ = writeln!(peer.process.send, "preload {} {preload}", peer.epoch);
+            } else if !peer.backing
+                && peer.windows.is_empty()
+                && layout.1 > 0
+                && peer.adaptive
+                && peer.retry.is_none()
+                && !peer.preparing
+                && peer.snapshot.is_some_and(|s| s.1 >= 16 << 20)
+            {
+                peer.preparing = writeln!(peer.process.send, "prepare {}", peer.epoch).is_ok();
+            }
         }
         ensure!(
             self.command("copy", "copied", state)?.1.layout == layout,
@@ -491,7 +497,7 @@ impl Engine {
         let elapsed = self.since.map_or(0, |t| t.elapsed().as_millis());
         if let Some(i) = self.policy().pick(rank, elapsed, age, &requests)? {
             let cold = self.owner.is_none();
-            if !cold && !self.park(state, &waiting[i].0)? {
+            if !cold && !self.park(state, Some(&waiting[i].0))? {
                 return Ok(());
             }
             if cold || (self.workers.len() > 2 && self.workers.values().any(|w| w.kept > 0)) {
@@ -542,16 +548,80 @@ impl Engine {
             state["telemetry"] = json!({"epoch":p.epoch,"retries":self.retries,"restored":self.compared,"restarts":p.restarts,"max_wait_ms":self.max_wait});
         }
     }
-    pub fn tick(&mut self, state: &mut V) -> Result<()> {
-        if self.workers.is_empty() {
-            return Ok(());
+    pub fn contains(&self, key: &str) -> bool {
+        self.workers.contains_key(key)
+    }
+    pub fn occupied(&self) -> bool {
+        self.owner.is_some()
+    }
+    pub fn empty(&self) -> bool {
+        self.workers.is_empty()
+    }
+    pub fn reserved(&self) -> (u64, u64) {
+        self.workers.values().fold((0, 0), |(cap, pins), w| {
+            (cap + w.cap + 32, pins + w.pins + 32)
+        })
+    }
+    pub fn authorize(&mut self, mask: u64, occupied: u64) -> Result<()> {
+        if self.policy.is_none() {
+            self.policy = Some(Policy::new()?);
         }
+        self.multi = mask.count_ones() > 1;
+        self.policy().authorize(mask, occupied)
+    }
+    pub fn interest(&mut self, state: &mut V) -> Result<Option<groups::Request>> {
+        self.poll(state)?;
+        self.update(state);
+        let mut q = self
+            .workers
+            .values()
+            .filter(|w| w.retry.is_none_or(|t| t <= Instant::now()))
+            .filter_map(|w| w.pending.map(|t| (w.rank, t)))
+            .collect::<Vec<_>>();
+        q.sort_by_key(|v| v.1);
+        Ok(self.policy().pick(0, 0, 0, &q)?.map(|i| groups::Request {
+            rank: q[i].0,
+            since: q[i].1,
+        }))
+    }
+    pub fn can_yield(&mut self, req: Option<&groups::Request>, state: &mut V) -> Result<()> {
+        let rank = self.workers[self.owner.as_ref().unwrap()].rank;
+        let (kind, r) = self.command("status", "status", state)?;
+        ensure!(
+            kind != "blocked",
+            "Current app uses an unsupported CUDA path."
+        );
+        if let Some(q) = req {
+            let elapsed = self.since.unwrap().elapsed().as_millis();
+            ensure!(
+                self.policy()
+                    .pick(rank, elapsed, r.idle, &[(q.rank, q.since)])?
+                    .is_some(),
+                "Waiting for GPU group."
+            );
+        }
+        Ok(())
+    }
+    pub fn yield_group(&mut self, _: Option<&groups::Request>, state: &mut V) -> Result<()> {
+        ensure!(self.park(state, None)?, "Waiting for safe point.");
+        self.trim(state)?;
+        self.update(state);
+        Ok(())
+    }
+    fn poll(&mut self, state: &mut V) -> Result<()> {
         for key in self.workers.keys().cloned().collect::<Vec<_>>() {
             if let Err(e) = self.workers.get_mut(&key).unwrap().poll() {
                 self.retire(&key, state)?;
                 state["warning"] = json!(format!("{key} · {e}"));
             }
         }
+        Ok(())
+    }
+    pub fn tick(&mut self, state: &mut V) -> Result<()> {
+        if self.workers.is_empty() {
+            return Ok(());
+        }
+        self.poll(state)?;
         if let Err(e) = self.schedule(state) {
             // An interrupted transition is never retried against an unknown
             // mapping. Confirm this instance's exit before granting a sibling.
@@ -563,7 +633,12 @@ impl Engine {
         self.update(state);
         Ok(())
     }
-    fn reserve(&mut self, a: &App, state: &mut V) -> Result<(u64, u64)> {
+    fn reserve(
+        &mut self,
+        a: &App,
+        state: &mut V,
+        plan: &groups::Placement,
+    ) -> Result<(Vec<u64>, u64)> {
         ensure!(self.workers.len() < 32, "At most 32 shared apps.");
         let reclaim = if self.owner.is_some() {
             let (kind, r) = self.command("status", "status", state)?;
@@ -577,29 +652,41 @@ impl Engine {
         };
         let m = host::device()?;
         let count = |k: &str| m[k].as_u64().unwrap();
-        let total = count("total");
         let ram = count("physical");
-        let room = total
-            .min(
-                count("free")
-                    + reclaim
-                    + (self.workers.values().map(|w| w.kept).sum::<u64>() >> 20),
-            )
-            .saturating_sub(512 + 512.max(total / 32));
-        let used: u64 = self.workers.values().map(|w| w.cap + 32).sum();
-        let locked: u64 = self.workers.values().map(|w| w.pins + 32).sum();
-        let commit = count("commit").saturating_sub(used + 2048);
+        let (local, locked) = self.reserved();
+        let commit = count("commit").saturating_sub(local + plan.reserved.0 + 2048);
         let available = count("ram")
             .saturating_sub(2048)
             .min(ram / 4)
-            .saturating_sub(locked);
-        let cap = match a["BudgetMiB"].parse::<u64>()? {
-            0 => room.min(20480),
-            n => n,
-        };
-        if cap < 256 {
-            return Err(Capacity.into());
+            .saturating_sub(locked + plan.reserved.1);
+        let requested = a["BudgetMiB"].parse::<u64>()?;
+        let mut limits = vec![];
+        for card in plan.cards(&m)? {
+            let total = card["total"].as_u64().unwrap();
+            let credit = if self.multi {
+                0
+            } else {
+                reclaim + (self.workers.values().map(|w| w.kept).sum::<u64>() >> 20)
+            };
+            let room = total
+                .min(card["free"].as_u64().unwrap() + credit)
+                .saturating_sub(512 + 512.max(total / 32));
+            let limit = if requested == 0 {
+                room.min(20480)
+            } else {
+                requested
+            };
+            if !(256..=20480).contains(&limit)
+                || self
+                    .policy()
+                    .call(&format!("budget {room} 0 0 {limit} 0 0"))?
+                    != "0"
+            {
+                return Err(Capacity.into());
+            }
+            limits.push(limit);
         }
+        let cap: u64 = limits.iter().sum();
         let vars = catalog::env_vars(a, true)?;
         let pins = match vars
             .get("NVSB_PINNED_MIB")
@@ -612,18 +699,18 @@ impl Engine {
             s => s.parse()?,
         };
         ensure!(
-            (256..=20480).contains(&cap) && pins <= cap,
+            pins <= cap,
             "Insufficient CUDA budget or excessive pin limit."
         );
         let answer = self.policy().call(&format!(
-            "budget {room} {commit} {available} {cap} {} {}",
+            "budget {cap} {commit} {available} {cap} {} {}",
             cap + 32,
             pins + 32
         ))?;
         if answer != "0" {
             return Err(Capacity.into());
         }
-        Ok((cap, pins))
+        Ok((limits, pins))
     }
     fn await_ready(&mut self, key: &str, state: &mut V) -> Result<()> {
         let server = self.workers[key].server.clone();
@@ -654,14 +741,19 @@ impl Engine {
             sleep(Duration::from_millis(10));
         }
     }
-    pub fn start(&mut self, a: &App, state: &mut V) -> Result<V> {
-        if self.policy.is_none() {
-            self.policy = Some(Policy::new()?);
+    pub fn start(&mut self, a: &App, state: &mut V, plan: &groups::Placement) -> Result<V> {
+        if self.multi && self.owner.is_some() {
+            let request = groups::Request {
+                rank: a["Rank"].parse()?,
+                since: Instant::now(),
+            };
+            self.can_yield(Some(&request), state)?;
+            self.yield_group(Some(&request), state)?;
         }
         let key = catalog::binding(a)?;
         let start = Instant::now();
-        let (cap, pins) = loop {
-            match self.reserve(a, state) {
+        let (limits, pins) = loop {
+            match self.reserve(a, state, plan) {
                 Ok(b) => break b,
                 Err(e) if e.is::<Capacity>() && start.elapsed() < Duration::from_secs(8) => {
                     self.tick(state)?;
@@ -676,7 +768,8 @@ impl Engine {
             .map(|s| catalog::transfer_flags(s))
             .transpose()?
             .unwrap_or(0);
-        let process = spawn::launch(a, cap, pins)?;
+        let cap = limits.iter().sum();
+        let process = spawn::launch(a, plan, &limits, pins)?;
         let server = if a["Adapter"] == "cuda" {
             None
         } else {
@@ -702,7 +795,7 @@ impl Engine {
                 last_kept: 0,
                 preparing: false,
                 staged: 0,
-                overlap: flags & 32 != 0,
+                overlap: !self.multi && flags & 32 != 0,
                 stream: flags & 64 != 0,
                 windows: Default::default(),
                 backing: settings.contains_key("VRAMSHIFT_BACKING_FILE"),
@@ -750,7 +843,9 @@ impl Engine {
         if let Some(server) = self.workers[key].server.clone() {
             let task = thread::spawn(move || server.idle());
             while !task.is_finished() {
-                self.tick(state)?;
+                if self.owner.is_some() {
+                    self.tick(state)?;
+                }
                 sleep(Duration::from_millis(10));
             }
             ensure!(
@@ -800,13 +895,21 @@ pub fn test(
     } else {
         &[("3", "llm"), ("2", "image")]
     };
+    let mut devices = 0;
     for &(rank, key) in jobs {
         let folder = dir.path().join(key);
         fs::create_dir(&folder)?;
         let a = catalog::normalize(serde_json::from_value(
             json!({"Name":key,"Id":key,"Rank":rank,"File":env::current_exe()?,"Folder":folder,"BudgetMiB":"256","Arguments":format!("--worker {rounds} \"{}\"",folder.display())}),
         )?)?;
-        e.start(&a, &mut state)?;
+        // The diagnostic workers are already at an explicit idle marker.
+        if e.multi && e.owner.is_some() {
+            e.yield_group(None, &mut state)?;
+        }
+        let plan = groups::Placement::plan(&a, &groups::inventory(&host::hardware()?))?;
+        devices = plan.ids.len();
+        e.authorize(plan.mask, 0)?;
+        e.start(&a, &mut state, &plan)?;
         e.marker(&mut state, key, folder.join("ready"))?;
     }
     let start = Instant::now();
@@ -869,6 +972,6 @@ pub fn test(
         "Incomplete CUDA verification."
     );
     Ok(
-        json!({"samples":samples,"grants":grants,"switches":grants-1,"restores":e.restores,"active_s":start.elapsed().as_secs_f64(),"bytes":e.compared,"max_wait_ms":e.max_wait,"retries":e.retries}),
+        json!({"devices_tested":devices,"samples":samples,"grants":grants,"switches":grants-1,"restores":e.restores,"active_s":start.elapsed().as_secs_f64(),"bytes":e.compared,"max_wait_ms":e.max_wait,"retries":e.retries}),
     )
 }

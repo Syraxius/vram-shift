@@ -68,7 +68,14 @@ fn sample(handle: HANDLE) -> Result<(u64, u64)> {
 fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain([0]).collect()
 }
-fn environment(a: &App, read: HANDLE, write: HANDLE, cap: u64, pins: u64) -> Result<Vec<u16>> {
+fn environment(
+    a: &App,
+    read: HANDLE,
+    write: HANDLE,
+    plan: &groups::Placement,
+    limits: &[u64],
+    pins: u64,
+) -> Result<Vec<u16>> {
     let mut vars = App::new();
     for (key, v) in env::vars() {
         let key = key.to_uppercase();
@@ -110,6 +117,19 @@ fn environment(a: &App, read: HANDLE, write: HANDLE, cap: u64, pins: u64) -> Res
     vars.remove("VRAMSHIFT_BACKING_FILE");
     vars.remove("VRAMSHIFT_BACKING_FREE_MIB");
     vars.extend(catalog::env_vars(a, true)?);
+    let cap: u64 = limits.iter().sum();
+    if plan.multi_host {
+        vars.insert("CUDA_VISIBLE_DEVICES".into(), plan.ids.join(","));
+    }
+    vars.insert("NVSB_GPU_IDS".into(), plan.ids.join(","));
+    vars.insert(
+        "NVSB_GPU_CAPS".into(),
+        limits
+            .iter()
+            .map(u64::to_string)
+            .collect::<Vec<_>>()
+            .join(","),
+    );
     for suffix in ["BACKING_FILE", "BACKING_FREE_MIB"] {
         if let Some(value) = vars.remove(&format!("VRAMSHIFT_{suffix}")) {
             vars.insert(format!("NVSB_{suffix}"), value);
@@ -158,7 +178,7 @@ impl Drop for Attributes {
         unsafe { DeleteProcThreadAttributeList(self.0) }
     }
 }
-pub fn launch(a: &App, cap: u64, pins: u64) -> Result<Process> {
+pub fn launch(a: &App, plan: &groups::Placement, limits: &[u64], pins: u64) -> Result<Process> {
     let (input, send) = std::io::pipe()?;
     let (reader, output) = std::io::pipe()?;
     let log = session::log(data()?.join(format!("{}.log", a["Id"])))?;
@@ -169,7 +189,7 @@ pub fn launch(a: &App, cap: u64, pins: u64) -> Result<Process> {
         log.as_raw_handle(),
         stdin.as_raw_handle(),
     ];
-    let env = environment(a, handles[0], handles[1], cap, pins)?;
+    let env = environment(a, handles[0], handles[1], plan, limits, pins)?;
     let file = wide(&a["File"]);
     let cwd = wide(&a["Folder"]);
     let mut line = wide(&format!("\"{}\" {}", a["File"], a["Arguments"]));

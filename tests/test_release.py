@@ -64,7 +64,9 @@ class Release(unittest.TestCase):
             root=Path(td)
             digest=hashlib.sha256(b"demo").hexdigest()
             builds={n:dict(revision=SHA,sha256=digest,github_attestation_verified=True)
-                    for n in kit.NAMES.values()}
+                    for n in [*kit.NAMES.values(), *kit.INSTALLERS.values()]}
+            with self.assertRaises(ValueError):
+                stage.create_draft(root, SHA, {n: builds[n] for n in kit.NAMES.values()})
             assets=[]
             for name in builds:
                 for suffix in ("",".sha256"):

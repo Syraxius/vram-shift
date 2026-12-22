@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
 import "./style.css";
+import { Compatibility, gib } from "./compatibility";
 
 const blank = {
   Id: "",
@@ -26,6 +27,7 @@ type Row = {
   owner: boolean;
   instance?: {
     token: string;
+    gpu_uuids?: string[];
     pid: number;
     tracked?: number;
     snapshot?: number;
@@ -40,7 +42,14 @@ type GpuCheck = {
   workers: number;
   checked_at: number;
 };
-type Board = {
+type Card = {
+  uuid: string;
+  device: string;
+  total: number;
+  free: number;
+  usage: number;
+};
+export type Board = {
   basaltHost?: string;
   gpu_check?: GpuCheck | null;
   lab?: { state: string };
@@ -50,10 +59,12 @@ type Board = {
   warning: string;
   device: {
     device?: string;
+    cards?: Card[];
     driver?: string;
     free?: number;
     total?: number;
     ram?: number;
+    usage?: number;
   };
   events: {
     row: string;
@@ -69,12 +80,75 @@ const priority = ["", "Low", "Normal", "High"];
 function operation<T>(op: string, args: object = {}) {
   return invoke<T>("operation", { request: { op, ...args } });
 }
-function gib(n?: number) {
-  return n == null ? "—" : (n / 1024).toFixed(1) + " GiB";
+
+const maskLine = /^\s*CUDA_VISIBLE_DEVICES\s*=/i;
+
+function GpuOrder({
+  cards,
+  variables,
+  update,
+}: {
+  cards: Card[];
+  variables: string;
+  update: (v: string) => void;
+}) {
+  const lines = variables.split(/\r?\n/);
+  const raw = lines
+    .find((s) => maskLine.test(s))
+    ?.split("=")[1]
+    ?.trim();
+  const order = raw ? raw.split(",") : [];
+  const manual = order.some((id) => !cards.some((card) => card.uuid === id));
+  function choose(ids: string[]) {
+    const other = lines.filter((s) => !maskLine.test(s));
+    if (ids.length) other.push("CUDA_VISIBLE_DEVICES=" + ids.join(","));
+    update(other.join("\n").replace(/^\n+/, ""));
+  }
+  return (
+    <fieldset className="gpu-order">
+      <legend>GPU order</legend>
+      <p>
+        {manual
+          ? "Custom device list in Environment variables. Reset to choose cards here."
+          : order.length
+            ? "The app sees these cards in the order you select them."
+            : "Use all visible GPUs in CUDA order. Select cards to limit this app."}
+      </p>
+      {cards.map((card) => {
+        const index = order.indexOf(card.uuid);
+        return (
+          <label key={card.uuid} title={card.uuid}>
+            <input
+              type="checkbox"
+              disabled={manual}
+              checked={index >= 0}
+              onChange={() =>
+                choose(
+                  index < 0
+                    ? [...order, card.uuid]
+                    : order.filter((id) => id !== card.uuid),
+                )
+              }
+            />
+            <span>
+              {card.device} · {gib(card.total)} · {card.uuid.slice(-6)}
+            </span>
+            {index >= 0 && <b>CUDA {index}</b>}
+          </label>
+        );
+      })}
+      {order.length > 0 && (
+        <button type="button" className="link" onClick={() => choose([])}>
+          Reset to CUDA order
+        </button>
+      )}
+    </fieldset>
+  );
 }
 
 function Editor({
   initial,
+  cards,
   linux,
   save,
   remove,
@@ -83,6 +157,7 @@ function Editor({
   error,
 }: {
   initial: Preset;
+  cards: Card[];
   linux: boolean;
   save: (p: Preset) => void;
   remove: () => void;
@@ -207,12 +282,21 @@ function Editor({
             (experimental)
           </label>
         )}
+        {cards.length > 1 && app.Standalone === "false" && (
+          <GpuOrder
+            cards={cards}
+            variables={app.Variables}
+            update={(v) => change("Variables", v)}
+          />
+        )}
         <details>
           <summary>Memory, address and environment</summary>
           {!linux && (
             <>
               <label>
-                GPU budget in MiB (0 for automatic)
+                {cards.length > 1
+                  ? "Budget per GPU in MiB (0 for automatic)"
+                  : "GPU budget in MiB (0 for automatic)"}
                 <input
                   type="number"
                   min="0"
@@ -530,29 +614,50 @@ function Dashboard() {
         <h1>VRAMShift</h1>
         <small>ALPHA</small>
         <span />
-        <div className="meter">
-          <div>
-            Free VRAM <b>{gib(device?.free)}</b>
+        {device?.cards && device.cards.length > 1 ? (
+          <div
+            className="meter"
+            title={device.cards
+              .map((c) => c.device + " · " + gib(c.free) + " free")
+              .join("\n")}
+          >
+            <div>
+              {device.cards.length} GPUs <b>Free VRAM</b>
+            </div>
+            <div className="card-usage">
+              {device.cards.slice(0, 3).map((c) => (
+                <span key={c.uuid}>{gib(c.free)}</span>
+              ))}
+              {device.cards.length > 3 && "…"}
+            </div>
           </div>
-          <progress
-            aria-label="Available GPU memory"
-            value={device?.free ?? 0}
-            max={device?.total || 1}
-          />
-        </div>
+        ) : (
+          <div className="meter">
+            <div>
+              Free VRAM <b>{gib(device?.free)}</b>
+            </div>
+            <progress
+              aria-label="Available GPU memory"
+              value={device?.free ?? 0}
+              max={device?.total || 1}
+            />
+          </div>
+        )}
       </header>
       <main>
         <nav>
-          {["Applications", "Activity", "Diagnostics"].map((v) => (
-            <button
-              key={v}
-              aria-pressed={tab === v}
-              disabled={testing && v === "Applications" && !rows.length}
-              onClick={() => view(v)}
-            >
-              {v}
-            </button>
-          ))}
+          {["Applications", "Activity", "Compatibility", "Diagnostics"].map(
+            (v) => (
+              <button
+                key={v}
+                aria-pressed={tab === v}
+                disabled={testing && v === "Applications" && !rows.length}
+                onClick={() => view(v)}
+              >
+                {v}
+              </button>
+            ),
+          )}
           <span />
           {tab === "Applications" && (
             <button
@@ -594,6 +699,8 @@ function Dashboard() {
         )}
         {!board ? (
           <p>Connecting to the local controller…</p>
+        ) : tab === "Compatibility" ? (
+          <Compatibility board={board} show={view} />
         ) : tab === "Diagnostics" ? (
           <Diagnostics
             board={board}
@@ -696,6 +803,15 @@ function Dashboard() {
                 <div key={app.Id} className="grid" aria-label={app.Name}>
                   <div className="name">
                     <strong title={app.File}>{app.Name}</strong>
+                    {device?.cards &&
+                      device.cards.length > 1 &&
+                      instance?.gpu_uuids && (
+                        <small title={instance.gpu_uuids.join("\n")}>
+                          {instance.gpu_uuids
+                            .map((id) => id.slice(-6))
+                            .join(" → ")}
+                        </small>
+                      )}
                     {live && app.Url && (
                       <button className="link" onClick={() => address(app)}>
                         {app.CopyUrl === "true" ? "Copy URL" : "Open"}
@@ -769,6 +885,7 @@ function Dashboard() {
       {editor && (
         <Editor
           initial={editor}
+          cards={device?.cards ?? []}
           linux={linux}
           busy={saving}
           error={error}

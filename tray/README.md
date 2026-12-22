@@ -14,6 +14,14 @@ On a fresh profile, **Diagnostics** checks the installed files, Lean policy, dri
 
 Three workers use 8 MiB of test data each, plus CUDA context memory. On Windows each worker reads back its original random bytes, then verifies them again after each of three restores. On Linux the test runs a GPU kernel in a managed arena and compares the restored results with a CPU reference. The check verifies 72 MiB across nine restores. Run a separate [real app test](../docs/agents.md#verify-a-real-handoff) to check model compatibility.
 
+## Check compatibility
+
+Open **Compatibility** to see the detected GPU, driver, free VRAM and available system RAM. The CUDA result is from Diagnostics. A pass verifies small worker transfers. Your models and plugins can have different requirements.
+
+![Compatibility showing device memory, a hardware result and a handoff suggestion for two configured servers](../docs/media/compatibility.png)
+
+This example uses a simulated catalog. The guidance follows the configured integrations, ports, priorities and Linux interruption setting. When a suitable pair exists, try your own small workflow and [verify the handoff](../docs/test-your-stack.md). The page never downloads weights or starts an app.
+
 ## Add your first app
 
 1. Click **Add app**. Browse to the program that runs the CUDA work. For Python servers, choose the interpreter and put the script in **Arguments**.

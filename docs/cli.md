@@ -40,6 +40,12 @@ Run these after the executable above. Each operation returns one JSON object on 
 
 Linux builds from `main` accept the optional `LinuxPreempt` field on shared ComfyUI rows. See [scope and rollback](linux.md#experimental-render-interruption). Status reports `linux_preempt` for the catalog setting and `resume_pending` for an interrupted live job. Leave a pending render running.
 
+## Choose GPUs for an app
+
+On multi-card systems, read `result.device.cards` from `status`. Each entry contains a full physical `uuid`, model, driver and independent memory readings. Top-level device readings still refer to the first inventory entry. Use the ordered UUIDs for a row's `CUDA_VISIBLE_DEVICES` setting in `Variables`. Preserve unrelated environment lines. Omit this setting to preserve the CUDA device order and reserve all visible devices. A live managed row reports `gpu_uuids` in CUDA order. Multiple rows can have `owner: true` when their sets are disjoint.
+
+See [GPU groups](gpu-groups.md) for examples, priority behavior and test scope. The single-card results in this guide remain the hardware baseline.
+
 ## Example with an existing app
 
 Run from a prepared kit in a POSIX shell with `jq`. Replace `APP_ID` with a stopped row from `./vramshiftctl status`. This example raises its priority for the next launch. Use the application's regular client to issue work.

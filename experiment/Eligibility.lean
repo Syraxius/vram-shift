@@ -1,4 +1,4 @@
-import VRAMShift.Desktop
+import VRAMShift.Groups
 import VRAMShift.Transfer
 
 def main : IO Unit := do
@@ -20,3 +20,5 @@ def main : IO Unit := do
   let disk := (List.range 8).map fun i =>
     if VRAMShift.Transfer.useSource (i.testBit 0) (i.testBit 1) (i.testBit 2) then "1" else "0"
   IO.println ("static const unsigned char file_gate[8] = {" ++ String.intercalate ", " disk ++ "};")
+  IO.println ("static const unsigned char group_gate[8] = {" ++
+    String.intercalate ", " (VRAMShift.Groups.gateTable.map toString) ++ "};")

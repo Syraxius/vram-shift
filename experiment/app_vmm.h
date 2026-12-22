@@ -132,8 +132,11 @@ static CUresult CUDAAPI track_MemCreate(CUmemGenericAllocationHandle *handle, si
     int local = p && !flags && !p->requestedHandleTypes && !p->win32HandleMetaData &&
         !p->allocFlags.compressionType && !p->allocFlags.gpuDirectRDMACapable && !p->allocFlags.usage &&
         p->type == prop.type;
-    int ordinary = local && p->location.type == prop.location.type && p->location.id == 0 &&
-        real_CtxGetCurrent(&current) == CUDA_SUCCESS && current && (!context || context == current);
+    CUdevice device = -1;
+    int ordinary = local && p->location.type == prop.location.type &&
+        real_CtxGetCurrent(&current) == CUDA_SUCCESS && current &&
+        real_CtxGetDevice(&device) == CUDA_SUCCESS && p->location.id == device && allowed_device(device) &&
+        (gpu_count > 1 || !context || context == current);
     if (!ordinary || incompatible) {
         CUresult rc = real_MemCreate(handle, n, p, flags);
         if (rc == CUDA_SUCCESS && !incompatible) {
@@ -143,8 +146,8 @@ static CUresult CUDAAPI track_MemCreate(CUmemGenericAllocationHandle *handle, si
         }
         return vmm_leave(rc);
     }
-    if (!n || n > CAP - charge || count == MAX_BLOCKS) return vmm_leave(CUDA_ERROR_OUT_OF_MEMORY);
-    Block b = { .request = n, .span = n, .direct = 1 };
+    if (!n || n > remaining(device) || count == MAX_BLOCKS) return vmm_leave(CUDA_ERROR_OUT_OF_MEMORY);
+    Block b = { .origin=current, .device=device, .request = n, .span = n, .direct = 1 };
     CUresult rc = make_snapshot(&b);
     if (rc != CUDA_SUCCESS) return vmm_leave(rc);
     rc = real_MemCreate(handle, n, p, flags);
@@ -155,6 +158,7 @@ static CUresult CUDAAPI track_MemCreate(CUmemGenericAllocationHandle *handle, si
     context = current;
     b.handle = *handle;
     blocks[count++] = b;
+    device_charge[device] += n;
     charge += n;
     bytes += n;
     return vmm_leave(rc);
@@ -187,6 +191,7 @@ static CUresult CUDAAPI track_MemRelease(CUmemGenericAllocationHandle handle) {
         } else if (!b || h) hold_residency("unmatched cuMemRelease");
         else if (!b->ptr) {
             drop_snapshot(b);
+            device_charge[b->device] -= b->span;
             charge -= b->span;
             bytes -= b->request;
             *b = blocks[--count];
@@ -202,14 +207,29 @@ static CUresult CUDAAPI track_MemSetAccess(CUdeviceptr ptr, size_t n,
     if (rc == CUDA_SUCCESS && !host_range(ptr, n)) {
         size_t i = 0;
         while (i < count && blocks[i].ptr != ptr) i++;
-        if (i == count || !blocks[i].direct || blocks[i].span != n || len != 1 ||
-            access->location.type != prop.location.type || access->location.id != 0 ||
-            (access->flags != CU_MEM_ACCESS_FLAGS_PROT_READWRITE &&
-             access->flags != CU_MEM_ACCESS_FLAGS_PROT_READ)) hold_residency("unsupported cuMemSetAccess");
-        else {
-            blocks[i].accessible = 1;
-            blocks[i].valid = 0;
-            blocks[i].readonly = access->flags == CU_MEM_ACCESS_FLAGS_PROT_READ;
+        if (i == count || !blocks[i].direct || blocks[i].span != n || !len || len > gpu_count) {
+            hold_residency("unsupported cuMemSetAccess");
+        } else for (size_t j = 0; j < len; ++j) {
+            int id = access[j].location.id;
+            unsigned flags = access[j].flags;
+            if (access[j].location.type != prop.location.type || !allowed_device(id) ||
+                (flags != CU_MEM_ACCESS_FLAGS_PROT_READWRITE && flags != CU_MEM_ACCESS_FLAGS_PROT_READ &&
+                 flags != CU_MEM_ACCESS_FLAGS_PROT_NONE)) {
+                hold_residency("unsupported cuMemSetAccess");
+                break;
+            }
+            Block *b = blocks+i;
+            b->valid = 0;
+            if (id == b->device) {
+                b->accessible = flags != CU_MEM_ACCESS_FLAGS_PROT_NONE;
+                b->readonly = flags == CU_MEM_ACCESS_FLAGS_PROT_READ;
+            } else {
+                U64 bit = 1ull << id;
+                b->peer_read &= ~bit;
+                b->peer_write &= ~bit;
+                if (flags == CU_MEM_ACCESS_FLAGS_PROT_READ) b->peer_read |= bit;
+                if (flags == CU_MEM_ACCESS_FLAGS_PROT_READWRITE) b->peer_write |= bit;
+            }
         }
     }
     return vmm_leave(rc);
@@ -254,10 +274,12 @@ static CUresult CUDAAPI track_MemUnmap(CUdeviceptr ptr, size_t n) {
                 blocks[i].valid = 0;
                 blocks[i].ptr = 0;
                 blocks[i].accessible = 0;
+                blocks[i].peer_read = blocks[i].peer_write = 0;
                 i++;
                 continue;
             }
             drop_snapshot(&b);
+            device_charge[b.device] -= b.span;
             charge -= b.span;
             bytes -= b.request;
             blocks[i] = blocks[--count];

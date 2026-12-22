@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Install VRAMShift</title>
+<style>
+*{box-sizing:border-box}
+body{font:16px/1.55 system-ui,sans-serif;margin:0;color:#eaf3ff;background:radial-gradient(ellipse at 40% 0,#132e47,#081523 61%);min-height:100vh}
+main{margin:auto;max-width:925px;padding:7vh 30px}
+header{display:flex;align-items:center;gap:12px;font-size:22px;letter-spacing:-.5px}
+header small{margin-left:auto;font:600 12px system-ui;letter-spacing:1.5px;color:#8fadc6}
+h1{font-size:clamp(30px,5vw,44px);letter-spacing:-1.4px;margin:42px 0 0}
+p{color:#b9cde1;margin:8px 0 18px}
+section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:18px;margin:32px 0 18px}
+article{background:#10263b;border:1px solid #294761;border-radius:18px;padding:24px;display:flex;flex-direction:column}
+h2{font-size:21px;margin:0 0 4px}
+article p{flex:1}
+a{color:#a6c9ea;text-underline-offset:4px}
+.download{font-weight:700;background:#61e4cb;color:#081a2c;border-radius:9px;padding:12px 15px;text-align:center;text-decoration:none}
+.download:hover{background:#a1f3e2}
+.digest{font-size:13px;text-align:center;margin-top:13px}
+aside{padding:18px 0;border-top:1px solid #284057;color:#b9cde1;font-size:14px}
+aside strong{color:#f7c885}
+</style>
+<main>
+<header><svg width="44" height="44" viewBox="0 0 64 64" aria-hidden="true"><rect x="1" y="1" width="62" height="62" rx="15" fill="#0a1d31"/><path d="M6 14H20L31 34 24 48Z" fill="#71a9ff"/><path d="M25 53L40 24 33 21 58 11 57 36 51 30 40 53Z" fill="#54efce"/></svg><b>VRAMShift</b><small>INSTALLER PREVIEW</small></header>
+<h1>Keep your agent available.</h1>
+<p>Share one NVIDIA GPU across your local AI apps. Bring your own models.</p>
+<section aria-label="Installers">
+<article><h2>Windows x64</h2><p>Open Setup and confirm the per-user installation. Open VRAMShift Preview from Start.</p>
+<a class="download" href="VRAMShift-Setup-x64.exe" download>Download for Windows</a><a class="digest" href="VRAMShift-Setup-x64.exe.sha256" download>SHA-256 checksum</a></article>
+<article><h2>Linux x64</h2><p>Open the Debian package in your software installer on Ubuntu, Mint or Debian. Launch VRAMShift from Applications.</p>
+<a class="download" href="vramshift-linux-amd64.deb" download>Download for Linux</a><a class="digest" href="vramshift-linux-amd64.deb.sha256" download>SHA-256 checksum</a></article>
+</section>
+<aside><strong>Before you install.</strong> Local builds lack GitHub attestations. Verify the provenance of published builds. Windows installers have no publisher signature. Close active workloads before switching versions. Leave the GPU idle for the first check, then open Compatibility.</aside>
+</main></html>

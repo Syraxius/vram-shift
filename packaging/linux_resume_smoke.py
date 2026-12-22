@@ -115,6 +115,66 @@ int cuCheckpointProcessUnlock(int p, void *args) {
 """
 
 
+A = "GPU-00000000-0000-0000-0000-000000000001"
+B = "GPU-00000000-0000-0000-0000-000000000002"
+
+GROUP_DRIVER = r"""
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <assert.h>
+#include <signal.h>
+static int pid[3], mask[3], state[3], n, active;
+int cuInit(unsigned flags){return flags;}
+int cuDeviceGetCount(int *n){*n=2;return 0;}
+int cuDeviceGet(int *d,int i){*d=i;return 0;}
+int cuDeviceGetUuid_v2(unsigned char *u,int d){
+    memset(u,0,16);
+    u[15]=(unsigned char)(getenv("CUDA_VISIBLE_DEVICES") ? d+1 : 2-d);
+    return 0;
+}
+static int entry(int p){
+    for(int i=0;i<n;i++) if(pid[i]==p) return i;
+    assert(n<3);
+    char path[64],line[65536];
+    snprintf(path,sizeof path,"/proc/%d/environ",p);
+    FILE *f=fopen(path,"rb");
+    assert(f);
+    size_t len=fread(line,1,sizeof line,f);
+    fclose(f);
+    const char *key="CUDA_VISIBLE_DEVICES=";
+    char *value=NULL;
+    for(size_t i=0;i<len;i+=strlen(line+i)+1)
+        if(!strncmp(line+i,key,strlen(key)))value=line+i+strlen(key);
+    const char *order[]={"@A@","@B@","@B@,@A@"};
+    assert(value && !strcmp(value,order[n]));
+    mask[n]=n+1;
+    assert(!(active&mask[n]));
+    active|=mask[n];pid[n]=p;
+    return n++;
+}
+int cuCheckpointProcessGetState(int p,int *out){*out=state[entry(p)];return 0;}
+int cuCheckpointProcessLock(int p,uint32_t *args){
+    int i=entry(p);assert(args[0]==1800 && state[i]==0);
+    state[i]=1;return 0;
+}
+int cuCheckpointProcessCheckpoint(int p,void *args){
+    int i=entry(p);assert(!args && state[i]==1 && (active&mask[i])==mask[i]);
+    state[i]=2;active&=~mask[i];return 0;
+}
+int cuCheckpointProcessRestore(int p,void *args){
+    for(int j=0;j<n;j++)if(state[j]==0 && kill(pid[j],0)!=0) {active&=~mask[j];state[j]=-1;}
+    int i=entry(p);assert(!args && state[i]==2 && !(active&mask[i]));
+    active|=mask[i];state[i]=1;return 0;
+}
+int cuCheckpointProcessUnlock(int p,void *args){
+    int i=entry(p);assert(!args && state[i]==1);
+    state[i]=0;return 0;
+}
+""".replace("@A@", A).replace("@B@", B)
+
+
 def serve(port):
     from http.server import BaseHTTPRequestHandler, HTTPServer
 
@@ -138,14 +198,15 @@ def serve(port):
     HTTPServer(("127.0.0.1", port), Handler).serve_forever()
 
 
-def test(kit, work, custom):
+def test(kit, work, custom, groups=False):
     subprocess.run(
         ["cc", "-shared", "-fPIC", "-x", "c", "-", "-o", work / "libcuda.so.1"],
-        input=DRIVER.encode(),
+        input=(GROUP_DRIVER if groups else DRIVER).encode(),
         check=True,
     )
     smi = work / "nvidia-smi"
-    smi.write_text("#!/bin/sh\necho fixture,0,128,128,0\n")
+    smi.write_text(f"#!/bin/sh\necho {A},fixture,0,128,128,0\n" +
+                   (f"echo {B},fixture,0,256,256,0\n" if groups else ""))
     smi.chmod(0o700)
     env = dict(
         os.environ,
@@ -153,6 +214,8 @@ def test(kit, work, custom):
         LD_LIBRARY_PATH=str(work),
         PATH=str(work) + os.pathsep + os.environ["PATH"],
     )
+
+    env.pop("CUDA_VISIBLE_DEVICES", None)
 
     def cli(*args, ok=True, payload=None):
         p = subprocess.run(
@@ -176,10 +239,10 @@ def test(kit, work, custom):
             time.sleep(0.05)
         raise RuntimeError("No automatic handoff")
 
-    with socket.socket() as s1, socket.socket() as s2:
-        for sock in (s1, s2):
+    with socket.socket() as s1, socket.socket() as s2, socket.socket() as s3:
+        for sock in (s1, s2, s3):
             sock.bind(("127.0.0.1", 0))
-        ports = [s.getsockname()[1] for s in (s1, s2)]
+        ports = [s.getsockname()[1] for s in (s1, s2, s3)]
     rows = [
         dict(
             Name=mode,
@@ -189,19 +252,58 @@ def test(kit, work, custom):
             Adapter=mode,
             Arguments=shlex.join(["-B", str(Path(__file__).resolve()), "--port", str(ports[i])]),
         )
-        for i, mode in enumerate(("llama", "comfy"))
+        for i, mode in enumerate(("llama", "comfy", "llama") if groups else ("llama","comfy"))
     ]
     if custom:
         for row in rows:
             row["Variables"] = "VRAMSHIFT_CHECKPOINT=stream"
+    if groups:
+        rows[0]["Variables"] = "CUDA_VISIBLE_DEVICES=" + A
+        rows[1]["Variables"] = "CUDA_VISIBLE_DEVICES=" + B
+        rows[2].update(Name="Split", Rank="3")  # Probe returns reverse order
     rows[1]["LinuxPreempt"] = "true"
     plan = cli("preview", "-", payload=rows)
     applied = cli("apply", "-", "--preview", plan["preview"], payload=rows)
-    a, b = [r["id"] for r in applied["changes"]]
+    a, b, *others = [r["id"] for r in applied["changes"]]
     live = {}
     try:
         for row in (a, b):
             live[row] = cli("start", row, "--revision", applied["revision"])["instance_id"]
+        if groups:
+            c = others[0]
+            def owners():
+                return {k for k,r in status().items() if r["owner"]}
+            def query(i):
+                conn = http.client.HTTPConnection("127.0.0.1",ports[i],timeout=8)
+                conn.request("GET", "/completion")
+                assert conn.getresponse().read() == b"{}"
+                conn.close()
+            assert owners() == {a,b}
+            (work / "render").touch()
+            assert "idle" in cli("start", c, "--revision", applied["revision"], ok=False)
+            assert owners() == {a,b}
+            (work / "render").unlink()
+            live[c] = cli("start", c, "--revision", applied["revision"])["instance_id"]
+            assert owners() == {c} and status()[c]["gpu_uuids"] == [B,A]
+            for _ in range(2):
+                query(0)
+                query(1)
+                wait_for(lambda rows: rows[a]["owner"] and rows[b]["owner"] and not rows[c]["owner"])
+                query(2)
+                wait_for(lambda rows: rows[c]["owner"] and not rows[a]["owner"] and not rows[b]["owner"])
+            # The split LLM needs both devices. One owner is busy, and
+            # remains pending after its allowed higher-priority interruption.
+            query(0)
+            query(1)
+            wait_for(lambda rows: rows[a]["owner"] and rows[b]["owner"])
+            (work / "render").touch()
+            query(2)
+            wait_for(lambda rows: rows[c]["owner"] and rows[b]["resume_pending"])
+            wait_for(lambda rows: rows[b]["owner"] and not rows[b]["resume_pending"])
+            (work / "render").unlink()
+            assert {k:r["instance_id"] for k,r in status().items()} == live
+            print("PASS simulated Linux independent GPUs, busy refusal, reverse order, atomic checkpoint and resume")
+            return
         (work / "render").touch()
         for _ in range(3):
             (work / "writing").touch()
@@ -232,4 +334,6 @@ if __name__ == "__main__":
         for custom in (False, True):
             with tempfile.TemporaryDirectory() as directory:
                 test(Path(sys.argv[1]).resolve(), Path(directory), custom)
+        with tempfile.TemporaryDirectory() as directory:
+            test(Path(sys.argv[1]).resolve(),Path(directory),False,True)
         print("PASS driver and stream storage, double buffering, zero fill and partial final tile")

@@ -14,7 +14,7 @@
   &nbsp; <a href="LICENSE">Apache 2.0</a> &nbsp;·&nbsp; <a href="docs/alpha.md">Experimental alpha</a> &nbsp;·&nbsp; <strong><a href="#setup-with-an-agent">Let your agent set it up</a></strong>
 </p>
 
-**Keep multiple local AI apps running on one NVIDIA GPU, even when their models won’t fit in VRAM together.**
+**Keep your local AI apps running together, even when their models won’t fit in VRAM at the same time.**
 
 Choose the [apps you use](#will-it-work-on-my-gpu), set their priorities and let them take turns automatically.
 
@@ -28,7 +28,7 @@ See how [Codex can use Muse Glimmer 1.5 through llama.cpp](docs/local-agent.md#e
 
 Your agent can keep working and handle issues as they come up. Ask “How’s it going?” halfway through a supported render. **After your agent replies, ComfyUI transparently resumes video generation from where it paused.**
 
-VRAMShift lets you **oversubscribe VRAM** on **Windows and Linux**. It works at the **CUDA layer**, so supported apps keep their usual APIs. No code changes or API proxy required.
+On Windows and Linux, VRAMShift lets you **oversubscribe VRAM** across **one or more NVIDIA GPUs**. It works at the **CUDA layer**, so supported apps keep their usual APIs. No code changes or API proxy required.
 
 **Other ways to use VRAMShift**
 
@@ -37,7 +37,7 @@ VRAMShift lets you **oversubscribe VRAM** on **Windows and Linux**. It works at 
 - **Keep a large LLM available.** Leave [DeepSeek running in Basalt](docs/experiments/11-basalt.md#what-the-hardware-runs-establish) and run another GPU workload between prompts.
 - **Prioritize a quick preview.** [Render a still during a long video job](docs/experiments/09-three-workers.md), then pick up where the video left off.
 
-**[Set up with an agent](#setup-with-an-agent)** · [Quick start](#quick-start) · [Benchmarks](#benchmarks) · [Compatibility](#will-it-work-on-my-gpu) · [Docs](docs/README.md)
+**[Set up with an agent](#setup-with-an-agent)** · [Install on Windows or Linux](#quick-start) · [Benchmarks](#benchmarks) · [Compatibility](#will-it-work-on-my-gpu) · [Docs](docs/README.md)
 
 [![Play the 54-second walkthrough. ComfyUI pauses a video at 53% while llama.cpp answers, then resumes on the same GPU.](docs/media/walkthrough.gif)](docs/media/walkthrough.gif?raw=true)
 
@@ -90,15 +90,17 @@ Your agent can use the [Rust CLI](docs/cli.md) to add, edit, start and stop apps
 
 ## Quick start
 
-From a trusted checkout of `main` with a passing [build](https://github.com/Syraxius/vram-shift/actions/workflows/check.yml?query=branch%3Amain), run this in PowerShell or Bash. Use `python3` on Linux.
+**Windows x64** · Open [VRAMShift Setup](docs/install.md#windows) to install for your account.
 
-```sh
-python tools/prepare_kit.py ../VRAMShift-portable --main --revision "$(git rev-parse HEAD)"
-```
+**Linux x64** · Open the [Debian or Ubuntu package](docs/install.md#linux) in your software installer, or use the portable kit.
 
-1. **Verify the kit.** Look for `github_attestation_verified: true` and open the new `VRAMShift-portable` folder. If the [download](docs/agents.md#check-a-package) has expired, [build from source](docs/alpha.md#reproduce-the-desktop).
-2. **Check your GPU.** Open `VRAMShift.exe` on Windows or `./VRAMShift` on Linux. On first use, [Diagnostics](tray/README.md#check-gpu-sharing) runs three small CUDA workers before you add apps. Leave the GPU idle. No models are needed.
-3. **Add your apps.** Choose **Add app**, enter the executable, folder and arguments, then set a priority. For example, give llama.cpp high priority and ComfyUI normal priority. Select **Start** in each row. Use different ports for servers you want open together.
+Until the first [release](https://github.com/Syraxius/vram-shift/releases), use the [verified development download](docs/install.md#verify-a-development-download). Bring your own apps and models.
+
+1. **Check the GPU.** Open VRAMShift while the GPU is idle. [Diagnostics](tray/README.md#check-gpu-sharing) tests sharing with small local buffers.
+2. **Choose your apps.** Use the agent prompt above or **Add app**. Choose a priority and a distinct port for each server.
+3. **Try a handoff.** Open [Compatibility](tray/README.md#check-compatibility) for a suggestion based on your apps. Use an existing workflow. On Linux, [enable interruption](docs/linux.md#experimental-render-interruption) on the ComfyUI row for mid-render replies.
+
+No suitable pair installed yet? [Watch a real GPU handoff](docs/media/handoff-4090.webm).
 
 ![VRAMShift launcher with Muse Glimmer 1.5 30B in llama.cpp, ComfyUI running Qwen Image and Wan, and Basalt with Qwen4-35B-A3B saved for later](docs/media/desktop.png)
 
@@ -148,7 +150,9 @@ ComfyUI resumed the same job after each reply and matched the control image pixe
 
 VRAMShift can help when your models run individually but hit [CUDA out of memory](docs/choosing.md#can-this-help-with-cuda-out-of-memory) together. Each workload must fit on its turn. Parked apps can use system RAM and, optionally, their original model files.
 
-The launcher requires `nvidia-smi` to report **exactly one NVIDIA GPU**. It cannot pool GPUs or choose between multiple cards.
+**One GPU** is enough. The published hardware results cover individual NVIDIA cards.
+
+**Multiple GPUs** are [experimental](docs/gpu-groups.md). Pin apps to separate cards to run them together, or let one llama.cpp server split a model across both. When another app needs a shared card, VRAMShift schedules the split model as one job. Each part returns to its original GPU before the model resumes. The multi-card paths have passed simulations. Physical dual-GPU testing is pending.
 
 | Platform | What to use |
 | --- | --- |

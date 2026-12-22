@@ -176,6 +176,13 @@ pub fn env_vars(a: &App, expand: bool) -> Result<App> {
     for line in a["Variables"].lines().filter(|s| !s.trim().is_empty()) {
         let (k, v) = line.split_once('=').context("Expected NAME=value")?;
         let k = k.trim().to_ascii_uppercase();
+        if k == "CUDA_VISIBLE_DEVICES" || k == "CUDA_DEVICE_ORDER" {
+            ensure!(
+                !v.is_empty() && !v.starts_with("@file:") && out.insert(k, v.to_owned()).is_none(),
+                "Use one literal CUDA device setting."
+            );
+            continue;
+        }
         if k == "VRAMSHIFT_BACKING_FILE" || k == "VRAMSHIFT_BACKING_FREE_MIB" {
             if k == "VRAMSHIFT_BACKING_FILE" {
                 ensure!(

@@ -25,7 +25,8 @@ test.beforeEach(async ({ page }) => {
       }),
     ) as any[];
     const scenario = location.search.slice(1);
-    if (scenario && scenario !== "linux") rows.length = 0;
+    if (scenario && scenario !== "linux" && scenario !== "groups")
+      rows.length = 0;
     const result = {
       workers: 3,
       switches: 11,
@@ -49,6 +50,57 @@ test.beforeEach(async ({ page }) => {
       },
       events: [],
     };
+    if (scenario === "groups") {
+      data.device.cards = [1, 2].map((i) => ({
+        uuid: "GPU-00000000-0000-0000-0000-00000000000" + i,
+        device: "GPU " + i,
+        free: 4096 * i,
+        total: 8192 * i,
+        usage: 2,
+      }));
+      rows[0].app.Variables = "SETTING=unchanged";
+    }
+    if (
+      ["compat", "idleOnly", "noDevice", "lowRam", "samePort"].includes(
+        scenario,
+      )
+    ) {
+      data.gpu_check = result;
+      data.platform = "Linux";
+      data.device = {
+        device: "NVIDIA GeForce RTX 4070 Laptop GPU",
+        driver: "595.112.07",
+        free: 7729,
+        total: 8188,
+        ram: 23808,
+        usage: 2,
+      };
+      const pair = [
+        ["Local chat", "llama", 18000, "3"],
+        ["Image workflow", "comfy", 8188, "2"],
+      ];
+      for (const [Name, Adapter, port, Rank] of pair) {
+        rows.push({
+          app: {
+            Name,
+            Adapter,
+            Rank,
+            Id: Adapter,
+            Standalone: "false",
+            LinuxPreempt:
+              Adapter === "comfy" && scenario !== "idleOnly"
+                ? "true"
+                : undefined,
+          },
+          port: scenario === "samePort" ? 8188 : port,
+          status: "Stopped",
+          instance: null,
+          owner: false,
+        });
+      }
+      if (scenario === "noDevice") data.device = {};
+      if (scenario === "lowRam") data.device.ram = 8000;
+    }
     (window as any).__TAURI_INTERNALS__ = {
       invoke: async (name: string, { request: r }: any) => {
         if (name === "ready") return;
@@ -128,6 +180,67 @@ test.beforeEach(async ({ page }) => {
     };
   });
   await page.goto("/");
+});
+test("a row keeps ordered GPU UUIDs and other environment settings", async ({
+  page,
+}) => {
+  await page.goto("/?groups");
+  await page.getByRole("button", { name: "Edit Text server" }).click();
+  await page.getByRole("checkbox", { name: /GPU 2/ }).check();
+  await page.getByRole("checkbox", { name: /GPU 1/ }).check();
+  await page.getByText("Save app").click();
+  await page.getByRole("button", { name: "Edit Text server" }).click();
+  await expect(
+    page.getByRole("checkbox", { name: /GPU 2.*CUDA 0/ }),
+  ).toBeChecked();
+  await page.getByText("Memory, address and environment").click();
+  const vars = page.getByLabel("Environment variables");
+  await expect(vars).toHaveValue(
+    /^SETTING=unchanged\nCUDA_VISIBLE_DEVICES=GPU-[^,]+2,GPU-[^,]+1$/,
+  );
+  await page.getByText("Reset to CUDA order").click();
+  await expect(vars).toHaveValue("SETTING=unchanged");
+});
+test("compatibility shows the selected local pair without starting either app", async ({
+  page,
+}) => {
+  await page.goto("/?compat");
+  await page.getByRole("button", { name: "Compatibility" }).click();
+  await expect(page.getByText("GPU sharing verified")).toBeVisible();
+  await expect(
+    page.getByText(/Start Local chat and Image workflow/),
+  ).toBeVisible();
+  await expect(page.getByText("23.3 GiB", { exact: true })).toBeVisible();
+  if (process.env.VRAMSHIFT_COMPAT_SCREENSHOT)
+    await page.screenshot({
+      path: process.env.VRAMSHIFT_COMPAT_SCREENSHOT,
+      animations: "disabled",
+    });
+  await page.setViewportSize({ width: 660, height: 480 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    660,
+  );
+  await page.getByRole("button", { name: "View diagnostics" }).click();
+  await expect(page.getByText("GPU sharing check passed")).toBeVisible();
+  await page.getByRole("button", { name: "Applications" }).click();
+  await expect(page.getByText("0 running · 2 configured")).toBeVisible();
+});
+test("compatibility handles missing readings, low RAM, idle-only and conflicting ports", async ({
+  page,
+}) => {
+  for (const [scenario, expected] of [
+    ["noDevice", "GPU details unavailable"],
+    ["lowRam", "Free more system RAM"],
+    ["idleOnly", "Switches at idle"],
+    ["samePort", "Shared port."],
+  ]) {
+    await page.goto("/?" + scenario);
+    await page.getByRole("button", { name: "Compatibility" }).click();
+    await expect(page.getByText(expected).first()).toBeVisible();
+    await expect(
+      page.getByText(/Start Local chat and Image workflow/),
+    ).toHaveCount(0);
+  }
 });
 test("hardware check shows a measured result and respects live apps", async ({
   page,

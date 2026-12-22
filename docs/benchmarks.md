@@ -84,6 +84,6 @@ In a separate test, two PyTorch processes took turns with **4.5 GiB of synthetic
 | Glimmer 131K with Qwen Image | The [tray controller test](../evidence/tray-131k-4090.json) reused 65,538 cached tokens and resumed a busy renderer. A [separate near-limit test](experiments/08-handoff-cost.md) needed a pretokenized request to meet its timing window. |
 | Basalt RTX40 | Both [Qwen](../evidence/basalt-qwen-4090.json) and [DeepSeek](../evidence/basalt-deepseek-4090.json) resumed after a small worker ran. [Qwen released 3.45 GiB of mappings](experiments/11-basalt.md) and DeepSeek needed a smaller test cache. Use between requests. |
 | Wan video, 12 or 16 GiB GPUs | Wan's unrestricted pixel comparison failed. The 12 or 16 GiB test is pending. |
-| Arbitrary CUDA programs, distributed or multi-GPU serving, SSD spill, attaching to running apps | Outside the current scope. |
+| Arbitrary CUDA programs, distributed multi-process serving, SSD spill, attaching to running apps | Outside the current scope. |
 
 For a machine-readable answer, use [compatibility.json](../compatibility.json). Run `python3 tools/evaluate.py --os windows` or select `linux` or `wsl2`. This replays saved event checks and recalculates measured transfer medians offline. It makes no changes and downloads nothing.

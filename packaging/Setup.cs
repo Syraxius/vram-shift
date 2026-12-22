@@ -14,7 +14,9 @@ class Setup
     {
         public Dictionary<string,string> files { get; set; }
     }
+#if !BUNDLED
     static readonly string Source = AppDomain.CurrentDomain.BaseDirectory;
+#endif
     static readonly string Id = Identity.Hash.Substring(0, 16);
 
     static string Digest(string file)
@@ -39,20 +41,60 @@ class Setup
         return files;
     }
 
+#if BUNDLED
+    // The installer carries the portable archive as data. Never run its Setup.exe.
+    static void Extract(string stage)
+    {
+        using (var input = typeof(Setup).Assembly.GetManifestResourceStream("portable.zip"))
+        using (var zip = new System.IO.Compression.ZipArchive(input))
+        {
+            foreach (var item in zip.Entries)
+            {
+                if (item.FullName == "Setup.exe") continue;
+                var target = Path.GetFullPath(Path.Combine(stage, item.FullName));
+                if (!target.StartsWith(stage + "\\", StringComparison.OrdinalIgnoreCase) ||
+                    item.FullName.Contains(":") || item.Name.Length == 0)
+                    throw new InvalidDataException("Unexpected archive path.");
+                Directory.CreateDirectory(Path.GetDirectoryName(target));
+                using (var source = item.Open())
+                using (var dest = new FileStream(target, FileMode.CreateNew, FileAccess.Write))
+                    source.CopyTo(dest);
+            }
+            var files = Inventory(stage);
+            if (files.Count != zip.Entries.Count - 1 || zip.GetEntry("Setup.exe") == null)
+                throw new InvalidDataException("Unexpected archive contents.");
+        }
+    }
+#endif
+
     static void Install(string folder)
     {
+#if !BUNDLED
         var files = Inventory(Source);
+#endif
         if (!Directory.Exists(folder))
         {
             string stage = folder + "." + Guid.NewGuid().ToString("N");
-            foreach (var file in files.Keys)
+            Directory.CreateDirectory(stage);
+            try
             {
-                string target = Path.Combine(stage, file);
-                Directory.CreateDirectory(Path.GetDirectoryName(target));
-                File.Copy(Path.Combine(Source, file), target);
+#if BUNDLED
+                Extract(stage);
+#else
+                foreach (var file in files.Keys)
+                {
+                    string target = Path.Combine(stage, file);
+                    Directory.CreateDirectory(Path.GetDirectoryName(target));
+                    File.Copy(Path.Combine(Source, file), target);
+                }
+                Inventory(stage);
+#endif
+                Directory.Move(stage, folder);
             }
-            Inventory(stage);
-            Directory.Move(stage, folder);
+            finally
+            {
+                if (Directory.Exists(stage)) Directory.Delete(stage, true);
+            }
         }
         Inventory(folder);
     }
@@ -137,10 +179,18 @@ class Setup
                 return 0;
             }
             var choice = install ? DialogResult.Yes : remove ? DialogResult.No :
+#if BUNDLED
+                MessageBox.Show("Install VRAMShift for this user?\n\n" +
+                "Close VRAMShift and its apps first. Your saved apps and models will be kept.\n\n" +
+                "Open VRAMShift Preview from the Start menu after installation.",
+                "Install VRAMShift", MessageBoxButtons.OKCancel, MessageBoxIcon.Information);
+            if (choice == DialogResult.OK) choice = DialogResult.Yes;
+#else
                 MessageBox.Show("Install or activate this version for the current user?\n\n" +
                 "Yes   Install and add a Start menu shortcut\nNo    Remove only this version\nCancel   Leave everything unchanged\n\n" +
                 "Close the tray and its apps before changing versions. Your app list is kept.",
                 "VRAMShift development build", MessageBoxButtons.YesNoCancel);
+#endif
             if (choice == DialogResult.Cancel) return 0;
             var shortcut = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "VRAMShift Preview.lnk");
             if (choice == DialogResult.Yes)

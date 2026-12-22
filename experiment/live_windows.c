@@ -1,7 +1,7 @@
 /*
  * Windows lab only. The launcher passes anonymous pipes to explicitly selected new
  * processes. Application I/O is independent of the residency protocol.
- * Supported envelope: CUDA:0, one context, ordinary allocations, legacy ABI.
+ * A managed group preserves CUDA ordinal order, original contexts and device placement.
  */
 #include <windows.h>
 #include <shellapi.h>
@@ -27,6 +27,9 @@ static size_t capacity = (size_t)20 << 30;
 typedef unsigned long long U64;
 typedef struct {
     CUdeviceptr ptr;
+    CUcontext origin;
+    CUdevice device;
+    U64 peer_read, peer_write;
     size_t request, span;
     unsigned char *snapshot;
     int pinned, skip, valid, readonly;
@@ -108,7 +111,7 @@ static void *entry(const char *name, int version) {
 }
 
 #define PLAIN(X) \
- X(CtxGetCurrent,4000) X(CtxGetDevice,2000) X(CtxPushCurrent,4000) X(CtxPopCurrent,4000) \
+ X(DeviceGetUuid,11040) X(CtxGetCurrent,4000) X(CtxGetDevice,2000) X(CtxPushCurrent,4000) X(CtxPopCurrent,4000) \
  X(MemAllocHost,3020) X(MemFreeHost,2000) X(StreamCreate,2000) X(StreamQuery,2000) X(StreamDestroy,4000) X(StreamSynchronize,2000) \
  X(EventCreate,2000) X(EventQuery,2000) \
  X(CtxSynchronize,2000) X(MemGetAllocationGranularity,10020) X(MemAddressReserve,10020) \
@@ -122,6 +125,7 @@ static void *entry(const char *name, int version) {
  X(MemsetD2D8,3020) X(MemsetD2D8Async,3020) X(MemsetD2D16,3020) X(MemsetD2D16Async,3020) \
  X(MemsetD2D32,3020) X(MemsetD2D32Async,3020) \
  X(LaunchKernel,4000) X(LaunchKernelEx,11060) X(GraphLaunch,10000) \
+ X(MemcpyPeer,4000) X(MemcpyPeerAsync,4000) X(Memcpy3DPeer,4000) X(Memcpy3DPeerAsync,4000) \
  X(Memcpy,4000) X(MemcpyAsync,4000) \
  X(MemcpyHtoD,3020) X(MemcpyHtoDAsync,3020) X(MemcpyDtoH,3020) X(MemcpyDtoHAsync,3020) \
  X(MemcpyDtoD,3020) X(MemcpyDtoDAsync,3020) X(Memcpy2D,3020) X(Memcpy2DAsync,3020) \
@@ -131,6 +135,8 @@ static void *entry(const char *name, int version) {
 PLAIN(DECLARE)
 TRACKED(DECLARE)
 
+#include "gpu_identity.h"
+static void observe_context(CUcontext ctx);
 #include "transfer.h"
 
 /* Only the separately compiled profiling DLL times API calls. The normal
@@ -165,8 +171,9 @@ static void admit_call(int may_write) {
        before the first tracked allocation and after the last free. */
     CUcontext current = NULL;
     if (real_CtxGetCurrent(&current) != CUDA_SUCCESS ||
-        (submission_context && current && submission_context != current))
+        (gpu_count==1 && submission_context && current && submission_context != current))
         hold_residency("submission context");
+    if (gpu_count>1) observe_context(current);
     if (current && !submission_context) submission_context = current;
     END(context_time, context);
     calls++;
@@ -258,6 +265,32 @@ FILL_2D(MemsetD2D16,unsigned short)
 FILL_2D(MemsetD2D32,unsigned int)
 WRAP(Memcpy2D,(const CUDA_MEMCPY2D *p),(p))
 WRAP(Memcpy2DAsync,(const CUDA_MEMCPY2D *p,CUstream s),(p,s))
+/* Peer copies may be submitted with neither endpoint current. Include
+   both in the same generation, including per-thread default streams. */
+static void observe_peers(CUcontext a, CUcontext b) {
+    AcquireSRWLockExclusive(&gate);
+    if (gpu_count == 1 || !a || !b) hold_residency("untracked peer context");
+    else { observe_context(a); observe_context(b); }
+    ReleaseSRWLockExclusive(&gate);
+}
+#ifdef NVSB_APP
+#define PEER_THREAD(name,sig,src,dst,args) \
+ static PFN_cu##name thread_##name; \
+ static CUresult CUDAAPI per_thread_##name sig { \
+    enter(); observe_peers(src,dst); CUresult rc=thread_##name args; leave(); return rc; \
+ }
+#else
+#define PEER_THREAD(name,sig,src,dst,args)
+#endif
+#define PEER(name,sig,src,dst,args) \
+ PEER_THREAD(name,sig,src,dst,args) \
+ static CUresult CUDAAPI track_##name sig { \
+    enter(); observe_peers(src,dst); CUresult rc=real_##name args; leave(); return rc; \
+ }
+PEER(MemcpyPeer,(CUdeviceptr d,CUcontext dc,CUdeviceptr s,CUcontext sc,size_t n),sc,dc,(d,dc,s,sc,n))
+PEER(MemcpyPeerAsync,(CUdeviceptr d,CUcontext dc,CUdeviceptr s,CUcontext sc,size_t n,CUstream t),sc,dc,(d,dc,s,sc,n,t))
+PEER(Memcpy3DPeer,(const CUDA_MEMCPY3D_PEER *p),p?p->srcContext:NULL,p?p->dstContext:NULL,(p))
+PEER(Memcpy3DPeerAsync,(const CUDA_MEMCPY3D_PEER *p,CUstream t),p?p->srcContext:NULL,p?p->dstContext:NULL,(p,t))
 WRAP(Memcpy3D,(const CUDA_MEMCPY3D *p),(p))
 WRAP(Memcpy3DAsync,(const CUDA_MEMCPY3D *p,CUstream s),(p,s))
 
@@ -311,18 +344,7 @@ CAPTURE_HOOKS(hold_, original_)
 CAPTURE_HOOKS(per_thread_, thread_)
 #endif
 
-static CUresult map_block(Block *b) {
-    CUmemGenericAllocationHandle h;
-    const CUmemAccessDesc access = { .location = prop.location, .flags = CU_MEM_ACCESS_FLAGS_PROT_READWRITE };
-    CUresult rc = real_MemCreate(&h, b->span, &prop, 0);
-    if (rc != CUDA_SUCCESS) return rc;
-    rc = real_MemMap(b->ptr, b->span, 0, h, 0);
-    CUDA(real_MemRelease(h));
-    if (rc != CUDA_SUCCESS) return rc;
-    rc = real_MemSetAccess(b->ptr, b->span, &access, 1);
-    if (rc != CUDA_SUCCESS) CUDA(real_MemUnmap(b->ptr, b->span));
-    return rc;
-}
+#include "group_map.h"
 
 static void drop_snapshot(Block *b) {
 #ifdef NVSB_APP
@@ -373,6 +395,11 @@ static CUresult make_snapshot(Block *b) {
 #endif
 
 #include "safe_point.h"
+#include "group_pause.h"
+static U64 peers[MAX_GPUS];
+#ifdef NVSB_APP
+#include "peer_access.h"
+#endif
 
 static CUresult allocate(CUdeviceptr *ptr, size_t n) {
     if (!ptr || !n) return CUDA_ERROR_INVALID_VALUE;
@@ -380,14 +407,18 @@ static CUresult allocate(CUdeviceptr *ptr, size_t n) {
     CUdevice device;
     CUDA(real_CtxGetCurrent(&current));
     CUDA(real_CtxGetDevice(&device));
-    if (!current || device != 0 || (context && context != current)) {
+    if (!current || !allowed_device(device) || (gpu_count == 1 && context && context != current)) {
         hold_residency("allocation context");
         return CUDA_ERROR_NOT_SUPPORTED;
     }
-    if (!gran) CUDA(real_MemGetAllocationGranularity(&gran, &prop, CU_MEM_ALLOC_GRANULARITY_MINIMUM));
+    if (!gran || gpu_count > 1) {
+        CUmemAllocationProp home = prop;
+        home.location.id = device;
+        CUDA(real_MemGetAllocationGranularity(&gran, &home, CU_MEM_ALLOC_GRANULARITY_MINIMUM));
+    }
     if (!gran || gran > CAP || n > CAP - charge || count == MAX_BLOCKS) return CUDA_ERROR_OUT_OF_MEMORY;
     size_t span = ((n + gran - 1) / gran) * gran;
-    if (span > CAP - charge) return CUDA_ERROR_OUT_OF_MEMORY;
+    if (span > remaining(device)) return CUDA_ERROR_OUT_OF_MEMORY;
 #ifdef NVSB_APP
     /* One client reservation, many independently reclaimable mappings.
        Never split handles created or owned by the application. */
@@ -399,7 +430,7 @@ static CUresult allocate(CUdeviceptr *ptr, size_t n) {
         if (rc != CUDA_SUCCESS) return rc;
         size_t original = count;
         for (size_t offset = 0; offset < span; offset += width) {
-            Block part = { .allocation = base, .ptr = base + offset,
+            Block part = { .origin=current, .device=device, .peer_write=peers[device], .allocation = base, .ptr = base + offset,
                 .request = n - offset < width ? n - offset : width,
                 .span = span - offset < width ? span - offset : width };
             rc = make_snapshot(&part);
@@ -419,13 +450,14 @@ static CUresult allocate(CUdeviceptr *ptr, size_t n) {
             blocks[count++] = part;
         }
         context = current;
+        device_charge[device] += span;
         charge += span;
         bytes += n;
         *ptr = base;
         return CUDA_SUCCESS;
     }
 #endif
-    Block b = { .request = n, .span = span };
+    Block b = { .origin=current, .device=device, .peer_write=peers[device], .request = n, .span = span };
     START(snap_time);
     CUresult host = make_snapshot(&b);
     END(snap_time, snapshot);
@@ -439,6 +471,7 @@ static CUresult allocate(CUdeviceptr *ptr, size_t n) {
     END(map_time, map);
     if (rc != CUDA_SUCCESS) { drop_snapshot(&b); return rc; }
     context = current;
+    device_charge[device] += span;
     charge += span;
     bytes += n;
     blocks[count++] = b;
@@ -470,6 +503,7 @@ static CUresult CUDAAPI track_MemFree(CUdeviceptr ptr) {
             if (blocks[j].allocation != ptr) { j++; continue; }
             Block part = blocks[j];
             CUDA(real_MemUnmap(part.ptr, part.span));
+            device_charge[part.device] -= part.span;
             total += part.span;
             bytes -= part.request;
             drop_snapshot(&part);
@@ -489,6 +523,7 @@ static CUresult CUDAAPI track_MemFree(CUdeviceptr ptr) {
         CUDA(real_MemUnmap(b.ptr, b.span));
         CUDA(real_MemAddressFree(b.ptr, b.span));
         drop_snapshot(&b);
+        device_charge[b.device] -= b.span;
         charge -= b.span;
         bytes -= b.request;
         blocks[i] = blocks[--count];
@@ -505,8 +540,11 @@ static CUresult CUDAAPI track_MemGetInfo(size_t *available, size_t *total) {
     CUresult rc = real_MemGetInfo(available, total);
     if (rc == CUDA_SUCCESS && available && total) {
         AcquireSRWLockExclusive(&heap);
-        *total = CAP;
-        *available = CAP - charge;
+        CUdevice device = 0;
+        if (gpu_count == 1 || (real_CtxGetDevice(&device) == CUDA_SUCCESS && allowed_device(device))) {
+            *total = gpu_count == 1 ? CAP : limits[device];
+            *available = remaining(device);
+        } else hold_residency("unknown memory device");
         queries++;
         ReleaseSRWLockExclusive(&heap);
     }
@@ -557,7 +595,7 @@ static void report(const char *name) {
            view. Unknown headroom means zero optional retention. */
         if (adaptive && !strcmp(name, "drained")) {
             size_t free_vram = 0, total_vram = 0;
-            if (!num || real_MemGetInfo(&free_vram, &total_vram) != CUDA_SUCCESS ||
+            if (gpu_count > 1 || !num || real_MemGetInfo(&free_vram, &total_vram) != CUDA_SUCCESS ||
                 free_vram > total_vram) free_vram = total_vram = 0;
             n = strlen(line) - 1;
             snprintf(line+n, sizeof(line)-n, " %zu %zu\n", free_vram >> 20, total_vram >> 20);
@@ -699,7 +737,9 @@ static void save_range(size_t first, size_t end) {
     }
 }
 
+static void save_group(void);
 static void save_snapshot(void) {
+    if (gpu_count > 1) { save_group(); return; }
 #ifdef NVSB_APP
     save_range(spilled, count);
 #else
@@ -734,10 +774,13 @@ static void trim_parked(void) {
 #endif
 
 static void protect_range(size_t first, size_t end) {
-    const CUmemAccessDesc access = { .location = prop.location, .flags = CU_MEM_ACCESS_FLAGS_PROT_READ };
-    for (size_t i = first; i < end; ++i)
+    CUmemAccessDesc access = { .location = prop.location, .flags = CU_MEM_ACCESS_FLAGS_PROT_READ };
+    for (size_t i = first; i < end; ++i) {
+        access.location.id = blocks[i].device;
         if (blocks[i].readonly) CUDA(real_MemSetAccess(blocks[i].ptr, blocks[i].span, &access, 1));
+    }
 }
+#include "group_memory.h"
 
 #ifdef NVSB_APP
 #include "layer_restore.h"
@@ -745,6 +788,7 @@ static void protect_range(size_t first, size_t end) {
 
 static int restore(void) {
     if (!count) return 1;
+    if (gpu_count > 1) return restore_group();
     CUDA(real_CtxPushCurrent(context));
     /* Map first so a failed allocation never races an in-flight upload. */
 #ifdef NVSB_APP
@@ -794,6 +838,7 @@ static int restore(void) {
 }
 
 static void park(void) {
+    if (gpu_count>1) { unmap_group(count); return; }
     size_t first = 0;
 #ifdef NVSB_APP
     first = spilled;
@@ -817,8 +862,7 @@ static DWORD WINAPI control(void *arg) {
     extended_reports = getenv("NVSB_REPORT_V2") != NULL;
 #ifdef NVSB_APP
     adaptive = extended_reports && getenv("NVSB_ADAPTIVE") != NULL;
-    tile_options();
-    backing_options();
+    if (gpu_count==1) { tile_options(); backing_options(); }
 #endif
     send_line("ready\n");
     for (;;) {
@@ -932,7 +976,7 @@ static DWORD WINAPI control(void *arg) {
             print_costs();
 #endif
         } else if (!strcmp(op, "pause") && phase == ACTIVE) {
-            if (!try_pause()) {
+            if (!(gpu_count > 1 ? try_group_pause() : try_pause())) {
                 report(incompatible ? "blocked" : "busy");
                 ReleaseSRWLockExclusive(&gate);
                 continue;
@@ -942,7 +986,7 @@ static DWORD WINAPI control(void *arg) {
 #ifdef NVSB_APP
                 retain_backing((size_t)keep_mib << 20);
 #endif
-                if (!count) {
+                if (!count && gpu_count==1) {
                     CUcontext popped;
                     CUDA(real_CtxPopCurrent(&popped));
                 }
@@ -1024,12 +1068,14 @@ __declspec(dllexport) int InitializeInjection(void) {
 #ifdef NVSB_INFERENCE
     const char *budget = getenv("NVSB_CAP_MIB");
     if (budget) {
-        if (strlen(budget) > 5 || strspn(budget, "0123456789") != strlen(budget)) return 0;
+        if (strlen(budget) > 7 || strspn(budget, "0123456789") != strlen(budget)) return 0;
         unsigned long mib = strtoul(budget, NULL, 10);
-        if (mib < 256 || mib > 20480) return 0;
+        if (mib < 256 || mib > 20480 * MAX_GPUS) return 0;
         capacity = (size_t)mib << 20;
     }
 #endif
+    if (!gpu_plan(getenv("NVSB_GPU_IDS"),getenv("NVSB_GPU_CAPS")) ||
+        (!identified && (CAP >> 20) > 20480)) fault("gpu-plan", -1);
     test_pressure = getenv("NVSB_LAB_PRESSURE") != NULL;
     /* Default to pageable snapshots with a 32 MiB pinned scratch pool.
        Explicit per-process opt-in for machines with sufficient physical RAM. */
@@ -1059,6 +1105,10 @@ __declspec(dllexport) int InitializeInjection(void) {
     TRACKED(OBSERVE)
 #ifdef NVSB_APP
 #define WATCH(n,v) MH(MH_CreateHook(entry("cu" #n, v), (void *)hold_##n, (void **)&original_##n))
+    if (gpu_count>1) {
+        OBSERVE(CtxEnablePeerAccess,4000)
+        OBSERVE(CtxDisablePeerAccess,4000)
+    }
     OBSERVE(MemCreate,10020)
     OBSERVE(MemMap,10020)
     OBSERVE(MemSetAccess,10020)

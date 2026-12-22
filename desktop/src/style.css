@@ -58,6 +58,34 @@ header small {
   font-size: 13px;
   min-width: 185px;
 }
+.gpu-order {
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border: 1px solid #c4d4df;
+  border-radius: 9px;
+}
+.gpu-order legend {
+  font-size: 14px;
+  font-weight: 600;
+}
+.gpu-order label,
+.card-usage {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+}
+.gpu-order label b {
+  margin-left: auto;
+  color: var(--green);
+}
+.gpu-order input {
+  accent-color: var(--green);
+}
+.card-usage {
+  justify-content: space-between;
+  margin: 4px 0 0;
+}
 .meter b {
   float: right;
   color: white;
@@ -302,6 +330,96 @@ dialog footer {
   }
 }
 
+.compat {
+  padding: 22px;
+  overflow-wrap: anywhere;
+}
+.compat h2,
+.compat h3,
+.compat p {
+  margin: 0;
+}
+.compat h3 {
+  font-size: 15px;
+  margin-top: 20px;
+  margin-bottom: 8px;
+}
+.compat p,
+.compat small,
+.compat-app span {
+  color: var(--muted);
+  line-height: 1.5;
+}
+.compat p {
+  margin-top: 4px;
+}
+.compat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.compat-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 18px 0 12px;
+  background: #f5f8fb;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+}
+.compat-stats > div {
+  display: grid;
+  gap: 3px;
+  padding: 14px 18px;
+  align-content: start;
+}
+.compat-stats > div + div {
+  border-left: 1px solid var(--edge);
+}
+.compat-stats b {
+  font-size: 20px;
+}
+.compat-stats span,
+.compat-stats small {
+  font-size: 13px;
+}
+.verified {
+  color: var(--green);
+}
+.compat-advice {
+  color: var(--muted);
+  font-size: 13px;
+}
+.compat-app {
+  display: grid;
+  grid-template-columns: minmax(0, 32%) 1fr;
+  gap: 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--edge);
+}
+.compat-guide {
+  padding: 13px 16px;
+  background: #ecf8f6;
+  color: #005d55;
+  border-radius: 9px;
+  margin-top: 12px;
+}
+@media (max-width: 760px) {
+  nav {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .compat {
+    padding: 14px;
+  }
+  .compat-stats > div {
+    padding: 10px;
+  }
+  .compat-stats b {
+    font-size: 16px;
+  }
+}
 .diagnostics {
   padding: 0;
   overflow: hidden;

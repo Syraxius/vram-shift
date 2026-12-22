@@ -1,5 +1,6 @@
 """Fetch and verify a VRAMShift release or development kit. Never execute it."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -21,6 +22,7 @@ REPO = "Syraxius/vram-shift"
 BRANCH = "release/alpha-1"
 WORKFLOW = ".github/workflows/check.yml"
 NAMES = {"windows": "vramshift-windows-x64.zip", "linux": "vramshift-linux-x64.tar.gz"}
+INSTALLERS = {"windows": "VRAMShift-Setup-x64.exe", "linux": "vramshift-linux-amd64.deb"}
 
 
 def gh(*args):
@@ -105,7 +107,36 @@ def fetch(base, system, revision, *, run=None, release=None, unattested_private=
                                authenticode_verified=False if system == "windows" else None)
 
 
-def prepare(target, revision, system, *, unattested_private=False, release=None, main=False):
+def prepare_installer(base, target, revision, system, number, release, main):
+    name = INSTALLERS[system]
+    if release:
+        check_release(release, revision)
+        gh("release", "download", release, "-R", REPO, "-p", name, "-p", name+".sha256", "-D", str(base))
+    else:
+        gh("run", "download", str(number), "-R", REPO, "-n", system+"-installer", "-D", str(base))
+    installer = base / name
+    checksum = base / (name + ".sha256")
+    if any(p.is_symlink() or not p.is_file() for p in (installer, checksum)):
+        raise ValueError("Missing or invalid installer files")
+    digest = hashlib.sha256(installer.read_bytes()).hexdigest()
+    if checksum.read_text(encoding="ascii").split() != [digest, name]:
+        raise ValueError("Installer checksum mismatch")
+    verify_provenance(installer, revision, main=main)
+    output = base / "verified"
+    output.mkdir()
+    installer.rename(output / name)
+    checksum.rename(output / checksum.name)
+    if target.exists() or target.is_symlink():
+        raise ValueError("Destination changed while downloading")
+    output.rename(target)
+    return dict(revision=revision, run=number, release=release, platform=system, installer=str(target / name),
+                sha256=digest, github_attestation_verified=True, launched=False,
+                authenticode_verified=False if system == "windows" else None)
+
+
+def prepare(target, revision, system, *, unattested_private=False, release=None, main=False, installer=False):
+    if installer and (unattested_private or not (main or release)):
+        raise ValueError("Installers require an attested main build or a published release")
     if main and (unattested_private or release is not None):
         raise ValueError("Choose an attested main build or a release")
     if system not in NAMES or platform.machine().lower() not in ("x86_64", "amd64"):
@@ -115,6 +146,8 @@ def prepare(target, revision, system, *, unattested_private=False, release=None,
     number = trusted_run(revision, main=main) if release is None else None
     with tempfile.TemporaryDirectory(dir=target.parent) as temp:
         base = Path(temp).resolve()
+        if installer:
+            return prepare_installer(base, target, revision, system, number, release, main)
         archive, info, result = fetch(base, system, revision, run=number, release=release,
                                       unattested_private=unattested_private, main=main)
         # Write only the verified files. Never restore archive ownership, links or special modes.
@@ -140,6 +173,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("target", type=Path)
     parser.add_argument("--revision", required=True)
+    parser.add_argument("--installer", action="store_true", help="Save the verified native installer without launching it")
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--main", action="store_true", help="Verify a development build from main")
     source.add_argument("--release", metavar="TAG", help="Download the published assets for this version")
@@ -148,7 +182,8 @@ if __name__ == "__main__":
     args = parser.parse_args()
     try:
         print(json.dumps(prepare(args.target.absolute(), args.revision, platform.system().lower(),
-                                 unattested_private=args.unattested_private, release=args.release, main=args.main)))
+                                 unattested_private=args.unattested_private, release=args.release,
+                                 main=args.main, installer=args.installer)))
     except (ValueError, OSError, KeyError, subprocess.SubprocessError, zipfile.BadZipFile, tarfile.TarError) as error:
         print(json.dumps({"error":str(error) if type(error) is ValueError else type(error).__name__}))
         sys.exit(1)

@@ -274,6 +274,15 @@ fn lean_recovery_preserves_authorized_phase() -> Result<()> {
         return Ok(());
     }
     let mut p = policy::Policy::at(path)?;
+    for request in 0..16 {
+        for live in 0..16 {
+            let expected = if request & live == 0 { request } else { 0 };
+            assert_eq!(
+                p.call(&format!("group {request} {live}"))?,
+                expected.to_string()
+            );
+        }
+    }
     p.claim(3)?;
     assert!(p.permit("pause", 3).is_err());
     p.permit("restore", 3)?;

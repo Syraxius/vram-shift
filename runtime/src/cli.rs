@@ -146,8 +146,11 @@ fn list(rows: &[App], state: &V, desktop: bool) -> Result<V> {
         } else {
             "Stopped"
         };
-        let owner =
-            !live.is_null() && state["owner"] == live["binding"] && !state["owner"].is_null();
+        let owner = !live.is_null()
+            && (state["owners"]
+                .as_array()
+                .is_some_and(|owners| owners.contains(&live["binding"]))
+                || (state["owner"] == live["binding"] && !state["owner"].is_null()));
         result.push(if desktop {
             json!({"app":a,"port":p,"instance":live,"owner":owner,"status":status})
         } else {
@@ -157,7 +160,7 @@ fn list(rows: &[App], state: &V, desktop: bool) -> Result<V> {
                 "budget_mib":a["BudgetMiB"].parse::<u32>()?, "auto_pin":a["AutoPin"]=="true",
                 "linux_preempt":a.contains_key("LinuxPreempt"), "resume_pending":live["resume_pending"]==true,
                 "port":p, "status":status, "pid":live["pid"], "owner":owner, "instance_id":instance_id(live),
-                "tracked_mib":live["tracked"], "parked_mib":live["snapshot"],
+                "gpu_uuids":live["gpu_uuids"], "tracked_mib":live["tracked"], "parked_mib":live["snapshot"],
                 "file_backed_bytes":live["file_backed_bytes"], "kept_bytes":live["kept_bytes"], "last_kept_bytes":live["last_kept_bytes"],
                 "prepared_bytes":live["prepared_bytes"], "reused_bytes":live["reused_bytes"]
             })

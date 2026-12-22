@@ -1,4 +1,4 @@
-import VRAMShift.Desktop
+import VRAMShift.Groups
 import VRAMShift.TransferProofs
 import VRAMShift.Managed
 import VRAMShift.Residency
@@ -111,3 +111,11 @@ example : Desktop.canTrim ⟨some ⟨llm, .running⟩, 4⟩ 2 = false := by deci
 example : Desktop.layerAllowed true true true = true := by decide
 example : Desktop.layerAllowed true true false = false := by decide
 example : Desktop.layerAllowed true false true = false := by decide
+
+-- Two single-card owners, an overlapping split model and a third independent card.
+example : Groups.grantGroup 3 (Groups.occupied [1,2]) = 0 := by decide
+example : Groups.grantGroup 3 (Groups.occupied [4]) = 3 := by decide
+example : Groups.grantGroup 2 (Groups.occupied [3]) = 0 := by decide
+example : Groups.ready 2 2 1 true = false := by decide
+example : Groups.ready 2 2 2 true = true := by decide
+example : Groups.ready 2 2 2 false = false := by decide

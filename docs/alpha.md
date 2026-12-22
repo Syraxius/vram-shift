@@ -8,13 +8,13 @@ The packaged [Rust controller](../runtime) passed [local GPU and agent event tes
 
 The [earlier comparison](qualification.md) covers local Windows and Linux kits built from **9486f4e**. The original private workflow also completed. Its separately built artifacts passed checksum, inventory, controller and WebView startup checks. The local hardware runs identify their own manifests. Keep these separate when reproducing results.
 
-The [public build procedure](release.md#opening-the-source-and-verifying-the-first-public-build) requires GitHub attestations for the Windows ZIP and Linux tarball. Private CI checks the same archive digests and skips issuance. [Agent setup](agents.md#check-a-package) checks provenance before extraction.
+The [public build procedure](release.md#opening-the-source-and-verifying-the-first-public-build) requires GitHub attestations for the Windows ZIP and Linux tarball plus the [native installers](install.md). Private CI checks the same archive digests and skips issuance. [Agent setup](agents.md#check-a-package) checks provenance before extraction.
 
 The Windows kit supports optional Authenticode signing via the build parameters `-SigningThumbprint` and `-TimestampUrl` with SignTool available. Signing happens before hashing the desktop, workers and DLL. The installer is signed after embedding the manifest digest. The builder verifies signatures and fails on a signing or timestamp verification error. Current private builds are unsigned. The signing path still needs a certificate-backed test.
 
 ## Reproduce the desktop
 
-Use Node 22, npm, Rust 1.91 or newer with Cargo and the [pinned Lean version](../lean-toolchain). Linux needs a C compiler, GTK 3, WebKitGTK 4.1, Ayatana AppIndicator, librsvg, pkg-config, OpenSSL development files and system Python with psutil. The Windows desktop needs WebView2. The Windows build uses PowerShell, .NET Framework, Python 3.10+ on PATH and the Lean download pinned in the [build script](../packaging/windows.ps1). Python is used for building, packaging and tests. The installed [Rust controller](../runtime) does not need an interpreter.
+Use Node 22, npm, Rust 1.91 or newer with Cargo and the [pinned Lean version](../lean-toolchain). Linux needs a C compiler, GTK 3, WebKitGTK 4.1, Ayatana AppIndicator, librsvg, pkg-config, dpkg-dev, OpenSSL development files and system Python with psutil. The Windows desktop needs WebView2. The Windows build uses PowerShell, .NET Framework, Python 3.10+ on PATH and the Lean download pinned in the [build script](../packaging/windows.ps1). Python is used for building, packaging and tests. The installed [Rust controller](../runtime) does not need an interpreter.
 
 Run these from a clean Linux checkout to exercise the UI and build the portable runtime.
 
@@ -23,10 +23,12 @@ Run these from a clean Linux checkout to exercise the UI and build the portable 
 ./packaging/desktop.sh
 (cd desktop && npx playwright install chromium --only-shell && npm test)
 ./packaging/native.sh
-(cd build && sha256sum -c vramshift-linux-x64.tar.gz.sha256)
+(cd build && sha256sum -c vramshift-linux-x64.tar.gz.sha256 vramshift-linux-amd64.deb.sha256)
 ~~~
 
 To recreate the launcher example after the desktop build, run `VRAMSHIFT_DOC_SCREENSHOT="$PWD/../build/desktop.png" npm test -- launcher-example` from `desktop` in Linux. This renders the actual interface with per-app memory readings from the [three-worker trace](../evidence/three-way-4090.json), sample system totals and a stopped Basalt entry. It leaves the installed app list alone.
+
+The Linux build also packages the tested tree into a DEB. It compares the extracted files and runs the installed CLI offline without a system install. To refresh the compatibility example, set `VRAMSHIFT_COMPAT_SCREENSHOT` to an absolute PNG path for `npm test -- desktop.spec.ts`.
 
 On Windows run the following from the checkout with the native DLL and MinHook notice from the matching Linux build in build/. The default Rust target on the Windows runner is MSVC.
 
@@ -38,6 +40,8 @@ cargo build --locked --release --features tauri/custom-protocol --manifest-path 
 Pop-Location
 ./packaging/windows.ps1 -Revision (git rev-parse HEAD)
 ~~~
+
+The Windows build produces `VRAMShift-Setup-x64.exe` alongside the ZIP. Run the installer with `--test` for an isolated install, shortcut, rollback and removal check. This mode does not change the installed app.
 
 The locally tested Windows preview was cross-compiled with the Rust GNU Windows target and MinGW. When cross-compiling, generate desktop-notices.json beside the executable using packaging/notices.py with the matching Rust target and build `runtime/Cargo.toml` with the same target, then pass the paths with `-DesktopExe` and `-ControllerExe`. Keep WebView2Loader.dll next to the GNU executable. Recheck the native runner separately.
 

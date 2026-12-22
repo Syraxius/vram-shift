@@ -18,7 +18,7 @@
 
 Choose the [apps you use](#will-it-work-on-my-gpu), set their priorities and let them take turns automatically.
 
-You no longer have to *unload* your local agent’s LLM just to run a local image generation workflow in ComfyUI. With VRAMShift, **your local agent can orchestrate your local ComfyUI workflow** in one prompt.
+You no longer have to *unload* your local agent’s LLM just to generate an image locally in ComfyUI. With VRAMShift, **you can keep your local agent running to orchestrate the entire ComfyUI workflow** from a single prompt.
 
 > “Generate a hot air balloon over a lake, then turn the image into a video.”
 

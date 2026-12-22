@@ -74,7 +74,7 @@ For optional file backing add `VRAMSHIFT_BACKING_FILE=/absolute/path/model.gguf`
 
 ### Native image and video results
 
-On **21 December 2026**, the [attested main build](https://github.com/Syraxius/vram-shift/actions/runs/50723618294) at `2b5ef67` answered three requests during each of four renders. **All 12 answers finished before the next milestone or the end of sampling.** Both servers kept their original process and instance IDs. Every reply and decoded output matched the corresponding uninterrupted control.
+On **21 December 2026**, the [attested main build](https://github.com/Syraxius/vramshift-unified-memory/actions/runs/50723618294) at `2b5ef67` answered three requests during each of four renders. **All 12 answers finished before the next milestone or the end of sampling.** Both servers kept their original process and instance IDs. Every reply and decoded output matched the corresponding uninterrupted control.
 
 | Workflow and request steps | Time to first token, deferred | Time to first token, interrupted | Total, deferred | Total, interrupted A / B |
 | --- | ---: | ---: | ---: | ---: |

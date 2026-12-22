@@ -1,4 +1,4 @@
-# VRAMShift preview notes
+# VRAMShift Unified Memory preview notes
 
 Experimental alpha for Windows and Linux. [Verify the archive](agents.md#check-a-package) before opening it. Windows binaries lack an Authenticode signature.
 

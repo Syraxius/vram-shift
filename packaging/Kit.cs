@@ -20,7 +20,7 @@ class HardwareTest
 #endif
         if (MessageBox.Show(question +
             "The local report contains the OS, GPU, driver and test counters. Nothing is uploaded.",
-            "VRAMShift hardware check", MessageBoxButtons.OKCancel) != DialogResult.OK) return 0;
+            "VRAMShift Unified Memory hardware check", MessageBoxButtons.OKCancel) != DialogResult.OK) return 0;
         string root = AppDomain.CurrentDomain.BaseDirectory;
         string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         string path = Path.Combine(local,
@@ -38,7 +38,7 @@ class HardwareTest
             var output = test.StandardOutput.ReadToEndAsync();
 #if STABILITY
             string stop = Path.ChangeExtension(report, "stop");
-            using (var window = new Form { Text = "VRAMShift stability check", Width = 470, Height = 175,
+            using (var window = new Form { Text = "VRAMShift Unified Memory stability check", Width = 470, Height = 175,
                                             MaximizeBox = false, StartPosition = FormStartPosition.CenterScreen })
             using (var timer = new Timer { Interval = 1000 })
             {
@@ -70,7 +70,7 @@ class HardwareTest
             else if (test.ExitCode == 0) result = "24-hour run finished. Review memory and handle counts before qualifying this build.";
 #endif
             MessageBox.Show(result +
-                "\nReview your report locally before sharing.\n" + report, "VRAMShift");
+                "\nReview your report locally before sharing.\n" + report, "VRAMShift Unified Memory");
             return test.ExitCode;
         }
     }

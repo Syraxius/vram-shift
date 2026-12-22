@@ -122,11 +122,26 @@ class Setup
         if (folder != null)
         {
             link.TargetPath = Path.Combine(folder, "VRAMShift.exe");
+            link.Description = "VRAMShift Unified Memory";
             link.WorkingDirectory = folder;
             link.Arguments = "";
             link.Save();
         }
         return (string)link.TargetPath;
+    }
+
+    // Replace only an earlier installer shortcut pointing into our own versions directory.
+    static void PublishShortcut(string folder, string shortcut, string legacy)
+    {
+        Shortcut(shortcut, folder);
+        if (!File.Exists(legacy)) return;
+        string target = Shortcut(legacy);
+        if (String.IsNullOrEmpty(target) || !Path.IsPathRooted(target)) return;
+        string oldFolder = Path.GetDirectoryName(target);
+        if (String.Equals(Path.GetFileName(target), "VRAMShift.exe", StringComparison.OrdinalIgnoreCase)
+            && String.Equals(Path.GetDirectoryName(oldFolder), Path.GetDirectoryName(folder), StringComparison.OrdinalIgnoreCase)
+            && File.Exists(Path.Combine(oldFolder, "manifest.json")))
+            File.Delete(legacy);
     }
 
     static void Remove(string folder, string shortcut)
@@ -160,9 +175,15 @@ class Setup
                 Install(folder);
                 if (File.Exists(catalog)) return 1;
                 File.WriteAllText(catalog, "test");
-                Shortcut(preview, folder);
+                string legacy = Path.Combine(root, "old.lnk");
+                Shortcut(legacy, folder);
                 Install(second);
-                Shortcut(preview, second);
+                PublishShortcut(second, preview, legacy);
+                if (File.Exists(legacy)) return 1;
+                Shortcut(legacy, root);
+                PublishShortcut(second, preview, legacy);
+                if (!File.Exists(legacy)) return 1;
+                File.Delete(legacy);
                 if (Shortcut(preview) != Path.Combine(second, "VRAMShift.exe")) return 1;
                 Install(folder);
                 Shortcut(preview, folder);
@@ -180,24 +201,25 @@ class Setup
             }
             var choice = install ? DialogResult.Yes : remove ? DialogResult.No :
 #if BUNDLED
-                MessageBox.Show("Install VRAMShift for this user?\n\n" +
+                MessageBox.Show("Install VRAMShift Unified Memory for this user?\n\n" +
                 "Close VRAMShift and its apps first. Your saved apps and models will be kept.\n\n" +
-                "Open VRAMShift Preview from the Start menu after installation.",
-                "Install VRAMShift", MessageBoxButtons.OKCancel, MessageBoxIcon.Information);
+                "Open VRAMShift Unified Memory Preview from the Start menu after installation.",
+                "Install VRAMShift Unified Memory", MessageBoxButtons.OKCancel, MessageBoxIcon.Information);
             if (choice == DialogResult.OK) choice = DialogResult.Yes;
 #else
                 MessageBox.Show("Install or activate this version for the current user?\n\n" +
                 "Yes   Install and add a Start menu shortcut\nNo    Remove only this version\nCancel   Leave everything unchanged\n\n" +
                 "Close the tray and its apps before changing versions. Your app list is kept.",
-                "VRAMShift development build", MessageBoxButtons.YesNoCancel);
+                "VRAMShift Unified Memory development build", MessageBoxButtons.YesNoCancel);
 #endif
             if (choice == DialogResult.Cancel) return 0;
-            var shortcut = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "VRAMShift Preview.lnk");
+            var programs = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
+            var shortcut = Path.Combine(programs, "VRAMShift Unified Memory Preview.lnk");
             if (choice == DialogResult.Yes)
             {
                 Install(folder);
-                Shortcut(shortcut, folder);
-                if (!silent) MessageBox.Show("Open VRAMShift Preview from Start.");
+                PublishShortcut(folder, shortcut, Path.Combine(programs, "VRAMShift Preview.lnk"));
+                if (!silent) MessageBox.Show("Open VRAMShift Unified Memory Preview from Start.");
             }
             else if (Directory.Exists(folder))
             {
@@ -208,7 +230,7 @@ class Setup
         }
         catch (Exception e)
         {
-            if (!silent) MessageBox.Show(e.Message, "VRAMShift setup");
+            if (!silent) MessageBox.Show(e.Message, "VRAMShift Unified Memory setup");
             return 1;
         }
     }

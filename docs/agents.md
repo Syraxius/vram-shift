@@ -1,4 +1,4 @@
-# Set up VRAMShift with an agent
+# Set up VRAMShift Unified Memory with an agent
 
 Paste the [README prompt](../README.md#setup-with-an-agent) into an agent that can work on your machine. Use a published alpha when available. The development path requires access to a trusted Actions run.
 
@@ -31,18 +31,18 @@ For [single-file installers](install.md), use the same trusted commit and add `-
 
 Use Python 3.10 or newer and an authenticated, current GitHub CLI with [attestation verification](https://cli.github.com/manual/gh_attestation_verify). Choose a new portable directory under an existing user-owned folder.
 
-**Published releases.** Check [GitHub Releases](https://github.com/Syraxius/vram-shift/releases) for a published alpha. From the trusted tag checkout use the tag and its full commit. The helper verifies that the tag resolves to that commit and downloads only this system’s archive and sidecar. This path works after the original Actions artifacts expire.
+**Published releases.** Check [GitHub Releases](https://github.com/Syraxius/vramshift-unified-memory/releases) for a published alpha. From the trusted tag checkout use the tag and its full commit. The helper verifies that the tag resolves to that commit and downloads only this system’s archive and sidecar. This path works after the original Actions artifacts expire.
 
 ~~~sh
 python tools/prepare_kit.py ../VRAMShift-portable --release "$(git describe --tags --exact-match HEAD)" --revision "$(git rev-parse HEAD)"
 ~~~
 
-**Development builds on Windows and native Linux.** Until a suitable release exists, use the [latest successful push to main](https://github.com/Syraxius/vram-shift/actions/workflows/check.yml?query=branch%3Amain+event%3Apush+is%3Asuccess). The build badge can stay green while a newer commit is still building. The helper checks the exact commit. From a folder where you want a fresh checkout, run the following in PowerShell or Bash. Use `python3` on Linux.
+**Development builds on Windows and native Linux.** Until a suitable release exists, use the [latest successful push to main](https://github.com/Syraxius/vramshift-unified-memory/actions/workflows/check.yml?query=branch%3Amain+event%3Apush+is%3Asuccess). The build badge can stay green while a newer commit is still building. The helper checks the exact commit. From a folder where you want a fresh checkout, run the following in PowerShell or Bash. Use `python3` on Linux.
 
 ~~~sh
-git clone https://github.com/Syraxius/vram-shift.git
-cd vram-shift
-gh run list --repo Syraxius/vram-shift --workflow check.yml --branch main --event push --status success --limit 1 --json headSha --jq '.[0].headSha'
+git clone https://github.com/Syraxius/vramshift-unified-memory.git
+cd vramshift-unified-memory
+gh run list --repo Syraxius/vramshift-unified-memory --workflow check.yml --branch main --event push --status success --limit 1 --json headSha --jq '.[0].headSha'
 ~~~
 
 Replace `FULL_SHA` with the printed commit after confirming it matches the upstream run. Use a fresh checkout if your existing one has work in progress. If the archive expired, [build from source](alpha.md#reproduce-the-desktop).

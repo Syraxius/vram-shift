@@ -15,7 +15,7 @@ Each run sent three short questions during **one** ComfyUI job. First token is t
 | RTX 4070 Laptop · Linux · Wan video | 2.514 → 1.335 | 26.488 → 19.643 |
 | RTX 4070 Laptop · Linux · Qwen Image | 2.380 → 1.154 | 47.601 → 47.622 |
 
-The baseline was the [verified main build](https://github.com/Syraxius/vram-shift/actions/runs/50956391106) at [a556a75](https://github.com/Syraxius/vram-shift/commit/a556a75fd1ac89127df6d06d86d23d906a52852a). All candidates were local development builds. Windows compares the final package against the same settings in that baseline. The Windows DLL alone also ran with the original controller and policy. That isolated change took 36.282 s with full readback. The original and final integrated packages used different controller builds.
+The baseline was the [verified main build](https://github.com/Syraxius/vramshift-unified-memory/actions/runs/50956391106) at [a556a75](https://github.com/Syraxius/vramshift-unified-memory/commit/a556a75fd1ac89127df6d06d86d23d906a52852a). All candidates were local development builds. Windows compares the final package against the same settings in that baseline. The Windows DLL alone also ran with the original controller and policy. That isolated change took 36.282 s with full readback. The original and final integrated packages used different controller builds.
 
 The Windows time reductions were **6.6% with full readback** and **4.5% with Performance**. The latter still uses probabilistic GPU checks. Every scheduled Windows run in the default configuration read back over 100 GiB across its handoffs.
 

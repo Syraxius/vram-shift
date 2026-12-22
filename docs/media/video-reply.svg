@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 318" width="900" height="318" role="img">
+<title>How long until the LLM starts replying during a video render?</title>
+<desc>Median wait for the first token. Waiting for Wan to finish took 160.95 s. Pausing Wan took 4.23 s. The render took 8.00 s longer.</desc>
+<rect width="900" height="318" rx="18" fill="#0e1e31"/>
+<g font-family="Segoe UI, Arial, Liberation Sans, sans-serif">
+<text x="30" y="46" font-size="25" fill="#f2f7ff" text-anchor="start" font-weight="700">How long until the LLM starts replying during a video render?</text>
+<text x="30" y="82" font-size="18" fill="#b3c7de" text-anchor="start" font-weight="400">Wan video · Glimmer 131K · Windows RTX 4090 · Median of 10 runs per mode</text>
+<path d="M292.0 103V211" stroke="#2a4059"/>
+<text x="292.0" y="235" font-size="16" fill="#b3c7de" text-anchor="middle" font-weight="400">0 s</text>
+<path d="M405.0 103V211" stroke="#2a4059"/>
+<text x="404.969696969697" y="235" font-size="16" fill="#b3c7de" text-anchor="middle" font-weight="400">40 s</text>
+<path d="M517.9 103V211" stroke="#2a4059"/>
+<text x="517.939393939394" y="235" font-size="16" fill="#b3c7de" text-anchor="middle" font-weight="400">80 s</text>
+<path d="M630.9 103V211" stroke="#2a4059"/>
+<text x="630.909090909091" y="235" font-size="16" fill="#b3c7de" text-anchor="middle" font-weight="400">120 s</text>
+<path d="M743.9 103V211" stroke="#2a4059"/>
+<text x="743.878787878788" y="235" font-size="16" fill="#b3c7de" text-anchor="middle" font-weight="400">160 s</text>
+<text x="30" y="137" font-size="20" fill="#f2f7ff" text-anchor="start" font-weight="600">Wait for video to finish</text>
+<rect x="292" y="116.00" width="454.57" height="28.00" rx="5" fill="#b3a6ff"/>
+<text x="870" y="137" font-size="21" fill="#b3a6ff" text-anchor="end" font-weight="700">160.95 s</text>
+<text x="30" y="191" font-size="20" fill="#f2f7ff" text-anchor="start" font-weight="600">Pause video for reply</text>
+<rect x="292" y="170.00" width="11.94" height="28.00" rx="5" fill="#58e6ca"/>
+<text x="870" y="191" font-size="21" fill="#58e6ca" text-anchor="end" font-weight="700">4.23 s</text>
+<text x="30" y="285" font-size="21" fill="#58e6ca" text-anchor="start" font-weight="700">First token 156.73 s sooner</text>
+<text x="870" y="285" font-size="19" fill="#b3c7de" text-anchor="end" font-weight="400">Video render took 8.00 s longer</text>
+</g>
+</svg>

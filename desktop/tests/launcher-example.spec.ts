@@ -81,6 +81,10 @@ test("the launcher fits three live workers and a saved Basalt entry", async ({
     };
   }, rows);
   await page.goto("/");
+  await expect(page).toHaveTitle("VRAMShift Unified Memory");
+  await expect(
+    page.getByRole("heading", { name: "VRAMShift Unified Memory" }),
+  ).toBeVisible();
   await expect(page.getByText("3 running · 4 configured")).toBeVisible();
   await expect(page.getByText("15.9 GiB tracked")).toBeVisible();
   await expect(page.getByText("16.2 GiB in RAM")).toBeVisible();

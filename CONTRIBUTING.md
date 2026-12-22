@@ -1,4 +1,4 @@
-# Contributing to VRAMShift
+# Contributing to VRAMShift Unified Memory
 
 Start with a reproducible failure or one supported workload. Especially useful changes include deterministic fixture reductions, additional card reports, coverage of a CUDA call, or a smaller and clearer proof.
 

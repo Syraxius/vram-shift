@@ -1,4 +1,4 @@
-# Supporting VRAMShift
+# Supporting VRAMShift Unified Memory
 
 The desktop, scheduling policy and single-machine runtime are available under
 [Apache 2.0](../LICENSE). There is no paid feature check, account or activation step.

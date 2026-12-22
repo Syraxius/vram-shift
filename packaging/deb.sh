@@ -17,7 +17,7 @@ install -Dm644 "$repo/desktop/src-tauri/icons/icon.png" "$root/usr/share/pixmaps
 cat > "$root/usr/share/applications/io.github.syraxius.vramshift.desktop" <<'EOF'
 [Desktop Entry]
 Type=Application
-Name=VRAMShift
+Name=VRAMShift Unified Memory
 Comment=Share one NVIDIA GPU across local AI apps
 Exec=/opt/vramshift/VRAMShift
 Icon=vramshift
@@ -32,7 +32,7 @@ cat > debian/control <<'EOF'
 Source: vramshift
 Section: utils
 Priority: optional
-Maintainer: VRAMShift contributors <noreply@github.com>
+Maintainer: VRAMShift Unified Memory contributors <noreply@github.com>
 
 Package: vramshift
 Architecture: amd64
@@ -47,8 +47,8 @@ Version: $version~dev$stamp.$revision
 Architecture: amd64
 Section: utils
 Priority: optional
-Maintainer: VRAMShift contributors <noreply@github.com>
-Homepage: https://github.com/Syraxius/vram-shift
+Maintainer: VRAMShift Unified Memory contributors <noreply@github.com>
+Homepage: https://github.com/Syraxius/vramshift-unified-memory
 Depends: $deps, libayatana-appindicator3-1
 Description: Share an NVIDIA GPU across local AI apps
  Run supported CUDA workloads on one GPU. Includes the desktop launcher,

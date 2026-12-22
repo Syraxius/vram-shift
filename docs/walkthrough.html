@@ -2,7 +2,7 @@
 <html lang="en">
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>VRAMShift · Multiple AI workloads. One GPU. Zero restarts.</title>
+  <title>VRAMShift Unified Memory · Multiple AI workloads. One GPU. Zero restarts.</title>
   <style>
     * {
       box-sizing: border-box;
@@ -53,7 +53,7 @@
     <canvas
       width="1440"
       height="1200"
-      aria-label="This chat is an example. Use your own agent. The agent calls llama.cpp or either ComfyUI worker. VRAMShift sits between these apps and CUDA. A language model, an image renderer and a video renderer take turns on one GPU. Their tracked allocations move between system memory and GPU memory. The video pauses for a question and resumes. The finished balloon video fills the screen. Multiple AI workloads. One GPU. Zero restarts."
+      aria-label="This chat is an example. Use your own agent. The agent calls llama.cpp or either ComfyUI worker. VRAMShift Unified Memory sits between these apps and CUDA. A language model, an image renderer and a video renderer take turns on one GPU. Their tracked allocations move between system memory and GPU memory. The video pauses for a question and resumes. The finished balloon video fills the screen. Multiple AI workloads. One GPU. Zero restarts."
     ></canvas>
     <footer>
       <button>Pause</button
@@ -1159,7 +1159,7 @@
       if (shift) circle(1033, 264, 31, ink);
       logo(1033, 264, shift ? 0.76 : 0.96);
       text("VRAMShift", 1033, 319, 30, fg, 900, "center");
-      text("GPU scheduler", 1033, 355, 22, shift ? ink : muted, 700, "center");
+      text("Unified Memory", 1033, 355, fit("Unified Memory", 22, 700, 205), shift ? ink : muted, 700, "center");
       const label = shift
         ? st.u < 0.5
           ? "Parking"
@@ -1233,13 +1233,15 @@
       logo(65, 48, 1.1);
       text(
         "VRAMShift",
-        108,
-        50,
-        fit("VRAMShift", 38, 900, 200),
+        208,
+        34,
+        fit("VRAMShift", 35, 900, 200),
         "#f7fbff",
         900,
+        "center",
       );
-      line(329, 30, 329, 66, border);
+      text("Unified Memory", 208, 69, fit("Unified Memory", 23, 700, 200), "#83e8d8", 700, "center");
+      line(329, 22, 329, 74, border);
       caption(50, 29);
       let right = 1404;
       for (let id = apps.length - 1; id >= 0; id--) {
@@ -1487,7 +1489,7 @@
       g.globalAlpha = reveal;
       g.translate(0, (1 - reveal) * 22);
       caption(1018, 61, true);
-      iconLabel(720, 1116, 72.8, 17, "VRAMShift", 42, "#d1e4f7", 900, () =>
+      iconLabel(720, 1116, 72.8, 17, "VRAMShift Unified Memory", 38, "#d1e4f7", 900, () =>
         logo(0, 0, 1.4),
       );
       g.restore();

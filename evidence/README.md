@@ -39,4 +39,4 @@ A successful command validates the archive. It does not establish compatibility 
 | What can be recovered? | [Windows recovery](windows-recovery-4090.json) and [Linux checkpoint](linux-checkpoint-4070.json) |
 | How long do transfers take? | [Raw restore samples](restore-4090.jsonl) and [transfer analysis](../docs/experiments/07-restore-performance.md) |
 
-Keep recorded inputs and their hashes together. Retain failed trials. New results should identify the exact commit and package, GPU, driver, model hashes, workload and launch order. Use the [hardware report form](https://github.com/Syraxius/vram-shift/issues/new?template=hardware.yml) and remove identifying data before sharing.
+Keep recorded inputs and their hashes together. Retain failed trials. New results should identify the exact commit and package, GPU, driver, model hashes, workload and launch order. Use the [hardware report form](https://github.com/Syraxius/vramshift-unified-memory/issues/new?template=hardware.yml) and remove identifying data before sharing.

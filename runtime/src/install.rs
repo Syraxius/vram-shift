@@ -109,7 +109,12 @@ pub fn run(args: &[String]) -> Result<V> {
     } else {
         "NVSwitchboard"
     };
-    let content=format!("[Desktop Entry]\nType=Application\nName={binary}\nExec=\"{}\"\nTerminal=false\nCategories=Utility;\n",current.join(binary).display());
+    let display_name = if binary == "VRAMShift" {
+        "VRAMShift Unified Memory"
+    } else {
+        binary
+    };
+    let content=format!("[Desktop Entry]\nType=Application\nName={display_name}\nExec=\"{}\"\nTerminal=false\nCategories=Utility;\n",current.join(binary).display());
     fs::create_dir_all(entry.parent().unwrap())?;
     let old = current.canonicalize().ok();
     if let Some(ref old) = old {

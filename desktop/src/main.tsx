@@ -661,7 +661,9 @@ function Dashboard() {
     <>
       <header>
         <img width="40" height="40" alt="" src="/mark.svg" />
-        <h1>VRAMShift</h1>
+        <h1>
+          VRAMShift <span className="product-name">Unified Memory</span>
+        </h1>
         <small>ALPHA</small>
         <span />
         {device?.cards && device.cards.length > 1 ? (

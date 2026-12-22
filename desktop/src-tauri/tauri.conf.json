@@ -1,11 +1,11 @@
 {
-  "productName": "VRAMShift",
+  "productName": "VRAMShift Unified Memory",
   "version": "0.1.0-alpha.1",
   "identifier": "io.github.syraxius.vramshift",
   "app": {
     "windows": [
       {
-        "title": "VRAMShift",
+        "title": "VRAMShift Unified Memory",
         "width": 940,
         "height": 654,
         "minWidth": 660,

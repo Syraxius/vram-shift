@@ -1,4 +1,4 @@
-# VRAMShift documentation
+# VRAMShift Unified Memory documentation
 
 [Project overview](../README.md) · [Supported configurations](../compatibility.json) · [Troubleshooting](troubleshooting.md)
 

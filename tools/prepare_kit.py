@@ -1,4 +1,4 @@
-"""Fetch and verify a VRAMShift release or development kit. Never execute it."""
+"""Fetch and verify a VRAMShift Unified Memory release or development kit. Never execute it."""
 import argparse
 import hashlib
 import json
@@ -18,7 +18,7 @@ if __package__:
 else:
     from alpha_check import package
 
-REPO = "Syraxius/vram-shift"
+REPO = "Syraxius/vramshift-unified-memory"
 BRANCH = "release/alpha-1"
 WORKFLOW = ".github/workflows/check.yml"
 NAMES = {"windows": "vramshift-windows-x64.zip", "linux": "vramshift-linux-x64.tar.gz"}

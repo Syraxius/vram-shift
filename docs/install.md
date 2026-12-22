@@ -1,4 +1,4 @@
-# Install VRAMShift
+# Install VRAMShift Unified Memory
 
 Choose a package for your machine. The installers include VRAMShift and its command line tools. They use your existing NVIDIA driver and AI apps. No model, workflow or plugin is installed.
 
@@ -8,11 +8,11 @@ Choose a package for your machine. The installers include VRAMShift and its comm
 | [Debian, Ubuntu or Mint x64](#linux) | `vramshift-linux-amd64.deb` | System applications |
 | [Portable](agents.md#check-a-package) | Windows ZIP or Linux tarball | A folder you choose |
 
-Use the installer links in a [published release](https://github.com/Syraxius/vram-shift/releases) when available. Before publication, use [verified development packages](#verify-a-development-download). If a build predates the installers, its portable archives are still usable.
+Use the installer links in a [published release](https://github.com/Syraxius/vramshift-unified-memory/releases) when available. Before publication, use [verified development packages](#verify-a-development-download). If a build predates the installers, its portable archives are still usable.
 
 ## Windows
 
-Open **VRAMShift-Setup-x64.exe**, confirm the per-user installation and open **VRAMShift Preview** from Start. You need WebView2. The installer checks the embedded files, installs a versioned copy and updates the shortcut. Windows builds currently lack an Authenticode publisher signature. Verify GitHub provenance before opening a public download.
+Open **VRAMShift-Setup-x64.exe**, confirm the per-user installation and open **VRAMShift Unified Memory Preview** from Start. You need WebView2. The installer checks the embedded files, installs a versioned copy and updates the shortcut. Windows builds currently lack an Authenticode publisher signature. Verify GitHub provenance before opening a public download.
 
 The unattended form waits for the installer without opening the tray.
 
@@ -25,7 +25,7 @@ The Start shortcut points at the installed directory containing `vramshiftctl.ex
 
 ## Linux
 
-Open **vramshift-linux-amd64.deb** in the software installer, review dependencies and click Install. Launch VRAMShift from Applications. The package manager handles system permissions and dependencies. For an authorized system installation from a terminal use `sudo apt install ./vramshift-linux-amd64.deb`. Remove it with `sudo apt remove vramshift`. The package contains no post-install launch scripts and keeps settings in your account.
+Open **vramshift-linux-amd64.deb** in the software installer, review dependencies and click Install. Launch VRAMShift Unified Memory from Applications. The package manager handles system permissions and dependencies. For an authorized system installation from a terminal use `sudo apt install ./vramshift-linux-amd64.deb`. Remove it with `sudo apt remove vramshift`. The package contains no post-install launch scripts and keeps settings in your account.
 
 For a per-user installation use the [portable Linux build](linux.md#launch-local-servers) and run `./install`. This avoids system changes and provides a rollback command. Choose one installation method. A per-user menu entry can take precedence over a system entry.
 

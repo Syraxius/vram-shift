@@ -1,6 +1,6 @@
-# VRAMShift desktop
+# VRAMShift Unified Memory desktop
 
-Run **VRAMShift** from the extracted kit or installed shortcut. On Windows, click the tray icon to bring the window back. On Linux, use the indicator menu or start the launcher again. Closing the window hides it. **Quit launcher** exits the interface. A running session has its own controller.
+Open **VRAMShift Unified Memory** from the installed shortcut, or run `VRAMShift.exe` on Windows or `VRAMShift` on Linux from the extracted kit. On Windows, click the tray icon to bring the window back. On Linux, use the indicator menu or start the launcher again. Closing the window hides it. **Quit launcher** exits the interface. A running session has its own controller.
 
 ![Glimmer running in llama.cpp, two ComfyUI workers parked in RAM and a saved Basalt entry, each with its own controls](../docs/media/desktop.png)
 

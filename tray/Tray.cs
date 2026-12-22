@@ -57,7 +57,7 @@ namespace VRAMShift
             SuspendLayout();
             AutoScaleDimensions = new SizeF(96, 96);
             AutoScaleMode = AutoScaleMode.Dpi;
-            Text = "VRAMShift";
+            Text = "VRAMShift Unified Memory";
             Icon = Style.MakeIcon();
             ClientSize = new Size(780, 554);
             StartPosition = FormStartPosition.CenterScreen;
@@ -69,7 +69,7 @@ namespace VRAMShift
             Controls.Add(header);
             header.Controls.Add(new PictureBox { Image = Icon.ToBitmap(), SizeMode = PictureBoxSizeMode.Zoom,
                 Bounds = new Rectangle(23, 17, 42, 42) });
-            Style.Label(header, "VRAMShift", 78, 8, 380, 34, 16, true, Color.White);
+            Style.Label(header, "VRAMShift Unified Memory", 78, 8, 405, 34, 15, true, Color.White);
             heading = Style.Label(header, "Checking apps...", 80, 41, 400, 23, 9, false,
                 Color.FromArgb(194, 223, 234));
             Style.Button(header, "Diagnostics", 494, 21, 125, delegate {
@@ -107,7 +107,7 @@ namespace VRAMShift
             {
                 icon = new NotifyIcon { Text = Text, Icon = Icon, ContextMenuStrip = menu, Visible = true };
                 menu.Opening += delegate { BuildMenu(); };
-                menu.Items.Add("VRAMShift");
+                menu.Items.Add("VRAMShift Unified Memory");
                 icon.MouseClick += delegate(object sender, MouseEventArgs e) {
                     if (e.Button == MouseButtons.Left) Reveal();
                 };
@@ -261,7 +261,7 @@ namespace VRAMShift
             var old = menu.Items.Cast<ToolStripItem>().ToArray();
             menu.Items.Clear();
             foreach (var item in old) item.Dispose();
-            menu.Items.Add("Open VRAMShift", null, delegate { Reveal(); });
+            menu.Items.Add("Open VRAMShift Unified Memory", null, delegate { Reveal(); });
             menu.Items.Add(new ToolStripSeparator());
             foreach (var row in Rows)
             {
@@ -273,7 +273,7 @@ namespace VRAMShift
             }
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("Add app...", null, delegate { EditApp(null); });
-            menu.Items.Add("Exit VRAMShift", null, delegate {
+            menu.Items.Add("Exit VRAMShift Unified Memory", null, delegate {
                 if (editing) return;
                 closing = true;
                 Close();
@@ -479,7 +479,7 @@ namespace VRAMShift
                         else Application.Run(main);
                     }
                 }
-                catch (Exception e) { MessageBox.Show(e.Message, "VRAMShift could not start"); }
+                catch (Exception e) { MessageBox.Show(e.Message, "VRAMShift Unified Memory could not start"); }
             }
         }
     }

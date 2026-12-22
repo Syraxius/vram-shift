@@ -36,4 +36,4 @@ The host writes the job and instance IDs to stderr on submission. No client poll
 
 ## Contribute another GPU
 
-Results from 12 or 16 GiB Windows cards and additional native Linux drivers are particularly useful. Review the JSON locally, remove the prompt ID, and share only the relevant fields via the [hardware report form](https://github.com/Syraxius/vram-shift/issues/new?template=hardware.yml). Include the revision, GPU, driver, OS, model builds, context, sampler, dimensions, step count and failures. Keep credentials, prompts, instance IDs, files and paths private. The checker uploads nothing.
+Results from 12 or 16 GiB Windows cards and additional native Linux drivers are particularly useful. Review the JSON locally, remove the prompt ID, and share only the relevant fields via the [hardware report form](https://github.com/Syraxius/vramshift-unified-memory/issues/new?template=hardware.yml). Include the revision, GPU, driver, OS, model builds, context, sampler, dimensions, step count and failures. Keep credentials, prompts, instance IDs, files and paths private. The checker uploads nothing.

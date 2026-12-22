@@ -143,7 +143,7 @@ jobs:
   provenance:
     needs: [verify, tray, windows-package]
     if: >-
-      github.event_name == 'push' && github.repository == 'Syraxius/vram-shift' &&
+      github.event_name == 'push' && github.repository == 'Syraxius/vramshift-unified-memory' &&
       (github.ref == 'refs/heads/release/alpha-1' || github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 10

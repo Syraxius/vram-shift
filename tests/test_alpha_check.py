@@ -132,8 +132,8 @@ class Inventory(unittest.TestCase):
             with self.subTest(name=name), patch.object(prepare_kit, "gh") as gh:
                 self.assertTrue(prepare_kit.verify_provenance(archive, sha))
                 gh.assert_called_once_with(
-                    "attestation", "verify", str(archive), "--repo", "Syraxius/vram-shift",
-                    "--signer-workflow", "Syraxius/vram-shift/.github/workflows/check.yml",
+                    "attestation", "verify", str(archive), "--repo", "Syraxius/vramshift-unified-memory",
+                    "--signer-workflow", "Syraxius/vramshift-unified-memory/.github/workflows/check.yml",
                     "--source-ref", "refs/heads/release/alpha-1", "--source-digest", sha,
                     "--predicate-type", "https://slsa.dev/provenance/v1", "--deny-self-hosted-runners")
 
@@ -154,7 +154,7 @@ class Inventory(unittest.TestCase):
         repo = dict(full_name=prepare_kit.REPO, private=True, visibility="private")
         with patch.object(prepare_kit, "gh", return_value=json.dumps(repo)) as gh:
             self.assertFalse(prepare_kit.verify_provenance(Path("kit"), "a"*40, True))
-            gh.assert_called_once_with("api", "repos/Syraxius/vram-shift")
+            gh.assert_called_once_with("api", "repos/Syraxius/vramshift-unified-memory")
         for other in ({}, dict(repo, private=False), dict(repo, visibility="public"),
                       dict(repo, full_name="fork/VRAMShift"), dict(repo, private="false")):
             with self.subTest(repo=other), patch.object(prepare_kit, "gh", return_value=json.dumps(other)):

@@ -1,4 +1,4 @@
-# VRAMShift controller
+# VRAMShift Unified Memory controller
 
 `vramshiftctl` runs the [agent CLI](../docs/cli.md), the desktop's JSON requests and the supervisor that owns launched apps. The supervisor starts on demand. It closes shortly after the last app exits. Closing the desktop leaves the supervisor running.
 

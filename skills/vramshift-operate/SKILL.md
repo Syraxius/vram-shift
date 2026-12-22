@@ -1,9 +1,9 @@
 ---
 name: vramshift-operate
-description: Manage saved VRAMShift apps and workloads on Windows or Linux using the JSON CLI. Use for status, priority changes, starting or stopping a specific instance, editing or removing entries, and checking GPU ownership without opening the tray.
+description: Manage saved VRAMShift Unified Memory apps and workloads on Windows or Linux using the JSON CLI. Use for status, priority changes, starting or stopping a specific instance, editing or removing entries, and checking GPU ownership without opening the tray.
 ---
 
-# Operate VRAMShift
+# Operate VRAMShift Unified Memory
 
 Use the verified kit as the desktop user. Run `.\vramshiftctl.exe` on Windows or `./vramshiftctl` on Linux. If the kit path is unknown, check beside the target of the Windows Start menu shortcut or under `${XDG_DATA_HOME:-$HOME/.local/share}/nvsb/current` on Linux. See [the CLI reference](../../docs/cli.md) in the matching checkout. If the binary is missing, check the kit version. Do not edit catalog files directly.
 

@@ -11,8 +11,10 @@ $target = Join-Path $homeDir "versions\$version"
 $exe = Join-Path $target 'VRAMShift.exe'
 $archive = Join-Path $homeDir "rollback\$version"
 $programs = [Environment]::GetFolderPath('Programs')
-$linkPath = Join-Path $programs 'VRAMShift.lnk'
-$oldLink = if (Test-Path -LiteralPath $linkPath) { $linkPath } else { Join-Path $programs 'NVSwitchboard.lnk' }
+$linkPath = Join-Path $programs 'VRAMShift Unified Memory.lnk'
+$oldLink = $linkPath
+if (!(Test-Path -LiteralPath $oldLink)) { $oldLink = Join-Path $programs 'VRAMShift.lnk' }
+if (!(Test-Path -LiteralPath $oldLink)) { $oldLink = Join-Path $programs 'NVSwitchboard.lnk' }
 if (!(Test-Path -LiteralPath $oldLink)) { throw 'Use Setup for a fresh installation.' }
 $previous = (New-Object -ComObject WScript.Shell).CreateShortcut($oldLink).TargetPath
 $old = @(Get-Process -Name NVSwitchboard,VRAMShift -ErrorAction SilentlyContinue)

@@ -1,15 +1,17 @@
 cff-version: 1.2.0
-message: "If you use VRAMShift in your work, please cite the project and identify the tested revision."
-title: VRAMShift
+message: "If you use VRAMShift Unified Memory in your work, please cite the project and identify the tested revision."
+title: VRAMShift Unified Memory
 type: software
 authors:
   - family-names: Syraxius
     website: https://github.com/Syraxius
-repository-code: https://github.com/Syraxius/vram-shift
+repository-code: https://github.com/Syraxius/vramshift-unified-memory
 license: Apache-2.0
-abstract: "Single-GPU scheduling and verified memory restoration for selected local AI workloads."
+abstract: "CUDA memory sharing and verified GPU handoffs for local AI workloads on Windows and Linux."
 keywords:
   - GPU scheduling
   - CUDA
+  - unified memory
+  - VRAM oversubscription
   - machine learning
   - Lean

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "name": "VRAMShift",
-  "repository": "https://github.com/Syraxius/vram-shift",
+  "name": "VRAMShift Unified Memory",
+  "repository": "https://github.com/Syraxius/vramshift-unified-memory",
   "channel": "experimental-alpha",
   "production_ready": false,
   "license": "Apache-2.0",
@@ -25,7 +25,7 @@
     "requires_fresh_launch": true,
     "prepare": "tools/prepare_kit.py",
     "stack_test": "tools/check_stack.py",
-    "releases": "https://github.com/Syraxius/vram-shift/releases",
+    "releases": "https://github.com/Syraxius/vramshift-unified-memory/releases",
     "public_github_attestation_required": true,
     "private_preview_attested": false,
     "windows_authenticode_signed": false

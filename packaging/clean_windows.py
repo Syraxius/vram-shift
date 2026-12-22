@@ -16,7 +16,7 @@ def exercise(kit):
     programs = c.create_unicode_buffer(260)
     if c.windll.shell32.SHGetFolderPathW(None, 2, None, 0, programs):
         raise RuntimeError("Could not locate Start menu")
-    link = Path(programs.value) / "VRAMShift Preview.lnk"
+    link = Path(programs.value) / "VRAMShift Unified Memory Preview.lnk"
     catalog = home / "apps.v1.json"
     target = home / "versions" / hashlib.sha256((kit / "manifest.json").read_bytes()).hexdigest()[:16]
     if any(p.exists() for p in (home.parent / "NVSwitchboard", target.parent, catalog, home / "apps.xml", link)):

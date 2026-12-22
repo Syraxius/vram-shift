@@ -65,7 +65,7 @@ def create_draft(directory, revision, builds):
     if any(expected[n] != "sha256:" + data["sha256"] for n,data in builds.items()):
         raise ValueError("Staged bytes changed")
     kit.gh("release", "create", TAG, "-R", kit.REPO, "--target", revision, "--draft",
-           "--prerelease", "--latest=false", "--title", f"VRAMShift {TAG}", "--notes-file",
+           "--prerelease", "--latest=false", "--title", f"VRAMShift Unified Memory {TAG}", "--notes-file",
            str(directory / "notes.md"), *map(str, assets))
     draft = json.loads(kit.gh("release", "view", TAG, "-R", kit.REPO, "--json",
                              "isDraft,isPrerelease,targetCommitish,assets,url"))

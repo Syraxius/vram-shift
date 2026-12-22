@@ -33,6 +33,6 @@ with tempfile.TemporaryDirectory() as temp:
         if action != "unlink":
             expected = other if action == "rollback" else kit
             assert (active/"manifest.json").read_bytes() == (expected/"manifest.json").read_bytes()
-            assert ("VRAMShift" if expected == original else "NVSwitchboard") in menu.read_text()
+            assert ("Name=VRAMShift Unified Memory" if expected == original else "Name=NVSwitchboard") in menu.read_text().splitlines()
         else:
             assert not menu.exists() and (active/"NVSwitchboard").is_file()

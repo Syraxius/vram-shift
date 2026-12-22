@@ -1,4 +1,4 @@
-# Control VRAMShift without the tray
+# Control VRAMShift Unified Memory without the tray
 
 `vramshiftctl` is a local command-line interface for agents and scripts. It uses the desktop's catalog and controller. Changes appear in the launcher and the launcher can stay closed. App requests still go to the apps themselves.
 
@@ -8,7 +8,7 @@ Use a [verified kit](agents.md#check-a-package) as the same user who runs your A
 
 | Platform | In the extracted kit | After per-user installation |
 | --- | --- | --- |
-| Windows | `.\vramshiftctl.exe status` | Beside the target of the VRAMShift Start menu shortcut |
+| Windows | `.\vramshiftctl.exe status` | In the folder that contains `VRAMShift.exe` |
 | Linux | `./vramshiftctl status` | `${XDG_DATA_HOME:-$HOME/.local/share}/vramshift/current/vramshiftctl` |
 
 The [Rust controller](../runtime) runs without a Python installation. Each app still needs its own dependencies. For catalog development, run `cargo run --locked --manifest-path runtime/Cargo.toml -- status`. Use the complete kit for launches. Check `--help` for available commands.

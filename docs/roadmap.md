@@ -1,4 +1,4 @@
-# VRAMShift production roadmap
+# VRAMShift Unified Memory production roadmap
 
 For current capabilities, see [tested configurations](../compatibility.json), [hardware results](qualification.md) and [headless operation](cli.md). The milestone notes below track the original plan from 19 December 2026 and subsequent experiments.
 

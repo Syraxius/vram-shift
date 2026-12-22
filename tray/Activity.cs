@@ -80,7 +80,7 @@ namespace VRAMShift
             SuspendLayout();
             AutoScaleDimensions = new SizeF(96,96);
             AutoScaleMode = AutoScaleMode.Dpi;
-            Text = "VRAMShift   /   Activity";
+            Text = "VRAMShift Unified Memory   /   Activity";
             StartPosition = FormStartPosition.CenterParent;
             ClientSize = new Size(820, 410);
             Font = new Font("Segoe UI", 10);

@@ -1,7 +1,7 @@
 use super::*;
 use catalog::{binding, get, normalize, port, revision, validate, App};
 
-pub const HELP: &str = "vramshiftctl — VRAMShift local JSON controls
+pub const HELP: &str = "vramshiftctl — VRAMShift Unified Memory local JSON controls
   status
   get ID [--output NEW_FILE]
   add FILE --revision REV

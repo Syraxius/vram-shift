@@ -143,12 +143,17 @@ fn main() {
                 });
                 return Ok(());
             }
-            let open = MenuItem::with_id(app, "show", "Open VRAMShift", true, None::<&str>)?;
+            let title = app
+                .config()
+                .product_name
+                .as_deref()
+                .unwrap_or("VRAMShift Unified Memory");
+            let open = MenuItem::with_id(app, "show", format!("Open {title}"), true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit launcher", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&open, &quit])?;
             TrayIconBuilder::new()
                 .icon(app.default_window_icon().unwrap().clone())
-                .tooltip("VRAMShift")
+                .tooltip(title)
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id.as_ref() {
@@ -183,5 +188,5 @@ fn main() {
             }
         })
         .run(tauri::generate_context!())
-        .expect("Unable to start VRAMShift");
+        .expect("Unable to start VRAMShift Unified Memory");
 }

@@ -13,8 +13,8 @@ def chart(row):
     events = row["events"]
     zero = next(e["ms"] for e in events if e["event"] == "submitted")
     at = {e["event"]: e["ms"]-zero for e in events}
-    jobs = {"video": ("Wan video", "#71d4fe"), "image": ("Qwen image", "#60dfb9"),
-            "llm": ("Glimmer", "#ffcc82")}
+    jobs = {"video": ("Wan video", "#bca7ff"), "image": ("Qwen image", "#ffb168"),
+            "llm": ("Glimmer", "#62e8ca")}
     pieces = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 466" width="1080" height="466" role="img">',
               '<title>GPU grants during three overlapping requests on one RTX 4090</title>',
               '<desc>Wan resumes after the image job. During that image job Glimmer answers in 4.125 seconds. Gaps between grants include the cost of saving and restoring.</desc>',
@@ -24,9 +24,9 @@ def chart(row):
         pieces.append(f'<text x="{x:.2f}" y="{y}" fill="{color}" font-size="{size}" font-weight="{weight}" text-anchor="{anchor}">{msg}</text>')
     def line(x, y, bottom, color="#375064"):
         pieces.append(f'<path stroke="{color}" d="M{x:.2f} {y} V{bottom}"/>')
-    text(36, 42, "Three apps on one RTX 4090", 25, "#f2f7fb", 700)
-    text(1040, 42, f"{peak/2**30:.2f} GiB parked at peak", 18, "#71d4fe", 600, "end")
-    text(36, 76, "First 80 seconds from video submission. Bars show open GPU gates. Gaps include transfers.")
+    text(36, 42, "One RTX 4090 · Three live apps", 25, "#f2f7fb", 700)
+    text(1040, 42, f"{peak/2**30:.2f} GiB parked in RAM", 18, "#71d4fe", 600, "end")
+    text(36, 76, "First 80 seconds. Bars show which app can use the GPU. Gaps include memory transfers.")
     leases = []
     for e in events:
         if e["event"] == "opened":

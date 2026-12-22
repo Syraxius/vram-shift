@@ -1,6 +1,6 @@
 # Reporting a security problem
 
-Use [Report a vulnerability](https://github.com/Syraxius/vram-shift/security/advisories/new) when private vulnerability reporting is enabled. Otherwise contact the repository owner privately. Avoid public issues for sensitive details. Include the affected commit, component, impact and the smallest safe reproduction. Use disposable data.
+Use [Report a vulnerability](https://github.com/Syraxius/vramshift-unified-memory/security/advisories/new) when private vulnerability reporting is enabled. Otherwise contact the repository owner privately. Avoid public issues for sensitive details. Include the affected commit, component, impact and the smallest safe reproduction. Use disposable data.
 
 Run only trusted local applications and inspect their executable, working folder and environment. The selected CUDA worker loads native code into its own process. The launcher runs with your user permissions. It cannot sandbox a program. Keep credentials in separate access-controlled files and use file references in presets. Configuration XML and ordinary server logs can contain private information.
 

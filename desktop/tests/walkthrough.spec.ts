@@ -160,7 +160,7 @@ test("visible marks and labels are centered in their containers", async ({
     draw(44);
     const reply = offset(720, 85, 1200, 100);
     const caption = offset(720, 1018, 1380, 84);
-    const signature = offset(720, 1116, 512, 84);
+    const signature = offset(720, 1116, 860, 84);
     return { logo, enter, paused, resumed, reply, caption, signature };
   });
   for (const [name, distance] of Object.entries(offsets))

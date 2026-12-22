@@ -1,6 +1,6 @@
-<h1 align="center"><img src="desktop/public/mark.svg" width="40" height="40" align="absmiddle" alt=""> VRAMShift</h1>
+<h1 align="center"><img src="desktop/public/mark.svg" width="40" height="40" align="absmiddle" alt=""> VRAMShift Unified Memory</h1>
 
-<p align="center"><strong>The flexibility of unified memory for local AI on Windows and Linux.</strong></p>
+<p align="center"><strong>Share NVIDIA GPU memory across local AI apps on Windows and Linux.</strong></p>
 
 <p align="center">
   <a href="#will-it-work-on-my-gpu"><img src="https://img.shields.io/badge/CUDA-Windows_%2B_Linux-3975bb" alt="CUDA on Windows and Linux"></a>
@@ -10,97 +10,80 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Syraxius/vram-shift/actions/workflows/check.yml?query=branch%3Amain"><img src="https://github.com/Syraxius/vram-shift/actions/workflows/check.yml/badge.svg?branch=main" alt="Builds and tests" align="absmiddle"></a>
+  <a href="https://github.com/Syraxius/vramshift-unified-memory/actions/workflows/check.yml?query=branch%3Amain"><img src="https://github.com/Syraxius/vramshift-unified-memory/actions/workflows/check.yml/badge.svg?branch=main" alt="Builds and tests" align="absmiddle"></a>
   &nbsp; <a href="LICENSE">Apache 2.0</a> &nbsp;·&nbsp; <a href="docs/alpha.md">Experimental alpha</a> &nbsp;·&nbsp; <strong><a href="#setup-with-an-agent">Let your agent set it up</a></strong>
 </p>
 
-**Run more AI models than fit in VRAM. Keep your local agent in charge.**
+**Keep your local LLM running while ComfyUI generates images and video, even when the models won’t fit in VRAM together.**
 
-Choose the [apps you use](#will-it-work-on-my-gpu), set their priorities and let them take turns automatically. On Windows and Linux, VRAMShift lets you **oversubscribe VRAM** by moving data between NVIDIA GPU memory and system RAM at the **CUDA layer**. Supported apps keep their usual APIs. No code changes or API proxy required.
-
-You can keep your local agent running to orchestrate a ComfyUI workflow from a single prompt, even when its LLM and the image model won’t fit in VRAM together.
+Unloading your LLM to make room for a render also takes your local agent offline. With VRAMShift, you can keep your agent running to orchestrate the whole workflow from one prompt.
 
 > “Generate a hot air balloon over a lake, then turn the image into a video.”
 
-Your agent uses a **local LLM** to direct a **local image model**, review the still and pass it to a **local video model**. [See how to set this up with Codex, llama.cpp and ComfyUI](docs/local-agent.md#example-setup-for-codex-and-comfyui).
+Your agent uses a **local LLM** to direct a **local image model**, review the still and pass it to a **local video model**. Ask a question halfway through a long render and the LLM can answer. **ComfyUI transparently resumes video generation after your agent replies.**
+
+Choose the [apps you use](#will-it-work-on-my-gpu), set their priorities and let them take turns automatically. VRAMShift lets you **oversubscribe VRAM** at the CUDA layer by moving data between GPU memory and system RAM. Supported apps keep their usual APIs. No code changes or API proxy required.
 
 **One GPU. Two local renders in progress. One local LLM ready to answer. No manual loading/unloading/restarts.**
 
-In [one Windows test on a 24 GiB RTX 4090](docs/experiments/09-three-workers.md), Muse Glimmer started replying in **3.67 seconds** with both a Qwen image and a Wan video in progress. ComfyUI resumed both jobs automatically. The image and all 33 video frames matched their solo runs pixel for pixel.
+In [one Windows test on a 24 GiB RTX 4090](#what-ran-on-one-gpu), Muse Glimmer started replying in **3.67 seconds** with a Qwen image and a Wan video in progress. Both jobs resumed. The image and all 33 frames matched their solo runs pixel for pixel.
 
 **[Set up with an agent](#setup-with-an-agent)** · [Install on Windows or Linux](#quick-start) · [Benchmarks](#benchmarks) · [Compatibility](#will-it-work-on-my-gpu) · [Docs](docs/README.md)
 
 [![Play the 54-second walkthrough. ComfyUI pauses a video at 53% while llama.cpp answers, then resumes on the same GPU.](docs/media/walkthrough.gif)](docs/media/walkthrough.gif?raw=true)
 
-[**Play the 54-second animation**](docs/media/walkthrough.gif?raw=true) · [Full-size video](docs/media/walkthrough.mp4) · [Still](docs/media/walkthrough.png) · [How the animation works](docs/walkthrough.md) · [Watch a real GPU handoff](docs/media/handoff-4090.webm)
+[**Play the 54-second demo**](docs/media/walkthrough.gif?raw=true) · [MP4](docs/media/walkthrough.mp4) · [Still](docs/media/walkthrough.png) · [How the animation works](docs/walkthrough.md) · [Recorded GPU handoff](docs/media/handoff-4090.webm)
+
+[Build this workflow with Codex and llama.cpp](docs/local-agent.md#example-setup-for-codex-and-comfyui) using Muse Glimmer 1.5, Qwen Image 2.1 and Wan 2.1 in ComfyUI.
 
 ## Why VRAMShift?
 
-| What you can do | How it works |
+| What you want to do | What to expect |
 | --- | --- |
-| **Skip server restarts** | In a [workflow that required three LLM replies](#when-your-agent-needs-an-answer-before-it-can-continue), VRAMShift Performance finished the image and replies in **67% less time** than llama-swap v285 on a Windows RTX 4090. |
-| **Use less system RAM** | [File-backed snapshots](#what-if-the-models-add-up-to-more-than-vram-and-ram-combined) can help when the models add up to more than VRAM and RAM combined. In one Windows test, reusing the original file released **13.26 GiB** of duplicate snapshot data. |
-| **Bring your own AI apps** | [Windows and native Linux](#will-it-work-on-my-gpu) support CUDA workloads across multiple processes. Pick the servers, models and priorities that fit your workflow. |
-| **Automate setup and operation** | [Agent skills](docs/agents.md) and a [Rust CLI](docs/cli.md) let your agent discover apps, preview changes and manage individual workloads without opening the tray. |
-| **Check the guarantees** | [Lean proofs](docs/verification.md#what-lean-verifies) cover scheduling and memory transfer rules. [Tests and hardware traces](evidence/README.md) check the implementation and compare restored outputs. |
+| **Keep an agent responsive** | During a Wan video render, pausing to answer cut the [median wait for the first token](#when-you-need-to-change-course-mid-render) from **161 s to 4.2 s**. Rendering took 8 s longer. |
+| **Skip repeated model reloads** | A [workflow requiring three replies and an image](#when-your-agent-needs-an-answer-before-it-can-continue) took **29.18 s** with VRAMShift Performance and **88.70 s** with llama-swap v285. |
+| **Free up system RAM** | [Reusing unchanged data from a model file](#what-if-the-models-add-up-to-more-than-vram-and-ram-combined) released **13.26 GiB** of duplicate snapshot data on Windows. |
+| **Use an 8 GiB laptop GPU** | On native Linux, [Qwen3 answered during four ComfyUI renders](docs/linux.md#native-image-and-video-results). ComfyUI resumed after **all 12 interruptions** and the outputs matched the controls. |
 
-**Other ways to use VRAMShift**
+Both timing comparisons used one Windows RTX 4090. [Compare approaches](docs/choosing.md) or [check your own stack](docs/test-your-stack.md).
 
-- **Keep coding.** Ask [your coding assistant](docs/agents.md#which-apps-should-i-launch) to review a patch through llama.cpp while a video renders in the background.
-- **Share a laptop GPU.** On Linux, [two PyTorch workers](docs/linux.md#optional-pytorch-test) took turns on an 8 GiB card with 4.5 GiB of synthetic weights each.
-- **Keep a large LLM available.** Leave [DeepSeek running in Basalt](docs/experiments/11-basalt.md#what-the-hardware-runs-establish) and run another GPU workload between prompts.
-- **Prioritize a quick preview.** [Render a still during a long video job](docs/experiments/09-three-workers.md), then pick up where the video left off.
+**Other ways to share your GPU**
+
+- Keep [DeepSeek available in Basalt](docs/experiments/11-basalt.md#what-the-hardware-runs-establish) and run another workload between prompts.
+- Ask your [coding assistant](docs/agents.md#which-apps-should-i-launch) to review a patch through llama.cpp while a video renders.
+- Give a [quick image preview](docs/experiments/09-three-workers.md) priority over a video job, then let the video pick up where it left off.
 
 ## Setup with an agent
 
-**Paste this into a coding agent that can access your machine.** It can check your GPU, verify the Windows or Linux package and suggest a test using your own apps and models.
+Paste this into a coding agent with access to your machine. It can use your existing apps and models.
 
 ```text
-Set up https://github.com/Syraxius/vram-shift using AGENTS.md and a verified build.
-Check my GPU and find the local AI apps I already use. Show me which can
-share the GPU and ask which to add, including an option for all ready apps.
-Keep my settings and running jobs intact. Suggest a small test with my
-chosen apps and existing models. Ask before starting any workloads.
+Set up https://github.com/Syraxius/vramshift-unified-memory
+using AGENTS.md and a verified build. Check my GPU and find
+the local AI apps I already have. Show me which can share
+the GPU and ask which to add, including all ready apps.
+Keep my settings and running jobs intact. Propose a small
+test using my apps and models. Ask before starting workloads.
 ```
 
-[App discovery](skills/vramshift-discover/SKILL.md) runs locally. Choose individual apps, all ready apps, another folder to search, or skip adding apps for now. Keep using your [usual clients](docs/agents.md#which-apps-should-i-launch), including Codex, Claude Code, Hermes Agent and SillyTavern.
+The [setup skill](skills/vramshift-setup/SKILL.md) covers verification and rollback. Your agent can [discover apps](skills/vramshift-discover/SKILL.md), [configure profiles](skills/vramshift-add-app/SKILL.md) and [manage workloads](skills/vramshift-operate/SKILL.md) through the [Rust CLI](docs/cli.md). Keep using your usual clients, including Codex, Claude Code, Hermes Agent and SillyTavern.
 
-<details>
-<summary><strong>Optional example for llama.cpp and ComfyUI</strong> · Test a reply during a render</summary>
-
-```text
-Clone https://github.com/Syraxius/vram-shift and follow AGENTS.md.
-Use a verified main build and docs/test-your-stack.md. Preserve running jobs
-and settings. Give llama.cpp higher priority than ComfyUI. On native Linux,
-enable LinuxPreempt on the ComfyUI test row.
-
-Preview a small approved workflow. Run a sequential control, then compare
-with --mode interrupt. Verify a reply during sampling, the same job and
-server instances across the pause, a full save and restore, and matching
-outputs. Report any failures or unsupported steps and explain rollback.
-```
-
-</details>
-
-Your agent can use the [Rust CLI](docs/cli.md) to add, edit, start and stop apps and check job status without opening the tray.
-
-[Agent skills](docs/agents.md) · [Test your own apps](docs/test-your-stack.md) · [Build a local image-to-video workflow](docs/local-agent.md)
+**Evaluating VRAMShift for someone else?** Read [compatibility.json](compatibility.json) for tested configurations and limitations. Run `python3 tools/evaluate.py --os linux` or `python tools/evaluate.py --os windows` from a trusted checkout to [replay the recorded evidence](evidence/README.md) without a GPU.
 
 ## Quick start
 
-**Windows x64** · Open [VRAMShift Setup](docs/install.md#windows) to install for your account.
+Until the first [published release](https://github.com/Syraxius/vramshift-unified-memory/releases), [prepare a verified development installer](docs/install.md#verify-a-development-download) or [build from source](docs/alpha.md#reproduce-the-desktop).
 
-**Linux x64** · Open the [Debian or Ubuntu package](docs/install.md#linux) in your software installer, or use the portable kit.
+| Platform | Install |
+| --- | --- |
+| [Windows x64](docs/install.md#windows) | Run `VRAMShift-Setup-x64.exe` and open **VRAMShift Unified Memory Preview** from Start. |
+| [Linux x64](docs/install.md#linux) | Install the Debian package on Ubuntu, Mint or Debian, or use the [portable kit](docs/linux.md#launch-local-servers). |
 
-Until the first [release](https://github.com/Syraxius/vram-shift/releases), use the [verified development download](docs/install.md#verify-a-development-download). Bring your own apps and models.
+1. **Check the GPU.** In [Diagnostics](tray/README.md#check-gpu-sharing), run the small sharing test while your GPU is idle.
+2. **Add your apps.** Choose **Add app**, enter each launch command and set its priority. Give the LLM higher priority if you want it to answer mid-render.
+3. **Try a handoff.** Open [Compatibility](tray/README.md#check-compatibility), choose an existing workflow and start the apps through VRAMShift. On Linux, [enable interruption](docs/linux.md#experimental-render-interruption) on the ComfyUI row first.
 
-1. **Check the GPU.** Open VRAMShift while the GPU is idle. [Diagnostics](tray/README.md#check-gpu-sharing) tests sharing with small local buffers.
-2. **Choose your apps.** Use the agent prompt above or **Add app**. Choose a priority and a distinct port for each server.
-3. **Try a handoff.** Open [Compatibility](tray/README.md#check-compatibility) for a suggestion based on your apps. Use an existing workflow. On Linux, [enable interruption](docs/linux.md#experimental-render-interruption) on the ComfyUI row for mid-render replies.
-
-No suitable pair installed yet? [Watch a real GPU handoff](docs/media/handoff-4090.webm).
-
-![VRAMShift launcher with Muse Glimmer 1.5 30B in llama.cpp, ComfyUI running Qwen Image and Wan, and Basalt with Qwen4-35B-A3B saved for later](docs/media/desktop.png)
+![VRAMShift Unified Memory on Windows. Muse Glimmer is running in llama.cpp, two ComfyUI workers are parked in RAM and Basalt is ready to launch.](docs/media/desktop.png)
 
 *Example configuration with [measured per-app memory](docs/experiments/09-three-workers.md). You choose the apps and their priorities.*
 
@@ -110,11 +93,11 @@ No suitable pair installed yet? [Watch a real GPU handoff](docs/media/handoff-40
 
 ### What ran on one GPU?
 
-On a 24 GiB RTX 4090, Wan 2.1 was generating a video when a second ComfyUI instance started a Qwen Image 2.1 job. Two steps into the image, we asked Muse Glimmer 1.5 a question.
+On a 24 GiB RTX 4090, one ComfyUI instance was rendering a Wan 2.1 video when a second instance started generating a Qwen Image 2.1 still. Two steps into the image, we asked Muse Glimmer 1.5 a question.
 
 ![Timeline on a 24 GiB RTX 4090. Wan paused for Qwen Image, then Glimmer answered. Qwen resumed first, followed by Wan.](docs/media/three-way.svg)
 
-Glimmer finished its 24-token reply in **4.13 s**. VRAMShift parked up to **46.9 GiB in system RAM**. All three processes stayed alive and both renders kept their original job IDs. [One Windows trial, 16K context, with settings and output checks](docs/experiments/09-three-workers.md).
+In this [earlier trial](docs/experiments/09-three-workers.md) with parallel saves, Glimmer started answering in **3.67 s** and finished its 24-token reply in **4.13 s**. VRAMShift parked up to **46.9 GiB in system RAM**. All three processes stayed alive and both renders kept their original job IDs.
 
 In a [separate 83-second run](docs/local-agent.md#from-a-still-to-a-video), Glimmer chose a scene, reviewed the image, directed the animation and checked the last frame. [Watch the resulting video](docs/media/teapot.mp4).
 
@@ -122,12 +105,9 @@ In a [separate 83-second run](docs/local-agent.md#from-a-still-to-a-video), Glim
 
 > “Wait, this is for a phone. Are we rendering in landscape?”
 
-Your agent can check the settings while there’s still time to change direction. In a Wan video test, letting Glimmer answer before the next sampling step saved **over two and a half minutes of waiting**. The render took **8 seconds longer**.
+Your agent can check the settings while there’s still time to change direction. On a Wan video, Glimmer started answering in **4.23 seconds**. Waiting until Wan finished took **160.95 seconds**. The render took **8 seconds longer**.
 
-| When does Glimmer get the GPU? | Median time from question to first token |
-| --- | ---: |
-| Wait for Wan to finish the video | 160.95 s |
-| Pause Wan, answer, then resume the same video | **4.23 s** |
+![Time from a question during a Wan render to Glimmer’s first token. Waiting for the render took 160.95 seconds. Pausing it for the reply took 4.23 seconds.](docs/media/video-reply.svg)
 
 Windows RTX 4090 · Glimmer launched first with 131K context · 10 runs per mode. This comparison comes from an [earlier 320-trial study](docs/qualification.md#320-trials-on-one-rtx-4090). All 80 matched sets produced identical pixels across the four scheduling modes.
 
@@ -144,13 +124,13 @@ ComfyUI resumed the same job after each reply and matched the control image pixe
 
 ### When your agent needs an answer before it can continue
 
-**Three required replies and one image in 29.18 s.** VRAMShift Performance took **67% less time** than llama-swap v285 and **60% less time** than native llama.cpp sleep and ComfyUI unload in this Windows test.
+**Three replies and one image in 29.18 s.** VRAMShift Performance took **67% less time** than llama-swap v285 and **60% less time** than native llama.cpp sleep and ComfyUI unload in this Windows test.
 
 Every method ran four two-step Qwen Image jobs. At steps 2, 4 and 6, the next stage waited for the same short Glimmer reply. The clock included all three handoffs and any server restarts. The replies and decoded pixels matched across methods.
 
 ![Mean time to finish the staged workflow on Windows. VRAMShift Performance 29.18 s, Conservative 41.02 s, native sleep and unload 73.53 s, llama-swap v285 88.70 s.](docs/media/workflow-time.svg)
 
-Windows RTX 4090 · 24 GiB · means after warmup. Performance used [opt-in GPU verification](docs/experiments/18-word-check.md) across four runs. Conservative used byte-for-byte checks. The three other configurations each had two earlier runs on the same card. [All timings and settings](docs/benchmarks.md#three-replies-and-one-image).
+Windows RTX 4090 · 24 GiB · means after warmup. Performance used [opt-in GPU verification](docs/experiments/18-word-check.md) across four runs. Conservative used byte-for-byte checks. Each of the other configurations had two earlier runs on the same card. [All timings and settings](docs/benchmarks.md#three-replies-and-one-image).
 
 ### What changes with CUDA Unified Memory?
 
@@ -179,13 +159,11 @@ In a [separate real-model test](docs/experiments/23-windows-extension.md#glimmer
 
 ## Will it work on my GPU?
 
-VRAMShift can help when your models run individually but hit [CUDA out of memory](docs/choosing.md#can-this-help-with-cuda-out-of-memory) together. By default, each workload needs enough room on its turn. Parked apps can use system RAM and, optionally, their original model files.
+VRAMShift is a good fit if your models run individually but hit [CUDA out of memory](docs/choosing.md#can-this-help-with-cuda-out-of-memory) together. By default, each workload needs enough room on its turn. Parked apps can use system RAM and, optionally, their original model files.
 
 For a single allocation that exceeds VRAM, see the [experimental Windows host extension](#can-a-single-cuda-allocation-exceed-vram-on-windows) and [Linux managed memory](docs/linux.md#cuda-unified-memory-for-llamacpp).
 
-**One NVIDIA GPU** is enough. The published hardware results cover individual NVIDIA cards.
-
-**Multiple GPUs** are [experimental](docs/gpu-groups.md). Pin apps to separate cards to run them together, or let one llama.cpp server split a model across both. When another app needs a shared card, VRAMShift schedules the split model as one job. Each part returns to its original GPU before the model resumes. The multi-card paths have passed simulations. Physical dual-GPU testing is pending.
+We tested on a **24 GiB RTX 4090** and an **8 GiB RTX 4070 Laptop**. [Multiple GPUs](docs/gpu-groups.md) are experimental. The scheduler can assign apps to different cards or group the cards used by a split model. Each allocation returns to its original GPU. This path has passed simulations and awaits physical dual-GPU tests.
 
 | Platform | What to use |
 | --- | --- |
@@ -197,9 +175,10 @@ Launch each app through VRAMShift from the start. Existing processes cannot join
 
 ### Is this like unified memory on a Mac?
 
-You can keep more models available than your GPU could hold by itself. On a PC with a discrete NVIDIA GPU, VRAM and system RAM stay physically separate. VRAMShift decides **which app gets the GPU** and coordinates the handoff. Moving data still takes time, and each active workload needs enough room to run.
+A discrete NVIDIA GPU still has its own VRAM. VRAMShift keeps supported apps available by deciding which data needs to be there right now. The memory an app sees depends on its allocator and settings.
 
-On Windows we stream data in both directions and check the restored bytes by default. The optional host extension gives supported CUDA allocations one continuous address range, with part backed by GPU-accessible RAM. Repeated reads from RAM travel over PCIe. On supported native Linux systems, [CUDA Unified Memory for llama.cpp](docs/linux.md#cuda-unified-memory-for-llamacpp) can also let NVIDIA move individual pages on demand while VRAMShift schedules the apps.
+- **Windows** can save and restore tracked allocations. The [optional host extension](docs/cli.md#windows-host-extension) lets a supported CUDA allocation span VRAM and RAM. The GPU accesses the RAM portion over PCIe.
+- **Native Linux** can use [NVIDIA CUDA Unified Memory](docs/linux.md#cuda-unified-memory-for-llamacpp) for eligible allocations. The driver moves pages on demand while VRAMShift schedules the apps.
 
 ### What if the models add up to more than VRAM and RAM combined?
 
@@ -213,33 +192,34 @@ You choose the combination. Give each server its own port and priority. The laun
 
 ## How VRAMShift shares GPU memory
 
-Clients talk directly to your existing servers. On Windows, VRAMShift intercepts supported CUDA calls inside each app. On native Linux, it uses [CUDA process checkpoints](docs/linux.md#experimental-render-interruption) by default. The diagram shows one Windows setup.
+Clients connect directly to your servers. On Windows, VRAMShift transparently intercepts and orchestrates supported CUDA calls inside each app. On native Linux, the default scheduler uses [CUDA process checkpoints](docs/linux.md#experimental-render-interruption).
 
-![VS Code, a chat app and a browser connect directly to llama.cpp, Basalt and ComfyUI. VRAMShift sits between those apps and CUDA, moving data between GPU VRAM and system RAM.](docs/media/windows-handoff.svg)
+![On Windows, VRAMShift Unified Memory intercepts supported CUDA calls from llama.cpp, Basalt and ComfyUI. It moves data between GPU VRAM and system RAM and can read unchanged data from the original model file on SSD.](docs/media/windows-handoff.svg)
 
-In the Windows example, when a higher-priority app needs the GPU, VRAMShift waits for a safe point and moves tracked data from VRAM to system RAM. Before the paused app resumes, VRAMShift restores and verifies the data at the same GPU addresses. The trade-off is transfer time. [See how much time a switch costs](docs/qualification.md#how-much-time-did-interrupting-save).
+When a higher-priority app needs the GPU, VRAMShift waits for a safe point. It can save the paused app’s data in RAM, then restore it at the same GPU addresses. With [file backing](docs/experiments/16-file-backing.md) enabled, it can read unchanged blocks from the original model file on an SSD. Changed blocks stay in RAM. The model file is read-only.
 
 ## Inside a GPU handoff
 
-The [Rust controller](runtime/) uses a [scheduling policy written in Lean](VRAMShift/Desktop.lean) to decide which app gets the GPU next. GitHub Actions checks the proofs and audits their axiom dependencies. The [test suite](docs/verification.md#run-the-checks) also exercises the controller, simulates failed handoffs and replays real GPU traces.
+The [Rust controller](runtime/) runs a [scheduling policy written in Lean](VRAMShift/Desktop.lean). Some of the following optimizations are [opt-in](docs/cli.md#optional-windows-transfers). The best combination depends on your workload.
 
 | Technique | What it does |
 | --- | --- |
-| [RAM-backed CUDA allocations on Windows](docs/experiments/23-windows-extension.md) | A supported allocation can span VRAM and system RAM in one continuous address range. The GPU can access both parts directly. |
-| [Adaptive placement on Windows](docs/experiments/23-windows-extension.md#adaptive-placement-at-handoffs) | At a handoff, the opt-in policy can leave lightly used blocks in RAM after two observed turns. It restores hot blocks to VRAM. Repeated accesses count toward the threshold. If a kernel hides its access pattern, the next restore uses VRAM. |
-| [Demand paging on Linux](docs/experiments/19-unified-memory.md) | An idle llama.cpp process can yield the GPU while CUDA keeps its managed pages available for eviction. Pages that stay resident can skip the trip through RAM. |
-| [CUDA safe points](docs/experiments/13-safe-handoff.md#windows-handoff) | On Windows, VRAMShift checks that outstanding GPU work has finished and no new call slipped in. If the app is still busy, it keeps its turn. |
-| [Selective VRAM retention](docs/experiments/14-adaptive.md#how-a-turn-works) | The Windows controller reserves space for the incoming app and keeps parts of the paused model in any spare VRAM. Those blocks can skip the round trip through RAM. |
-| [Streaming restores](docs/experiments/17-stream.md#what-changed) | With streaming and overlap enabled on Windows, the LLM can start moving back into VRAM as the renderer releases space in 512 MiB increments. Execution waits for verification. |
-| [GPU memory verification](docs/experiments/18-word-check.md) | The Windows Performance configuration checks 64 KiB regions on the GPU. In the CPU replay, the same checks detected all 62.9 million injected changes across six test patterns. |
-| [File-backed snapshots](docs/experiments/16-file-backing.md) | Under RAM pressure, Windows can reuse bytes from a local model file after checking that they match the snapshot byte for byte. |
-| [CUDA checkpointing on Linux](docs/linux.md#experimental-render-interruption) | With interruption enabled, the Rust controller can checkpoint a ComfyUI process, let llama.cpp answer and restore the same render automatically. |
-| [Formal verification with Lean](docs/verification.md#what-lean-verifies) | Lean proves properties of the scheduling and transfer models, including bounds on how much VRAM a restore can use before the outgoing app finishes saving. |
+| [CUDA interception](docs/experiments/13-safe-handoff.md#windows-handoff) | On Windows, VRAMShift waits for outstanding GPU work to finish and blocks new submissions before moving data. |
+| [Adaptive scheduling](docs/experiments/20-adaptive.md) | When two workloads fit together, the scheduler can let both run. Under pressure it can switch back to priority scheduling. |
+| [Hot and cold allocations](docs/experiments/23-windows-extension.md#adaptive-placement-at-handoffs) | On Windows, eligible blocks with two lightly used turns can stay in RAM. Repeated accesses count toward the limit. High usage or incomplete observations favor VRAM on the next restore. |
+| [Streaming restores](docs/experiments/17-stream.md#what-changed) | The incoming app’s data can start moving back to VRAM as the outgoing app releases space, in 512 MiB increments. Execution waits for verification. |
+| [Selective retention](docs/experiments/14-adaptive.md) | Keep selected allocations in spare VRAM to avoid a round trip through RAM. |
+| [Changed blocks](docs/experiments/15-tiles.md) | Reuse saved blocks when checks show their contents still match. This cuts repeated transfers between the GPU and RAM. |
+| [File-backed snapshots](docs/experiments/16-file-backing.md) | Reclaim RAM by checking blocks against the original model file byte for byte and keeping only a reference to matching data. |
+| [RAM-backed CUDA allocations](docs/experiments/23-windows-extension.md) | A supported Windows allocation can span VRAM and RAM in one continuous address range. A CUDA kernel can read and write both parts. |
+| [Linux checkpointing](docs/linux.md#experimental-render-interruption) and [demand paging](docs/experiments/19-unified-memory.md) | Pause and restore supported CUDA processes. For eligible managed allocations, let the NVIDIA driver migrate pages on demand. |
+| [GPU verification](docs/experiments/18-word-check.md) | Performance mode checks 64 KiB regions on the GPU. A CPU replay of the checks detected all 62.9 million injected changes across six patterns. The default policy compares every restored byte. |
+| [Formal verification](docs/verification.md#what-lean-verifies) | Lean proves properties of the scheduling and memory models, including restore budgets and data preservation under stated assumptions. Tests and GPU traces check the implementation. |
 
 ## Evaluate or contribute
 
 - [Compare approaches](docs/choosing.md) for model swapping, GPU job queues and CUDA memory management.
-- [Replay recorded tests](evidence/README.md) locally without a GPU, or [report a hardware result](https://github.com/Syraxius/vram-shift/issues/new?template=hardware.yml).
+- [Replay recorded tests](evidence/README.md) locally without a GPU, or [report a hardware result](https://github.com/Syraxius/vramshift-unified-memory/issues/new?template=hardware.yml).
 - [Inspect the Lean proofs](docs/verification.md#what-lean-verifies) for scheduling and memory safety properties. [Run the checks](docs/verification.md#run-the-checks) before contributing.
 
 [Changelog](CHANGELOG.md) · [Roadmap](docs/roadmap.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Authors and citation](AUTHORS.md)

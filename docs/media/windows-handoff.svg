@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 528" width="1080" height="528" fill="#f5f9ff" role="img" aria-labelledby="title description">
-  <title id="title">Where VRAMShift runs on Windows</title>
-  <desc id="description">Clients talk directly to their apps. VRAMShift handles supported CUDA calls inside llama.cpp, Basalt and ComfyUI. One app at a time uses the GPU. Tracked memory can move from VRAM to system RAM and back.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 548" width="1080" height="548" fill="#f5f9ff" role="img" aria-labelledby="title description">
+  <title id="title">VRAMShift Unified Memory on Windows</title>
+  <desc id="description">Clients connect to llama.cpp, Basalt and ComfyUI. VRAMShift Unified Memory transparently intercepts and orchestrates supported CUDA calls. GPU data moves between VRAM and system RAM. When file backing is enabled, the original model file on SSD supplies unchanged blocks.</desc>
   <style>
     text { font-family: "Segoe UI", "DejaVu Sans", sans-serif; text-anchor: middle }
     .client { font-size: 21px; font-weight: 600; fill: #cfdef0 }
@@ -8,7 +8,7 @@
     .detail { font-size: 19px; fill: #c3d5ea }
     .icon { stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; fill: none }
   </style>
-  <rect width="1080" height="528" rx="20" fill="#091525"/>
+  <rect width="1080" height="548" rx="20" fill="#091525"/>
 
   <!-- Requests go straight to the application's own server. -->
   <g class="icon" stroke="#b6cae3">
@@ -46,33 +46,56 @@
     <path d="M880 202v35m-6-6 6 8 6-8z" stroke="#c4a8ff" fill="#c4a8ff"/>
   </g>
   <rect x="44" y="251" width="992" height="96" rx="16" fill="#132c47" stroke="#5187b2" stroke-width="2"/>
-  <g transform="translate(94 267)">
+  <g transform="translate(74 267)">
     <path d="M6 14H20L31 34 24 48Z" fill="#71a9ff"/>
     <path d="M25 53L40 24 33 21 58 11 57 36 51 30 40 53Z" fill="#54efce"/>
   </g>
-  <text x="271" y="311" font-size="35" font-weight="700">VRAMShift</text>
-  <path d="M432 274v50" stroke="#4a6a89" stroke-width="2"/>
-  <text x="734" y="307" font-size="23" font-weight="600">One app gets the GPU at a time</text>
-  <path d="M222 347v40m-6-6 6 8 6-8z" stroke="#61e4c8" fill="#61e4c8" stroke-width="3" stroke-linejoin="round"/>
+  <text x="245" y="296" font-size="32" font-weight="700">VRAMShift</text>
+  <text x="245" y="323" font-size="20" font-weight="600" fill="#83e8d8">Unified Memory</text>
+  <path d="M384 270v58" stroke="#4a6a89" stroke-width="2"/>
+  <g font-size="23" font-weight="600">
+    <text x="710" y="293">Transparently intercepts and orchestrates</text>
+    <text x="710" y="323">supported CUDA calls</text>
+  </g>
+  <path d="M177 347v40m-6-6 6 8 6-8z" stroke="#61e4c8" fill="#61e4c8" stroke-width="3" stroke-linejoin="round"/>
 
-  <!-- Active mappings and saved memory are distinct from the request path. -->
-  <rect x="44" y="402" width="356" height="94" rx="15" fill="#102333" stroke="#3a6272" stroke-width="2"/>
-  <rect x="680" y="402" width="356" height="94" rx="15" fill="#102333" stroke="#3a6272" stroke-width="2"/>
-  <g class="icon" stroke="#62e6cb" transform="translate(111 449)">
+  <!-- Snapshots can use an original model file as a read-only source. -->
+  <g stroke-width="2">
+    <rect x="44" y="402" width="266" height="112" rx="15" fill="#102333" stroke="#39887e"/>
+    <rect x="407" y="402" width="266" height="112" rx="15" fill="#102333" stroke="#507eac"/>
+    <rect x="770" y="402" width="266" height="112" rx="15" fill="#1d2036" stroke="#9182bf"/>
+  </g>
+  <g class="icon" stroke="#62e6cb" transform="translate(87 458)">
     <rect x="-18" y="-18" width="36" height="36" rx="5"/>
     <rect x="-9" y="-9" width="18" height="18" rx="2"/>
     <path d="M-10-24v6m10-6v6m10-6v6m-20 36v6m10-6v6m10-6v6M-24-10h6m-6 10h6m-6 10h6m36-20h6m-6 10h6m-6 10h6"/>
   </g>
-  <g class="icon" stroke="#98c1f2" transform="translate(746 449)">
-    <rect x="-26" y="-15" width="52" height="30" rx="4"/>
-    <path d="M-26 7h52M-16-7v7m11-7v7M5-7v7m11-7v7M-16 11v4m11-4v4m10-4v4m11-4v4"/>
+  <g class="icon" stroke="#98c1f2" transform="translate(449 458)">
+    <rect x="-24" y="-15" width="48" height="30" rx="4"/>
+    <path d="M-24 7h48M-15-7v7m10-7v7M5-7v7m10-7v7M-15 11v4m10-4v4m10-4v4m10-4v4"/>
   </g>
-  <text class="app" x="264" y="443">CUDA</text>
-  <text class="app" x="899" y="443">System RAM</text>
-  <text class="detail" x="264" y="474">Active app in VRAM</text>
-  <text class="detail" x="899" y="474">Parked app memory</text>
-  <path class="icon" d="M428 439h223m-10-8 10 8-10 8" stroke="#98c1f2"/>
-  <path class="icon" d="M652 459H429m10-8-10 8 10 8" stroke="#62e6cb"/>
-  <text class="detail" x="540" y="425">Save</text>
-  <text class="detail" x="540" y="487">Restore</text>
+  <g class="icon" stroke="#cbb4ff" transform="translate(810 458)">
+    <rect x="-21" y="-4" width="42" height="21" rx="5"/>
+    <path d="M-21 0l5-14q1-4 5-4h22q4 0 5 4l5 14M-13 7h11"/>
+    <circle cx="12" cy="7" r="1.5" fill="#cbb4ff"/>
+  </g>
+  <g font-size="23" font-weight="700">
+    <text x="208" y="453">GPU VRAM</text>
+    <text x="571" y="453">System RAM</text>
+    <text x="934" y="453">SSD · Optional</text>
+  </g>
+  <g font-size="17.5" fill="#c3d5ea">
+    <text x="208" y="482">Active CUDA data</text>
+    <text x="571" y="482">Saved GPU data</text>
+    <text x="934" y="482">Original model file</text>
+    <text x="358" y="433" fill="#a7d1ff">Save</text>
+    <text x="358" y="495" fill="#83e8d8">Restore</text>
+    <text x="722" y="450" fill="#d2c2fc">Read</text>
+  </g>
+  <g class="icon">
+    <path stroke="#98c1f2" d="M323 448h70m-9-7 9 7-9 7"/>
+    <path stroke="#62e6cb" d="M393 468h-70m9-7-9 7 9 7"/>
+    <path stroke="#cbb4ff" stroke-dasharray="7 7" d="M688 466h69"/>
+    <path stroke="#cbb4ff" d="M697 459l-9 7 9 7"/>
+  </g>
 </svg>

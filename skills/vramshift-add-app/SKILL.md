@@ -1,6 +1,6 @@
 ---
 name: vramshift-add-app
-description: Add, inspect or test local llama.cpp, ComfyUI, Basalt and other app profiles in an existing VRAMShift launcher. Use for new apps, port conflicts or a repeatable handoff test.
+description: Add, inspect or test local llama.cpp, ComfyUI, Basalt and other app profiles in an existing VRAMShift Unified Memory launcher. Use for new apps, port conflicts or a repeatable handoff test.
 ---
 
 # Add an app safely

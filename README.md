@@ -13,26 +13,26 @@
   &nbsp; <a href="LICENSE">Apache 2.0</a> &nbsp;·&nbsp; <a href="docs/alpha.md">Experimental alpha</a>
 </p>
 
-**Keep your local LLM running while ComfyUI generates images and video.**
+**Keep multiple local AI apps running on one NVIDIA GPU, even when their models won’t fit in VRAM together.**
 
-Unloading your LLM frees up VRAM for ComfyUI. It also takes your local agent offline before it can review the image and start the video.
+Choose the [apps you use](#will-it-work-on-my-gpu), set their priorities and let them take turns automatically. You or your agent can switch between workloads without manually unloading models or restarting servers.
 
-VRAMShift keeps both apps running on **one NVIDIA GPU**. Even when the models won’t fit in VRAM together, you can give your agent the whole job in one prompt.
+For example, unloading your LLM to make room for an image model also takes your local agent offline. With VRAMShift, you can give it the whole job in one prompt.
 
 > “Generate a hot air balloon over a lake, then turn the image into a video.”
 
-Your own agent uses a **local LLM** to prompt a **local image model**, review the still and pass it to a **local video model**. [See a complete run with Muse Glimmer, Qwen Image and Wan](docs/local-agent.md#from-a-still-to-a-video).
+Your own agent uses a **local LLM** to prompt a **local image model**, review the still and pass it to a **local video model**. [See how Muse Glimmer did this with ComfyUI](docs/local-agent.md#from-a-still-to-a-video).
 
 Your agent can keep working and handle issues as they come up. Ask “How’s it going?” halfway through a supported render. **After your agent replies, ComfyUI transparently resumes video generation from where it paused.**
 
-VRAMShift lets you **oversubscribe VRAM** by moving data between GPU and system memory at the **CUDA layer**. [Supported apps](#will-it-work-on-my-gpu) like llama.cpp, ComfyUI and Basalt take turns automatically. No manual model swaps, app restarts, code changes or API proxy.
+VRAMShift lets you **oversubscribe VRAM** by moving data between VRAM and system RAM at the **CUDA layer**. Supported apps keep their usual APIs. No code changes or API proxy required.
 
 **Other ways to use VRAMShift**
 
-- **Keep coding.** Ask [your local coding assistant](docs/agents.md#which-apps-should-i-launch) to review a patch while ComfyUI renders a video.
-- **Prioritize a quick preview.** [Run an image job](docs/experiments/09-three-workers.md) in a second ComfyUI instance, then let the original video resume.
-- **Keep a large LLM available.** Leave [DeepSeek running in Basalt](docs/experiments/11-basalt.md#what-the-hardware-runs-establish) and generate images between prompts.
+- **Keep coding.** Ask [your coding assistant](docs/agents.md#which-apps-should-i-launch) to review a patch through llama.cpp while a video renders in the background.
 - **Share a laptop GPU.** On Linux, [two PyTorch workers](docs/linux.md#optional-pytorch-test) took turns on an 8 GiB card with 4.5 GiB of synthetic weights each.
+- **Keep a large LLM available.** Leave [DeepSeek running in Basalt](docs/experiments/11-basalt.md#what-the-hardware-runs-establish) and run another GPU workload between prompts.
+- **Prioritize a quick preview.** [Render a still during a long video job](docs/experiments/09-three-workers.md), then pick up where the video left off.
 
 **[Set up with an agent](#setup-with-an-agent)** · [Quick start](#quick-start) · [Benchmarks](#benchmarks) · [Compatibility](#will-it-work-on-my-gpu) · [Docs](docs/README.md)
 
@@ -151,7 +151,7 @@ In principle, that lets you keep models open whose combined size exceeds physica
 
 ### Can I use two LLMs or add an audio model?
 
-The launcher accepts additional CUDA applications. Give each server its own port and priority. The [tested configurations](compatibility.json) cover specific models and runtimes. For a new combination, [check a round trip](docs/agents.md#verify-a-real-handoff) with your own apps before relying on it.
+You choose the combination. Give each server its own port and priority. The launcher has integrations for llama.cpp, Basalt and ComfyUI, plus an [experimental CUDA option on Windows](docs/cli.md#definitions-and-telemetry). For two LLMs, audio or a custom workload, review the [tested configurations](compatibility.json) and [check a round trip](docs/agents.md#verify-a-real-handoff) with your own apps.
 
 ## How VRAMShift shares GPU memory
 

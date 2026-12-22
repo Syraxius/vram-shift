@@ -4,6 +4,15 @@
 
 Measurements in this report are historical development runs. Revision identifiers refer to the original builds. See [evidence provenance](../evidence/README.md) for replay instructions.
 
+## Tested configurations
+
+| Platform | GPU | Workloads and results |
+| --- | --- | --- |
+| Windows 11 | GeForce RTX 4090 · 24 GiB | [Glimmer with two ComfyUI renders](experiments/24-three-performance.md) · [CUDA allocation test](experiments/23-windows-extension.md#one-contiguous-allocation) · [Basalt](experiments/11-basalt.md) |
+| Native Linux | GeForce RTX 4070 Laptop · 8 GiB | [Qwen3 with ComfyUI image and video workflows](linux.md#native-image-and-video-results) · [CUDA Unified Memory](experiments/19-unified-memory.md) |
+
+For app versions, driver requirements and per-workload results, see the [compatibility data](../compatibility.json). To check another configuration, [compare a handoff with an uninterrupted run](test-your-stack.md).
+
 ## Native Linux preemption
 
 The [RTX 4070 Laptop trials](linux.md#experimental-render-interruption) on `2b5ef67` used the GitHub build from `main`. Each of four renders resumed three times. The six reports include the uninterrupted controls and identify every checkpoint by role. Replay with `python3 tools/evaluate.py --os linux`.

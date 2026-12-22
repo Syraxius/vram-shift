@@ -38,7 +38,7 @@
   },
   "design": {
     "windows_handoff": "safe point during supported CUDA workloads",
-    "linux_handoff": "idle by default, opt-in ComfyUI interruption on main",
+    "linux_handoff": "idle by default, opt-in ComfyUI interruption on alpha.2 or main",
     "proxy_required":false,
     "client_endpoints":"unchanged",
     "resident_workers":"one active owner per physical GPU",

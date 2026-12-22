@@ -162,9 +162,9 @@ On the same Linux laptop, [adaptive scheduling](docs/experiments/20-adaptive.md)
 
 ### Can a single CUDA allocation exceed VRAM on Windows?
 
-**25 GiB behind one CUDA pointer on a 24 GiB RTX 4090.** In a [synthetic test](docs/experiments/23-windows-extension.md), a kernel wrote across the boundary between 16 GiB of VRAM and 9 GiB of system RAM. After other processes used the GPU, every byte checked out.
+**One 25 GiB buffer on a 24 GiB RTX 4090.** In our [CUDA allocation test](docs/experiments/23-windows-extension.md#one-contiguous-allocation), a kernel wrote across the boundary between 16 GiB of VRAM and 9 GiB of system RAM using a single pointer. After other processes used the GPU, the original app resumed and verified every byte.
 
-In a [separate real-model test](docs/experiments/23-windows-extension.md#glimmer-and-comfyui), we limited Glimmer to 16 GiB of VRAM on the same card. It used **2.48 GiB of additional RAM** and answered three questions during a single ComfyUI render. The replies and image matched the control. A single model larger than the physical card still needs testing.
+In a separate [Glimmer and ComfyUI test](docs/experiments/23-windows-extension.md#glimmer-and-comfyui) on the same card, we set Glimmer’s VRAM budget to **16 GiB**. It used **2.48 GiB of additional system RAM** and answered three questions during one render. All three replies and the image matched the control.
 
 [Windows host extension settings](docs/cli.md#windows-host-extension) · [Tested Linux workflows](docs/linux.md#native-image-and-video-results)
 
@@ -176,7 +176,7 @@ VRAMShift is a good fit if your models run individually but hit [CUDA out of mem
 
 For a single allocation that exceeds VRAM, see the [experimental Windows host extension](#can-a-single-cuda-allocation-exceed-vram-on-windows) and [Linux managed memory](docs/linux.md#cuda-unified-memory-for-llamacpp).
 
-We tested on a **24 GiB RTX 4090** and an **8 GiB RTX 4070 Laptop**. [Multiple GPUs](docs/gpu-groups.md) are experimental. The scheduler can assign apps to different cards or group the cards used by a split model. Each allocation returns to its original GPU. This path has passed simulations and awaits physical dual-GPU tests.
+Open [Compatibility](tray/README.md#check-compatibility) to see your GPU, driver, free VRAM and available system RAM. [Compare tested setups](docs/qualification.md#tested-configurations) or [try a handoff with your own models](docs/agents.md#verify-a-real-handoff).
 
 | Platform | What to use |
 | --- | --- |
@@ -185,6 +185,8 @@ We tested on a **24 GiB RTX 4090** and an **8 GiB RTX 4070 Laptop**. [Multiple G
 | [Basalt RTX40](docs/benchmarks.md#should-i-try-it) | Tested with Qwen and DeepSeek on Windows and Qwen on Linux. The amount of VRAM reclaimed depends on cache settings. |
 
 Launch each app through VRAMShift from the start. Existing processes cannot join a session. This alpha covers selected CUDA paths. [Check the tested configurations](compatibility.json) and [known limits](docs/release.md#known-failure-boundaries) before running long jobs.
+
+[Multiple GPUs](docs/gpu-groups.md) are experimental. The scheduler can assign apps to different cards or group the cards used by a split model. Each allocation returns to its original GPU. This path has passed simulations and awaits physical dual-GPU tests.
 
 ### Is this like unified memory on a Mac?
 

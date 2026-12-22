@@ -27,6 +27,13 @@ Your agent can keep working and handle issues as they come up. Ask “How’s it
 
 VRAMShift lets you **oversubscribe VRAM** by moving data between GPU and system memory at the **CUDA layer**. [Supported apps](#will-it-work-on-my-gpu) like llama.cpp, ComfyUI and Basalt take turns automatically. No manual model swaps, app restarts, code changes or API proxy.
 
+**Other ways to use VRAMShift**
+
+- **Keep coding.** Ask [your local coding assistant](docs/agents.md#which-apps-should-i-launch) to review a patch while ComfyUI renders a video.
+- **Prioritize a quick preview.** [Run an image job](docs/experiments/09-three-workers.md) in a second ComfyUI instance, then let the original video resume.
+- **Keep a large LLM available.** Leave [DeepSeek running in Basalt](docs/experiments/11-basalt.md#what-the-hardware-runs-establish) and generate images between prompts.
+- **Share a laptop GPU.** On Linux, [two PyTorch workers](docs/linux.md#optional-pytorch-test) took turns on an 8 GiB card with 4.5 GiB of synthetic weights each.
+
 **[Set up with an agent](#setup-with-an-agent)** · [Quick start](#quick-start) · [Benchmarks](#benchmarks) · [Compatibility](#will-it-work-on-my-gpu) · [Docs](docs/README.md)
 
 [![Play the 54-second walkthrough. ComfyUI pauses a video at 53% while llama.cpp answers, then resumes on the same GPU.](docs/media/walkthrough.gif)](docs/media/walkthrough.gif?raw=true)

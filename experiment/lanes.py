@@ -61,11 +61,25 @@ def exercise(a, folder, record):
     record["tokens"] = a.tokens
     record["cpu_sets"] = []
     pool = a.cpus
+    if a.balance:
+        plan = call("tune", "balance", str(a.balance.resolve(strict=True)))
+        require(plan["preview"] and len(plan["selected"]) == n, "Unexpected balance preview")
+        record["selected"] = plan["selected"]
     for i, spec in enumerate(a.profiles):
         # GPU layers, attention cache on GPU, threads, measured peak, lane.
         layers, kv, threads, peak, lane = spec.split(",")
-        cpus = call("tune", "cpus", threads, pool)
-        pool = cpus["remaining"]
+        if a.balance:
+            row = plan["selected"][i]
+            name = "layers" if layers != "99" else "gpu" if kv == "1" else "host-kv"
+            chosen = row["cpu_ids"].split(",")
+            require(row["profile"] == name and row["working_set_mib"] == int(peak)
+                    and len(chosen) == int(threads) and set(chosen) <= set(pool.split(",")),
+                    "Profile differs from the measured plan")
+            pool = ",".join(cpu for cpu in pool.split(",") if cpu not in chosen)
+            cpus = dict(variable="VRAMSHIFT_CPUS=" + row["cpu_ids"])
+        else:
+            cpus = call("tune", "cpus", threads, pool)
+            pool = cpus["remaining"]
         flags = ["-m", str(model), "--host", "127.0.0.1", "--port", str(ports[i]),
                  "-ngl", layers, "-c", str(a.context), "-np", "1", "--slots", "-fa", "on",
                  "-t", threads, "-tb", threads, "-b", "256", "-ub", "256",
@@ -203,6 +217,7 @@ def main():
     p.add_argument("--context", type=int, default=32768)
     p.add_argument("--minimum-free", type=int, required=True)
     p.add_argument("--cpus", required=True)
+    p.add_argument("--balance", type=Path, help="Check these profiles and apply the study's CPU sets")
     p.add_argument("--tokens", type=int, default=32)
     p.add_argument("--cases", type=int, choices=range(1, 7), default=3)
     p.add_argument("--together-only", action="store_true")

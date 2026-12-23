@@ -27,8 +27,11 @@
 | What you want to do | How VRAMShift helps |
 | --- | --- |
 | **Fit a larger model** | Inspect a GGUF before loading it. [Plan which layers to keep on the GPU](docs/cli.md#plan-a-shared-launch) and how much space to leave for another app. |
+| **Tune one model** | Compare memory, CPU and cache settings with [the same prompts and output checks](#can-one-model-run-faster). Keep the engine’s own optimizations. |
 | **Finish two jobs sooner** | Run compatible workloads together when their budgets fit. [Eight images and eight LLM replies](#can-two-models-finish-sooner-together) took **35% less time** together than in sequence. |
 | **Keep your agent available** | Oversubscribe VRAM by parking GPU data in system RAM. Give the LLM priority so it can [answer during a render](#when-you-need-to-change-course-mid-render), then resume the same job. |
+
+**New in [source builds](docs/cli.md#compare-memory-layouts-and-run-more-than-two-apps)** · If two of three apps fit, keep one resident while the other two share the remaining space. With three llama.cpp servers, [18 replies took 61% less time on Windows and 40% less on Linux](#what-if-only-two-of-three-apps-fit) than on alpha.4.
 
 **Already running two apps at once?** In a [Windows test with llama.cpp and ComfyUI](docs/experiments/35-release.md#what-changes-if-both-apps-already-fit), setting GPU budgets left **2.9 GiB more VRAM free** at peak use. An image and a reply averaged **4.48 s** with VRAMShift and **4.45 s** running both apps directly.
 
@@ -131,7 +134,15 @@ The result gives the number of GPU and host layers. Apply the split with your en
 
 [Windows and Linux results](docs/experiments/35-release.md) · [How to read the comparisons](docs/benchmarks.md#how-to-read-the-results) · [Replay the data](docs/benchmarks.md#replay-without-a-gpu) · [Test your own apps](docs/test-your-stack.md)
 
-We tested the published **alpha.4** kits with the same inputs in each comparison. The application timings start with warm servers. Earlier builds are labeled separately.
+Application timings start with warm servers. Unless labeled otherwise, results use the published **alpha.4** kits. Each comparison uses the same inputs on the same machine.
+
+### What if only two of three apps fit?
+
+**Source build** · Keep the highest-priority server on the GPU. Let the other two take turns in a second [lane](docs/cli.md#keep-other-apps-running-during-a-handoff). We sent six batches of three simultaneous requests to separate llama.cpp processes running Qwen3 4B. Each reply was 32 tokens. All 18 replies matched on each machine.
+
+![Total time for 18 replies. Windows RTX 4090 went from 39.70 to 15.43 seconds. Linux RTX 4070 Laptop went from 52.35 to 31.32 seconds.](docs/media/gpu-lanes.svg)
+
+**Changing where the cache lives helped even more.** On Windows, using llama.cpp’s own CPU attention cache for one server let all three keep their weights on the GPU at 32K context. The batches took **4.61 s** with VRAMShift and **4.75 s** with the same settings applied directly. The graph holds cache settings fixed to isolate scheduling. [All runs, planner selections and direct controls](docs/experiments/37-lanes.md)
 
 ### What ran on one GPU?
 
@@ -150,6 +161,8 @@ Glimmer started replying in **1.25 s**. Both renders resumed with their original
 - **With both apps running concurrently**, budgets of 5 GiB for llama.cpp and 15 GiB for ComfyUI raised the lowest sampled free VRAM from **0.82 to 3.72 GiB**. Average time per pair was 4.45 s in Standalone and 4.48 s with VRAMShift. [Two launches per mode](docs/experiments/35-release.md#what-changes-if-both-apps-already-fit)
 - **When a question arrived at step 2 of 8**, the median wait fell from 2.64 s to **0.66 s** compared with waiting for image completion. All 12 replies started before the image finished. The image took 0.53 s longer on average. Every image and reply matched. [How to measure an app pair](docs/cli.md#measured-concurrent-execution)
 
+In a [source build with separate CPU sets](docs/experiments/37-lanes.md#llamacpp-and-comfyui), the same eight images and replies took **35.56 s together** and **56.12 s in sequence**. All pixel and text hashes matched. The images alone took longer during overlap.
+
 ### How much does CPU placement help on Linux?
 
 On an **8 GiB RTX 4070 Laptop**, two llama.cpp servers shared eight CPU cores. One ran part of Qwen3 4B on the CPU. Spreading cores across both L2 caches saved **22.5%** in sequence. Overlapping requests brought the total saving to **32.4%**. All paired replies matched.
@@ -159,6 +172,8 @@ On an **8 GiB RTX 4070 Laptop**, two llama.cpp servers shared eight CPU cores. O
 With full GPU offload this small model ran fastest. Overlap added 0.9% and VRAMShift declined it. [Compare both configurations](docs/experiments/35-release.md#two-llamacpp-servers)
 
 ### Can one model run faster?
+
+**Source build** · [`tune balance`](docs/cli.md#compare-measured-settings) compares your engine’s own settings under a memory budget. With Qwen3 4B at 32K context and a 3,900 MiB limit, it selected eight CPU threads. Six held-out replies took **3.24 s**, down from **3.73 s** with two threads. Direct llama.cpp took 3.28 s with the same tuning. [Settings and output checks](docs/experiments/37-lanes.md#one-server)
 
 **Basalt went from 95 to 133 tokens/s** on six long Qwen4-35B-A3B replies with 4,096 GPU expert slots. We increased Basalt’s worker count from four to seven and used the [CPU planner](docs/cli.md#plan-a-shared-launch) to spread the same eight cores across four L2 caches.
 
@@ -262,10 +277,11 @@ The [Rust controller and CLI](runtime/) use a [Lean scheduling policy](VRAMShift
 | **Inspect the model** | [Read GGUF or safetensors headers](docs/cli.md#plan-a-shared-launch) without loading weights onto the GPU. For supported GGUF layouts, calculate the largest whole-layer split within supplied memory bounds, including space for the other app. |
 | **Tune CPU offload** | [Choose physical cores across L2 caches](docs/experiments/35-release.md#basalt-inference), check the effective CPU mask and compare worker counts with the same prompts. Each engine keeps its own kernels, quantization and caches. |
 | **Decide what can overlap** | [Measure two rounds](docs/cli.md#measured-concurrent-execution) of sequential and concurrent work, compare output hashes and check time to both results. Optional limits cover the slowest reply and background job. |
+| **Plan across apps** | In source builds, [compare measured profiles](docs/cli.md#compare-measured-settings) under CPU, RAM and VRAM limits. [Lanes](docs/cli.md#keep-other-apps-running-during-a-handoff) reserve the memory left behind by parked apps and let independent groups keep working. |
 | **Admit or take turns** | [Check live headroom](docs/experiments/20-adaptive.md) before sharing. If pressure rises, fall back to priority scheduling. Experimental [GPU groups](docs/gpu-groups.md) reserve a split model’s devices together and preserve the original GPU of each allocation. |
 | **Pause safely** | On Windows, [gate supported CUDA submissions](docs/experiments/13-safe-handoff.md#windows-handoff) and wait for outstanding operations. On Linux, [checkpoint eligible processes](docs/linux.md#experimental-render-interruption) through the driver. |
-| **Make room** | [Compact small Windows allocations](docs/experiments/29-compact.md) to reduce mapping overhead. [Retain selected blocks](docs/experiments/14-adaptive.md) in spare VRAM or [map eligible cold data to RAM](docs/experiments/23-windows-extension.md#adaptive-placement-at-handoffs). Hot and uncertain blocks return to VRAM. |
-| **Avoid duplicate copies** | [Reuse unchanged blocks](docs/experiments/15-tiles.md) and [match weights against read-only model files](docs/experiments/16-file-backing.md). Linux [custom streaming checkpoints](docs/experiments/34-planning.md#hardware-and-limits) can skip 64 KiB zero pages inside mixed tiles on supporting drivers. |
+| **Make room** | [Compact Windows allocations](docs/experiments/29-compact.md) to reduce mapping overhead. Source builds also [pack complementary sizes](docs/experiments/37-lanes.md#moving-fewer-bytes). [Retain selected blocks](docs/experiments/14-adaptive.md) in spare VRAM or [map eligible cold data to RAM](docs/experiments/23-windows-extension.md#adaptive-placement-at-handoffs). Hot and uncertain blocks return to VRAM. |
+| **Avoid duplicate copies** | [Reuse unchanged blocks](docs/experiments/15-tiles.md) and [match weights against read-only model files](docs/experiments/16-file-backing.md). Linux [streaming checkpoints](docs/experiments/34-planning.md#hardware-and-limits) can omit zero pages. Source builds [restore sparse regions directly](docs/experiments/37-lanes.md#moving-fewer-bytes) on supporting drivers. |
 | **Move less at a time** | [Stream restores](docs/experiments/17-stream.md#what-changed) into VRAM as the outgoing workload releases space. On Linux, eligible [CUDA Unified Memory](docs/experiments/19-unified-memory.md) allocations can use driver-managed demand paging. |
 | **Verify before resuming** | The default Windows path compares restored bytes. [Performance mode](docs/experiments/18-word-check.md) checks eligible regions on the GPU. A failed check can trigger a full comparison on retry. Unverified work stays paused. |
 | **Recover the session** | [Per-app guardians](docs/recovery.md) preserve workers across a scheduler restart. Agents can [track a ComfyUI job by ID](docs/local-agent.md#wait-for-a-job-or-an-alarm) without submitting it twice. |

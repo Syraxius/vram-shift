@@ -1,5 +1,7 @@
 # Reproduce the recorded GPU checks
 
+[Experiment 37](../docs/experiments/37-lanes.md) covers three-server scheduling and measured profile selection. Run `python3 tools/replay_lanes.py` to check [the samples](lanes.json), or use `--study windows-trio` to generate a `tune balance` input.
+
 [Experiment 36](../docs/experiments/36-windows-laptop.md) compares Qwen3 and Wan on an 8 GiB Windows laptop. Run `python3 tools/replay_release.py` to check the [saved results](windows-4070.json). The replay keeps initial setup failures separate from timed rounds and checks both the outputs and GPU handoffs.
 
 [Experiment 35](../docs/experiments/35-release.md) uses the [published alpha.4 binaries](alpha4.json). Run `python3 tools/replay_release.py` to validate the comparisons, check [three empty Windows profiles](first-run-windows.json) and recompute the charts’ inputs. Run `python3 tools/benchmark_charts.py --check` to check the committed figures.

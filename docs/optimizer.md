@@ -1,8 +1,20 @@
 # Inference and GPU scheduling research
 
-Updated 23 December 2026. Start with an oversized model, then measure the time to finish two jobs on the same card. The target is shorter end-to-end time on the same GPU with the same precision, inputs, output lengths and verified results. A 1.5–2× improvement is a research goal. Use measured numbers below for any performance claims.
+Updated 24 December 2026. Start with an oversized model, then measure the time to finish two jobs on the same card. The target is shorter end-to-end time on the same GPU with the same precision, inputs, output lengths and verified results. A 1.5–2× improvement is a research goal. Use measured numbers below for any performance claims.
 
 ## Evidence for the README
+
+- [Experiment 37](experiments/37-lanes.md) compares the released scheduler and a source build on both GPUs. The most useful change was keeping one grant live while two servers switch. For eligible profiles the planner can also find settings that avoid a transfer altogether. The fastest manual settings beat the solo-time estimate’s choice on the 4090. Preserve those direct controls. [Replay and export studies](../tools/replay_lanes.py)
+
+### What changed in the design
+
+We followed the path from launch flags and CPU affinity through physical device selection, admission, CUDA locking, storage and restore. Three separate costs showed up. A third server could evict unrelated work, the host reserve assumed an entire card per checkpoint, and a sparse checkpoint could still transfer a dense tile. The new policy handles the first two separately from the storage change.
+
+- [Multi-model scheduling measurements](https://arxiv.org/abs/2605.19593) and [KV offloading bottlenecks](https://arxiv.org/abs/2601.19910) motivated measuring the cost of different placements and comparing complete requests. The planner uses profile timings and output digests. It needs no model-specific layer recognition.
+- [GMLake](https://arxiv.org/abs/2401.08156) explores virtual memory stitching. Here the Windows worker fills compatible gaps inside an existing mapping and leaves live addresses unchanged.
+- [ChunkFlow](https://arxiv.org/abs/2605.11335) examines communication costs for chunked transfers. Our sparse restore bounds the number of uploads and falls back to a dense transfer for fragmented masks.
+
+### Published comparisons
 
 - [Experiment 35](experiments/35-release.md) repeats the Windows and Linux comparisons with the published alpha.4 binaries. The direct Basalt controls show what comes from tuning the CPU layout and what changes when the same profile uses the sharing DLL. The 8 GiB laptop also ran Wan with both servers in Standalone mode. Keep these controls next to the shared results.
 

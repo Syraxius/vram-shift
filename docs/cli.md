@@ -61,6 +61,48 @@ On a standalone Linux test row, [try managed allocation](linux.md#experimental-m
 
 For the [native Linux managed-memory pilot](linux.md#cuda-unified-memory-for-llamacpp), add `VRAMSHIFT_CHECKPOINT=managed` to `Variables` on a stopped shared llama.cpp row. Preserve the other lines. Check `managed_memory` on the running instance. On events with this flag, `Saved` means a confirmed lock and `Restored` means an unlock. These times measure the handoff. CUDA can move pages later. Use the `sequence` field to follow the sliding event window within one session. A gap requires a new observation.
 
+### Compare memory layouts and run more than two apps
+
+**Source builds after alpha.4.** The two steps below are independent. Start with `tune balance` to find a combination that can stay resident. If the apps cannot all stay resident, use lanes to limit which apps swap with each other. [Hardware examples and replay](experiments/37-lanes.md)
+
+#### Compare measured settings
+
+Run `vramshiftctl tune balance study.json` on the intended machine while the GPU is idle. The command previews settings without launching processes, submitting jobs or editing profiles. It accepts one to 32 apps on a single NVIDIA GPU. Each array in `apps` contains 1–16 profiles for **one** app, up to 256 combinations in total. Set `cpu_pool` to a comma-separated list of allowed logical CPUs. Use `gpu_limit_mib` and `host_limit_mib` to lower the live limits further.
+
+```sh
+# Inspect a complete example from the Linux laptop test.
+python3 tools/replay_lanes.py --study linux-pair > study.json
+./vramshiftctl tune balance study.json
+```
+
+For your own study, collect at least three individual timings per profile for the same cases in the same order. Each case pairs the work that would arrive together. Use short identifiers and hashes, keeping prompts, paths and credentials out of the file.
+
+| Field per profile | Meaning |
+| --- | --- |
+| `profile.name` | A unique label within the app. Keep a separate mapping to your engine settings. |
+| `profile.trials` | List of objects with `case`, `elapsed_us` and `output_sha256`. Include all outputs and use the same serialization for every trial. |
+| `peak_mib`, `host_mib`, `cpus` | Conservative upper bounds for VRAM and host RAM in MiB, and the number of CPU threads. Include temporary allocations and the largest working context. |
+
+Use the **first profile of each app as the output reference**. A different digest on one case excludes every combination using that profile. The planner sums the longest time in each case, assuming ideal overlap. It prefers less total work on a tie. The preview uses live available RAM minus 2 GiB and, on Windows, also checks available commit. Read `result.selected` in input order. Set `VRAMSHIFT_CPUS` to the returned `cpu_ids`, map each profile to the original arguments and confirm on fresh paired requests. Real jobs can contend for bandwidth, cache and compute. Keep the original settings if the measurements favor them.
+
+#### Keep other apps running during a handoff
+
+A **lane** is a group of apps that take turns. Distinct lanes may use the GPU concurrently. This is opt-in for one physical GPU. In a fresh session, add both variables to every participating shared row, one per line. For example, a Linux server measured to fit within 3,136 MiB and leave at most 704 MiB resident when parked would use
+
+```text
+VRAMSHIFT_WORKING_SET_MIB=3136
+VRAMSHIFT_LANE=auto:704
+```
+
+Measure the parked bound in isolation, including driver contexts, libraries and buffers left on the card. Add margin. On Windows, set `BudgetMiB` equal to the peak. Leave `Exclusive` off. Use ordinary backing and omit `--pair`. Unknown bounds are a reason to keep the default scheduler.
+
+- `auto` tries an independent lane first. Otherwise it selects a feasible lane with the lowest maximum priority, then the smallest increase in reserved VRAM. To group apps explicitly, replace `auto` with a lane number from 1 to 32.
+- Each lane reserves the sum of all parked bounds plus the largest difference between active and parked use. The total must leave 1,024 MiB on the card and 512 MiB of the initially free VRAM. The incoming peak must also fit with 512 MiB spare at launch. If another app in the lane has to park, the controller checks free memory again after it yields.
+- Inspect `result.adaptive.lanes`, `reserved_mib`, `mode` and each row’s `lane`, `parked_bound_mib` and `owner`. Under pressure the controller waits for safe handoffs and drains down to a single owner. These are scheduling bounds, not OS-enforced limits on other programs.
+- For a measured single-card Linux row using native checkpoints, if a full-board copy would leave too little RAM, the controller checks the greater of the declared peak and observed board usage plus 512 MiB, capped at total VRAM. It requires more than 2 GiB of spare RAM and checks again under the CUDA lock. Other checkpoint modes retain the full-board test.
+
+To revert, finish outstanding requests, stop the participating rows by instance ID, remove the lane settings and restart. Removing the measured peak as well restores the default memory policy.
+
 ### Plan a shared launch
 
 Use an idle, single-GPU system for capacity planning. Existing apps keep their settings. These commands are available in alpha.4 on Windows and Linux.

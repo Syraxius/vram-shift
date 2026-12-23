@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 434" width="900" height="434" role="img">
+<title>How quickly can three servers finish 18 replies?</title>
+<desc>Windows  ·  RTX 4090  ·  24 GiB. 39.70 s to 15.43 s. 61% less time. Linux  ·  RTX 4070 Laptop  ·  8 GiB. 52.35 s to 31.32 s. 40% less time.</desc>
+<rect width="900" height="434" rx="18" fill="#0e1e31"/>
+<g font-family="Segoe UI, Arial, Liberation Sans, sans-serif">
+<text x="30" y="46" font-size="25" fill="#f2f7ff" text-anchor="start" font-weight="700">How quickly can three servers finish 18 replies?</text>
+<text x="30" y="80" font-size="18" fill="#b3c7de" text-anchor="start" font-weight="400">Six batches of three simultaneous requests  ·  Qwen3 4B  ·  Lower is faster</text>
+<text x="30" y="122" font-size="20" fill="#f2f7ff" text-anchor="start" font-weight="700">Windows  ·  RTX 4090  ·  24 GiB</text>
+<text x="870" y="122" font-size="17" fill="#b3c7de" text-anchor="end" font-weight="400">32K context per server</text>
+<text x="30" y="161" font-size="18" fill="#f2f7ff" text-anchor="start" font-weight="400">alpha.4</text>
+<rect x="160" y="140.00" width="429.24" height="29.00" rx="5" fill="#79b0ff"/>
+<text x="601.2397940383023" y="161" font-size="18" fill="#f2f7ff" text-anchor="start" font-weight="700">39.70 s</text>
+<text x="30" y="204" font-size="18" fill="#f2f7ff" text-anchor="start" font-weight="400">Two lanes</text>
+<rect x="160" y="183.00" width="166.77" height="29.00" rx="5" fill="#58e6ca"/>
+<text x="338.77190318061275" y="204" font-size="18" fill="#f2f7ff" text-anchor="start" font-weight="700">15.43 s</text>
+<text x="870" y="204" font-size="18" fill="#58e6ca" text-anchor="end" font-weight="700">61% less time</text>
+<text x="30" y="276" font-size="20" fill="#f2f7ff" text-anchor="start" font-weight="700">Linux  ·  RTX 4070 Laptop  ·  8 GiB</text>
+<text x="870" y="276" font-size="17" fill="#b3c7de" text-anchor="end" font-weight="400">24K context per server</text>
+<text x="30" y="315" font-size="18" fill="#f2f7ff" text-anchor="start" font-weight="400">alpha.4</text>
+<rect x="160" y="294.00" width="566.00" height="29.00" rx="5" fill="#79b0ff"/>
+<text x="738.0" y="315" font-size="18" fill="#f2f7ff" text-anchor="start" font-weight="700">52.35 s</text>
+<text x="30" y="358" font-size="18" fill="#f2f7ff" text-anchor="start" font-weight="400">Two lanes</text>
+<rect x="160" y="337.00" width="338.55" height="29.00" rx="5" fill="#58e6ca"/>
+<text x="510.5538119363686" y="358" font-size="18" fill="#f2f7ff" text-anchor="start" font-weight="700">31.32 s</text>
+<text x="870" y="358" font-size="18" fill="#58e6ca" text-anchor="end" font-weight="700">40% less time</text>
+<text x="30" y="406" font-size="17" fill="#b3c7de" text-anchor="start" font-weight="400">Same settings within each pair. One server stays resident while two share the other lane.</text>
+</g>
+</svg>

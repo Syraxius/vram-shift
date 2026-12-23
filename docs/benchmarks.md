@@ -2,6 +2,8 @@
 
 [Release measurements](experiments/35-release.md) · [Hardware and app versions](qualification.md#tested-configurations) · [Raw samples](../evidence/alpha4.json) · [Reproduce a handoff](test-your-stack.md)
 
+[Source builds after alpha.4](experiments/37-lanes.md) add a three-server comparison, single-app profile selection, native Linux memory pressure and Windows allocation tests. Replay with `python3 tools/replay_lanes.py`. The Windows and Linux charts compare each system with its own baseline.
+
 ## How to read the results
 
 Choose the comparison that answers your question. Use the same model, context, GPU offload, render settings and inputs across launch modes. Time both the first reply token and the last completed output. A faster reply can delay the image or video.

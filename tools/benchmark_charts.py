@@ -468,6 +468,32 @@ def windows_laptop(report):
     return figure("Can an 8 GiB laptop answer while it renders?", " ".join(desc), 606, el)
 
 
+def lanes(_):
+    from tools.replay_lanes import load
+    measurements = load()
+    win, linux = measurements["windows"], measurements["linux"]
+    pairs = [("Windows  ·  RTX 4090  ·  24 GiB", "32K context per server", win),
+             ("Linux  ·  RTX 4070 Laptop  ·  8 GiB", "24K context per server", linux)]
+    el = [label(30, 80, "Six batches of three simultaneous requests  ·  Qwen3 4B  ·  Lower is faster", 18)]
+    limit = max(m[k]["together_us"] for _, _, m in pairs for k in ("release","lanes"))
+    details = []
+    for i, (device, context, result) in enumerate(pairs):
+        y = 122 + i * 154
+        old, new = (result[k]["together_us"] for k in ("release", "lanes"))
+        change = f"{1-new/old:.0%} less time"
+        el += [label(30, y, device, 20, WHITE, weight=700),
+               label(870, y, context, 17, MUTED, "end")]
+        for j, (name, value, color) in enumerate([("alpha.4", old, BLUE), ("Two lanes", new, MINT)]):
+            pos = y + 18 + j * 43
+            length = value / limit * 566
+            el += [label(30, pos+21, name, 18, WHITE), bar(160, pos, length, 29, color),
+                   label(172+length, pos+21, seconds(value / 1000), 18, WHITE, weight=700)]
+        el += [label(870, y+82, change, 18, MINT, "end", 700)]
+        details.append(f"{device}. {seconds(old / 1000)} to {seconds(new / 1000)}. {change}.")
+    el += [label(30, 406, "Same settings within each pair. One server stays resident while two share the other lane.", 17)]
+    return figure("How quickly can three servers finish 18 replies?", " ".join(details), 434, el)
+
+
 def capacity(report):
     alloc = report["windows"]["allocation"]
     data = json.loads((MEDIA.parents[1] / "evidence/windows-file-4090.json").read_bytes())
@@ -506,7 +532,7 @@ if __name__ == "__main__":
     from tools.replay_release import load
     results = load()
     data = stack_results()
-    for name, draw in (("workflow-time", elapsed), ("first-token", latency),
+    for name, draw in (("gpu-lanes", lanes), ("workflow-time", elapsed), ("first-token", latency),
                        ("video-reply", video_reply), ("unified-memory", unified),
                        ("three-performance", nested), ("cpu-inference", inference),
                        ("concurrent-inference", concurrent), ("linux-planning", planning),

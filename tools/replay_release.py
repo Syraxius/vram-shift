@@ -13,6 +13,7 @@ from tools.replay_three import measure
 
 ARCHIVE = ROOT / "evidence/alpha4.json"
 FIRST_RUN = ROOT / "evidence/first-run-windows.json"
+LAPTOP = ROOT / "evidence/windows-4070.json"
 REVISION = "75f6cc34b185b1cacffe9bb5ed85ebb5e250ca35"
 LINUX = "00d5905f4a5e876e4b541b43b56c3cfaa8959a938471d59431f2f14b157fcdea"
 WINDOWS = "8347e88c49671502a2e116fb33ae8b916bdb73bbe7403884464958075f5ca51b"
@@ -236,6 +237,96 @@ def videos(runs):
     return result
 
 
+def laptop_video(doc):
+    """Replay both orders of the Windows laptop test. Keep setup failures out of timing samples."""
+    from tools.check_stack import Refused
+    from tools.hardware_report import public_pair
+
+    check = doc["diagnostics"]
+    gpu = check["gpu"]
+    require(doc["schema"] == 1 and doc["origin"] == "project" and doc["system_ram_mib"] == 32387
+            and doc["page_file"] is False and check["apps_before"] == check["apps_after"] == 0
+            and check["catalog_changed"] is False and gpu["test"] == "windows-live" and gpu["status"] == "passed"
+            and gpu["manifest_sha256"] == WINDOWS and gpu["revision"] == REVISION
+            and (gpu["workers"], gpu["completed"], gpu["switches"], gpu["bytes"]) == (3, 5, 11, 72 << 20),
+            "laptop kit")
+    initial = doc["initial"]
+    require(set(initial) == {"standard", "split", "unload", "idle_check"}
+            and all(row["passed"] is False and row["failure"] for row in initial.values())
+            and not initial["idle_check"]["requests"], "laptop initial outcomes")
+    setup, reserve = doc["configuration"], doc["reserve_study"]
+    require(setup["working_set_mib"] == {"llama": 3136, "comfy": 3980}
+            and setup["reserve_mib"] == 2048 and setup["clock_resolution_ns"] == 15625000
+            and reserve["reserve_mib"] == 256 and reserve["clock_resolution_ns"] == 100,
+            "laptop reserve and clock")
+    modes = ("sequential", "interrupt", "native", "concurrent", "adaptive")
+    rounds, reduced = doc["rounds"], reserve["rounds"]
+    require(len(reduced) == 2 and all(set(r) == {"concurrent", "adaptive"} for r in reduced),
+            "laptop reserve runs")
+    require(len(rounds) == 2 and all(set(r) == set(modes) for r in rounds), "laptop runs")
+    base = rounds[0]["sequential"]
+    require(base["hardware"] == dict(platform="Windows", gpu="NVIDIA GeForce RTX 4070 Laptop GPU",
+                                     driver="621.40", total_mib=8188)
+            and base["revision"] == REVISION and base["graph_sha256"] == graph("wan-4070.json")
+            and base["node"] == "14" and base["steps"] == [5, 20, 35] and base["cache_prompt"] is False,
+            "laptop workload")
+    identity = ("hardware", "revision", "graph_sha256", "node", "steps", "cache_prompt")
+    for group in [initial, *rounds, *reduced]:
+        for run in group.values():
+            require(run["gpu_check"] == "passed" and all(run[k] == base[k] for k in identity), "laptop setup")
+    for group in rounds:
+        try:
+            pair = public_pair(group["sequential"], group["interrupt"])
+        except Refused as exc:
+            raise ValueError("Invalid laptop control pair") from exc
+        require(pair["frames"] == 9 and pair["verified_interruptions"] == 3, "laptop frame count")
+    for group in rounds + reduced:
+        for mode, run in group.items():
+            req = run["requests"]
+            render = run["render_ms"]
+            require(run["mode"] == mode and run["schema"] == 1 and run["preview"] is False
+                    and all(run[k] is True for k in ("passed", "same_instances", "cleanup_complete", "matches_warmup"))
+                    and (mode == "sequential" or run["matches_control"] is True)
+                    and run["frame_sha256"] == base["frame_sha256"]
+                    and run["reply_sha256"] == base["reply_sha256"] == [run["warmup_sha256"]] * 3
+                    and [r["step"] for r in req] == run["steps"], mode)
+            free = run["sampled_min_mib"]["free_vram"]
+            require(type(free) is int and 0 <= free <= base["hardware"]["total_mib"], "laptop VRAM")
+            ends = [r["sent_ms"] + r["completion_ms"] for r in req]
+            require(run["total_ms"] == max(render, *ends)
+                    and all(0 < r["sent_ms"] < render and 0 < r["first_token_ms"] <= r["completion_ms"]
+                            and (end < render) == r["before_finish"] for r, end in zip(req, ends))
+                    and all(a["sent_ms"] < b["sent_ms"] for a, b in zip(req, req[1:])), mode)
+            if mode == "native":
+                require(all(q["sent_ms"] + q["first_token_ms"] >= render for q in req), "native unload")
+            if mode in ("sequential", "interrupt"):
+                events = run["transfer_bytes"]
+                require(all(e["logical_bytes"] > 0 and e["ms"] >= 0 for e in events), "laptop transfers")
+                sequence = [(e["role"], e["kind"]) for e in events]
+                switch = [("renderer", "copied"), ("llm", "restored")]
+                if mode == "interrupt":
+                    switch = (switch + [("llm", "copied"), ("renderer", "restored")]) * 3
+                require(sequence == [("llm", "copied")] + switch, "laptop transfer order")
+            elif mode == "adaptive":
+                require(run["adaptive"]["mode"] == "concurrent" and run["joint_owner_step"] == 1
+                        and run["round_trips"] == 0 and not run.get("transfer_bytes"), "laptop overlap")
+            else:
+                require("round_trips" not in run and "transfer_bytes" not in run, "standalone control")
+    return {"reserve_2048_mib": laptop_medians(rounds), "reserve_256_mib": laptop_medians(reduced)}
+
+
+def laptop_medians(rounds):
+    result = {}
+    for mode in rounds[0]:
+        runs = [r[mode] for r in rounds]
+        requests = [q for r in runs for q in r["requests"]]
+        result[mode] = dict(first_ms=median(q["first_token_ms"] for q in requests),
+                            total_ms=median(r["total_ms"] for r in runs),
+                            early=sum(q["before_finish"] for q in requests),
+                            min_free_mib=min(r["sampled_min_mib"]["free_vram"] for r in runs))
+    return result
+
+
 def replay(doc):
     require(doc["schema"] == 1 and doc["revision"] == REVISION and doc["windows_manifest"] == WINDOWS
             and doc["linux_manifest"] == LINUX and doc["qwen_graph"] == graph("qwen.json")
@@ -263,6 +354,7 @@ def replay(doc):
 def load():
     result = replay(json.loads(ARCHIVE.read_bytes()))
     result["windows"]["first_run"] = first_run(json.loads(FIRST_RUN.read_bytes()))
+    result["windows"]["laptop_video"] = laptop_video(json.loads(LAPTOP.read_bytes()))
     return result
 
 

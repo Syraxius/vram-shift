@@ -4,6 +4,8 @@ Start with the [current test report](../qualification.md) for package results. E
 
 | Report | Question |
 | --- | --- |
+| [36 · Windows on an 8 GiB laptop](36-windows-laptop.md) | How quickly can Qwen3 answer while ComfyUI renders a Wan video with limited VRAM and 32 GB of RAM? |
+| [35 · Frameworks and VRAMShift](35-release.md) | How do engine offload, CPU placement and GPU sharing work together in the published alpha.4 kits? |
 | [34 · Workload planning](34-planning.md) | How do CPU placement, memory budgets and overlapping requests interact on an 8 GiB laptop and a 24 GiB desktop? |
 | [33 · Concurrent inference and rendering](33-concurrent.md) | When does overlap finish both jobs sooner, and when should the scheduler decline it? |
 | [32 · Inference with CPU offload](32-inference-placement.md) | How do worker count and cache placement affect a model that runs partly on the CPU? |

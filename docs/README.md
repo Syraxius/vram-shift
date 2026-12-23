@@ -7,7 +7,7 @@
 | Goal | Guide |
 | --- | --- |
 | Let a local LLM orchestrate image and video generation on one GPU | [Local agent workflow](local-agent.md) |
-| Reproduce alpha.4 inference, concurrent jobs and memory results | [Published package tests](experiments/35-release.md) and [offline replay](../tools/replay_release.py) |
+| Reproduce alpha.4 inference, concurrent jobs and memory results | [Published package tests](experiments/35-release.md) · [8 GiB Windows laptop](experiments/36-windows-laptop.md) · [Offline replay](../tools/replay_release.py) |
 | Run a local LLM while ComfyUI renders | [Quick start](../README.md#quick-start) and [desktop controls](../tray/README.md) |
 | Budget VRAM and CPU cores | [Shared launch planner](cli.md#plan-a-shared-launch) and [Linux and Windows tests](experiments/34-planning.md) |
 | Check whether two jobs finish sooner together | [Measured concurrency](experiments/33-concurrent.md) and [pair commands](cli.md#measured-concurrent-execution) |

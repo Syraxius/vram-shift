@@ -429,6 +429,45 @@ def release_video(report):
     return figure("Can the agent answer while Wan keeps rendering?", " ".join(desc), 488, top)
 
 
+def windows_laptop(report):
+    data = report["windows"]["laptop_video"]
+    large, small = data["reserve_2048_mib"], data["reserve_256_mib"]
+    rows = [("native", "Native · Sleep and unload", MUTED),
+            ("sequential", "VRAMShift · Wait for video", BLUE),
+            ("interrupt", "VRAMShift · Pause video", LAVENDER),
+            ("concurrent", "Standalone · Run together", MUTED),
+            ("adaptive", "VRAMShift · Run together", MINT)]
+    el = [label(30, 81, "Windows 11  ·  RTX 4070 Laptop 8 GiB  ·  Qwen3 4B + Wan 2.1 1.3B  ·  Three replies per video"),
+          label(30, 124, "ComfyUI reserve · 2 GiB", 17, GOLD, weight=600),
+          label(296, 124, "First token", 17, WHITE, weight=600),
+          label(605, 124, "All outputs", 17, WHITE, "end", 600),
+          label(650, 124, "Lowest free VRAM", 17, WHITE, weight=600),
+          f'<path d="M30 140H870" stroke="{GRID}"/>']
+    desc = []
+    longest = max(row["first_ms"] for group in (large, small) for row in group.values())
+    for i, (mode, name, color) in enumerate(rows + rows[-2:]):
+        lower = i >= len(rows)
+        if i in (0, len(rows)):
+            desc.append("ComfyUI reserve of 256 MiB." if lower else "ComfyUI reserve of 2 GiB.")
+        row = (small if lower else large)[mode]
+        y = 173 + i * 46 + (54 if lower else 0)
+        wait, total, free = row["first_ms"], seconds(row["total_ms"]), row["min_free_mib"] / 1024
+        delay = seconds(wait) if wait >= 1000 else f"{wait:g} ms"
+        el += [label(30, y, name, 18, color, weight=600),
+               bar(296, y-16, 106, 20, GRID), bar(296, y-16, 106*wait/longest, 20, color),
+               label(489, y, delay, 18, WHITE, "end", 700),
+               label(605, y, total, 18, WHITE, "end", 700),
+               bar(650, y-16, 121, 20, GRID), bar(650, y-16, 121*free/8, 20, color),
+               label(870, y, f"{free:.2f} GiB", 18, WHITE, "end", 700)]
+        desc.append(f"{name}. First token in {delay}. All outputs in {total}. At least {free:.2f} GiB free in samples.")
+    el += [f'<path d="M30 380H870" stroke="{GRID}"/>',
+           label(30, 413, "ComfyUI reserve · 256 MiB", 17, GOLD, weight=600),
+           f'<path d="M30 426H870M30 525H870" stroke="{GRID}"/>',
+           label(30, 555, "Each row shows medians for six requests and two videos. VRAM sampled about every 100 ms.", 17),
+           label(30, 583, "The 2 GiB tests used a 15.6 ms clock. The 256 MiB tests used a high-resolution clock.", 17)]
+    return figure("Can an 8 GiB laptop answer while it renders?", " ".join(desc), 606, el)
+
+
 def capacity(report):
     alloc = report["windows"]["allocation"]
     data = json.loads((MEDIA.parents[1] / "evidence/windows-file-4090.json").read_bytes())
@@ -473,7 +512,7 @@ if __name__ == "__main__":
                        ("concurrent-inference", concurrent), ("linux-planning", planning),
                        ("alpha4-three", release_three), ("alpha4-images", release_pairs), ("alpha4-basalt", release_cpus),
                        ("alpha4-linux", release_linux), ("alpha4-video", release_video),
-                       ("alpha4-memory", capacity)):
+                       ("alpha4-windows-laptop", windows_laptop), ("alpha4-memory", capacity)):
         path, svg = MEDIA / f"{name}.svg", draw(results if name.startswith("alpha4-") else data)
         if args.check:
             if path.read_text(encoding="utf-8") != svg:

@@ -9,6 +9,7 @@ The [alpha.4 package tests](experiments/35-release.md#what-we-ran) used the publ
 | System | Results from alpha.4 | Other builds and traces |
 | --- | --- | --- |
 | Windows 11 · RTX 4090 · 24 GiB | [Empty profile checks](experiments/35-release.md#before-adding-any-apps) · [llama.cpp + ComfyUI](experiments/35-release.md#llamacpp-and-comfyui) · [Basalt](experiments/35-release.md#basalt-inference) · [Three applications](experiments/35-release.md#memory-and-priority) | [Three runs](experiments/24-three-performance.md) · [Allocation test](experiments/23-windows-extension.md#one-contiguous-allocation) · [Basalt handoff](experiments/11-basalt.md) · [320 trials](#december-23-study) |
+| Windows 11 · RTX 4070 Laptop · 8 GiB | [Qwen3 4B and Wan 2.1](experiments/36-windows-laptop.md) · [Setup and memory limits](experiments/36-windows-laptop.md#what-needed-adjustment) | Same laptop as the Linux tests |
 | Native Linux · RTX 4070 Laptop · 8 GiB | [Two llama.cpp servers](experiments/35-release.md#two-llamacpp-servers) · [Wan with three replies](experiments/35-release.md#linux-video) · [Basalt handoff](experiments/35-release.md#memory-and-priority) | [Qwen3 with image and video](linux.md#native-image-and-video-results) · [CUDA Unified Memory](experiments/19-unified-memory.md) · [Render interruption](#native-linux-preemption) |
 
 ### Check a different configuration

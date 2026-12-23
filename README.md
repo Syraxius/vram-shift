@@ -176,6 +176,14 @@ With a **131K Glimmer session**, pausing Wan for an answer cut the median first-
 
 In this [320-trial Windows development study](docs/qualification.md#december-23-study), all 80 sets matched on output. With no competing request, Wan exceeded the 5% overhead target. [Long coding replies](docs/benchmarks.md#a-coding-session-during-a-render) · [Three questions in one render](docs/benchmarks.md#three-questions-during-one-render)
 
+### Can I do this on an 8 GiB Windows laptop?
+
+**Qwen3 4B answered all six requests during two Wan 2.1 renders.** With ComfyUI’s text encoder on the CPU, priority handoffs cut the median wait for the first token from **7.24 s** with native sleep and unload to **0.88 s**. Finishing each video and its three replies took **7.20 s longer** on average. Every decoded frame and reply matched the control.
+
+**If both apps fit, run them together.** With a 256 MiB ComfyUI reserve on this RTX 4070 Laptop, VRAMShift and direct launches both delivered the first token in a median **48.5 ms**. The video and three short replies finished in **94.84 s** with VRAMShift and **94.14 s** running directly. [All 14 runs, settings and output checks](docs/experiments/36-windows-laptop.md)
+
+![Windows 11 on an 8 GiB RTX 4070 Laptop. Five ways to run Qwen3 and Wan, plus a second comparison with a smaller ComfyUI reserve.](docs/media/alpha4-windows-laptop.svg)
+
 ### When your agent needs an answer before it can continue
 
 **Three replies and an image in 29.18 s.** In an earlier Windows study, each method ran four two-step Qwen Image jobs. The next stage waited for a Glimmer reply at steps 2, 4 and 6. The timings include all three handoffs and any restarts. The decoded pixels and replies matched.
@@ -206,7 +214,7 @@ Open [**Compatibility**](tray/README.md#check-compatibility) to see your GPU, dr
 
 | Platform | Sharing and interruption |
 | --- | --- |
-| [Windows 11](docs/qualification.md#tested-configurations) | Start supported CUDA apps through VRAMShift. A higher-priority llama.cpp request can interrupt supported ComfyUI renders. |
+| [Windows 11](docs/qualification.md#tested-configurations) | A higher-priority llama.cpp request can interrupt supported ComfyUI renders. See the [8 GiB laptop](docs/experiments/36-windows-laptop.md) and [24 GiB desktop](docs/experiments/35-release.md#memory-and-priority) results. |
 | [Native Linux](docs/linux.md) | Servers switch at idle by default. Enable [render interruption](docs/linux.md#experimental-render-interruption) on the ComfyUI row to pause an active render. |
 | [Multiple GPUs](docs/gpu-groups.md) | Experimental GPU groups support split models in simulation. Physical multi-card validation is pending. |
 

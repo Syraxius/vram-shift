@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 606" width="900" height="606" role="img">
+<title>Can an 8 GiB laptop answer while it renders?</title>
+<desc>ComfyUI reserve of 2 GiB. Native · Sleep and unload. First token in 7.24 s. All outputs in 95.64 s. At least 4.45 GiB free in samples. VRAMShift · Wait for video. First token in 6.75 s. All outputs in 96.86 s. At least 4.43 GiB free in samples. VRAMShift · Pause video. First token in 883 ms. All outputs in 102.84 s. At least 4.42 GiB free in samples. Standalone · Run together. First token in 62.5 ms. All outputs in 95.17 s. At least 1.77 GiB free in samples. VRAMShift · Run together. First token in 31 ms. All outputs in 114.95 s. At least 3.46 GiB free in samples. ComfyUI reserve of 256 MiB. Standalone · Run together. First token in 48.5 ms. All outputs in 94.14 s. At least 1.77 GiB free in samples. VRAMShift · Run together. First token in 48.5 ms. All outputs in 94.84 s. At least 1.75 GiB free in samples.</desc>
+<rect width="900" height="606" rx="18" fill="#0e1e31"/>
+<g font-family="Segoe UI, Arial, Liberation Sans, sans-serif">
+<text x="30" y="46" font-size="25" fill="#f2f7ff" text-anchor="start" font-weight="700">Can an 8 GiB laptop answer while it renders?</text>
+<text x="30" y="81" font-size="18" fill="#b3c7de" text-anchor="start" font-weight="400">Windows 11  ·  RTX 4070 Laptop 8 GiB  ·  Qwen3 4B + Wan 2.1 1.3B  ·  Three replies per video</text>
+<text x="30" y="124" font-size="17" fill="#ffc181" text-anchor="start" font-weight="600">ComfyUI reserve · 2 GiB</text>
+<text x="296" y="124" font-size="17" fill="#f2f7ff" text-anchor="start" font-weight="600">First token</text>
+<text x="605" y="124" font-size="17" fill="#f2f7ff" text-anchor="end" font-weight="600">All outputs</text>
+<text x="650" y="124" font-size="17" fill="#f2f7ff" text-anchor="start" font-weight="600">Lowest free VRAM</text>
+<path d="M30 140H870" stroke="#2a4059"/>
+<text x="30" y="173" font-size="18" fill="#b3c7de" text-anchor="start" font-weight="600">Native · Sleep and unload</text>
+<rect x="296" y="157.00" width="106.00" height="20.00" rx="5" fill="#2a4059"/>
+<rect x="296" y="157.00" width="106.00" height="20.00" rx="5" fill="#b3c7de"/>
+<text x="489" y="173" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="700">7.24 s</text>
+<text x="605" y="173" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="700">95.64 s</text>
+<rect x="650" y="157.00" width="121.00" height="20.00" rx="5" fill="#2a4059"/>
+<rect x="650" y="157.00" width="67.26" height="20.00" rx="5" fill="#b3c7de"/>
+<text x="870" y="173" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="700">4.45 GiB</text>
+<text x="30" y="219" font-size="18" fill="#79b0ff" text-anchor="start" font-weight="600">VRAMShift · Wait for video</text>
+<rect x="296" y="203.00" width="106.00" height="20.00" rx="5" fill="#2a4059"/>
+<rect x="296" y="203.00" width="98.80" height="20.00" rx="5" fill="#79b0ff"/>
+<text x="489" y="219" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="700">6.75 s</text>
+<text x="605" y="219" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="700">96.86 s</text>
+<rect x="650" y="203.00" width="121.00" height="20.00" rx="5" fill="#2a4059"/>
+<rect x="650" y="203.00" width="66.94" height="20.00" rx="5" fill="#79b0ff"/>
+<text x="870" y="219" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="700">4.43 GiB</text>
+<text x="30" y="265" font-size="18" fill="#b3a6ff" text-anchor="start" font-weight="600">VRAMShift · Pause video</text>
+<rect x="296" y="249.00" width="106.00" height="20.00" rx="5" fill="#2a4059"/>
+<rect x="296" y="249.00" width="12.92" height="20.00" rx="5" fill="#b3a6ff"/>
+<text x="489" y="265" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="700">883 ms</text>
+<text x="605" y="265" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="700">102.84 s</text>
+<rect x="650" y="249.00" width="121.00" height="20.00" rx="5" fill="#2a4059"/>
+<rect x="650" y="249.00" width="66.91" height="20.00" rx="5" fill="#b3a6ff"/>
+<text x="870" y="265" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="700">4.42 GiB</text>
+<text x="30" y="311" font-size="18" fill="#b3c7de" text-anchor="start" font-weight="600">Standalone · Run together</text>
+<rect x="296" y="295.00" width="106.00" height="20.00" rx="5" fill="#2a4059"/>
+<rect x="296" y="295.00" width="0.91" height="20.00" rx="5" fill="#b3c7de"/>
+<text x="489" y="311" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="700">62.5 ms</text>
+<text x="605" y="311" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="700">95.17 s</text>
+<rect x="650" y="295.00" width="121.00" height="20.00" rx="5" fill="#2a4059"/>
+<rect x="650" y="295.00" width="26.76" height="20.00" rx="5" fill="#b3c7de"/>
+<text x="870" y="311" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="700">1.77 GiB</text>
+<text x="30" y="357" font-size="18" fill="#58e6ca" text-anchor="start" font-weight="600">VRAMShift · Run together</text>
+<rect x="296" y="341.00" width="106.00" height="20.00" rx="5" fill="#2a4059"/>
+<rect x="296" y="341.00" width="0.45" height="20.00" rx="5" fill="#58e6ca"/>
+<text x="489" y="357" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="700">31 ms</text>
+<text x="605" y="357" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="700">114.95 s</text>
+<rect x="650" y="341.00" width="121.00" height="20.00" rx="5" fill="#2a4059"/>
+<rect x="650" y="341.00" width="52.32" height="20.00" rx="5" fill="#58e6ca"/>
+<text x="870" y="357" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="700">3.46 GiB</text>
+<text x="30" y="457" font-size="18" fill="#b3c7de" text-anchor="start" font-weight="600">Standalone · Run together</text>
+<rect x="296" y="441.00" width="106.00" height="20.00" rx="5" fill="#2a4059"/>
+<rect x="296" y="441.00" width="0.71" height="20.00" rx="5" fill="#b3c7de"/>
+<text x="489" y="457" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="700">48.5 ms</text>
+<text x="605" y="457" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="700">94.14 s</text>
+<rect x="650" y="441.00" width="121.00" height="20.00" rx="5" fill="#2a4059"/>
+<rect x="650" y="441.00" width="26.76" height="20.00" rx="5" fill="#b3c7de"/>
+<text x="870" y="457" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="700">1.77 GiB</text>
+<text x="30" y="503" font-size="18" fill="#58e6ca" text-anchor="start" font-weight="600">VRAMShift · Run together</text>
+<rect x="296" y="487.00" width="106.00" height="20.00" rx="5" fill="#2a4059"/>
+<rect x="296" y="487.00" width="0.71" height="20.00" rx="5" fill="#58e6ca"/>
+<text x="489" y="503" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="700">48.5 ms</text>
+<text x="605" y="503" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="700">94.84 s</text>
+<rect x="650" y="487.00" width="121.00" height="20.00" rx="5" fill="#2a4059"/>
+<rect x="650" y="487.00" width="26.44" height="20.00" rx="5" fill="#58e6ca"/>
+<text x="870" y="503" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="700">1.75 GiB</text>
+<path d="M30 380H870" stroke="#2a4059"/>
+<text x="30" y="413" font-size="17" fill="#ffc181" text-anchor="start" font-weight="600">ComfyUI reserve · 256 MiB</text>
+<path d="M30 426H870M30 525H870" stroke="#2a4059"/>
+<text x="30" y="555" font-size="17" fill="#b3c7de" text-anchor="start" font-weight="400">Each row shows medians for six requests and two videos. VRAM sampled about every 100 ms.</text>
+<text x="30" y="583" font-size="17" fill="#b3c7de" text-anchor="start" font-weight="400">The 2 GiB tests used a 15.6 ms clock. The 256 MiB tests used a high-resolution clock.</text>
+</g>
+</svg>

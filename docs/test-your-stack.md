@@ -26,9 +26,11 @@ The third mode, `native`, needs two dedicated **standalone** rows. Set llama.cpp
 
 For an independent **concurrent** baseline, use `--mode concurrent` with two stopped standalone rows on a disposable setup. Leave native sleep and automatic unloading off. The checker asks at the same sampler steps and lets both apps use the GPU directly. It records `before_finish` for each request, including any that finish late. It never claims a scheduled handoff in this mode. This can exhaust VRAM if the two apps cannot coexist. On supported Linux systems, toggle **Use CUDA Unified Memory** on the standalone llama.cpp row to test its own `GGML_CUDA_ENABLE_UNIFIED_MEMORY=1` this way. Compare against the same sequential reference and verify both outputs and response times.
 
+For a shared pair with [measured working sets](cli.md#adaptive-scheduling-on-a-single-gpu), use `--mode adaptive` with the same reference and steps. On Windows, ComfyUI can start on the CPU and wait for its first GPU request. The checker accepts an idle renderer with zero tracked and parked memory only when the controller has already admitted the pair and llama.cpp owns the GPU. It checks both owners at the first sampler step and at completion, and requires no intervening transfers. A direct simultaneous launch with `--mode concurrent` gives you a baseline when both apps fit.
+
 ## Interpret results
 
-A live success requires a zero exit, `passed: true`, `same_instances: true` and `cleanup_complete: true`. Look for `matches_control: true` when comparing and one `round_trips` count per successful interruption. The tables in [the comparison](comparison.md) explain the timing boundaries. Sequential and native modes defer the requests.
+A live success requires a zero exit, `passed: true`, `same_instances: true` and `cleanup_complete: true`. Look for `matches_control: true` when comparing and one `round_trips` count per successful interruption. The tables in [the comparison](comparison.md) explain the timing boundaries. Sequential and native modes defer the requests. For an example with real models, see [Qwen3 and Wan on an 8 GiB Windows laptop](experiments/36-windows-laptop.md).
 
 On Linux, `checkpoints` records the role, action and milliseconds for each new save and restore. An interruption must save the renderer, restore the LLM, save the LLM and restore the renderer, in that order. An uninterrupted control only needs the first two operations after rendering.
 

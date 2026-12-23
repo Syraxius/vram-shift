@@ -45,6 +45,34 @@ class AlphaFourTests(unittest.TestCase):
                     study.first_run(rows)
                 field[key] = old
 
+    def test_windows_laptop_controls_and_live_ownership(self):
+        doc = json.loads(study.LAPTOP.read_bytes())
+        result = study.laptop_video(doc)
+        self.assertEqual({k: v["early"] for k, v in result["reserve_256_mib"].items()},
+                         dict(concurrent=6, adaptive=6))
+        self.assertEqual({k: v["early"] for k, v in result["reserve_2048_mib"].items()},
+                         dict(sequential=0, interrupt=6, native=0, concurrent=6, adaptive=6))
+        runs = doc["rounds"][1]
+        for field, key, value in [
+            (doc["initial"]["standard"], "passed", True),
+            (doc, "rounds", doc["rounds"][:1]),
+            (doc["reserve_study"], "reserve_mib", 2048),
+            (doc["reserve_study"]["rounds"][0]["adaptive"]["frame_sha256"], 5, "0"*64),
+            (runs["adaptive"], "joint_owner_step", 0),
+            (runs["adaptive"]["adaptive"], "mode", "exclusive"),
+            (runs["interrupt"]["transfer_bytes"][1], "role", "llm"),
+            (runs["interrupt"]["frame_sha256"], 0, "0"*64),
+            (runs["concurrent"]["reply_sha256"], 1, "0"*64),
+            (runs["native"]["requests"][0], "before_finish", True),
+            (runs["sequential"], "total_ms", 0),
+            (runs["concurrent"]["sampled_min_mib"], "free_vram", 99999),
+        ]:
+            with self.subTest(key=key):
+                old, field[key] = field[key], value
+                with self.assertRaises(ValueError):
+                    study.laptop_video(doc)
+                field[key] = old
+
     def test_release_rejects_mismatches(self):
         for field, key, value in [
             (self.data["images"]["trigger"]["rounds"][-1], "pixels", "0"*64),

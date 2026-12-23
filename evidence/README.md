@@ -1,5 +1,7 @@
 # Reproduce the recorded GPU checks
 
+[Experiment 36](../docs/experiments/36-windows-laptop.md) compares Qwen3 and Wan on an 8 GiB Windows laptop. Run `python3 tools/replay_release.py` to check the [saved results](windows-4070.json). The replay keeps initial setup failures separate from timed rounds and checks both the outputs and GPU handoffs.
+
 [Experiment 35](../docs/experiments/35-release.md) uses the [published alpha.4 binaries](alpha4.json). Run `python3 tools/replay_release.py` to validate the comparisons, check [three empty Windows profiles](first-run-windows.json) and recompute the charts’ inputs. Run `python3 tools/benchmark_charts.py --check` to check the committed figures.
 
 The [December 23 Windows study](matrix-d433ab5) is a separate development run. Use `python3 tools/matrix_report.py evidence/matrix-d433ab5`. All 320 trials finished and passed the output checks. Four Wan groups missed the uncontended timing target. Read both `complete` and `timing_pass`.

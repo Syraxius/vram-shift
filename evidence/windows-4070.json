@@ -1,0 +1,1469 @@
+{
+  "schema": 1,
+  "origin": "project",
+  "system_ram_mib": 32387,
+  "page_file": false,
+  "diagnostics": {
+    "checks_ms": 8250,
+    "apps_before": 0,
+    "apps_after": 0,
+    "catalog_changed": false,
+    "gpu": {
+      "test": "windows-live",
+      "status": "passed",
+      "workers": 3,
+      "completed": 5,
+      "switches": 11,
+      "bytes": 75497472,
+      "manifest_sha256": "8347e88c49671502a2e116fb33ae8b916bdb73bbe7403884464958075f5ca51b",
+      "revision": "75f6cc34b185b1cacffe9bb5ed85ebb5e250ca35"
+    }
+  },
+  "initial": {
+    "standard": {
+      "schema": 1,
+      "preview": false,
+      "passed": false,
+      "mode": "sequential",
+      "cache_prompt": false,
+      "graph_sha256": "e893ef18f848234ad72bd2431ef1d7d4add3ae1d084a5e693d273156dc2d1fc7",
+      "node": "14",
+      "steps": [
+        5,
+        20,
+        35
+      ],
+      "revision": "75f6cc34b185b1cacffe9bb5ed85ebb5e250ca35",
+      "gpu_check": "passed",
+      "cleanup_complete": false,
+      "failure": "Render failed or interrupted.",
+      "hardware": {
+        "platform": "Windows",
+        "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU",
+        "total_mib": 8188,
+        "driver": "621.40"
+      },
+      "requests": []
+    },
+    "split": {
+      "schema": 1,
+      "preview": false,
+      "passed": false,
+      "mode": "sequential",
+      "cache_prompt": false,
+      "graph_sha256": "e893ef18f848234ad72bd2431ef1d7d4add3ae1d084a5e693d273156dc2d1fc7",
+      "node": "14",
+      "steps": [
+        5,
+        20,
+        35
+      ],
+      "revision": "75f6cc34b185b1cacffe9bb5ed85ebb5e250ca35",
+      "gpu_check": "passed",
+      "cleanup_complete": false,
+      "failure": "Render failed or interrupted.",
+      "hardware": {
+        "platform": "Windows",
+        "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU",
+        "total_mib": 8188,
+        "driver": "621.40"
+      },
+      "requests": [],
+      "sampled_min_mib": {
+        "free_vram": 4322,
+        "available_physical": 8389,
+        "available_commit": 29
+      }
+    },
+    "unload": {
+      "schema": 1,
+      "preview": false,
+      "passed": false,
+      "mode": "native",
+      "cache_prompt": false,
+      "graph_sha256": "e893ef18f848234ad72bd2431ef1d7d4add3ae1d084a5e693d273156dc2d1fc7",
+      "node": "14",
+      "steps": [
+        5,
+        20,
+        35
+      ],
+      "revision": "75f6cc34b185b1cacffe9bb5ed85ebb5e250ca35",
+      "gpu_check": "passed",
+      "render_ms": 26219,
+      "cleanup_complete": false,
+      "failure": "VRAM did not return. Check native sleep or unload settings.",
+      "hardware": {
+        "platform": "Windows",
+        "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU",
+        "total_mib": 8188,
+        "driver": "621.40"
+      },
+      "requests": [
+        {
+          "step": 5,
+          "sent_ms": 17781
+        },
+        {
+          "step": 20,
+          "sent_ms": 20141
+        },
+        {
+          "step": 35,
+          "sent_ms": 22500
+        }
+      ]
+    },
+    "idle_check": {
+      "schema": 1,
+      "preview": false,
+      "passed": false,
+      "mode": "adaptive",
+      "cache_prompt": false,
+      "graph_sha256": "e893ef18f848234ad72bd2431ef1d7d4add3ae1d084a5e693d273156dc2d1fc7",
+      "node": "14",
+      "steps": [
+        5,
+        20,
+        35
+      ],
+      "revision": "75f6cc34b185b1cacffe9bb5ed85ebb5e250ca35",
+      "gpu_check": "passed",
+      "cleanup_complete": false,
+      "failure": "Expected two co-resident workers at the start.",
+      "hardware": {
+        "platform": "Windows",
+        "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU",
+        "total_mib": 8188,
+        "driver": "621.40"
+      },
+      "requests": [],
+      "sampled_min_mib": {
+        "free_vram": 4962,
+        "available_physical": 20291,
+        "available_commit": 15355
+      }
+    }
+  },
+  "rounds": [
+    {
+      "sequential": {
+        "schema": 1,
+        "preview": false,
+        "passed": true,
+        "mode": "sequential",
+        "cache_prompt": false,
+        "graph_sha256": "e893ef18f848234ad72bd2431ef1d7d4add3ae1d084a5e693d273156dc2d1fc7",
+        "node": "14",
+        "steps": [
+          5,
+          20,
+          35
+        ],
+        "revision": "75f6cc34b185b1cacffe9bb5ed85ebb5e250ca35",
+        "gpu_check": "passed",
+        "render_ms": 96985,
+        "round_trips": 0,
+        "warmup_sha256": "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+        "reply_sha256": [
+          "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+          "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+          "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df"
+        ],
+        "matches_warmup": true,
+        "total_ms": 98172,
+        "frame_sha256": [
+          "3c999ab822db59142ce3084206eee22f528f3566b6cd42c6c4cc9486857233b9",
+          "8868318350e5ac8da0eb8a5477c8bf29fd22c1b43dad4262ba7eafade37fc63e",
+          "f4dcc7fbc82e6f6c68ed969e563d8b584c16c4628da872edd9c96b4434a72e1b",
+          "13965fcca943785206ac6362a33c3cdb28c49cebef3d45f4b4146b53e8134796",
+          "f6fd79915bf79398382ee48fb8625957b864d4074f43d0acf954fde7287c97c5",
+          "9b56fad79c9739d136ab101152bada03775732f53ff3852029f3dee69594cdfb",
+          "141738a34c8b9a7ac7b28e07956b4d87470655481a0a803496c7b704f02b57be",
+          "e7564bd6e41a4967ed569ed547a07cd5ceff955be0fae8c6c61bb602b5dd971d",
+          "9584b1d2b311264f5e6d550fd0a5ec34442409b7b3c1cffdc0d5056ae861f3f0"
+        ],
+        "same_instances": true,
+        "cleanup_complete": true,
+        "hardware": {
+          "platform": "Windows",
+          "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU",
+          "total_mib": 8188,
+          "driver": "621.40"
+        },
+        "requests": [
+          {
+            "step": 5,
+            "sent_ms": 88875,
+            "first_token_ms": 8985,
+            "completion_ms": 9079,
+            "before_finish": false
+          },
+          {
+            "step": 20,
+            "sent_ms": 91172,
+            "first_token_ms": 6797,
+            "completion_ms": 6875,
+            "before_finish": false
+          },
+          {
+            "step": 35,
+            "sent_ms": 93516,
+            "first_token_ms": 4563,
+            "completion_ms": 4656,
+            "before_finish": false
+          }
+        ],
+        "transfer_bytes": [
+          {
+            "role": "llm",
+            "kind": "copied",
+            "ms": 543,
+            "bytes": 2873015936,
+            "logical_bytes": 2873015936
+          },
+          {
+            "role": "renderer",
+            "kind": "copied",
+            "ms": 12,
+            "bytes": 65679108,
+            "logical_bytes": 65679108
+          },
+          {
+            "role": "llm",
+            "kind": "restored",
+            "ms": 521,
+            "bytes": 2873015936,
+            "logical_bytes": 2873015936
+          }
+        ],
+        "sampled_min_mib": {
+          "free_vram": 4532,
+          "available_physical": 10984,
+          "available_commit": 5704
+        }
+      },
+      "interrupt": {
+        "schema": 1,
+        "preview": false,
+        "passed": true,
+        "mode": "interrupt",
+        "cache_prompt": false,
+        "graph_sha256": "e893ef18f848234ad72bd2431ef1d7d4add3ae1d084a5e693d273156dc2d1fc7",
+        "node": "14",
+        "steps": [
+          5,
+          20,
+          35
+        ],
+        "revision": "75f6cc34b185b1cacffe9bb5ed85ebb5e250ca35",
+        "gpu_check": "passed",
+        "render_ms": 100657,
+        "round_trips": 3,
+        "warmup_sha256": "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+        "reply_sha256": [
+          "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+          "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+          "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df"
+        ],
+        "matches_warmup": true,
+        "total_ms": 100657,
+        "frame_sha256": [
+          "3c999ab822db59142ce3084206eee22f528f3566b6cd42c6c4cc9486857233b9",
+          "8868318350e5ac8da0eb8a5477c8bf29fd22c1b43dad4262ba7eafade37fc63e",
+          "f4dcc7fbc82e6f6c68ed969e563d8b584c16c4628da872edd9c96b4434a72e1b",
+          "13965fcca943785206ac6362a33c3cdb28c49cebef3d45f4b4146b53e8134796",
+          "f6fd79915bf79398382ee48fb8625957b864d4074f43d0acf954fde7287c97c5",
+          "9b56fad79c9739d136ab101152bada03775732f53ff3852029f3dee69594cdfb",
+          "141738a34c8b9a7ac7b28e07956b4d87470655481a0a803496c7b704f02b57be",
+          "e7564bd6e41a4967ed569ed547a07cd5ceff955be0fae8c6c61bb602b5dd971d",
+          "9584b1d2b311264f5e6d550fd0a5ec34442409b7b3c1cffdc0d5056ae861f3f0"
+        ],
+        "same_instances": true,
+        "cleanup_complete": true,
+        "matches_control": true,
+        "hardware": {
+          "platform": "Windows",
+          "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU",
+          "total_mib": 8188,
+          "driver": "621.40"
+        },
+        "requests": [
+          {
+            "step": 5,
+            "sent_ms": 86375,
+            "first_token_ms": 938,
+            "completion_ms": 1016,
+            "before_finish": true
+          },
+          {
+            "step": 20,
+            "sent_ms": 90750,
+            "first_token_ms": 860,
+            "completion_ms": 954,
+            "before_finish": true
+          },
+          {
+            "step": 35,
+            "sent_ms": 95016,
+            "first_token_ms": 953,
+            "completion_ms": 1047,
+            "before_finish": true
+          }
+        ],
+        "transfer_bytes": [
+          {
+            "role": "llm",
+            "kind": "copied",
+            "ms": 461,
+            "bytes": 2873015936,
+            "logical_bytes": 2873015936
+          },
+          {
+            "role": "renderer",
+            "kind": "copied",
+            "ms": 308,
+            "bytes": 3274321668,
+            "logical_bytes": 3274321668
+          },
+          {
+            "role": "llm",
+            "kind": "restored",
+            "ms": 527,
+            "bytes": 2873015936,
+            "logical_bytes": 2873015936
+          },
+          {
+            "role": "llm",
+            "kind": "copied",
+            "ms": 225,
+            "bytes": 2873015936,
+            "logical_bytes": 2873015936
+          },
+          {
+            "role": "renderer",
+            "kind": "restored",
+            "ms": 598,
+            "bytes": 3274321668,
+            "logical_bytes": 3274321668
+          },
+          {
+            "role": "renderer",
+            "kind": "copied",
+            "ms": 256,
+            "bytes": 3274321668,
+            "logical_bytes": 3274321668
+          },
+          {
+            "role": "llm",
+            "kind": "restored",
+            "ms": 518,
+            "bytes": 2873015936,
+            "logical_bytes": 2873015936
+          },
+          {
+            "role": "llm",
+            "kind": "copied",
+            "ms": 223,
+            "bytes": 2873015936,
+            "logical_bytes": 2873015936
+          },
+          {
+            "role": "renderer",
+            "kind": "restored",
+            "ms": 597,
+            "bytes": 3274321668,
+            "logical_bytes": 3274321668
+          },
+          {
+            "role": "renderer",
+            "kind": "copied",
+            "ms": 256,
+            "bytes": 3274321668,
+            "logical_bytes": 3274321668
+          },
+          {
+            "role": "llm",
+            "kind": "restored",
+            "ms": 522,
+            "bytes": 2873015936,
+            "logical_bytes": 2873015936
+          },
+          {
+            "role": "llm",
+            "kind": "copied",
+            "ms": 223,
+            "bytes": 2873015936,
+            "logical_bytes": 2873015936
+          },
+          {
+            "role": "renderer",
+            "kind": "restored",
+            "ms": 597,
+            "bytes": 3274321668,
+            "logical_bytes": 3274321668
+          }
+        ],
+        "sampled_min_mib": {
+          "free_vram": 4530,
+          "available_physical": 11006,
+          "available_commit": 5691
+        }
+      },
+      "native": {
+        "schema": 1,
+        "preview": false,
+        "passed": true,
+        "mode": "native",
+        "cache_prompt": false,
+        "graph_sha256": "e893ef18f848234ad72bd2431ef1d7d4add3ae1d084a5e693d273156dc2d1fc7",
+        "node": "14",
+        "steps": [
+          5,
+          20,
+          35
+        ],
+        "revision": "75f6cc34b185b1cacffe9bb5ed85ebb5e250ca35",
+        "gpu_check": "passed",
+        "render_ms": 94047,
+        "warmup_sha256": "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+        "reply_sha256": [
+          "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+          "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+          "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df"
+        ],
+        "matches_warmup": true,
+        "total_ms": 95781,
+        "frame_sha256": [
+          "3c999ab822db59142ce3084206eee22f528f3566b6cd42c6c4cc9486857233b9",
+          "8868318350e5ac8da0eb8a5477c8bf29fd22c1b43dad4262ba7eafade37fc63e",
+          "f4dcc7fbc82e6f6c68ed969e563d8b584c16c4628da872edd9c96b4434a72e1b",
+          "13965fcca943785206ac6362a33c3cdb28c49cebef3d45f4b4146b53e8134796",
+          "f6fd79915bf79398382ee48fb8625957b864d4074f43d0acf954fde7287c97c5",
+          "9b56fad79c9739d136ab101152bada03775732f53ff3852029f3dee69594cdfb",
+          "141738a34c8b9a7ac7b28e07956b4d87470655481a0a803496c7b704f02b57be",
+          "e7564bd6e41a4967ed569ed547a07cd5ceff955be0fae8c6c61bb602b5dd971d",
+          "9584b1d2b311264f5e6d550fd0a5ec34442409b7b3c1cffdc0d5056ae861f3f0"
+        ],
+        "same_instances": true,
+        "cleanup_complete": true,
+        "matches_control": true,
+        "hardware": {
+          "platform": "Windows",
+          "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU",
+          "total_mib": 8188,
+          "driver": "621.40"
+        },
+        "requests": [
+          {
+            "step": 5,
+            "sent_ms": 86047,
+            "first_token_ms": 9421,
+            "completion_ms": 9515,
+            "before_finish": false
+          },
+          {
+            "step": 20,
+            "sent_ms": 88359,
+            "first_token_ms": 7219,
+            "completion_ms": 7313,
+            "before_finish": false
+          },
+          {
+            "step": 35,
+            "sent_ms": 90640,
+            "first_token_ms": 5063,
+            "completion_ms": 5141,
+            "before_finish": false
+          }
+        ],
+        "sampled_min_mib": {
+          "free_vram": 4554,
+          "available_physical": 13479,
+          "available_commit": 11427
+        }
+      },
+      "concurrent": {
+        "schema": 1,
+        "preview": false,
+        "passed": true,
+        "mode": "concurrent",
+        "cache_prompt": false,
+        "graph_sha256": "e893ef18f848234ad72bd2431ef1d7d4add3ae1d084a5e693d273156dc2d1fc7",
+        "node": "14",
+        "steps": [
+          5,
+          20,
+          35
+        ],
+        "revision": "75f6cc34b185b1cacffe9bb5ed85ebb5e250ca35",
+        "gpu_check": "passed",
+        "render_ms": 95047,
+        "warmup_sha256": "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+        "reply_sha256": [
+          "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+          "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+          "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df"
+        ],
+        "matches_warmup": true,
+        "total_ms": 95047,
+        "frame_sha256": [
+          "3c999ab822db59142ce3084206eee22f528f3566b6cd42c6c4cc9486857233b9",
+          "8868318350e5ac8da0eb8a5477c8bf29fd22c1b43dad4262ba7eafade37fc63e",
+          "f4dcc7fbc82e6f6c68ed969e563d8b584c16c4628da872edd9c96b4434a72e1b",
+          "13965fcca943785206ac6362a33c3cdb28c49cebef3d45f4b4146b53e8134796",
+          "f6fd79915bf79398382ee48fb8625957b864d4074f43d0acf954fde7287c97c5",
+          "9b56fad79c9739d136ab101152bada03775732f53ff3852029f3dee69594cdfb",
+          "141738a34c8b9a7ac7b28e07956b4d87470655481a0a803496c7b704f02b57be",
+          "e7564bd6e41a4967ed569ed547a07cd5ceff955be0fae8c6c61bb602b5dd971d",
+          "9584b1d2b311264f5e6d550fd0a5ec34442409b7b3c1cffdc0d5056ae861f3f0"
+        ],
+        "same_instances": true,
+        "cleanup_complete": true,
+        "matches_control": true,
+        "hardware": {
+          "platform": "Windows",
+          "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU",
+          "total_mib": 8188,
+          "driver": "621.40"
+        },
+        "requests": [
+          {
+            "step": 5,
+            "sent_ms": 86312,
+            "first_token_ms": 63,
+            "completion_ms": 375,
+            "before_finish": true
+          },
+          {
+            "step": 20,
+            "sent_ms": 88859,
+            "first_token_ms": 47,
+            "completion_ms": 297,
+            "before_finish": true
+          },
+          {
+            "step": 35,
+            "sent_ms": 91406,
+            "first_token_ms": 47,
+            "completion_ms": 313,
+            "before_finish": true
+          }
+        ],
+        "sampled_min_mib": {
+          "free_vram": 1812,
+          "available_physical": 11052,
+          "available_commit": 8568
+        }
+      },
+      "adaptive": {
+        "schema": 1,
+        "preview": false,
+        "passed": true,
+        "mode": "adaptive",
+        "cache_prompt": false,
+        "graph_sha256": "e893ef18f848234ad72bd2431ef1d7d4add3ae1d084a5e693d273156dc2d1fc7",
+        "node": "14",
+        "steps": [
+          5,
+          20,
+          35
+        ],
+        "revision": "75f6cc34b185b1cacffe9bb5ed85ebb5e250ca35",
+        "gpu_check": "passed",
+        "render_ms": 114859,
+        "round_trips": 0,
+        "warmup_sha256": "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+        "reply_sha256": [
+          "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+          "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+          "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df"
+        ],
+        "matches_warmup": true,
+        "total_ms": 114859,
+        "frame_sha256": [
+          "3c999ab822db59142ce3084206eee22f528f3566b6cd42c6c4cc9486857233b9",
+          "8868318350e5ac8da0eb8a5477c8bf29fd22c1b43dad4262ba7eafade37fc63e",
+          "f4dcc7fbc82e6f6c68ed969e563d8b584c16c4628da872edd9c96b4434a72e1b",
+          "13965fcca943785206ac6362a33c3cdb28c49cebef3d45f4b4146b53e8134796",
+          "f6fd79915bf79398382ee48fb8625957b864d4074f43d0acf954fde7287c97c5",
+          "9b56fad79c9739d136ab101152bada03775732f53ff3852029f3dee69594cdfb",
+          "141738a34c8b9a7ac7b28e07956b4d87470655481a0a803496c7b704f02b57be",
+          "e7564bd6e41a4967ed569ed547a07cd5ceff955be0fae8c6c61bb602b5dd971d",
+          "9584b1d2b311264f5e6d550fd0a5ec34442409b7b3c1cffdc0d5056ae861f3f0"
+        ],
+        "same_instances": true,
+        "cleanup_complete": true,
+        "matches_control": true,
+        "joint_owner_step": 1,
+        "hardware": {
+          "platform": "Windows",
+          "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU",
+          "total_mib": 8188,
+          "driver": "621.40"
+        },
+        "requests": [
+          {
+            "step": 5,
+            "sent_ms": 88296,
+            "first_token_ms": 16,
+            "completion_ms": 188,
+            "before_finish": true
+          },
+          {
+            "step": 20,
+            "sent_ms": 96687,
+            "first_token_ms": 31,
+            "completion_ms": 188,
+            "before_finish": true
+          },
+          {
+            "step": 35,
+            "sent_ms": 105125,
+            "first_token_ms": 31,
+            "completion_ms": 187,
+            "before_finish": true
+          }
+        ],
+        "adaptive": {
+          "mode": "concurrent",
+          "low_samples": 0
+        },
+        "sampled_min_mib": {
+          "free_vram": 3542,
+          "available_physical": 11009,
+          "available_commit": 5758
+        }
+      }
+    },
+    {
+      "sequential": {
+        "schema": 1,
+        "preview": false,
+        "passed": true,
+        "mode": "sequential",
+        "cache_prompt": false,
+        "graph_sha256": "e893ef18f848234ad72bd2431ef1d7d4add3ae1d084a5e693d273156dc2d1fc7",
+        "node": "14",
+        "steps": [
+          5,
+          20,
+          35
+        ],
+        "revision": "75f6cc34b185b1cacffe9bb5ed85ebb5e250ca35",
+        "gpu_check": "passed",
+        "render_ms": 94375,
+        "round_trips": 0,
+        "warmup_sha256": "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+        "reply_sha256": [
+          "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+          "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+          "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df"
+        ],
+        "matches_warmup": true,
+        "total_ms": 95547,
+        "frame_sha256": [
+          "3c999ab822db59142ce3084206eee22f528f3566b6cd42c6c4cc9486857233b9",
+          "8868318350e5ac8da0eb8a5477c8bf29fd22c1b43dad4262ba7eafade37fc63e",
+          "f4dcc7fbc82e6f6c68ed969e563d8b584c16c4628da872edd9c96b4434a72e1b",
+          "13965fcca943785206ac6362a33c3cdb28c49cebef3d45f4b4146b53e8134796",
+          "f6fd79915bf79398382ee48fb8625957b864d4074f43d0acf954fde7287c97c5",
+          "9b56fad79c9739d136ab101152bada03775732f53ff3852029f3dee69594cdfb",
+          "141738a34c8b9a7ac7b28e07956b4d87470655481a0a803496c7b704f02b57be",
+          "e7564bd6e41a4967ed569ed547a07cd5ceff955be0fae8c6c61bb602b5dd971d",
+          "9584b1d2b311264f5e6d550fd0a5ec34442409b7b3c1cffdc0d5056ae861f3f0"
+        ],
+        "same_instances": true,
+        "cleanup_complete": true,
+        "matches_control": true,
+        "hardware": {
+          "platform": "Windows",
+          "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU",
+          "total_mib": 8188,
+          "driver": "621.40"
+        },
+        "requests": [
+          {
+            "step": 5,
+            "sent_ms": 86375,
+            "first_token_ms": 8860,
+            "completion_ms": 8954,
+            "before_finish": false
+          },
+          {
+            "step": 20,
+            "sent_ms": 88657,
+            "first_token_ms": 6703,
+            "completion_ms": 6797,
+            "before_finish": false
+          },
+          {
+            "step": 35,
+            "sent_ms": 90938,
+            "first_token_ms": 4531,
+            "completion_ms": 4609,
+            "before_finish": false
+          }
+        ],
+        "transfer_bytes": [
+          {
+            "role": "llm",
+            "kind": "copied",
+            "ms": 539,
+            "bytes": 2873015936,
+            "logical_bytes": 2873015936
+          },
+          {
+            "role": "renderer",
+            "kind": "copied",
+            "ms": 12,
+            "bytes": 65679108,
+            "logical_bytes": 65679108
+          },
+          {
+            "role": "llm",
+            "kind": "restored",
+            "ms": 520,
+            "bytes": 2873015936,
+            "logical_bytes": 2873015936
+          }
+        ],
+        "sampled_min_mib": {
+          "free_vram": 4532,
+          "available_physical": 10936,
+          "available_commit": 5664
+        }
+      },
+      "interrupt": {
+        "schema": 1,
+        "preview": false,
+        "passed": true,
+        "mode": "interrupt",
+        "cache_prompt": false,
+        "graph_sha256": "e893ef18f848234ad72bd2431ef1d7d4add3ae1d084a5e693d273156dc2d1fc7",
+        "node": "14",
+        "steps": [
+          5,
+          20,
+          35
+        ],
+        "revision": "75f6cc34b185b1cacffe9bb5ed85ebb5e250ca35",
+        "gpu_check": "passed",
+        "render_ms": 105016,
+        "round_trips": 3,
+        "warmup_sha256": "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+        "reply_sha256": [
+          "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+          "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+          "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df"
+        ],
+        "matches_warmup": true,
+        "total_ms": 105016,
+        "frame_sha256": [
+          "3c999ab822db59142ce3084206eee22f528f3566b6cd42c6c4cc9486857233b9",
+          "8868318350e5ac8da0eb8a5477c8bf29fd22c1b43dad4262ba7eafade37fc63e",
+          "f4dcc7fbc82e6f6c68ed969e563d8b584c16c4628da872edd9c96b4434a72e1b",
+          "13965fcca943785206ac6362a33c3cdb28c49cebef3d45f4b4146b53e8134796",
+          "f6fd79915bf79398382ee48fb8625957b864d4074f43d0acf954fde7287c97c5",
+          "9b56fad79c9739d136ab101152bada03775732f53ff3852029f3dee69594cdfb",
+          "141738a34c8b9a7ac7b28e07956b4d87470655481a0a803496c7b704f02b57be",
+          "e7564bd6e41a4967ed569ed547a07cd5ceff955be0fae8c6c61bb602b5dd971d",
+          "9584b1d2b311264f5e6d550fd0a5ec34442409b7b3c1cffdc0d5056ae861f3f0"
+        ],
+        "same_instances": true,
+        "cleanup_complete": true,
+        "matches_control": true,
+        "hardware": {
+          "platform": "Windows",
+          "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU",
+          "total_mib": 8188,
+          "driver": "621.40"
+        },
+        "requests": [
+          {
+            "step": 5,
+            "sent_ms": 90829,
+            "first_token_ms": 906,
+            "completion_ms": 1000,
+            "before_finish": true
+          },
+          {
+            "step": 20,
+            "sent_ms": 95141,
+            "first_token_ms": 859,
+            "completion_ms": 953,
+            "before_finish": true
+          },
+          {
+            "step": 35,
+            "sent_ms": 99422,
+            "first_token_ms": 860,
+            "completion_ms": 953,
+            "before_finish": true
+          }
+        ],
+        "transfer_bytes": [
+          {
+            "role": "llm",
+            "kind": "copied",
+            "ms": 506,
+            "bytes": 2873015936,
+            "logical_bytes": 2873015936
+          },
+          {
+            "role": "renderer",
+            "kind": "copied",
+            "ms": 318,
+            "bytes": 3274321668,
+            "logical_bytes": 3274321668
+          },
+          {
+            "role": "llm",
+            "kind": "restored",
+            "ms": 519,
+            "bytes": 2873015936,
+            "logical_bytes": 2873015936
+          },
+          {
+            "role": "llm",
+            "kind": "copied",
+            "ms": 223,
+            "bytes": 2873015936,
+            "logical_bytes": 2873015936
+          },
+          {
+            "role": "renderer",
+            "kind": "restored",
+            "ms": 593,
+            "bytes": 3274321668,
+            "logical_bytes": 3274321668
+          },
+          {
+            "role": "renderer",
+            "kind": "copied",
+            "ms": 256,
+            "bytes": 3274321668,
+            "logical_bytes": 3274321668
+          },
+          {
+            "role": "llm",
+            "kind": "restored",
+            "ms": 518,
+            "bytes": 2873015936,
+            "logical_bytes": 2873015936
+          },
+          {
+            "role": "llm",
+            "kind": "copied",
+            "ms": 223,
+            "bytes": 2873015936,
+            "logical_bytes": 2873015936
+          },
+          {
+            "role": "renderer",
+            "kind": "restored",
+            "ms": 594,
+            "bytes": 3274321668,
+            "logical_bytes": 3274321668
+          },
+          {
+            "role": "renderer",
+            "kind": "copied",
+            "ms": 257,
+            "bytes": 3274321668,
+            "logical_bytes": 3274321668
+          },
+          {
+            "role": "llm",
+            "kind": "restored",
+            "ms": 518,
+            "bytes": 2873015936,
+            "logical_bytes": 2873015936
+          },
+          {
+            "role": "llm",
+            "kind": "copied",
+            "ms": 224,
+            "bytes": 2873015936,
+            "logical_bytes": 2873015936
+          },
+          {
+            "role": "renderer",
+            "kind": "restored",
+            "ms": 597,
+            "bytes": 3274321668,
+            "logical_bytes": 3274321668
+          }
+        ],
+        "sampled_min_mib": {
+          "free_vram": 4530,
+          "available_physical": 10962,
+          "available_commit": 5743
+        }
+      },
+      "native": {
+        "schema": 1,
+        "preview": false,
+        "passed": true,
+        "mode": "native",
+        "cache_prompt": false,
+        "graph_sha256": "e893ef18f848234ad72bd2431ef1d7d4add3ae1d084a5e693d273156dc2d1fc7",
+        "node": "14",
+        "steps": [
+          5,
+          20,
+          35
+        ],
+        "revision": "75f6cc34b185b1cacffe9bb5ed85ebb5e250ca35",
+        "gpu_check": "passed",
+        "render_ms": 93718,
+        "warmup_sha256": "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+        "reply_sha256": [
+          "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+          "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+          "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df"
+        ],
+        "matches_warmup": true,
+        "total_ms": 95500,
+        "frame_sha256": [
+          "3c999ab822db59142ce3084206eee22f528f3566b6cd42c6c4cc9486857233b9",
+          "8868318350e5ac8da0eb8a5477c8bf29fd22c1b43dad4262ba7eafade37fc63e",
+          "f4dcc7fbc82e6f6c68ed969e563d8b584c16c4628da872edd9c96b4434a72e1b",
+          "13965fcca943785206ac6362a33c3cdb28c49cebef3d45f4b4146b53e8134796",
+          "f6fd79915bf79398382ee48fb8625957b864d4074f43d0acf954fde7287c97c5",
+          "9b56fad79c9739d136ab101152bada03775732f53ff3852029f3dee69594cdfb",
+          "141738a34c8b9a7ac7b28e07956b4d87470655481a0a803496c7b704f02b57be",
+          "e7564bd6e41a4967ed569ed547a07cd5ceff955be0fae8c6c61bb602b5dd971d",
+          "9584b1d2b311264f5e6d550fd0a5ec34442409b7b3c1cffdc0d5056ae861f3f0"
+        ],
+        "same_instances": true,
+        "cleanup_complete": true,
+        "matches_control": true,
+        "hardware": {
+          "platform": "Windows",
+          "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU",
+          "total_mib": 8188,
+          "driver": "621.40"
+        },
+        "requests": [
+          {
+            "step": 5,
+            "sent_ms": 85718,
+            "first_token_ms": 9469,
+            "completion_ms": 9563,
+            "before_finish": false
+          },
+          {
+            "step": 20,
+            "sent_ms": 88031,
+            "first_token_ms": 7265,
+            "completion_ms": 7359,
+            "before_finish": false
+          },
+          {
+            "step": 35,
+            "sent_ms": 90328,
+            "first_token_ms": 5078,
+            "completion_ms": 5172,
+            "before_finish": false
+          }
+        ],
+        "sampled_min_mib": {
+          "free_vram": 4554,
+          "available_physical": 13429,
+          "available_commit": 11395
+        }
+      },
+      "concurrent": {
+        "schema": 1,
+        "preview": false,
+        "passed": true,
+        "mode": "concurrent",
+        "cache_prompt": false,
+        "graph_sha256": "e893ef18f848234ad72bd2431ef1d7d4add3ae1d084a5e693d273156dc2d1fc7",
+        "node": "14",
+        "steps": [
+          5,
+          20,
+          35
+        ],
+        "revision": "75f6cc34b185b1cacffe9bb5ed85ebb5e250ca35",
+        "gpu_check": "passed",
+        "render_ms": 95297,
+        "warmup_sha256": "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+        "reply_sha256": [
+          "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+          "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+          "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df"
+        ],
+        "matches_warmup": true,
+        "total_ms": 95297,
+        "frame_sha256": [
+          "3c999ab822db59142ce3084206eee22f528f3566b6cd42c6c4cc9486857233b9",
+          "8868318350e5ac8da0eb8a5477c8bf29fd22c1b43dad4262ba7eafade37fc63e",
+          "f4dcc7fbc82e6f6c68ed969e563d8b584c16c4628da872edd9c96b4434a72e1b",
+          "13965fcca943785206ac6362a33c3cdb28c49cebef3d45f4b4146b53e8134796",
+          "f6fd79915bf79398382ee48fb8625957b864d4074f43d0acf954fde7287c97c5",
+          "9b56fad79c9739d136ab101152bada03775732f53ff3852029f3dee69594cdfb",
+          "141738a34c8b9a7ac7b28e07956b4d87470655481a0a803496c7b704f02b57be",
+          "e7564bd6e41a4967ed569ed547a07cd5ceff955be0fae8c6c61bb602b5dd971d",
+          "9584b1d2b311264f5e6d550fd0a5ec34442409b7b3c1cffdc0d5056ae861f3f0"
+        ],
+        "same_instances": true,
+        "cleanup_complete": true,
+        "matches_control": true,
+        "hardware": {
+          "platform": "Windows",
+          "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU",
+          "total_mib": 8188,
+          "driver": "621.40"
+        },
+        "requests": [
+          {
+            "step": 5,
+            "sent_ms": 86594,
+            "first_token_ms": 62,
+            "completion_ms": 375,
+            "before_finish": true
+          },
+          {
+            "step": 20,
+            "sent_ms": 89110,
+            "first_token_ms": 78,
+            "completion_ms": 328,
+            "before_finish": true
+          },
+          {
+            "step": 35,
+            "sent_ms": 91625,
+            "first_token_ms": 63,
+            "completion_ms": 328,
+            "before_finish": true
+          }
+        ],
+        "sampled_min_mib": {
+          "free_vram": 1812,
+          "available_physical": 10969,
+          "available_commit": 8424
+        }
+      },
+      "adaptive": {
+        "schema": 1,
+        "preview": false,
+        "passed": true,
+        "mode": "adaptive",
+        "cache_prompt": false,
+        "graph_sha256": "e893ef18f848234ad72bd2431ef1d7d4add3ae1d084a5e693d273156dc2d1fc7",
+        "node": "14",
+        "steps": [
+          5,
+          20,
+          35
+        ],
+        "revision": "75f6cc34b185b1cacffe9bb5ed85ebb5e250ca35",
+        "gpu_check": "passed",
+        "render_ms": 115031,
+        "round_trips": 0,
+        "warmup_sha256": "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+        "reply_sha256": [
+          "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+          "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+          "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df"
+        ],
+        "matches_warmup": true,
+        "total_ms": 115031,
+        "frame_sha256": [
+          "3c999ab822db59142ce3084206eee22f528f3566b6cd42c6c4cc9486857233b9",
+          "8868318350e5ac8da0eb8a5477c8bf29fd22c1b43dad4262ba7eafade37fc63e",
+          "f4dcc7fbc82e6f6c68ed969e563d8b584c16c4628da872edd9c96b4434a72e1b",
+          "13965fcca943785206ac6362a33c3cdb28c49cebef3d45f4b4146b53e8134796",
+          "f6fd79915bf79398382ee48fb8625957b864d4074f43d0acf954fde7287c97c5",
+          "9b56fad79c9739d136ab101152bada03775732f53ff3852029f3dee69594cdfb",
+          "141738a34c8b9a7ac7b28e07956b4d87470655481a0a803496c7b704f02b57be",
+          "e7564bd6e41a4967ed569ed547a07cd5ceff955be0fae8c6c61bb602b5dd971d",
+          "9584b1d2b311264f5e6d550fd0a5ec34442409b7b3c1cffdc0d5056ae861f3f0"
+        ],
+        "same_instances": true,
+        "cleanup_complete": true,
+        "matches_control": true,
+        "joint_owner_step": 1,
+        "hardware": {
+          "platform": "Windows",
+          "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU",
+          "total_mib": 8188,
+          "driver": "621.40"
+        },
+        "requests": [
+          {
+            "step": 5,
+            "sent_ms": 88828,
+            "first_token_ms": 31,
+            "completion_ms": 203,
+            "before_finish": true
+          },
+          {
+            "step": 20,
+            "sent_ms": 97047,
+            "first_token_ms": 47,
+            "completion_ms": 219,
+            "before_finish": true
+          },
+          {
+            "step": 35,
+            "sent_ms": 105406,
+            "first_token_ms": 32,
+            "completion_ms": 203,
+            "before_finish": true
+          }
+        ],
+        "adaptive": {
+          "mode": "concurrent",
+          "low_samples": 0
+        },
+        "sampled_min_mib": {
+          "free_vram": 3542,
+          "available_physical": 11004,
+          "available_commit": 5727
+        }
+      }
+    }
+  ],
+  "configuration": {
+    "comfyui": "d165b10a4d38dd71a2e3202429fe8ce187b2cfb5",
+    "llama_server_build": 13468,
+    "llama_server_sha256": "878a29c04350baa0b5df0d6908173527c234df1002ee368098e1a8497ff10081",
+    "models_sha256": {
+      "Qwen3-4B-Q4_K_M.gguf": "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5",
+      "umt5_xxl_fp8_e4m3fn_scaled.safetensors": "c3355d30191f1f066b26d93fba017ae9809dce6c627dda5f6a66eaa651204f68",
+      "wan2.1_t2v_1.3B_fp16.safetensors": "be531024cd9018cb5b48c40cfbb6a6191645b1c792eb8bf4f8c1c6e10f924dc5",
+      "wan_2.1_vae.safetensors": "2fc39d31359a4b0a64f55876d8ff7fa8d780956ae2cb13463b0223e15148976b"
+    },
+    "working_set_mib": {
+      "llama": 3136,
+      "comfy": 3980
+    },
+    "steps": [
+      5,
+      20,
+      35
+    ],
+    "reserve_mib": 2048,
+    "clock": "GetTickCount64",
+    "clock_resolution_ns": 15625000
+  },
+  "reserve_study": {
+    "reserve_mib": 256,
+    "clock": "QueryPerformanceCounter",
+    "clock_resolution_ns": 100,
+    "rounds": [
+      {
+        "concurrent": {
+          "schema": 1,
+          "preview": false,
+          "passed": true,
+          "mode": "concurrent",
+          "cache_prompt": false,
+          "graph_sha256": "e893ef18f848234ad72bd2431ef1d7d4add3ae1d084a5e693d273156dc2d1fc7",
+          "node": "14",
+          "steps": [
+            5,
+            20,
+            35
+          ],
+          "revision": "75f6cc34b185b1cacffe9bb5ed85ebb5e250ca35",
+          "gpu_check": "passed",
+          "render_ms": 94281,
+          "warmup_sha256": "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+          "reply_sha256": [
+            "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+            "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+            "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df"
+          ],
+          "matches_warmup": true,
+          "total_ms": 94281,
+          "frame_sha256": [
+            "3c999ab822db59142ce3084206eee22f528f3566b6cd42c6c4cc9486857233b9",
+            "8868318350e5ac8da0eb8a5477c8bf29fd22c1b43dad4262ba7eafade37fc63e",
+            "f4dcc7fbc82e6f6c68ed969e563d8b584c16c4628da872edd9c96b4434a72e1b",
+            "13965fcca943785206ac6362a33c3cdb28c49cebef3d45f4b4146b53e8134796",
+            "f6fd79915bf79398382ee48fb8625957b864d4074f43d0acf954fde7287c97c5",
+            "9b56fad79c9739d136ab101152bada03775732f53ff3852029f3dee69594cdfb",
+            "141738a34c8b9a7ac7b28e07956b4d87470655481a0a803496c7b704f02b57be",
+            "e7564bd6e41a4967ed569ed547a07cd5ceff955be0fae8c6c61bb602b5dd971d",
+            "9584b1d2b311264f5e6d550fd0a5ec34442409b7b3c1cffdc0d5056ae861f3f0"
+          ],
+          "same_instances": true,
+          "cleanup_complete": true,
+          "matches_control": true,
+          "hardware": {
+            "platform": "Windows",
+            "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU",
+            "total_mib": 8188,
+            "driver": "621.40"
+          },
+          "requests": [
+            {
+              "step": 5,
+              "sent_ms": 85693,
+              "first_token_ms": 48,
+              "completion_ms": 309,
+              "before_finish": true
+            },
+            {
+              "step": 20,
+              "sent_ms": 88177,
+              "first_token_ms": 48,
+              "completion_ms": 306,
+              "before_finish": true
+            },
+            {
+              "step": 35,
+              "sent_ms": 90677,
+              "first_token_ms": 48,
+              "completion_ms": 306,
+              "before_finish": true
+            }
+          ],
+          "sampled_min_mib": {
+            "free_vram": 1812,
+            "available_physical": 11003,
+            "available_commit": 8564
+          }
+        },
+        "adaptive": {
+          "schema": 1,
+          "preview": false,
+          "passed": true,
+          "mode": "adaptive",
+          "cache_prompt": false,
+          "graph_sha256": "e893ef18f848234ad72bd2431ef1d7d4add3ae1d084a5e693d273156dc2d1fc7",
+          "node": "14",
+          "steps": [
+            5,
+            20,
+            35
+          ],
+          "revision": "75f6cc34b185b1cacffe9bb5ed85ebb5e250ca35",
+          "gpu_check": "passed",
+          "render_ms": 94849,
+          "round_trips": 0,
+          "warmup_sha256": "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+          "reply_sha256": [
+            "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+            "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+            "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df"
+          ],
+          "matches_warmup": true,
+          "total_ms": 94849,
+          "frame_sha256": [
+            "3c999ab822db59142ce3084206eee22f528f3566b6cd42c6c4cc9486857233b9",
+            "8868318350e5ac8da0eb8a5477c8bf29fd22c1b43dad4262ba7eafade37fc63e",
+            "f4dcc7fbc82e6f6c68ed969e563d8b584c16c4628da872edd9c96b4434a72e1b",
+            "13965fcca943785206ac6362a33c3cdb28c49cebef3d45f4b4146b53e8134796",
+            "f6fd79915bf79398382ee48fb8625957b864d4074f43d0acf954fde7287c97c5",
+            "9b56fad79c9739d136ab101152bada03775732f53ff3852029f3dee69594cdfb",
+            "141738a34c8b9a7ac7b28e07956b4d87470655481a0a803496c7b704f02b57be",
+            "e7564bd6e41a4967ed569ed547a07cd5ceff955be0fae8c6c61bb602b5dd971d",
+            "9584b1d2b311264f5e6d550fd0a5ec34442409b7b3c1cffdc0d5056ae861f3f0"
+          ],
+          "same_instances": true,
+          "cleanup_complete": true,
+          "matches_control": true,
+          "joint_owner_step": 1,
+          "hardware": {
+            "platform": "Windows",
+            "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU",
+            "total_mib": 8188,
+            "driver": "621.40"
+          },
+          "requests": [
+            {
+              "step": 5,
+              "sent_ms": 86068,
+              "first_token_ms": 64,
+              "completion_ms": 328,
+              "before_finish": true
+            },
+            {
+              "step": 20,
+              "sent_ms": 88599,
+              "first_token_ms": 48,
+              "completion_ms": 307,
+              "before_finish": true
+            },
+            {
+              "step": 35,
+              "sent_ms": 91154,
+              "first_token_ms": 49,
+              "completion_ms": 307,
+              "before_finish": true
+            }
+          ],
+          "adaptive": {
+            "mode": "concurrent",
+            "low_samples": 0
+          },
+          "sampled_min_mib": {
+            "free_vram": 1790,
+            "available_physical": 10945,
+            "available_commit": 5769
+          }
+        }
+      },
+      {
+        "concurrent": {
+          "schema": 1,
+          "preview": false,
+          "passed": true,
+          "mode": "concurrent",
+          "cache_prompt": false,
+          "graph_sha256": "e893ef18f848234ad72bd2431ef1d7d4add3ae1d084a5e693d273156dc2d1fc7",
+          "node": "14",
+          "steps": [
+            5,
+            20,
+            35
+          ],
+          "revision": "75f6cc34b185b1cacffe9bb5ed85ebb5e250ca35",
+          "gpu_check": "passed",
+          "render_ms": 93994,
+          "warmup_sha256": "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+          "reply_sha256": [
+            "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+            "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+            "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df"
+          ],
+          "matches_warmup": true,
+          "total_ms": 93994,
+          "frame_sha256": [
+            "3c999ab822db59142ce3084206eee22f528f3566b6cd42c6c4cc9486857233b9",
+            "8868318350e5ac8da0eb8a5477c8bf29fd22c1b43dad4262ba7eafade37fc63e",
+            "f4dcc7fbc82e6f6c68ed969e563d8b584c16c4628da872edd9c96b4434a72e1b",
+            "13965fcca943785206ac6362a33c3cdb28c49cebef3d45f4b4146b53e8134796",
+            "f6fd79915bf79398382ee48fb8625957b864d4074f43d0acf954fde7287c97c5",
+            "9b56fad79c9739d136ab101152bada03775732f53ff3852029f3dee69594cdfb",
+            "141738a34c8b9a7ac7b28e07956b4d87470655481a0a803496c7b704f02b57be",
+            "e7564bd6e41a4967ed569ed547a07cd5ceff955be0fae8c6c61bb602b5dd971d",
+            "9584b1d2b311264f5e6d550fd0a5ec34442409b7b3c1cffdc0d5056ae861f3f0"
+          ],
+          "same_instances": true,
+          "cleanup_complete": true,
+          "matches_control": true,
+          "hardware": {
+            "platform": "Windows",
+            "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU",
+            "total_mib": 8188,
+            "driver": "621.40"
+          },
+          "requests": [
+            {
+              "step": 5,
+              "sent_ms": 85327,
+              "first_token_ms": 56,
+              "completion_ms": 364,
+              "before_finish": true
+            },
+            {
+              "step": 20,
+              "sent_ms": 87869,
+              "first_token_ms": 49,
+              "completion_ms": 309,
+              "before_finish": true
+            },
+            {
+              "step": 35,
+              "sent_ms": 90381,
+              "first_token_ms": 51,
+              "completion_ms": 310,
+              "before_finish": true
+            }
+          ],
+          "sampled_min_mib": {
+            "free_vram": 1812,
+            "available_physical": 10991,
+            "available_commit": 8572
+          }
+        },
+        "adaptive": {
+          "schema": 1,
+          "preview": false,
+          "passed": true,
+          "mode": "adaptive",
+          "cache_prompt": false,
+          "graph_sha256": "e893ef18f848234ad72bd2431ef1d7d4add3ae1d084a5e693d273156dc2d1fc7",
+          "node": "14",
+          "steps": [
+            5,
+            20,
+            35
+          ],
+          "revision": "75f6cc34b185b1cacffe9bb5ed85ebb5e250ca35",
+          "gpu_check": "passed",
+          "render_ms": 94828,
+          "round_trips": 0,
+          "warmup_sha256": "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+          "reply_sha256": [
+            "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+            "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df",
+            "f4b156b8b2c3344969953cf0fa0e3afc00ae7c22e1db9117e42cc527ef5dc3df"
+          ],
+          "matches_warmup": true,
+          "total_ms": 94828,
+          "frame_sha256": [
+            "3c999ab822db59142ce3084206eee22f528f3566b6cd42c6c4cc9486857233b9",
+            "8868318350e5ac8da0eb8a5477c8bf29fd22c1b43dad4262ba7eafade37fc63e",
+            "f4dcc7fbc82e6f6c68ed969e563d8b584c16c4628da872edd9c96b4434a72e1b",
+            "13965fcca943785206ac6362a33c3cdb28c49cebef3d45f4b4146b53e8134796",
+            "f6fd79915bf79398382ee48fb8625957b864d4074f43d0acf954fde7287c97c5",
+            "9b56fad79c9739d136ab101152bada03775732f53ff3852029f3dee69594cdfb",
+            "141738a34c8b9a7ac7b28e07956b4d87470655481a0a803496c7b704f02b57be",
+            "e7564bd6e41a4967ed569ed547a07cd5ceff955be0fae8c6c61bb602b5dd971d",
+            "9584b1d2b311264f5e6d550fd0a5ec34442409b7b3c1cffdc0d5056ae861f3f0"
+          ],
+          "same_instances": true,
+          "cleanup_complete": true,
+          "matches_control": true,
+          "joint_owner_step": 1,
+          "hardware": {
+            "platform": "Windows",
+            "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU",
+            "total_mib": 8188,
+            "driver": "621.40"
+          },
+          "requests": [
+            {
+              "step": 5,
+              "sent_ms": 85789,
+              "first_token_ms": 55,
+              "completion_ms": 370,
+              "before_finish": true
+            },
+            {
+              "step": 20,
+              "sent_ms": 88342,
+              "first_token_ms": 48,
+              "completion_ms": 306,
+              "before_finish": true
+            },
+            {
+              "step": 35,
+              "sent_ms": 90863,
+              "first_token_ms": 48,
+              "completion_ms": 306,
+              "before_finish": true
+            }
+          ],
+          "adaptive": {
+            "mode": "concurrent",
+            "low_samples": 0
+          },
+          "sampled_min_mib": {
+            "free_vram": 1790,
+            "available_physical": 11005,
+            "available_commit": 5744
+          }
+        }
+      }
+    ]
+  }
+}

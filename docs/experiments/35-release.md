@@ -99,6 +99,8 @@ All four CPU-offload runs qualified and each extra validation pair matched. The 
 
 ## Linux video
 
+The same RTX 4070 Laptop also ran [a Windows comparison](36-windows-laptop.md) with CPU text encoding. The two operating systems used different launch settings, so compare modes within each study.
+
 [Wan 2.1 1.3B](../../workflows/wan-4070.json) generated nine 320 × 192 frames in 50 steps. The client requested a short deterministic Qwen3 reply at steps 5, 20 and 35. Each mode ran three times with fresh processes. We kept the 2 GiB ComfyUI reserve and used 3,150 and 3,980 MiB working sets for adaptive sharing. The shared LLM used four efficiency cores. Standalone used normal process scheduling without a shared affinity setting, so it is a practical control and cannot isolate scheduling overhead.
 
 ![Wait for replies and time to finish the video across five modes](../media/alpha4-video.svg)

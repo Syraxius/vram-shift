@@ -311,6 +311,19 @@ mod tests {
             return Ok(());
         }
         let mut p = policy::Policy::at(exe)?;
+        for (total, free, peak, ram, expected) in [
+            (8188, 4980, 3136, 9558, "ok"),
+            (8188, 4980, 7510, 9558, "denied"),
+            (8188, 512, 3136, 9558, "denied"),
+            (8188, 8190, 3136, 9558, "denied"),
+            (8188, 4000, 256, 6748, "denied"),
+            (8188, 4000, 256, 6749, "ok"),
+        ] {
+            assert_eq!(
+                p.call(&format!("park-budget {total} {free} {peak} {ram}"))?,
+                expected
+            );
+        }
         let mut layout = Layout::default();
         for i in 0..32u64 {
             let m = member(300 + (i * 97) % 900, 10 + (i * 47) % 211, 1);

@@ -17,9 +17,7 @@ struct Study {
     cpu_pool: String,
     gpu_limit_mib: Option<u64>,
     host_limit_mib: Option<u64>,
-    first: Vec<Sample>,
-    #[serde(default)]
-    second: Vec<Sample>,
+    apps: Vec<Vec<Sample>>,
 }
 
 fn validate(rows: &[Sample], reference: &Profile) -> Result<Vec<usize>> {
@@ -59,56 +57,103 @@ fn solve(
     ram: u64,
     policy: &mut policy::Policy,
 ) -> Result<V> {
-    let a = &study.first;
-    let b = &study.second;
-    ensure!(
-        (1..=16).contains(&a.len()) && b.len() <= 16,
-        "Provide 1–16 profiles per app."
-    );
-    let ea = validate(a, &a[0].profile)?;
-    let eb = validate(b, &a[0].profile)?;
+    ensure!((1..=32).contains(&study.apps.len()), "Supply 1–32 apps.");
+    let mut count = 1;
+    for profiles in &study.apps {
+        ensure!(
+            (1..=16).contains(&profiles.len()),
+            "Supply 1–16 profiles per app."
+        );
+        count *= profiles.len();
+        ensure!(
+            count <= 256,
+            "At most 256 combinations. Shortlist profiles first."
+        );
+    }
+    let reference = &study.apps[0][0].profile;
+    let changes = study
+        .apps
+        .iter()
+        .map(|rows| validate(rows, reference))
+        .collect::<Result<Vec<_>>>()?;
     let gpu = gpu.min(study.gpu_limit_mib.unwrap_or(gpu));
     let ram = ram.min(study.host_limit_mib.unwrap_or(ram));
-    let mut cmd = format!("balance {gpu} {ram} {}", order.len());
-    let mut rows = Vec::new();
-    for (i, x) in a.iter().enumerate() {
-        for j in 0..b.len().max(1) {
-            let y = b.get(j);
-            let peak = x.peak_mib + y.map_or(0, |s| s.peak_mib);
-            let host = x.host_mib + y.map_or(0, |s| s.host_mib);
-            let cores = x.cpus + y.map_or(0, |s| s.cpus);
-            let changed = ea[i] + eb.get(j).copied().unwrap_or(0);
-            let (mut total, mut hidden) = (0, 0);
-            for (idx, t) in x.profile.trials.iter().enumerate() {
-                let other = y.map_or(0, |s| s.profile.trials[idx].elapsed_us);
-                total += t.elapsed_us + other;
-                hidden += t.elapsed_us.min(other);
+    struct Row<'a> {
+        samples: Vec<&'a Sample>,
+        peak: u64,
+        host: u64,
+        cores: usize,
+        total: u64,
+        ideal: u64,
+        changed: usize,
+    }
+    let mut rows = Vec::with_capacity(count);
+    // Mixed-radix enumeration, preserving the user's order on exact ties.
+    // Limits above bound even 32 * 1024 one-day timings well below u64::MAX.
+    for mut idx in 0..count {
+        let mut stride = count;
+        let mut row = Row {
+            samples: Vec::new(),
+            peak: 0,
+            host: 0,
+            cores: 0,
+            total: 0,
+            ideal: 0,
+            changed: 0,
+        };
+        let mut longest = vec![0; reference.trials.len()];
+        for (profiles, mismatches) in study.apps.iter().zip(&changes) {
+            stride /= profiles.len();
+            let choice = idx / stride;
+            idx %= stride;
+            let sample = &profiles[choice];
+            row.changed += mismatches[choice];
+            row.peak += sample.peak_mib;
+            row.host += sample.host_mib;
+            row.cores += sample.cpus;
+            row.samples.push(sample);
+            for (duration, trial) in longest.iter_mut().zip(&sample.profile.trials) {
+                *duration = (*duration).max(trial.elapsed_us);
+                row.total += trial.elapsed_us;
             }
-            let id = rows.len();
-            cmd.push_str(&format!(
-                " {id},{peak},{host},{cores},{total},{hidden},{changed}"
-            ));
-            rows.push((i, j, peak, host, cores, total, hidden, changed));
         }
+        row.ideal = longest.iter().sum();
+        rows.push(row);
+    }
+    // Lean returns the first minimum. Prefer less total work for equal
+    // optimistic finish times, leaving useful capacity for other apps.
+    rows.sort_by_key(|r| r.total);
+    let mut cmd = format!("balance {gpu} {ram} {}", order.len());
+    for (id, r) in rows.iter().enumerate() {
+        cmd.push_str(&format!(
+            " {id},{},{},{},{},{},{},{}",
+            r.peak,
+            r.host,
+            r.cores,
+            r.total,
+            r.total - r.ideal,
+            r.changed,
+            r.samples.len()
+        ));
     }
     let vote = policy.call(&cmd)?;
     let (id, cost) = vote
         .split_once(' ')
         .context("No output-matched combination fits the current limits.")?;
-    let &(i, j, peak, host, cores, total, hidden, changed) = rows
+    let row = rows
         .get(id.parse::<usize>()?)
         .context("Invalid profile index.")?;
     ensure!(
-        peak <= gpu
-            && host <= ram
-            && cores <= order.len()
-            && changed == 0
-            && cost.parse::<u64>()? == total - hidden,
+        row.peak <= gpu
+            && row.host <= ram
+            && row.cores <= order.len()
+            && row.changed == 0
+            && cost.parse::<u64>()? == row.ideal,
         "Invalid balance selection."
     );
     let mut selected = Vec::new();
     let mut offset = 0;
-    for s in std::iter::once(&a[i]).chain(b.get(j)) {
+    for s in &row.samples {
         let cpus = planning::csv(&order[offset..offset + s.cpus]);
         offset += s.cpus;
         selected.push(
@@ -117,10 +162,10 @@ fn solve(
         );
     }
     Ok(
-        json!({"preview":true, "selected":selected, "cases":a[0].profile.trials.len(),
-        "considered":rows.len(), "different_outputs":rows.iter().filter(|r|r.7!=0).count(),
-        "gpu_limit_mib":gpu, "host_limit_mib":ram, "gpu_slack_mib":gpu-peak, "host_slack_mib":ram-host,
-        "serial_us":total,"ideal_overlap_us":total-hidden}),
+        json!({"preview":true, "selected":selected, "cases":reference.trials.len(),
+        "considered":rows.len(), "different_outputs":rows.iter().filter(|r|r.changed!=0).count(),
+        "gpu_limit_mib":gpu, "host_limit_mib":ram, "gpu_slack_mib":gpu-row.peak, "host_slack_mib":ram-row.host,
+        "serial_us":row.total,"ideal_overlap_us":row.ideal}),
     )
 }
 
@@ -169,9 +214,9 @@ mod tests {
             return Ok(());
         }
         let mut p = policy::Policy::at(exe)?;
-        let mut input = json!({"cpu_pool":"0,1,2,3","first":[
+        let mut input = json!({"cpu_pool":"0,1,2,3","apps":[[
             sample("gpu",4000,1,[5,5,5]),sample("host",2000,3,[16,5,18])],
-            "second":[sample("even",3000,2,[17,14,17]),sample("big",4000,1,[15,9,11])]});
+            [sample("even",3000,2,[17,14,17]),sample("big",4000,1,[15,9,11])]]});
         let test = |v: &V, g, r, p: &mut policy::Policy| {
             solve(&serde_json::from_value(v.clone())?, &[0, 2, 1, 3], g, r, p)
         };
@@ -182,14 +227,42 @@ mod tests {
         assert!(test(&input, 5999, 4000, &mut p).is_err());
         assert!(test(&input, 8000, 3999, &mut p).is_err());
         assert_eq!(test(&input, 8000, 4000, &mut p)?["ideal_overlap_us"], 35);
-        input["second"][1]["profile"]["trials"][1]["output_sha256"] = json!("a".repeat(64));
+        input["apps"][1][1]["profile"]["trials"][1]["output_sha256"] = json!("a".repeat(64));
         assert!(test(&input, 6000, 4000, &mut p).is_err());
         assert_eq!(test(&input, 8000, 4000, &mut p)?["different_outputs"], 2);
-        input["second"] = json!([]);
+        input["apps"].as_array_mut().unwrap().pop();
         input["gpu_limit_mib"] = json!(2500);
         assert_eq!(test(&input, 8000, 4000, &mut p)?["ideal_overlap_us"], 39);
-        input["first"][1]["profile"]["trials"][1]["case"] = json!("different");
+        input["apps"][0][1]["profile"]["trials"][1]["case"] = json!("different");
         assert!(test(&input, 8000, 4000, &mut p).is_err());
+        let specs = vec![
+            sample("large", 4000, 1, [3, 7, 4]),
+            sample("small", 1500, 1, [8, 6, 7]),
+        ];
+        let triple = json!({"cpu_pool":"0,1,2,3","apps":[specs,specs,specs]});
+        let best = test(&triple, 9500, 6000, &mut p)?;
+        assert_eq!(best["ideal_overlap_us"], 21);
+        assert_eq!(best["selected"].as_array().unwrap().len(), 3);
+        assert_eq!(best["considered"], 8);
+        assert_eq!(best["serial_us"], 63);
+        assert!(test(&triple, 4499, 6000, &mut p).is_err());
+        let invalid = |a: V, p: &mut policy::Policy| {
+            test(&json!({"cpu_pool":"0","apps":a}), 10000, 10000, p).is_err()
+        };
+        assert!(invalid(json!([]), &mut p));
+        assert!(invalid(json!([[]]), &mut p));
+        assert!(invalid(json!(vec![&specs; 9]), &mut p));
+        let eq = vec![sample("a", 256, 1, [3; 3]), sample("b", 256, 1, [3; 3])];
+        let many = json!({"cpu_pool":"0","apps":vec![&eq;8]});
+        let decision = solve(
+            &serde_json::from_value(many)?,
+            &[0, 1, 2, 3, 4, 5, 6, 7],
+            2048,
+            16000,
+            &mut p,
+        )?;
+        assert_eq!(decision["considered"], 256);
+        assert_eq!(decision["ideal_overlap_us"], 9);
         Ok(())
     }
 }

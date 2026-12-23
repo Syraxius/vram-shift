@@ -82,6 +82,25 @@ theorem insertion (a : App) (xs : List App) :
   simp [charge, largest]
   omega
 
+/-- A locked native single-device checkpoint can use the smaller of a
+    board-sized buffer and the greater of the supplied peak or padded
+    whole-device usage. Other allocations on the board count against us. -/
+def checkpoint (total free peak : Nat) :=
+  min total (max peak (total - free + 512))
+
+def canSave (total free peak ram : Nat) := decide
+  (free ≤ total ∧ 256 ≤ peak ∧ peak ≤ total ∧ checkpoint total free peak + 2048 < ram)
+
+theorem checkpointHeadroom {total free peak ram payload : Nat}
+    (h : canSave total free peak ram = true)
+    (physical : payload ≤ total)
+    (observed : payload ≤ total - free + 512 ∨ payload ≤ peak) :
+    payload + 2048 < ram ∧ peak + 2048 < ram := by
+  unfold canSave at h
+  rw [decide_eq_true_eq] at h
+  unfold checkpoint at h
+  omega
+
 def parseApp (raw : String) : Option App := do
   let [peak, idle] := raw.splitOn ":" | none
   let p ← peak.toNat?

@@ -165,6 +165,7 @@ struct Worker {
     born: u64,
     plan: groups::Placement,
     gate: Gate,
+    native_peak: Option<u64>,
     managed: bool,
     storage: Option<std::cell::RefCell<checkpoint::Storage>>,
     server: server::Server,
@@ -335,6 +336,14 @@ impl Worker {
         let settings = catalog::env_vars(a, false)?;
         let mode = settings.get("VRAMSHIFT_CHECKPOINT").map(String::as_str);
         let managed = mode == Some("managed");
+        let native_peak = if !plan.multi_host && mode.is_none() {
+            settings
+                .get("VRAMSHIFT_WORKING_SET_MIB")
+                .map(|v| v.parse())
+                .transpose()?
+        } else {
+            None
+        };
         if managed {
             ensure!(
                 !plan.multi_host
@@ -398,6 +407,7 @@ impl Worker {
             born,
             plan: plan.clone(),
             gate,
+            native_peak,
             storage,
             managed,
             server,
@@ -494,13 +504,30 @@ impl Engine {
         let w = self.workers.get_mut(&key).unwrap();
         let (d, p) = self.runtime.as_mut().unwrap();
         let hw = host::hardware()?;
-        let required = w
-            .plan
-            .cards(&hw)?
+        let cards = w.plan.cards(&hw)?;
+        let required = cards
             .iter()
             .map(|c| c["total"].as_u64().unwrap())
             .sum::<u64>();
-        if host::ram()? <= required + 2048 {
+        let ram = host::ram()?;
+        // Keep the board-sized guard by default. Only a measured, native
+        // single-card row may take the narrower path. Check again after
+        // CUDA Lock, when the process can no longer grow its working set.
+        let check_locked = ram <= required + 2048;
+        let fits = |p: &mut policy::Policy, sample: &V, available: u64| -> Result<bool> {
+            let Some(peak) = w.native_peak else {
+                return Ok(false);
+            };
+            if sample["cards"].as_array().map(Vec::len) != Some(1)
+                || sample["total"] != required
+                || w.plan.cards(sample)?.len() != 1
+            {
+                return Ok(false);
+            }
+            let free = sample["free"].as_u64().context("Missing free memory.")?;
+            Ok(p.call(&format!("park-budget {required} {free} {peak} {available}"))? == "ok")
+        };
+        if check_locked && !fits(p, &hw, ram)? {
             recovery::worker(state, &key, "memory_pressure", "waiting");
             bail!("Insufficient available RAM for checkpoint.");
         }
@@ -554,13 +581,26 @@ impl Engine {
                 return Err(e);
             }
         }
-        if let Err(e) = freeze_mode(&w.gate, w.managed, |name| d.call(w, name)) {
+        let mut pressure = false;
+        if let Err(e) = freeze_mode(&w.gate, w.managed, |name| {
+            if check_locked && name == "Checkpoint" {
+                pressure = true;
+                ensure!(
+                    fits(p, &host::hardware()?, host::ram()?)?,
+                    "Insufficient available RAM after CUDA lock."
+                );
+                pressure = false;
+            }
+            d.call(w, name)
+        }) {
             if w.storage.as_ref().is_some_and(|s| s.borrow().incomplete())
                 || d.expect(w, RUNNING).is_err()
             {
                 recovery::worker(state, &key, "checkpoint_unconfirmed", "intervention");
                 self.uncertain = Some(key.clone());
                 self.pending_rollback = false;
+            } else if pressure {
+                recovery::worker(state, &key, "memory_pressure", "waiting");
             } else {
                 recovery::worker(state, &key, "safe_point", "waiting");
             }

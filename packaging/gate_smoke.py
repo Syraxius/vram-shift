@@ -132,7 +132,7 @@ def read_snapshot(state):
             time.sleep(.02)
 
 
-def exercise(kit, folder, groups=False, adaptive=False, compare=False, automatic=False, measured=False):
+def exercise(kit, folder, groups=False, adaptive=False, compare=False, automatic=False, measured=False, lanes=False):
     import _winapi
 
     cli = folder / "vramshiftctl.exe"
@@ -180,6 +180,8 @@ def exercise(kit, folder, groups=False, adaptive=False, compare=False, automatic
     (folder / "access").write_text("fixture")
     entries = [("first", "2"), ("second", "3")]
     masks = {"first": A, "second": B, "split": B + "," + A, "bad": A + "," + A}
+    if lanes:
+        entries += [("third", "1"), ("fourth", "1")]
     if groups:
         entries += [("split", "3"), ("bad", "3")]
     for name, rank in entries:
@@ -200,11 +202,29 @@ def exercise(kit, folder, groups=False, adaptive=False, compare=False, automatic
             app["Variables"] = (app.get("Variables", "") + "\nVRAMSHIFT_TRANSFER=overlap").strip()
         if adaptive and not automatic:
             app["Variables"] += "\nVRAMSHIFT_WORKING_SET_MIB=256"
+        if lanes:
+            slot = "3" if name == "fourth" else "auto"
+            app["Variables"] += f"\nVRAMSHIFT_LANE={slot}:32"
         cmd(op="save", app=app, revision=cmd(op="list")["revision"])
     board = cmd(op="list")
     ids = [row["app"]["Id"] for row in board["rows"]]
     a, b = (f"port{render_port}" if automatic else ids[0]), f"port{port}"
     try:
+        if lanes:
+            by_name = {row["app"]["Name"]: row["app"]["Id"] for row in board["rows"]}
+            for name, _ in entries:
+                cmd(op="start", id=by_name[name], revision=board["revision"])
+            owners = {by_name["first"], b, by_name["fourth"]}
+            shared = wait(lambda s: set(s["owners"]) == owners)
+            assert shared["adaptive"]["lanes"] == 3
+            assert shared["adaptive"]["reserved_mib"] == 3 * 256 + 32
+            assert shared["instances"][by_name["third"]]["lane"] == 3
+            (folder / "low").touch()
+            single = wait(lambda s: s["owners"] == [b] and s["adaptive"]["mode"] == "exclusive")
+            assert len(single["instances"]) == 4
+            assert all(i["pid"] == single["instances"][k]["pid"] for k, i in shared["instances"].items())
+            print("PASS four workers, three lanes, bounded sharing and multi-step emergency drain")
+            return
         if compare:
             for row in ids:
                 cmd(op="start", id=row, revision=board["revision"])
@@ -364,6 +384,8 @@ if __name__ == "__main__":
         for adaptive in (False, True):
             with tempfile.TemporaryDirectory(prefix="pair smoke ") as path:
                 exercise(Path(sys.argv[1]).resolve(), Path(path), adaptive=adaptive, compare=True)
+        with tempfile.TemporaryDirectory(prefix="lane smoke ") as path:
+            exercise(Path(sys.argv[1]).resolve(), Path(path), adaptive=True, lanes=True)
         with tempfile.TemporaryDirectory(prefix="adaptive smoke ") as path:
             exercise(Path(sys.argv[1]).resolve(), Path(path), adaptive=True)
         with tempfile.TemporaryDirectory(prefix="measured pairing ") as path:

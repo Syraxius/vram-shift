@@ -14,15 +14,16 @@ structure Plan where
   serial : Nat
   hiddenTime : Nat
   changed : Nat
+  width : Nat
   deriving Repr
 
-/-- The input is an estimate. The maximum possible overlap for a case
-    is the shorter of its two solo timings. Never subtract more. -/
+/-- The optimistic cost of each case is its longest individual timing. -/
 def cost (p : Plan) := p.serial - p.hiddenTime
 
 def fits (b : Budget) (p : Plan) : Prop :=
   p.resources.gpu ≤ b.gpu ∧ p.resources.ram ≤ b.ram ∧
-  p.resources.cpus ≤ b.cpus ∧ p.changed = 0 ∧ 2 * p.hiddenTime ≤ p.serial
+  p.resources.cpus ≤ b.cpus ∧ p.changed = 0 ∧
+  1 ≤ p.width ∧ p.width ≤ 32 ∧ p.hiddenTime ≤ p.serial ∧ p.serial ≤ p.width * cost p
 
 instance (b p) : Decidable (fits b p) := by unfold fits; infer_instance
 
@@ -82,8 +83,25 @@ theorem optimal {b : Budget} {ps : List Plan} {best : Plan}
 theorem criticalPath (a b : Nat) :
     a + b - min a b = max a b ∧ 2 * min a b ≤ a + b := by omega
 
+def longest : List Nat → Nat
+  | [] => 0
+  | x :: xs => max x (longest xs)
+
+/-- The aggregate sanity bound used by the policy holds for each case
+    regardless of the number, order, or durations of the jobs. -/
+theorem parallelBound (xs : List Nat) :
+    xs.sum - (xs.sum - longest xs) = longest xs ∧ xs.sum ≤ xs.length * longest xs := by
+  have aux : longest xs ≤ xs.sum ∧ xs.sum ≤ xs.length * longest xs := by
+    induction xs with
+    | nil => simp [longest]
+    | cons a xs ih =>
+      simp only [longest, List.sum_cons, List.length_cons, Nat.succ_mul]
+      have h := Nat.mul_le_mul_left xs.length (Nat.le_max_right a (longest xs))
+      omega
+  omega
+
 def parse (row : String) : Option Plan := do
-  let [i,g,r,c,s,h,d] ← (row.splitOn ",").mapM String.toNat? | none
-  return ⟨i,⟨g,r,c⟩,s,h,d⟩
+  let [i,g,r,c,s,h,d,n] ← (row.splitOn ",").mapM String.toNat? | none
+  return ⟨i,⟨g,r,c⟩,s,h,d,n⟩
 
 end VRAMShift.Balance

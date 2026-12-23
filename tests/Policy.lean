@@ -175,7 +175,11 @@ example : Remote.withScratch 16384 9280 25600 1024 = some (16384, 9216) := by de
 example : Lanes.charge [⟨3900, 300⟩, ⟨4000, 500⟩] = 4400 := by decide
 example : Lanes.admit 8192 7680 5600 4000 [[⟨2600,400⟩],[⟨3900,300⟩,⟨4000,500⟩]] := by decide
 example : Lanes.admit 8192 7680 4511 4000 [[⟨2600,400⟩],[⟨4000,500⟩]] = false := by decide
+#guard Lanes.canSave 8188 4980 3136 9558
+#guard !Lanes.canSave 8188 4980 7510 9558
+#guard !Lanes.canSave 8188 512 3136 9558
+#guard !Lanes.canSave 8188 8200 3136 9558
 #guard Lanes.parseApp "2048:2049" == none
 example : (Balance.choose ⟨4000,8000,8⟩
-    [⟨1,⟨3999,8000,8⟩,300,140,1⟩, ⟨2,⟨4000,8000,8⟩,300,100,0⟩,
-     ⟨3,⟨4001,8000,8⟩,200,90,0⟩]).map Balance.Plan.id = some 2 := by decide
+    [⟨1,⟨3999,8000,8⟩,300,140,1,2⟩, ⟨2,⟨4000,8000,8⟩,300,100,0,2⟩,
+     ⟨3,⟨4001,8000,8⟩,200,90,0,2⟩]).map Balance.Plan.id = some 2 := by decide

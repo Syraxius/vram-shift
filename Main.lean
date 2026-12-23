@@ -95,6 +95,9 @@ def liveStep (s : Residency.Session) (cmd : List String) : Option (Residency.Ses
     let budget : Balance.Budget := ⟨← gpu.toNat?, ← ram.toNat?, ← cpus.toNat?⟩
     let best ← Balance.choose budget (← rows.mapM Balance.parse)
     return (s, s!"{best.id} {Balance.cost best}")
+  | ["park-budget", total, free, peak, ram] => do
+    let ok := Lanes.canSave (← total.toNat?) (← free.toNat?) (← peak.toNat?) (← ram.toNat?)
+    return (s, if ok then "ok" else "denied")
   | "lanes" :: total :: initial :: free :: peak :: lanes => do
     guard (!lanes.isEmpty && lanes.length ≤ 32)
     let layout ← lanes.mapM Lanes.parse

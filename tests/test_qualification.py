@@ -58,6 +58,17 @@ class GateSmokeTests(unittest.TestCase):
             sleep.assert_not_called()
 
 
+class GateRequestTests(unittest.TestCase):
+    def test_windows_writer_may_still_hold_the_marker(self):
+        consume = runpy.run_path(str(ROOT / "packaging/gate_smoke.py"))["consume_request"]
+        marker = Mock()
+        marker.unlink.side_effect = [FileNotFoundError(), PermissionError(), None, FileNotFoundError()]
+        self.assertEqual([consume(marker) for _ in range(4)], [False, False, True, False])
+        marker.unlink.side_effect = OSError("unexpected")
+        with self.assertRaisesRegex(OSError, "unexpected"):
+            consume(marker)
+
+
 class EvidenceTests(unittest.TestCase):
     def test_file_backing_results_and_changed_tile(self):
         archive = json.loads((ROOT / "evidence/windows-file-4090.json").read_bytes())

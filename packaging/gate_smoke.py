@@ -16,6 +16,16 @@ A="GPU-00000000-0000-0000-0000-000000000001"
 B="GPU-00000000-0000-0000-0000-000000000002"
 
 
+def consume_request(marker):
+    # Windows can expose the new name before Path.touch closes its handle.
+    # A sharing violation leaves the marker intact for the next poll.
+    try:
+        marker.unlink()
+    except (FileNotFoundError, PermissionError):
+        return False
+    return True
+
+
 def gate():
     import msvcrt
     source = msvcrt.open_osfhandle(int(os.environ["NVSB_READ"]), os.O_RDONLY | os.O_BINARY)
@@ -34,13 +44,12 @@ def gate():
         os.write(sink, (line + "\n").encode("ascii"))
 
     def demand():
+        marker = Path("request")
         while True:
-            try:
-                Path("request").unlink()
-            except FileNotFoundError:
-                time.sleep(.02)
-            else:
+            if consume_request(marker):
                 send("need")
+            else:
+                time.sleep(.02)
 
     if "--port" in sys.argv:
         class Probe(BaseHTTPRequestHandler):
@@ -168,7 +177,10 @@ def exercise(kit, folder, groups=False, adaptive=False, compare=False, automatic
             if predicate(snapshot):
                 return snapshot
             time.sleep(.05)
-        raise AssertionError(snapshot["warning"] or snapshot["owner"])
+        raise AssertionError({"warning": snapshot.get("warning"), "owners": snapshot.get("owners"),
+                              "pending_markers": [p.parent.name for p in folder.glob("*/request")],
+                              "gpu": {k: v.get("gpu") for k, v in snapshot["instances"].items()},
+                              "events": [r["kind"] for r in snapshot.get("transfers", [])][-8:]})
 
     assert cmd(op="list")["device"]["device"] == "CPU fixture"
     with socket.socket() as listener:

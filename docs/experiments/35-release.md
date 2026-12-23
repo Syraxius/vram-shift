@@ -50,6 +50,21 @@ All 32 concurrent requests returned a token before image completion. The origina
 
 ![Mean elapsed time per image and reply](../media/alpha4-images.svg)
 
+### What changes if both apps already fit?
+
+We used the same two engines, command lines, CPU allowance and eight input pairs in four fresh launches. In Standalone mode the launcher starts each application directly, with no CUDA interception or working set limits. In shared mode the budgets were 5 GiB for llama.cpp and 15 GiB for ComfyUI. The first launch is the first row of the table above. The three additional launches followed later the same day, in the order shown below.
+
+| Launch | Eight pairs in sequence | Eight pairs together | Lowest free VRAM when together |
+| --- | ---: | ---: | ---: |
+| 1 · VRAMShift | 54.78 s | 35.62 s | 3,806 MiB |
+| 2 · Standalone | 54.06 s | 35.50 s | 843 MiB |
+| 3 · Standalone | 54.24 s | 35.78 s | 967 MiB |
+| 4 · VRAMShift | 56.19 s | 36.04 s | 4,053 MiB |
+
+The concurrent runs averaged **4.45 s per pair Standalone** and **4.48 s with VRAMShift**. Across the 16 concurrent pairs per mode, VRAMShift took **0.54% longer** overall. Its lowest sampled free VRAM was **2,963 MiB higher** (3,806 versus 843 MiB). The 35% time saving above comes from overlapping requests. Here the main benefit of the budgets was keeping more VRAM free at similar speed. All images and replies matched across both launch modes. Each setting repeated the same eight inputs twice.
+
+The [runner](../../experiment/joint_windows.py) sampled physical free VRAM across the whole card through NVML about every 50 ms during each timed request pair. We excluded warmup and used the minimum over all concurrent samples for each setting. Other GPU activity and sampling intervals can affect these readings. The two engines can adapt their own memory use. We did not measure a third job in this test.
+
 ## Basalt inference
 
 We used Qwen4-35B-A3B NVFP4 and Basalt’s own expert streaming with a 4,096-slot GPU cache. The engine ran directly or with the published Windows worker in compact mode using the [inference fixture](../../experiment/basalt_inference.py). This isolates the worker without a competing app or the desktop. The [CPU planner](../cli.md#plan-a-shared-launch) suggested the spread mask. The launcher and CPU guard applied the corresponding masks to both native and managed controls.
@@ -103,7 +118,7 @@ Use a verified [alpha.4 kit](../install.md) on an idle GPU and isolated catalogs
 
 | Test | Procedure |
 | --- | --- |
-| Windows image and reply | [Experiment 33](33-concurrent.md#reproduce-on-windows) with `--preload --independent` then `--preload --confirm`. For the 37-layer comparison add `--host-experts 37 --llm-mib 5850 --threads 7 --llm-cpus 16,20,24,28,17,21,25,29` to the second command. Set `VRAMSHIFT_GLIMMER_HOME` to a disposable test folder. |
+| Windows image and reply | [Experiment 33](33-concurrent.md#reproduce-on-windows) with `--preload --independent` then `--preload --confirm`. For the direct control repeat the independent command twice with `--standalone`, then once more without it. For the 37-layer comparison add `--host-experts 37 --llm-mib 5850 --threads 7 --llm-cpus 16,20,24,28,17,21,25,29` to the second command. Set `VRAMSHIFT_GLIMMER_HOME` to a disposable test folder. |
 | Windows Basalt | [Experiment 32](32-inference-placement.md#reproduce-on-hardware) with `--mode native` and `--mode compact` and the release kit’s DLL. Use `--first` for grouped cores. Use the release `tune cpus` output for spread cores. Select the worker counts above and repeat with `--fresh`. |
 | Windows memory and three-way handoff | Run `python experiment/adaptive_smoke.py KIT --extension --large` and the [three-process fixture](24-three-performance.md#reproduction) separately. |
 | Linux pair | [Experiment 34](34-planning.md#reproduce) using the release kit and the same launch order given above. |

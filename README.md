@@ -24,9 +24,9 @@ VRAMShift is a **GPU memory manager and launcher for Windows and Linux**. It wor
 
 | What you can do | Measured on one GPU |
 | --- | --- |
-| [Fit a bigger workflow](#can-two-models-finish-sooner-together) | **27 GiB LLM + image generation on a 24 GiB RTX 4090.** llama.cpp offloaded experts to the CPU. VRAMShift checked both apps’ memory budgets before letting them run together. |
+| [Fit a bigger workflow](#can-two-models-finish-sooner-together) | **27 GiB LLM + image generation on a 24 GiB RTX 4090.** llama.cpp offloaded experts to the CPU. VRAMShift budgets left [2.9 GiB more VRAM free](docs/experiments/35-release.md#what-changes-if-both-apps-already-fit) at peak use, with a 0.54% increase in total time. |
 | [Tune one model](#can-one-model-run-faster) | **95 → 133 tokens/s** on long Basalt replies with a limited GPU cache. We tuned the worker count and spread the same eight CPU cores across more caches. |
-| [Get both results sooner](#can-two-models-finish-sooner-together) | **35% less time** for eight pairs of images and replies on Windows. On [8 GiB Linux](#how-much-does-cpu-placement-help-on-linux), core placement and overlap saved **32%** on two llama.cpp servers. |
+| [Get both results sooner](#can-two-models-finish-sooner-together) | **35% less time** on Windows when we overlapped eight image and reply pairs instead of sending the requests in sequence. On [8 GiB Linux](#how-much-does-cpu-placement-help-on-linux), core placement and overlap saved **32%** on two llama.cpp servers. |
 
 **One GPU. Two renders in progress. One local LLM ready to answer.** [Glimmer started replying in 1.25 seconds](#what-ran-on-one-gpu). Both renders resumed.
 
@@ -58,7 +58,7 @@ Your inference engine knows how to run its model. It rarely knows that a second 
 ### When should I turn on GPU sharing?
 
 - **One model at a time.** Keep your usual shortcuts or choose **Standalone**. You can [inspect a model and plan CPU offload](docs/cli.md#plan-a-shared-launch) without changing how it starts.
-- **Two jobs that fit.** [Compare ordinary concurrent launches](docs/test-your-stack.md#run-once) with a measured pair. Check both outputs and the time until both jobs finish. Keep the faster setup.
+- **Two jobs that fit.** [Compare ordinary concurrent launches](docs/test-your-stack.md#run-once) with a measured pair. Check both outputs and the time until both jobs finish. If they finish at similar speeds, [compare free VRAM](docs/experiments/35-release.md#what-changes-if-both-apps-already-fit).
 - **Your agent needs the GPU back mid-render.** Set a higher priority for the LLM. In an earlier Windows test, [one image and three required replies](#when-your-agent-needs-an-answer-before-it-can-continue) took **29.18 s** with priority handoffs and **73.53 s** with llama.cpp sleep and ComfyUI unload.
 
 ## Setup with an agent
@@ -138,9 +138,11 @@ In [three earlier runs](docs/experiments/24-three-performance.md) the first toke
 
 ![Windows on alpha.4. The mean time per pair dropped from 6.85 to 4.45 seconds when both requests were ready, and from 6.78 to 5.20 seconds when the question came at step two.](docs/media/alpha4-images.svg)
 
+**If both apps already fit, what do you gain?** We ran both at once with and without VRAMShift. The lowest free VRAM we measured rose from **0.82 to 3.72 GiB** with 5 GiB for llama.cpp and 15 GiB for ComfyUI. An image and a reply took **4.45 s Standalone** and **4.48 s with VRAMShift** on average. [Two launches per mode, eight pairs each](docs/experiments/35-release.md#what-changes-if-both-apps-already-fit).
+
 **Ask during a render.** In a second test we asked at step 2 of 8. The first token arrived before the image finished **12 out of 12 times**. Median wait fell from **2.64 s to 0.66 s**. The image itself took 0.53 s longer on average. Every reply and decoded image matched.
 
-Both comparisons used the same two running servers in each mode. The baseline sent the question after the image finished. [Measured overlap](docs/cli.md#measured-concurrent-execution) checks local timings and output hashes before approving a pair. An earlier [GPU expert cache test](docs/experiments/33-concurrent.md) took 8.9% longer with overlap, so VRAMShift declined it.
+The sequential comparisons kept both servers running and sent the question after the image finished. [Measured overlap](docs/cli.md#measured-concurrent-execution) checks local timings and output hashes before approving a pair. An earlier [GPU expert cache test](docs/experiments/33-concurrent.md) took 8.9% longer with overlap, so VRAMShift declined it.
 
 ### How much does CPU placement help on Linux?
 

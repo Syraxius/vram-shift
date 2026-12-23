@@ -1,6 +1,6 @@
 # GPU sharing benchmarks for local AI
 
-**Start with [the alpha.4 release tests](experiments/35-release.md).** See how model placement, the number of CPU workers and overlapping requests affect end-to-end time. The [raw archive](../evidence/alpha4.json) includes direct Basalt and Standalone Linux controls. The separate [320-trial Windows comparison](qualification.md#320-trials-on-one-rtx-4090) covers both launch orders and two context sizes.
+**Start with [the alpha.4 release tests](experiments/35-release.md).** See how model placement, the number of CPU workers and overlapping requests affect end-to-end time. The [raw archive](../evidence/alpha4.json) includes a direct Basalt control on Windows and Standalone controls on both platforms. The [Windows headroom comparison](experiments/35-release.md#what-changes-if-both-apps-already-fit) holds concurrent execution fixed and compares the free VRAM left with and without per-app budgets. The separate [320-trial Windows comparison](qualification.md#320-trials-on-one-rtx-4090) covers both launch orders and two context sizes.
 
 ## Earlier builds
 

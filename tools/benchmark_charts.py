@@ -308,7 +308,7 @@ def savings(a, b):
 def release_pairs(report):
     runs = report["windows"]["images"]
     elements = [label(30, 79, "Windows  ·  RTX 4090 24 GiB  ·  Qwen3.5 35B in llama.cpp + Qwen Image 2.1 in ComfyUI"),
-                label(30, 119, "Mean time per pair", 18, WHITE, weight=600),
+                label(30, 119, "VRAMShift  ·  Mean time per pair", 18, WHITE, weight=600),
                 label(870, 119, "Time until both outputs are ready", 17, anchor="end")]
     desc = []
     for idx, (key, caption) in enumerate([("both", "Both ready at the start"), ("trigger", "Question at step 2 of 8")]):
@@ -325,9 +325,28 @@ def release_pairs(report):
                          label(287, top+22, mode, 17, "#0e1e31", weight=700),
                          label(870, top+23, seconds(duration*1000), 20, color, "end", 700)]
         desc.append(f"{caption}. In sequence {base:.2f} s. Together {overlap:.2f} s.")
+    rooms = report["windows"]["headroom"]
     elements += [f'<path d="M30 356H870" stroke="{GRID}"/>',
-                 label(30, 389, "Same precision, CPU offload and GPU budgets. All images and replies matched.", 18)]
-    return figure("How fast can I get the image and the answer?", " ".join(desc), 414, elements)
+                 label(30, 393, "With both jobs running, how much VRAM stays free?", 21, WHITE, weight=700),
+                 label(30, 425, "Two launches per mode  ·  8 concurrent pairs per launch", 17),
+                 label(30, 467, "Launch mode", 17),
+                 label(276, 467, "Lowest free VRAM sampled", 17),
+                 label(870, 467, "Mean time per pair", 17, anchor="end")]
+    scale = 313 / max(r["min_free_mib"] for r in rooms.values())
+    for i, (key, caption, color) in enumerate([("standalone", "Standalone", BLUE),
+                                               ("shared", "VRAMShift (5 + 15 GiB)", MINT)]):
+        row = rooms[key]
+        gib = row["min_free_mib"]/1024
+        duration = seconds(row["total_s"]*1000/row["cases"])
+        y = 482+i*40
+        elements += [label(30, y+22, caption, 18, WHITE, weight=600),
+                     bar(276, y, row["min_free_mib"]*scale, 31, color),
+                     label(690, y+22, f"{gib:.2f} GiB", 18, color, "end", 700),
+                     label(870, y+22, duration, 19, WHITE, "end", 700)]
+        desc.append(f"{caption}. Minimum free VRAM {gib:.2f} GiB. Mean time per pair {duration}.")
+    elements += [f'<path d="M30 571H870" stroke="{GRID}"/>',
+                 label(30, 603, "Same engines and offload settings. All image and reply checksums matched.", 18)]
+    return figure("How fast can I get the image and the answer?", " ".join(desc), 628, elements)
 
 
 def release_cpus(report):

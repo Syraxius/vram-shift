@@ -172,6 +172,7 @@ def execute(args, folder, result):
     kit = args.kit.resolve(strict=True)
     result["llm"] = "qwen-cache" if args.cache else "qwen" if args.qwen else "glimmer"
     result["preload"] = args.preload or args.cache
+    result["standalone"] = args.standalone
     result.update(build=json.loads((kit / "manifest.json").read_bytes())["revision"],
                   layers=args.layers, llm_mib=args.llm_mib, image_mib=args.image_mib,
                   cpus=psutil.Process().cpu_affinity(), independent=args.independent, rounds=[])
@@ -193,12 +194,13 @@ def execute(args, folder, result):
 
     def setup(name, port, argv, cwd, cap, rank, variables):
         exclusive = "true" if args.exclusive else "false"
-        variables += [f"VRAMSHIFT_WORKING_SET_MIB={cap}"]
+        if not args.standalone:
+            variables += [f"VRAMSHIFT_WORKING_SET_MIB={cap}"]
         if selected := affinity[name]:
             variables.append("VRAMSHIFT_CPUS=" + selected)
         rows.append(dict(Name=name, Adapter=name, File=str(argv[0]), Folder=str(cwd),
                          Variables="\n".join(variables), Rank=str(rank), AutoPin="true",
-                         BudgetMiB=str(cap), Exclusive=exclusive,
+                         BudgetMiB=str(cap), Exclusive=exclusive, Standalone=str(args.standalone).lower(),
                          Arguments=subprocess.list2cmdline(argv[1:]), Url=f"http://127.0.0.1:{port}/"))
 
     try:
@@ -225,7 +227,8 @@ def execute(args, folder, result):
         initial = ctl("status")
         revision = initial["revision"]
         ids = {r["name"]: r["id"] for r in initial["rows"]}
-        require(set(ids) == {"llama", "comfy"}, "Catalog mismatch")
+        require(set(ids) == {"llama", "comfy"} and
+                all(row["shared"] == (not args.standalone) for row in initial["rows"]), "Catalog mismatch")
         require(ctl("check")["passed"], "Package check failed")
         for attempt in range(4):
             try:
@@ -251,7 +254,15 @@ def execute(args, folder, result):
                 result["pair_mode"] = worker["pair_mode"]
                 require(worker["pair_mode"] == "concurrent", "Profile did not clear live admission")
             status()
-            require(connected(worker["pid"], p if name == "llama" else image.port), "Changed listener")
+            port = p if name == "llama" else image.port
+            # Standalone starts return as soon as the process is created.
+            if args.standalone:
+                deadline = time.monotonic() + 120
+                while not connected(worker["pid"], port):
+                    require(time.monotonic() < deadline, "Standalone listener timeout")
+                    time.sleep(.25)
+                status()
+            require(connected(worker["pid"], port), "Changed listener")
             if name == "llama":
                 import http.client
                 for _ in range(600):
@@ -280,7 +291,7 @@ def execute(args, folder, result):
         def run(mode, seed, prompt, size):
             graph["14"]["inputs"]["seed"] = seed
             start = status()
-            if not args.exclusive:
+            if not args.exclusive and not args.standalone:
                 require(start["adaptive"]["mode"] == "concurrent" and (seed == 700 or all(r["owner"] for r in start["rows"])),
                         "Admission refused")
             require(connected(started[ids["llama"]][1], p), "LLM listener changed")
@@ -291,7 +302,11 @@ def execute(args, folder, result):
             row.update(transfers=[e["kind"] for e in transfers],
                        tracked_mib={r["name"]: r["tracked_mib"] for r in end["rows"]},
                        owners=sum(r["owner"] for r in end["rows"]))
-            if not args.exclusive:
+            if args.standalone:
+                require(not transfers and row["owners"] == 0 and all(
+                    not r["shared"] and r["tracked_mib"] is None for r in end["rows"]),
+                    "Unexpected GPU management on standalone rows")
+            elif not args.exclusive:
                 require((seed == 700 or not transfers) and row["owners"] == 2 and end["adaptive"]["mode"] == "concurrent",
                         "Pair fell back to exclusive")
             print(mode, seed, *[round(row[k] / 1000) for k in ("image_us", "sent_us", "first_us", "reply_us")],
@@ -360,6 +375,7 @@ def main():
     parser.add_argument("--execute", required=True, action="store_true")
     parser.add_argument("--kit", type=Path, required=True)
     parser.add_argument("--exclusive", action="store_true")
+    parser.add_argument("--standalone", action="store_true", help="Use both engines without CUDA interception")
     parser.add_argument("--independent", action="store_true", help="Send at execution start instead of step two")
     parser.add_argument("--qwen", action="store_true")
     parser.add_argument("--cache", action="store_true")
@@ -376,6 +392,8 @@ def main():
     parser.add_argument("--tokens", type=int, default=48)
     parser.add_argument("--suites", nargs="+", choices=("original", "fresh"), default=["original", "fresh"])
     args = parser.parse_args()
+    require(not args.standalone or not (args.exclusive or args.confirm or args.llm_cpus or args.image_cpus),
+            "Standalone controls use the parent CPU mask and no shared scheduling")
     require(not (args.independent and args.exclusive), "Use step two for the priority interruption")
     require(not args.confirm or (not args.exclusive and args.cases >= 3 and
             args.suites == ["original", "fresh"]), "Confirmation requires both paired rounds")

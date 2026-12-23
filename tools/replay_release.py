@@ -62,10 +62,13 @@ def first_run(rows):
 
 def images(runs):
     """One paired comparison for each trigger. The two memory splits stay separate."""
-    require(set(runs) == {"both", "trigger", "more"}, "image tests")
+    repeats = ("both", "direct", "direct2", "shared2")
+    require(set(runs) == {*repeats, "trigger", "more"}, "image tests")
     result = {}
     for name, run in runs.items():
-        early, more = name == "both", name == "more"
+        early, more = name in repeats, name == "more"
+        standalone = name in ("direct", "direct2")
+        require(run.get("standalone", False) is standalone, name)
         require(run["passed"] and run["cleanup_complete"] and run["build"] == REVISION
                 and run["cpus"] == SPREAD and run["preload"] and run["llm"] == "qwen"
                 and run["independent"] is early and run["layers"] == 99
@@ -91,11 +94,25 @@ def images(runs):
                     for i in range(4)]
         require([(r["suite"], r["seed"], r["mode"]) for r in rows] == expected, name)
         for row in rows:
-            joint.validate_row(row, early, 64)
+            joint.validate_row(row, early, 64, standalone=standalone)
             ref = next(r for r in rows if r["mode"] == "serial" and r["seed"] == row["seed"])
             require(joint.matching(row, ref), name)
+        if early:
+            reference = runs["both"]
+            require(joint.matching(run["warm"], reference["warm"])
+                    and all(joint.matching(a, b) for a, b in zip(rows, reference["rounds"], strict=True)),
+                    "direct vs shared outputs")
         result[name] = joint.summary(rows)
     return result
+
+
+def headroom(runs):
+    """Combine two launches per setting and use physical GPU readings, outside the workers."""
+    out = {}
+    for mode, names in [("shared", ("both", "shared2")), ("standalone", ("direct", "direct2"))]:
+        rows = [r for name in names for r in runs[name]["rounds"] if r["mode"] == "concurrent"]
+        out[mode] = joint.summary(rows)["concurrent"]
+    return out
 
 
 def servers(runs):
@@ -236,7 +253,8 @@ def replay(doc):
     previous = json.loads((ROOT / "evidence/three-performance.json").read_bytes())["runs"][0]
     require(triple["image"]["token_digest"] == previous["image"]["token_digest"], "reply tokens")
     reference = json.loads((ROOT / "evidence/three-way-4090.json").read_bytes())
-    return dict(windows=dict(images=images(doc["images"]), basalt=basalt(doc["basalt"]),
+    return dict(windows=dict(images=images(doc["images"]), headroom=headroom(doc["images"]),
+                             basalt=basalt(doc["basalt"]),
                              allocation=big, three=measure(triple, reference)),
                 linux=dict(servers=servers(doc["servers"]), wan=videos(doc["videos"]),
                            basalt_same_reply=True))

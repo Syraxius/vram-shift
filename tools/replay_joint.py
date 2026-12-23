@@ -53,7 +53,7 @@ def summary(rows):
             for group in [[r for r in rows if r["mode"] == name]]}
 
 
-def validate_row(row, simultaneous, count, handoff=False):
+def validate_row(row, simultaneous, count, handoff=False, *, standalone=False):
     import re
     steps = row["steps_us"]
     stamps = [*steps, row["sent_us"], row["first_us"], row["reply_us"], row["image_us"], ready(row)]
@@ -68,7 +68,11 @@ def validate_row(row, simultaneous, count, handoff=False):
             or not 0 < row["free_mib"] < 24564 or not 0 < row["ram_free_mib"] < 131072
             or row["samples"] < 2):
         raise ValueError("Invalid overlap, sampling, or response")
-    if handoff:
+    if standalone:
+        if (handoff or row["owners"] != 0 or row["transfers"] != []
+                or row["tracked_mib"] != {"llama": None, "comfy": None}):
+            raise ValueError("Unexpected management in standalone control")
+    elif handoff:
         # Retention can avoid copying entirely. Check the interruption at step
         # two and exclusive ownership instead of inferring it from copy volume.
         if row["owners"] != 1 or row["steps_us"][2] <= row["reply_us"]:

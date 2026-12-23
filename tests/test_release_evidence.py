@@ -16,6 +16,10 @@ class AlphaFourTests(unittest.TestCase):
         win = result["windows"]
         self.assertEqual(win["images"]["trigger"]["concurrent"]["early"], 12)
         self.assertEqual(win["images"]["both"]["serial"]["cases"], 8)
+        for mode in ("shared", "standalone"):
+            self.assertEqual(win["headroom"][mode]["cases"], 16)
+        self.assertEqual(win["headroom"]["shared"]["min_free_mib"], min(
+            win["images"][key]["concurrent"]["min_free_mib"] for key in ("both", "shared2")))
         self.assertEqual(win["allocation"]["checked_mib"], 25 * 1024)
         self.assertEqual(win["basalt"]["large_changes"]["full4_vs_full7"],
                          ["p2048", "p1536", "p3072"])
@@ -45,6 +49,9 @@ class AlphaFourTests(unittest.TestCase):
         for field, key, value in [
             (self.data["images"]["trigger"]["rounds"][-1], "pixels", "0"*64),
             (self.data["images"]["both"]["rounds"][0], "tokens", 63),
+            (self.data["images"]["direct"]["rounds"][2], "owners", 2),
+            (self.data["images"]["direct2"], "standalone", False),
+            (self.data["images"]["shared2"]["warm"], "pixels", "0"*64),
             (self.data["images"]["more"]["screen"]["rounds"][0], "serial_us", 0),
             (self.data["videos"]["m1"]["checkpoints"][1], "managed_memory", False),
             (self.data["videos"]["a2"], "total_ms", 1),
@@ -62,6 +69,13 @@ class AlphaFourTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     study.replay(self.data)
                 field[key] = original
+
+    def test_native_control_cannot_just_match_itself(self):
+        for row in self.data["images"]["direct"]["rounds"]:
+            if row["seed"] == 710:
+                row["text"] = "a"*64
+        with self.assertRaisesRegex(ValueError, "direct vs shared"):
+            study.replay(self.data)
 
     def test_timing_is_separate_from_correctness(self):
         matrix = report(Path(__file__).resolve().parents[1] / "evidence/matrix-d433ab5")

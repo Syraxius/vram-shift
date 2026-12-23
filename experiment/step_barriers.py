@@ -63,19 +63,19 @@ def barriers(trial, reference, before, switch_back=None):
     result.update(protocol="checkpoint-v1", warmup_sha256=reference)
     latent = None
     jobs = set()
-    start = time.monotonic()
+    start = time.perf_counter()
     for offset in range(0, 8, 2):
         graph = segment(trial.graph, offset, latent)
         stage = dict(
             step=offset + 2,
             graph_sha256=sha(json.dumps(graph, sort_keys=True).encode()),
-            submitted_ms=ms(time.monotonic() - start),
+            submitted_ms=ms(time.perf_counter() - start),
         )
         stages.append(stage)
         job, out = invoke(trial, graph)
         require(job not in jobs, "Duplicate segment")
         jobs.add(job)
-        ready = time.monotonic()
+        ready = time.perf_counter()
         stage["ready_ms"] = ms(ready - start)
         print("Segment", stage["step"], stage["ready_ms"], flush=True, file=sys.stderr)
         if offset == 6:

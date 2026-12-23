@@ -11,6 +11,7 @@ from experiment.step_barriers import segment
 from tools.check_stack import (
     Refused,
     Trial,
+    check_pair,
     collect_tokens,
     compare,
     identities,
@@ -37,6 +38,31 @@ class StackTests(unittest.TestCase):
                 for i, name in enumerate(("llama", "comfy"))
             ],
         )
+
+    def test_windows_renderer_may_be_idle_only_before_sampling(self):
+        state = self.state
+        state.update(platform="Windows", adaptive={"mode": "concurrent"})
+        llm, renderer = state["rows"]
+        llm.update(owner=True)
+        renderer.update(owner=False, status="Idle", tracked_mib=0, parked_mib=0)
+        check_pair(state, "llama", "comfy", starting=True)
+        with self.assertRaises(Refused):
+            check_pair(state, "llama", "comfy")
+        for obj, field, value in [
+            (state, "platform", "Linux"), (state["adaptive"], "mode", "exclusive"),
+            (llm, "owner", False), (renderer, "status", "Parked"),
+            (renderer, "tracked_mib", None), (renderer, "parked_mib", 1),
+        ]:
+            with self.subTest(field=field):
+                old, obj[field] = obj[field], value
+                with self.assertRaises(Refused):
+                    check_pair(state, "llama", "comfy", starting=True)
+                obj[field] = old
+        renderer.update(owner=True, status="Resident", tracked_mib=3072)
+        check_pair(state, "llama", "comfy")
+        renderer["id"] = "different"
+        with self.assertRaises(Refused):
+            check_pair(state, "llama", "comfy")
 
     def test_scope_is_explicit_and_isolated(self):
         data = verify()
@@ -222,6 +248,11 @@ class StackTests(unittest.TestCase):
             self.assertEqual(part["9"]["class_type"] == "LoadLatent", start != 0)
         self.assertEqual(graph["14"]["class_type"], "KSampler")
         self.assertRaises(Refused, segment, graph, 2, "../unsafe.latent")
+
+    def test_first_token_uses_the_same_precise_clock_as_completion(self):
+        stream = io.BytesIO(b'data: {"content":"a"}\ndata: {"content":"b","stop":true}\n')
+        with patch("tools.check_stack.time.perf_counter", side_effect=[0.0, 0.007]):
+            self.assertEqual(collect_tokens(stream), (0.0, 0.007, sha(b"ab")))
 
     def test_partial_stream_cannot_pass(self):
         line = b'data: {"content":"abc"}\n'

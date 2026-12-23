@@ -63,6 +63,21 @@ def identities(state, started, revision):
     require(live == started, "One or more instances changed.")
 
 
+def check_pair(state, llm, comfy, *, starting=False):
+    """Allow an admitted Windows renderer to acquire its first lease on demand."""
+    require((state.get("adaptive") or {}).get("mode") == "concurrent", "Pair not admitted.")
+    owners = {r["id"] for r in state["rows"] if r.get("owner") is True}
+    if owners == {llm, comfy}:
+        return
+    renderer = next((r for r in state["rows"] if r["id"] == comfy), {})
+    require(
+        starting and state["platform"] == "Windows" and owners == {llm}
+        and renderer.get("owner") is False and renderer.get("status") == "Idle"
+        and renderer.get("tracked_mib") == 0 and renderer.get("parked_mib") == 0,
+        "Expected both workers to own the GPU.",
+    )
+
+
 def fresh_transfers(before, after):
     # The CLI exposes a sliding window. A surviving numbered suffix binds the
     # two observations even if earlier, unrelated activity was evicted.
@@ -377,9 +392,7 @@ class Trial:
             status = self.status()
             before = status["transfers"]
             if args.mode in ("adaptive", "pressure"):
-                require((status.get("adaptive") or {}).get("mode") == "concurrent"
-                        and sum(bool(r["owner"]) for r in status["rows"]) == 2,
-                        "Expected two co-resident workers at the start.")
+                check_pair(status, args.llm, args.comfy, starting=args.mode == "adaptive")
             asyncio.run(self.probe(reference, before))
             self.status()
             self.result["same_instances"] = True
@@ -414,7 +427,9 @@ class Trial:
             client.ws_connect(url, autoclose=True, heartbeat=None, autoping=False) as ws,
         ):
             require((await ws.receive_json(timeout=10))["data"]["sid"] == sid, "Wrong socket.")
-            start = time.monotonic()
+            # Use the same high-resolution clock as the streamed reply. On
+            # Windows, Python 3.12 monotonic() can tick only every 15.6 ms.
+            start = time.perf_counter()
             self.active = True
             job = (
                 await asyncio.to_thread(
@@ -430,7 +445,7 @@ class Trial:
             )
             last = 0
             while True:
-                remaining = start + args.timeout - time.monotonic()
+                remaining = start + args.timeout - time.perf_counter()
                 require(remaining > 0, "Deadline reached. Inspect the original job.")
                 message = await ws.receive(timeout=remaining)
                 if message.type in (
@@ -449,7 +464,7 @@ class Trial:
                     "Render failed or interrupted.",
                 )
                 if kind == "execution_success":
-                    finish = time.monotonic()
+                    finish = time.perf_counter()
                     break
                 if (
                     kind != "progress"
@@ -459,10 +474,15 @@ class Trial:
                     continue
                 step = data["value"]
                 require(last < step <= self.total, "Nonmonotone sampler.")
+                # ComfyUI may start entirely on CPU. Verify both leases on the
+                # first live sampler event, before accepting a Windows overlap.
+                if not last and args.mode == "adaptive" and self.result["hardware"]["platform"] == "Windows":
+                    check_pair(await asyncio.to_thread(self.status), args.llm, row)
+                    self.result["joint_owner_step"] = step
                 last = step
                 if pending and step >= pending[0]:
                     require(step == pending.pop(0), "Missed the requested step.")
-                    requests.append(dict(step=step, sent_ms=ms(time.monotonic() - start)))
+                    requests.append(dict(step=step, sent_ms=ms(time.perf_counter() - start)))
                     if args.mode in ("interrupt", "concurrent", "adaptive", "pressure"):
                         tasks.append(asyncio.create_task(asyncio.to_thread(self.ask)))
         self.result["render_ms"] = ms(finish - start)
@@ -482,8 +502,7 @@ class Trial:
             status = self.status()
             self.result["adaptive"] = status.get("adaptive")
             if args.mode == "adaptive" and (self.result["adaptive"] or {}).get("mode") == "concurrent":
-                require(sum(bool(r["owner"]) for r in status["rows"]) == 2,
-                        "Expected two co-resident workers at completion.")
+                check_pair(status, args.llm, row)
                 require(not fresh_transfers(before, recent), "Unexpected transfer during concurrent execution.")
                 self.result["round_trips"] = 0
             else:
@@ -537,11 +556,12 @@ def collect_tokens(reply):
             break
         chunk = json.loads(line[5:])
         if chunk.get("content"):
-            first = first or time.monotonic()
+            if first is None:
+                first = time.perf_counter()
             text.append(chunk["content"])
         if chunk.get("stop"):
             require(first is not None, "No text tokens returned.")
-            return first, time.monotonic(), sha("".join(text).encode())
+            return first, time.perf_counter(), sha("".join(text).encode())
     raise Refused("Incomplete local completion.")
 
 

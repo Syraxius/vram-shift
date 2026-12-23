@@ -25,6 +25,22 @@ class AlphaFourTests(unittest.TestCase):
         self.assertEqual(linux["servers"]["spread"]["pairs"], 12)
         self.assertEqual(linux["wan"]["adaptive"]["first_ms"], 39)
 
+    def test_fresh_windows_profiles(self):
+        rows = json.loads(study.FIRST_RUN.read_bytes())
+        self.assertEqual(study.first_run(rows), dict(profiles=3, median_ms=6867, verified_mib=72,
+                                                     switches=11, resident=3, host=37))
+        for field, key, value in [
+            (rows[0], "catalog_changed", True), (rows[1], "apps_after", 1),
+            (rows[1]["gpu"], "checked_at", rows[0]["gpu"]["checked_at"]),
+            (rows[2]["gpu"], "bytes", 0), (rows[0]["plan"], "resident", 4),
+            (rows[2]["inspect"]["uniform_experts"], "layers", 39),
+        ]:
+            with self.subTest(key=key):
+                old, field[key] = field[key], value
+                with self.assertRaises(ValueError):
+                    study.first_run(rows)
+                field[key] = old
+
     def test_release_rejects_mismatches(self):
         for field, key, value in [
             (self.data["images"]["trigger"]["rounds"][-1], "pixels", "0"*64),

@@ -6,7 +6,7 @@
 
 ## What we ran
 
-Tests on 23 December 2026 used published **alpha.4** components from [75f6cc3](https://github.com/Syraxius/vramshift-unified-memory/commit/75f6cc34b185b1cacffe9bb5ed85ebb5e250ca35). We verified the Windows ZIP and Linux tarball against their GitHub attestations. The archive records manifest hashes. All times are end to end from request submission on loaded servers, except separately identified first tokens, engine decode rates and model loads. These measurements address three different decisions.
+Tests on 23 December 2026 used published **alpha.4** components from [75f6cc3](https://github.com/Syraxius/vramshift-unified-memory/commit/75f6cc34b185b1cacffe9bb5ed85ebb5e250ca35). We verified the Windows ZIP and Linux tarball against their GitHub attestations. The archive records manifest hashes. Application timings run from request submission on loaded servers to completion, except separately identified first tokens, engine decode rates and model loads. These measurements address three different decisions.
 
 | Decision | Comparison | What stayed fixed |
 | --- | --- | --- |
@@ -18,6 +18,21 @@ Tests on 23 December 2026 used published **alpha.4** components from [75f6cc3](h
 - **Linux Mint 22.3**, RTX 4070 Laptop 8 GiB, driver 595.112.07, i9-13900H, AC power, llama.cpp `1e74fb875`. We used the same local models and workflows as [the Linux planning study](34-planning.md) and [video tests](20-adaptive.md). The host must expose the CUDA runtime and cuBLAS versions required by its llama.cpp build.
 
 These are observations on two machines. Differences in launch flags, GPU reserve, system load and precision can change the result. A faster workflow does not establish simultaneous CUDA kernel execution. A successful comparison does not establish that VRAMShift alone caused a gain that also involved framework tuning.
+
+## Before adding any apps
+
+We extracted the verified **Windows alpha.4 ZIP** (6,855,327 bytes) and used three separate, empty VRAMShift profiles on the RTX 4090. Each had its own local app data directory. The executable search path contained only the Windows and System32 directories. From the extracted folder, with the GPU idle, we ran the following in PowerShell.
+
+```powershell
+.\vramshiftctl.exe check
+.\vramshiftctl.exe check-gpu
+```
+
+The two commands together took **6.864, 6.867 and 6.914 seconds** of wall time including process startup. The first checks the package and local policy. The second used three CUDA workers and verified 72 MiB across 11 switches. All three runs passed. We timed just these checks, excluding download, extraction, the two catalog queries and the planning steps below. This tests GPU sharing on the machine. [Test a real app pair](../test-your-stack.md) separately.
+
+We then used an existing Qwen3.5-35B-A3B Q6_K file without starting llama.cpp. `tune inspect` found 733 tensors and 40 expert layers of 630 MiB each. Given example reserves of 4,000 MiB for the rest of the LLM and 15,360 MiB for a second app, [`tune capacity`](../cli.md#plan-a-shared-launch) suggested **3 expert layers on the GPU and 37 on the host**. The planned 5,890 MiB includes the LLM reserve. Measure your own peaks before applying the split.
+
+All three profiles had zero apps and the same catalog revision before and after testing. [Recorded checks and plans](../../evidence/first-run-windows.json) · [Replay the samples](../../tools/replay_release.py)
 
 ## llama.cpp and ComfyUI
 

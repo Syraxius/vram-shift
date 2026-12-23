@@ -1,6 +1,6 @@
 <h1 align="center"><img src="desktop/public/mark.svg" width="40" height="40" align="absmiddle" alt=""> VRAMShift Unified Memory</h1>
 
-<p align="center"><strong>Run more models than fit in VRAM. Keep your apps running. Finish more work together.</strong></p>
+<p align="center"><strong>Multiple AI workloads. One GPU. Zero restarts.</strong></p>
 
 <p align="center">
   <a href="#will-it-work-on-my-gpu"><img src="https://img.shields.io/badge/CUDA-Windows_%2B_Linux-3975bb" alt="CUDA on Windows and Linux"></a>
@@ -16,9 +16,11 @@
 
 **Keep your local LLM running while ComfyUI generates images and video, even when the models won’t fit in VRAM together.**
 
-VRAMShift is a **GPU memory manager and launcher for Windows and Linux**. Install it once alongside **llama.cpp, Basalt and ComfyUI**. Keep each app’s quantization, caching and CPU offload. VRAMShift lets the apps you choose **oversubscribe VRAM** on your NVIDIA GPU.
+VRAMShift is a **GPU memory manager and launcher for Windows and Linux**. It works alongside **llama.cpp, Basalt and ComfyUI**. Keep your quantization, caches and CPU offload. VRAMShift coordinates the apps at the **CUDA layer** so they can **oversubscribe VRAM** on your NVIDIA GPU.
 
-**When they fit, run them together. When they don’t, let them take turns.** VRAMShift works at the **CUDA layer**. It can park GPU data in system RAM, make room for a higher-priority request and resume the same job. Your clients still talk directly to the apps. No API proxy, code changes or manual model reloads.
+**Run jobs together when they fit. Let them take turns when they don’t.** VRAMShift can move GPU data to system RAM, make room for a priority request and resume the same job. Your apps keep their usual APIs. No proxy, code changes or manual model reloads.
+
+**Setting up a Windows AI PC?** Start with the [6.54 MiB portable kit](#quick-start) after the NVIDIA driver. Check GPU sharing before downloading any models. Then [plan a memory split](docs/cli.md#plan-a-shared-launch) for your first GGUF or install your engines as usual. Only apps you launch in shared mode participate.
 
 | What you can do | Measured on one GPU |
 | --- | --- |
@@ -53,21 +55,24 @@ Your inference engine knows how to run its model. It rarely knows that a second 
 | **ComfyUI** with your workflows and model settings | [Share spare VRAM](#can-two-models-finish-sooner-together) or [pause a supported render](#when-you-need-to-change-course-mid-render) for a priority request. The original prompt ID survives. |
 | **Your agent** with Codex, Claude Code, Hermes or another client | Let it [discover apps](skills/vramshift-discover/SKILL.md), start and stop individual servers and [follow an exact render job](docs/local-agent.md#wait-for-a-job-or-an-alarm) through the [Rust CLI](docs/cli.md). |
 
-**Building a Windows AI workstation?** After the NVIDIA driver, install [VRAMShift for your account](#quick-start) and run **Diagnostics**. You can check GPU sharing before downloading a single model. Install your engines normally, then add their launch commands as you go. If you already have a working setup, point VRAMShift at those same executables.
+### When should I turn on GPU sharing?
 
-Only apps you start in shared mode participate. Keep your existing shortcuts for direct launches or choose **Standalone** on an app’s row. If all your jobs already fit, [compare both ways](docs/test-your-stack.md) before changing your routine.
+- **One model at a time.** Keep your usual shortcuts or choose **Standalone**. You can [inspect a model and plan CPU offload](docs/cli.md#plan-a-shared-launch) without changing how it starts.
+- **Two jobs that fit.** [Compare ordinary concurrent launches](docs/test-your-stack.md#run-once) with a measured pair. Check both outputs and the time until both jobs finish. Keep the faster setup.
+- **Your agent needs the GPU back mid-render.** Set a higher priority for the LLM. In an earlier Windows test, [one image and three required replies](#when-your-agent-needs-an-answer-before-it-can-continue) took **29.18 s** with priority handoffs and **73.53 s** with llama.cpp sleep and ComfyUI unload.
 
 ## Setup with an agent
 
 Paste this into a coding agent with access to your machine.
 
 ```text
-Help me set up https://github.com/Syraxius/vramshift-unified-memory
-using AGENTS.md and a verified release. Check my GPU and find my
-local AI apps. If this is a fresh PC, run the idle GPU check first.
-Ask which apps to add. Preserve my settings, ports and running jobs.
-Propose a short comparison using my models, ask before launching,
-and show me output checks, response time and time to finish both jobs.
+Set up https://github.com/Syraxius/vramshift-unified-memory using
+AGENTS.md and a verified portable release. Check my GPU when idle.
+Find my local AI apps and ask which to add. If I have none, report
+the check and stop. Preserve my settings, ports and running jobs.
+With my approval, compare my usual launch with VRAMShift using my
+own models. Check outputs, time to first reply and time to finish
+all jobs. Recommend which apps to run in shared mode and why.
 ```
 
 The [setup skill](skills/vramshift-setup/SKILL.md) covers verification and rollback. Your agent can [add apps](skills/vramshift-add-app/SKILL.md) and [operate them](skills/vramshift-operate/SKILL.md) without opening the tray. VRAMShift includes the launcher, controller and CLI. Bring your own models and agent.
@@ -87,7 +92,16 @@ The [setup skill](skills/vramshift-setup/SKILL.md) covers verification and rollb
 2. **Add your apps.** Choose **Add app** and enter each working launch command. Start the app from its row when the original server is stopped. Give the LLM higher priority if you want it to answer mid-render.
 3. **Try a handoff.** Open [Compatibility](tray/README.md#check-compatibility), choose an existing workflow and start the apps through VRAMShift. On Linux, [enable interruption](docs/linux.md#experimental-render-interruption) on the ComfyUI row first.
 
-**Try it without changing your setup.** Extract the portable kit, add one known-good launch command and compare a normal request. To go back, finish the request, stop that row and use your old shortcut. [Verify, upgrade or uninstall](docs/install.md) · [Test a real handoff](docs/test-your-stack.md)
+**Prefer PowerShell?** From the verified Windows ZIP’s extracted folder, with the GPU idle, run the package and GPU checks. No models, Python or administrator access required.
+
+```powershell
+.\vramshiftctl.exe check
+.\vramshiftctl.exe check-gpu
+```
+
+On an RTX 4090 the two commands took [6.87 seconds at the median](docs/experiments/35-release.md#before-adding-any-apps) across three empty profiles. All passed and the app lists stayed empty. [Check a real handoff](docs/test-your-stack.md) separately.
+
+To return to a direct launch, finish the request, stop that row and use your usual shortcut. [Verify, upgrade or uninstall](docs/install.md)
 
 ![VRAMShift Unified Memory on Windows. Muse Glimmer is running in llama.cpp, two ComfyUI workers are parked in RAM and Basalt is ready to launch.](docs/media/desktop.png)
 

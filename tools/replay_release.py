@@ -12,6 +12,7 @@ from tools import replay_inference as cpu, replay_joint as joint, replay_plannin
 from tools.replay_three import measure
 
 ARCHIVE = ROOT / "evidence/alpha4.json"
+FIRST_RUN = ROOT / "evidence/first-run-windows.json"
 REVISION = "75f6cc34b185b1cacffe9bb5ed85ebb5e250ca35"
 LINUX = "00d5905f4a5e876e4b541b43b56c3cfaa8959a938471d59431f2f14b157fcdea"
 WINDOWS = "8347e88c49671502a2e116fb33ae8b916bdb73bbe7403884464958075f5ca51b"
@@ -30,6 +31,33 @@ def digest(s):
 
 def graph(name):
     return hashlib.sha256((ROOT / "workflows" / name).read_bytes()).hexdigest()
+
+
+def first_run(rows):
+    """Check the empty-profile diagnostics and replay the offline expert split."""
+    require(len(rows) == 3 and len({r["gpu"]["checked_at"] for r in rows}) == 3, "fresh checks")
+    for r in rows:
+        g, h, p = r["gpu"], r["inspect"], r["plan"]
+        require(r["package"] == g["manifest_sha256"] == WINDOWS
+                and r["source"] == g["revision"] == REVISION
+                and r["apps_before"] == r["apps_after"] == 0 and r["catalog_changed"] is False
+                and r["checks_ms"] > 0 and g["test"] == "windows-live" and g["status"] == "passed"
+                and (g["workers"], g["completed"], g["switches"], g["bytes"]) == (3, 5, 11, 72*2**20),
+                "Windows first run")
+        experts = h["uniform_experts"]
+        require(h["format"] == "gguf" and h["tensors"] == 733 and h["longest_indexed_stack"] == 40
+                and experts == dict(layers=40, per_layer=256, active_per_token=8, storage_bytes=26424115200),
+                "Qwen header")
+        unit = experts["storage_bytes"] // (2**20 * experts["layers"])
+        capacity = min(20480, min(p["total_mib"] - 1024, p["free_mib"] - 512) - p["peer_mib"])
+        resident = min(experts["layers"], (capacity - p["fixed_mib"]) // unit)
+        planned = p["fixed_mib"] + resident * unit
+        require((p["fixed_mib"], p["peer_mib"], p["unit_mib"]) == (4000, 15360, unit)
+                and p["capacity_mib"] == capacity and p["resident"] == resident == 3
+                and p["host"] == experts["layers"] - resident and p["planned_mib"] == planned
+                and p["slack_mib"] == capacity - planned, "Windows capacity plan")
+    return dict(profiles=len(rows), median_ms=median(r["checks_ms"] for r in rows),
+                verified_mib=72, switches=11, resident=resident, host=experts["layers"] - resident)
 
 
 def images(runs):
@@ -215,7 +243,9 @@ def replay(doc):
 
 
 def load():
-    return replay(json.loads(ARCHIVE.read_bytes()))
+    result = replay(json.loads(ARCHIVE.read_bytes()))
+    result["windows"]["first_run"] = first_run(json.loads(FIRST_RUN.read_bytes()))
+    return result
 
 
 if __name__ == "__main__":

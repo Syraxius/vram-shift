@@ -1,0 +1,131 @@
+[
+  {
+    "package": "8347e88c49671502a2e116fb33ae8b916bdb73bbe7403884464958075f5ca51b",
+    "source": "75f6cc34b185b1cacffe9bb5ed85ebb5e250ca35",
+    "idle": 21944,
+    "checks_ms": 6864,
+    "gpu": {
+      "bytes": 75497472,
+      "checked_at": 1798029911,
+      "completed": 5,
+      "manifest_sha256": "8347e88c49671502a2e116fb33ae8b916bdb73bbe7403884464958075f5ca51b",
+      "revision": "75f6cc34b185b1cacffe9bb5ed85ebb5e250ca35",
+      "status": "passed",
+      "switches": 11,
+      "test": "windows-live",
+      "workers": 3
+    },
+    "inspect": {
+      "format": "gguf",
+      "longest_indexed_stack": 40,
+      "tensors": 733,
+      "uniform_experts": {
+        "active_per_token": 8,
+        "layers": 40,
+        "per_layer": 256,
+        "storage_bytes": 26424115200
+      }
+    },
+    "plan": {
+      "capacity_mib": 6068,
+      "fixed_mib": 4000,
+      "free_mib": 21940,
+      "host": 37,
+      "peer_mib": 15360,
+      "planned_mib": 5890,
+      "resident": 3,
+      "slack_mib": 178,
+      "total_mib": 24564,
+      "unit_mib": 630
+    },
+    "apps_before": 0,
+    "apps_after": 0,
+    "catalog_changed": false
+  },
+  {
+    "package": "8347e88c49671502a2e116fb33ae8b916bdb73bbe7403884464958075f5ca51b",
+    "source": "75f6cc34b185b1cacffe9bb5ed85ebb5e250ca35",
+    "idle": 21944,
+    "checks_ms": 6867,
+    "gpu": {
+      "bytes": 75497472,
+      "checked_at": 1798029920,
+      "completed": 5,
+      "manifest_sha256": "8347e88c49671502a2e116fb33ae8b916bdb73bbe7403884464958075f5ca51b",
+      "revision": "75f6cc34b185b1cacffe9bb5ed85ebb5e250ca35",
+      "status": "passed",
+      "switches": 11,
+      "test": "windows-live",
+      "workers": 3
+    },
+    "inspect": {
+      "format": "gguf",
+      "longest_indexed_stack": 40,
+      "tensors": 733,
+      "uniform_experts": {
+        "active_per_token": 8,
+        "layers": 40,
+        "per_layer": 256,
+        "storage_bytes": 26424115200
+      }
+    },
+    "plan": {
+      "capacity_mib": 6067,
+      "fixed_mib": 4000,
+      "free_mib": 21939,
+      "host": 37,
+      "peer_mib": 15360,
+      "planned_mib": 5890,
+      "resident": 3,
+      "slack_mib": 177,
+      "total_mib": 24564,
+      "unit_mib": 630
+    },
+    "apps_before": 0,
+    "apps_after": 0,
+    "catalog_changed": false
+  },
+  {
+    "package": "8347e88c49671502a2e116fb33ae8b916bdb73bbe7403884464958075f5ca51b",
+    "source": "75f6cc34b185b1cacffe9bb5ed85ebb5e250ca35",
+    "idle": 21943,
+    "checks_ms": 6914,
+    "gpu": {
+      "bytes": 75497472,
+      "checked_at": 1798029929,
+      "completed": 5,
+      "manifest_sha256": "8347e88c49671502a2e116fb33ae8b916bdb73bbe7403884464958075f5ca51b",
+      "revision": "75f6cc34b185b1cacffe9bb5ed85ebb5e250ca35",
+      "status": "passed",
+      "switches": 11,
+      "test": "windows-live",
+      "workers": 3
+    },
+    "inspect": {
+      "format": "gguf",
+      "longest_indexed_stack": 40,
+      "tensors": 733,
+      "uniform_experts": {
+        "active_per_token": 8,
+        "layers": 40,
+        "per_layer": 256,
+        "storage_bytes": 26424115200
+      }
+    },
+    "plan": {
+      "capacity_mib": 6067,
+      "fixed_mib": 4000,
+      "free_mib": 21939,
+      "host": 37,
+      "peer_mib": 15360,
+      "planned_mib": 5890,
+      "resident": 3,
+      "slack_mib": 177,
+      "total_mib": 24564,
+      "unit_mib": 630
+    },
+    "apps_before": 0,
+    "apps_after": 0,
+    "catalog_changed": false
+  }
+]

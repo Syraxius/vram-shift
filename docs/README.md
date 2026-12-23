@@ -8,6 +8,13 @@
 | --- | --- |
 | Let a local LLM orchestrate image and video generation on one GPU | [Local agent workflow](local-agent.md) |
 | Run a local LLM while ComfyUI renders | [Quick start](../README.md#quick-start) and [desktop controls](../tray/README.md) |
+| Budget VRAM and CPU cores | [Shared launch planner](cli.md#plan-a-shared-launch) and [Linux and Windows tests](experiments/34-planning.md) |
+| Check whether two jobs finish sooner together | [Measured concurrency](experiments/33-concurrent.md) and [pair commands](cli.md#measured-concurrent-execution) |
+| Pick CPU cores for inference | [Preview the cache layout launcher and test it on your workload](oversize.md#tune-cpu-offload) |
+| Tune CPU offload for GPU inference | [Compare worker counts and CPU cache layouts](experiments/31-inference-scaling.md) |
+| Check inference speed and memory savings | [Qwen4 on Basalt with compact allocations](experiments/30-inference.md) |
+| Reduce overhead for many small CUDA allocations | [Compact mode, benchmarks and compatibility limits](experiments/29-compact.md) |
+| Tune a model larger than VRAM | [Compare settings for any model, tune expert placement and test GPU handoffs](oversize.md) |
 | Install or configure with a coding agent | [Setup and verification](agents.md) |
 | Download and install on Windows or Linux | [Installers and portable kits](install.md) |
 | Recover a running workflow | [Scheduler recovery, job status and app checkpoints](recovery.md) |
@@ -17,6 +24,8 @@
 | See what moves between VRAM and RAM | [Animated walkthrough](walkthrough.md) and [Windows architecture](../README.md#how-vramshift-shares-gpu-memory) |
 
 ## Validate a workload
+
+- [Optimization research and evidence](optimizer.md) links single-app results, limitations and follow-up experiments.
 
 - [Measurements and trade-offs](qualification.md) cover time to first token, extra render time and output equality.
 - [Benchmark overview](benchmarks.md) covers the RTX 4090, the 8 GiB RTX 4070 Laptop and tested Basalt configurations.

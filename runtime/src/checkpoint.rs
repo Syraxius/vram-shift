@@ -90,7 +90,7 @@ api! {
     state:"cuCheckpointProcessGetState"(i32,*mut i32),
     checkpoint:"cuCheckpointProcessCheckpoint"(i32,*mut SaveArgs),
     restore:"cuCheckpointProcessRestore"(i32,*mut RestoreArgs),
-    complete:"cuCheckpointOperationComplete"(Ptr),
+
 }
 fn check(rc: i32) -> Result<()> {
     ensure!(rc == 0, "CUDA custom storage failed ({rc}).");
@@ -106,6 +106,7 @@ struct Slot {
 
 pub(super) struct Storage {
     api: Api,
+    complete: Option<unsafe extern "C" fn(Ptr) -> i32>,
     device: i32,
     context: Ptr,
     slots: [Slot; BANKS],
@@ -116,6 +117,104 @@ pub(super) struct Storage {
     length: usize,
     poisoned: bool,
     repaired: bool,
+}
+
+// Ask the slice comparator to check contiguous runs. Include the partial
+// tail and avoid materializing an entire spare checkpoint tile.
+fn all_zero(bytes: &[u8]) -> bool {
+    static ZERO: [u8; 64 << 10] = [0; 64 << 10];
+    bytes
+        .chunks(ZERO.len())
+        .all(|run| run == &ZERO[..run.len()])
+}
+
+// Keep the DMA and readback size unchanged. Omit complete zero runs only
+// when a tile saves at least a quarter of its payload. A dense tile needs
+// only the prefix tests until the threshold becomes unreachable.
+const PAGE: usize = TILE / u32::BITS as usize;
+
+fn snapshot(bytes: &[u8], sparse: bool) -> Result<Tile> {
+    ensure!(
+        (1..=TILE).contains(&bytes.len()),
+        "Invalid checkpoint tile."
+    );
+    let mut keep = 0u32;
+    let mut payload = 0;
+    let limit = if sparse { 3 * bytes.len() / 4 } else { 0 };
+    for (i, page) in bytes.chunks(PAGE).enumerate() {
+        if !all_zero(page) {
+            keep |= 1 << i;
+            payload += page.len();
+            if payload > limit {
+                let mut chunk = Vec::new();
+                chunk.try_reserve_exact(bytes.len())?;
+                chunk.extend_from_slice(bytes);
+                return Ok(Tile::Ram(chunk));
+            }
+        }
+    }
+    if keep == 0 {
+        return Ok(Tile::Zero);
+    }
+    let mut chunk = Vec::new();
+    chunk.try_reserve_exact(payload)?;
+    for (i, page) in bytes.chunks(PAGE).enumerate() {
+        if keep & (1 << i) != 0 {
+            chunk.extend_from_slice(page);
+        }
+    }
+    Ok(Tile::Sparse(keep, chunk))
+}
+
+// Check both the payload length and unused bits, including partial tails.
+fn pages(
+    mask: u32,
+    mut data: &[u8],
+    n: usize,
+    mut visit: impl FnMut(usize, usize, Option<&[u8]>) -> bool,
+) -> bool {
+    if n == 0 || n > TILE || (u64::from(mask) >> n.div_ceil(PAGE)) != 0 {
+        return false;
+    }
+    for (i, start) in (0..n).step_by(PAGE).enumerate() {
+        let len = PAGE.min(n - start);
+        let src = if mask & (1 << i) == 0 {
+            None
+        } else {
+            let Some((head, tail)) = data.split_at_checked(len) else {
+                return false;
+            };
+            data = tail;
+            Some(head)
+        };
+        if !visit(start, len, src) {
+            return false;
+        }
+    }
+    data.is_empty()
+}
+
+fn expand(mask: u32, data: &[u8], dst: &mut [u8]) -> Result<()> {
+    ensure!(
+        pages(mask, data, dst.len(), |offset, n, src| {
+            let target = &mut dst[offset..offset + n];
+            if let Some(data) = src {
+                target.copy_from_slice(data);
+            } else {
+                target.fill(0);
+            }
+            true
+        }),
+        "Invalid sparse checkpoint."
+    );
+    Ok(())
+}
+
+fn matches_pages(mask: u32, data: &[u8], actual: &[u8]) -> bool {
+    pages(mask, data, actual.len(), |offset, n, src| {
+        let bytes = &actual[offset..offset + n];
+        src.map_or_else(|| all_zero(bytes), |expected| expected == bytes)
+    })
 }
 
 impl Storage {
@@ -135,14 +234,35 @@ impl Storage {
             })
             .transpose()?;
         let api = Api::load()?;
-        let (mut version, mut devices, mut device) = (0, 0, 0);
+        let mut version = 0;
+        // Require the complete process-checkpoint API before taking any action.
+        let complete = unsafe {
+            check((api.version)(&mut version))?;
+            ensure!(
+                version >= 13050,
+                "Custom storage requires CUDA 13.5 and one visible GPU."
+            );
+            *api._lib
+                .get(b"cuCheckpointOperationComplete\0")
+                .context("Missing CUDA custom storage support.")?
+        };
+        Self::buffers(api, backing, Some(complete))
+    }
+
+    // The transfer pipeline also works on a private test allocation. It
+    // cannot enter the process checkpoint path without the driver's API.
+    fn buffers(
+        api: Api,
+        backing: Option<FileStore>,
+        complete: Option<unsafe extern "C" fn(Ptr) -> i32>,
+    ) -> Result<Self> {
+        let (mut devices, mut device) = (0, 0);
         let mut context = null_mut();
         // SAFETY: driver out-parameters are initialized only on success.
         unsafe {
-            check((api.version)(&mut version))?;
             check((api.count)(&mut devices))?;
             ensure!(
-                version >= 13050 && devices == 1,
+                devices == 1,
                 "Custom storage requires CUDA 13.5 and one visible GPU."
             );
             check((api.device)(&mut device, 0))?;
@@ -150,6 +270,7 @@ impl Storage {
         }
         let mut storage = Self {
             api,
+            complete,
             device,
             context,
             slots: Default::default(),
@@ -203,7 +324,8 @@ impl Storage {
             if restore {
                 let ok = match &self.chunks[i] {
                     Tile::Ram(expected) => expected.as_slice() == bytes,
-                    Tile::Zero => bytes.iter().all(|&b| b == 0),
+                    Tile::Sparse(mask, data) => matches_pages(*mask, data, bytes),
+                    Tile::Zero => all_zero(bytes),
                     Tile::File(_) => {
                         std::slice::from_raw_parts(slot.buffer.cast::<u8>(), n) == bytes
                     }
@@ -216,6 +338,11 @@ impl Storage {
                             std::ptr::copy_nonoverlapping(expected.as_ptr(), slot.buffer.cast(), n)
                         }
                         Tile::Zero => slot.buffer.write_bytes(0, n),
+                        Tile::Sparse(mask, data) => expand(
+                            *mask,
+                            data,
+                            std::slice::from_raw_parts_mut(slot.buffer.cast(), n),
+                        )?,
                         // This bank still holds the immutable file tile.
                         Tile::File(_) => {}
                     }
@@ -232,14 +359,8 @@ impl Storage {
                     self.repaired = true;
                 }
             } else {
-                self.chunks[i] = if bytes.iter().all(|&b| b == 0) {
-                    Tile::Zero
-                } else {
-                    let mut chunk = Vec::new();
-                    chunk.try_reserve_exact(n)?;
-                    chunk.extend_from_slice(bytes);
-                    Tile::Ram(chunk)
-                };
+                // Keep full candidates available to the optional file matcher.
+                self.chunks[i] = snapshot(bytes, self.backing.is_none())?;
             }
         }
         slot.pending = None;
@@ -281,21 +402,33 @@ impl Storage {
             // stream orders upload, full readback and completion event.
             unsafe {
                 if restore {
-                    let from_file;
-                    let data = match &self.chunks[i] {
-                        Tile::Ram(data) => Some(data),
-                        Tile::Zero => None,
-                        Tile::File(_) => {
-                            from_file = readers.as_ref().context("No file reader")?.read(i)?;
-                            Some(&from_file)
-                        }
+                    let stage = |src: &[u8]| {
+                        std::ptr::copy_nonoverlapping(src.as_ptr(), slot.buffer.cast(), n);
                     };
-                    if let Some(data) = data {
-                        ensure!(data.len() == n, "Invalid snapshot chunk.");
-                        std::ptr::copy_nonoverlapping(data.as_ptr(), slot.buffer.cast(), n);
-                        check((self.api.upload)(dst, slot.buffer, n, d.stream))?;
-                    } else {
-                        check((self.api.zero)(dst, 0, n, d.stream))?;
+                    match &self.chunks[i] {
+                        Tile::Zero => check((self.api.zero)(dst, 0, n, d.stream))?,
+                        Tile::Sparse(mask, data) => {
+                            // Pinned storage may still be uninitialized on first use.
+                            slot.buffer.write_bytes(0, n);
+                            expand(
+                                *mask,
+                                data,
+                                std::slice::from_raw_parts_mut(slot.buffer.cast(), n),
+                            )?;
+                            check((self.api.upload)(dst, slot.buffer, n, d.stream))?;
+                        }
+                        Tile::Ram(data) => {
+                            ensure!(data.len() == n, "Invalid snapshot chunk.");
+                            stage(data);
+                            check((self.api.upload)(dst, slot.buffer, n, d.stream))?;
+                        }
+                        Tile::File(_) => {
+                            readers
+                                .as_ref()
+                                .context("No file reader")?
+                                .read(i, n, stage)?;
+                            check((self.api.upload)(dst, slot.buffer, n, d.stream))?;
+                        }
                     }
                 }
                 check((self.api.download)(slot.buffer.add(TILE), dst, n, d.stream))?;
@@ -327,6 +460,9 @@ impl Storage {
                 disk.join(&mut self.chunks)?;
             }
         }
+        let complete = self
+            .complete
+            .context("CUDA process checkpoint unavailable.")?;
         self.with_context(|s| {
             let mut info = null_mut();
             // SAFETY: the driver owns info and the device list up to completion.
@@ -366,7 +502,7 @@ impl Storage {
                     let _ = (s.api.drain)(mapping.stream);
                     return Err(e);
                 }
-                check((s.api.complete)(info.handle))?;
+                check(complete(info.handle))?;
                 s.poisoned = false;
             }
             Ok(())
@@ -402,13 +538,43 @@ impl Drop for Storage {
     }
 }
 
+#[test]
+fn sparse_roundtrip() -> Result<()> {
+    for n in [PAGE + 1, PAGE * 4 - 1, TILE] {
+        for pos in [0, n / 2, n - 1] {
+            let mut source = vec![0; n];
+            source[pos] = 1;
+            let tile = snapshot(&source, true)?;
+            if let Tile::Sparse(mask, data) = tile {
+                let mut copy = vec![0x55; n];
+                expand(mask, &data, &mut copy)?;
+                assert_eq!(source, copy);
+                assert!(matches_pages(mask, &data, &copy));
+                copy[(pos + 1) % n] ^= 0xff;
+                assert!(!matches_pages(mask, &data, &copy));
+                assert!(expand(mask, &data[1..], &mut copy).is_err());
+                assert!(matches!(snapshot(&source, false)?, Tile::Ram(_)));
+            } else {
+                assert_eq!(n, PAGE + 1);
+                assert!(pos < PAGE);
+            }
+        }
+    }
+    assert!(expand(2, &[], &mut [0; 1]).is_err());
+    assert!(expand(0, &[1], &mut [0; 1]).is_err());
+    assert!(matches!(snapshot(&vec![1; TILE], true)?, Tile::Ram(_)));
+    assert!(matches!(snapshot(&vec![0; TILE], true)?, Tile::Zero));
+    Ok(())
+}
+
 /// Exercise the real data path independently of process checkpoint support.
 /// Only allocates a small private device buffer in this test process.
 #[test]
-#[ignore = "requires an idle GPU and a CUDA 13.5 driver"]
+#[ignore = "requires one idle GPU with the CUDA process checkpoint API"]
 fn device_round_trip() -> Result<()> {
     let driver = super::Driver::new()?;
-    let mut storage = Storage::new(&catalog::App::new())?;
+    let mut storage = Storage::buffers(Api::load()?, None, None)?;
+    assert!(storage.operate(-1, false).is_err());
     storage.with_context(|s| unsafe {
         let alloc = driver
             .0
@@ -439,10 +605,20 @@ fn device_round_trip() -> Result<()> {
                     d.stream,
                 ))?;
             }
+            check((s.api.zero)(
+                d.address + TILE as u64 + 73,
+                0x80,
+                91,
+                d.stream,
+            ))?;
             s.transfer(&d, false)?;
             for (i, chunk) in s.chunks.iter().enumerate() {
                 match chunk {
-                    Tile::Zero => assert_eq!(i % 2, 1),
+                    Tile::Zero => assert!(i % 2 == 1 && i != 1),
+                    Tile::Sparse(mask, data) => {
+                        assert_eq!((i, *mask, data.len()), (1, 1, PAGE));
+                        assert!(data[73..164].iter().all(|&b| b == 0x80));
+                    }
                     Tile::Ram(v) => {
                         assert_eq!(i % 2, 0);
                         assert_eq!(v.len(), if i == 8 { 17 } else { TILE });

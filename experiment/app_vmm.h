@@ -45,25 +45,58 @@ static size_t retention_cost(const Block *b) {
     return value * 1024 / b->span + b->heat;
 }
 
-/* Only whole eligible mappings may enter the retained suffix. */
+/* Replay the same greedy policy and swap order without scanning the whole
+ * table for every winner. A tournament leaf is a table index or MAX_BLOCKS.
+ * Ties go to the lower current index, including after moving the last row.
+ * The budget only decreases, so an oversize loser never needs reinsertion. */
+_Static_assert(MAX_BLOCKS <= UINT16_MAX, "retention index width");
+static uint16_t preferred(uint16_t a, uint16_t b) {
+    if (a == MAX_BLOCKS) return b;
+    if (b == MAX_BLOCKS) return a;
+    const Block *x = &blocks[a], *y = &blocks[b];
+    if (x->candidate != y->candidate) return x->candidate ? b : a;
+    if (double_buffer && x->cost != y->cost) return x->cost > y->cost ? a : b;
+    if (x->span != y->span) return x->span > y->span ? a : b;
+    return a < b ? a : b;
+}
+
+static void update_leaf(uint16_t *tree, size_t pos, uint16_t value) {
+    tree[pos] = value;
+    while ((pos /= 2)) tree[pos] = preferred(tree[pos*2], tree[pos*2+1]);
+}
+
 static void retain_backing(size_t room) {
-    if (double_buffer && room) {
-        for (size_t i = 0; i < count; ++i) blocks[i].cost = retention_cost(&blocks[i]);
+    if (!count || !room) return;
+    size_t base = count, smallest = SIZE_MAX;
+    uint16_t tree[MAX_BLOCKS * 2];
+    for (size_t i = 0; i < base; ++i) {
+        Block *b = &blocks[i];
+        tree[base+i] = MAX_BLOCKS;
+        if (b->remote || b->span > room) continue;
+        if (b->span < smallest) smallest = b->span;
+        if (double_buffer) b->cost = retention_cost(b);
+        tree[base+i] = (uint16_t)i;
     }
-    while (room && count) {
-        size_t best = count;
-        for (size_t i = 0; i < count; ++i)
-            if (!blocks[i].remote && blocks[i].span <= room && (best == count ||
-                (blocks[i].candidate != blocks[best].candidate ? !blocks[i].candidate :
-                 double_buffer && blocks[i].cost != blocks[best].cost ?
-                 blocks[i].cost > blocks[best].cost : blocks[i].span > blocks[best].span))) best = i;
-        if (best == count) break;
+    if (smallest > room) return;
+    for (size_t i = base; --i;) tree[i] = preferred(tree[i*2], tree[i*2+1]);
+    while (room >= smallest && tree[1] != MAX_BLOCKS) {
+        size_t best = tree[1];
+        if (blocks[best].span > room) {
+            update_leaf(tree, base + best, MAX_BLOCKS);
+            continue;
+        }
         Block item = blocks[best];
-        blocks[best] = blocks[--count];
+        room -= item.span;
+        --count;
+        update_leaf(tree, base + count, MAX_BLOCKS);
+        if (best != count) {
+            blocks[best] = blocks[count];
+            int fits = !blocks[best].remote && blocks[best].span <= room;
+            update_leaf(tree, base + best, fits ? (uint16_t)best : MAX_BLOCKS);
+        }
         blocks[count] = item;
         held++;
         retained++;
-        room -= item.span;
     }
 }
 

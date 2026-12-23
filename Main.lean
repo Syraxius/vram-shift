@@ -6,6 +6,10 @@ import VRAMShift.Managed
 import VRAMShift.Launch
 import VRAMShift.Residency
 import VRAMShift.Recovery
+import VRAMShift.ExpertFit
+import VRAMShift.Compact
+import VRAMShift.Concurrent
+import VRAMShift.Planning
 
 open VRAMShift
 
@@ -79,6 +83,27 @@ def serve {α : Type} (start : α) (process : α → List String → Option (α 
 
 def liveStep (s : Residency.Session) (cmd : List String) : Option (Residency.Session × String) := do
   match cmd with
+  | ["pair-round", base, elapsed, pairs, wins, changes, outliers, waited, replied, free] =>
+    let ok := Concurrent.qualifies (← base.toNat?) (← elapsed.toNat?) (← pairs.toNat?)
+      (← wins.toNat?) (← changes.toNat?) (← outliers.toNat?)
+      (← waited.toNat?) (← replied.toNat?) (← free.toNat?)
+    return (s, if ok then "yes" else "no")
+  | ["capacity", total, free, peer, fixed, size, count] =>
+    let cap := Planning.capacity (← total.toNat?) (← free.toNat?) (← peer.toNat?)
+    let n := Planning.layers cap (← fixed.toNat?) (← size.toNat?) (← count.toNat?)
+    return (s, s!"{cap} {n}")
+  | ["cpu-select", count, order] =>
+    let cpus ← (order.splitOn ",").mapM String.toNat?
+    let selected ← Planning.select cpus (← count.toNat?)
+    return (s, String.intercalate "," (selected.map toString))
+  | ["within", reply, image, wait, finish] =>
+    let ok := Planning.within (← reply.toNat?) (← image.toNat?) (← wait.toNat?) (← finish.toNat?)
+    return (s, if ok then "yes" else "no")
+  | ["pair-admit", a, b, total, initial, free, live, incoming] =>
+    guard (a ∈ ["yes", "no"] ∧ b ∈ ["yes", "no"])
+    let ok := Concurrent.admit (a == "yes") (b == "yes") (← total.toNat?) (← initial.toNat?)
+      (← free.toNat?) (← live.toNat?) (← incoming.toNat?)
+    return (s, if ok then "ok" else "denied")
   | ["coexist", total, initial, free, live, incoming] =>
     let ok := Adaptive.join (← total.toNat?) (← initial.toNat?) (← free.toNat?) (← live.toNat?) (← incoming.toNat?)
     return (s, if ok then "ok" else "denied")
@@ -109,6 +134,15 @@ def liveStep (s : Residency.Session) (cmd : List String) : Option (Residency.Ses
       | .draining => "draining"
       | .copying => "copying"
       | .unmapping => "unmapping")
+  | ["prefer-profile", base, elapsed, pairs, wins, mismatches, slow] =>
+    let ok := Transfer.preferProfile (← base.toNat?) (← elapsed.toNat?) (← pairs.toNat?)
+      (← wins.toNat?) (← mismatches.toNat?) (← slow.toNat?)
+    return (s, if ok then "yes" else "no")
+  | ["phase-guard", base, first, elapsed, token] =>
+    let ok := Transfer.phaseGuard (← base.toNat?) (← first.toNat?) (← elapsed.toNat?) (← token.toNat?)
+    return (s, if ok then "yes" else "no")
+  | ["expert-fit", layers, experts, budget] =>
+    return (s, toString (ExpertFit.hostLayers (← layers.toNat?) (← experts.toNat?) (← budget.toNat?)))
   | ["group", requested, occupied] =>
     return (s, toString (Groups.grantGroup (← requested.toNat?) (← occupied.toNat?)))
   | ["trim", id] =>

@@ -11,7 +11,7 @@ if __package__:
 else:
     import prepare_kit as kit
 
-TAG = "v0.1.0-alpha.3"
+TAG = "v0.1.0-alpha.4"
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = set(kit.NAMES.values()) | set(kit.INSTALLERS.values())
 
@@ -20,21 +20,18 @@ def release_notes(revision, number, builds):
     base = f"https://github.com/{kit.REPO}"
     tree = f"{base}/blob/{revision}"
     notes = [
-        "## Keep your AI apps running through a scheduler restart",
+        "## Fit a bigger model and keep another app ready",
         "",
-        "Each managed app now has its own guardian. If the scheduler exits, VRAMShift reconnects "
-        "a replacement while your apps keep their processes and GPU assignments.",
+        "Plan how much of a model to keep on the GPU, spread CPU work across caches and check "
+        "whether your two apps finish sooner together. These controls are opt-in.",
         "",
-        f"On an RTX 4090, [three CUDA workers survived two scheduler terminations]({tree}/evidence/windows-scheduler-recovery-4090.json). "
-        "All six readbacks matched the original data.",
+        "- Use `vramshiftctl tune capacity` to budget for a second app and `tune cpus` to plan a CPU layout.",
+        "- Compare two rounds of real requests with `tune pair`. Set optional wait and background time limits. "
+        "A measured launch still has to pass the live GPU memory check.",
+        "- Windows adds compact allocations for supported profiles. Linux custom checkpoints skip zero pages inside mixed tiles.",
         "",
-        "- Open **Activity** or run `vramshiftctl status` to see recovery events.",
-        "- Eligible memory copies get one verified retry. An uncertain restore keeps the affected work paused or stops the affected worker.",
-        "- `watch` can report `unconfirmed` if a job loses its original instance. VRAMShift never resubmits prompts.",
-        f"- Use [`vramshiftctl resume`]({tree}/docs/recovery.md#resume-an-app-checkpoint) with a trusted file saved by a checkpoint-aware app.",
-        "",
-        f"[Recovery guide]({tree}/docs/recovery.md) · [Install or upgrade]({tree}/docs/install.md) · "
-        f"[Changes since alpha.2]({base}/compare/v0.1.0-alpha.2...{TAG})",
+        f"[Measured results]({tree}/docs/experiments/34-planning.md) · [Controller guide]({tree}/docs/cli.md#plan-a-shared-launch) · "
+        f"[Install or upgrade]({tree}/docs/install.md) · [Changes since alpha.3]({base}/compare/v0.1.0-alpha.3...{TAG})",
         "",
         f"[See the local agent run]({tree}/docs/local-agent.md#one-job-two-wake-ups) · "
         f"[Check your setup]({tree}/docs/choosing.md) · [JSON CLI]({tree}/docs/cli.md)",

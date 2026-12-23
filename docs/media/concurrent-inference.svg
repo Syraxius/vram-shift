@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 410" width="900" height="410" role="img">
+<title>What if the LLM replies while the image renders?</title>
+<desc>Wait for image. The image finished at 3.27 s, the first token at 3.81 s and both jobs at 6.92 s. Overlap. The image finished at 3.67 s, the first token at 1.68 s and both jobs at 5.08 s.</desc>
+<rect width="900" height="410" rx="18" fill="#0e1e31"/>
+<g font-family="Segoe UI, Arial, Liberation Sans, sans-serif">
+<text x="30" y="46" font-size="25" fill="#f2f7ff" text-anchor="start" font-weight="700">What if the LLM replies while the image renders?</text>
+<text x="30" y="80" font-size="18" fill="#b3c7de" text-anchor="start" font-weight="400">Qwen3.5 35B in llama.cpp  +  Qwen Image 2.1 in ComfyUI  ·  Windows RTX 4090</text>
+<path d="M189 130V346" stroke="#2a4059"/>
+<text x="189" y="119" font-size="16" fill="#b3c7de" text-anchor="middle" font-weight="400">0 s</text>
+<path d="M264 130V346" stroke="#2a4059"/>
+<text x="264" y="119" font-size="16" fill="#b3c7de" text-anchor="middle" font-weight="400">1 s</text>
+<path d="M339 130V346" stroke="#2a4059"/>
+<text x="339" y="119" font-size="16" fill="#b3c7de" text-anchor="middle" font-weight="400">2 s</text>
+<path d="M414 130V346" stroke="#2a4059"/>
+<text x="414" y="119" font-size="16" fill="#b3c7de" text-anchor="middle" font-weight="400">3 s</text>
+<path d="M489 130V346" stroke="#2a4059"/>
+<text x="489" y="119" font-size="16" fill="#b3c7de" text-anchor="middle" font-weight="400">4 s</text>
+<path d="M564 130V346" stroke="#2a4059"/>
+<text x="564" y="119" font-size="16" fill="#b3c7de" text-anchor="middle" font-weight="400">5 s</text>
+<path d="M639 130V346" stroke="#2a4059"/>
+<text x="639" y="119" font-size="16" fill="#b3c7de" text-anchor="middle" font-weight="400">6 s</text>
+<path d="M714 130V346" stroke="#2a4059"/>
+<text x="714" y="119" font-size="16" fill="#b3c7de" text-anchor="middle" font-weight="400">7 s</text>
+<text x="870" y="119" font-size="17" fill="#f2f7ff" text-anchor="end" font-weight="600">Both done</text>
+<path d="M30 238H870" stroke="#39516a"/>
+<text x="30" y="185" font-size="20" fill="#f2f7ff" text-anchor="start" font-weight="600">Wait for image</text>
+<rect x="189" y="144.00" width="245.54" height="30.00" rx="5" fill="#ffc181"/>
+<text x="311.77072499999997" y="165" font-size="17" fill="#0e1e31" text-anchor="middle" font-weight="700">Image</text>
+<rect x="434.5491625" y="183.00" width="273.50" height="30.00" rx="5" fill="#58e6ca"/>
+<text x="571.3011562500001" y="204" font-size="17" fill="#0e1e31" text-anchor="middle" font-weight="700">LLM</text>
+<circle cx="474.8" cy="198" r="6" fill="#0e1e31" stroke="#fff" stroke-width="2"/>
+<path d="M708.1 140v78" stroke="#f2f7ff" stroke-width="2"/>
+<text x="870" y="187" font-size="24" fill="#f2f7ff" text-anchor="end" font-weight="700">6.92 s</text>
+<text x="30" y="297" font-size="20" fill="#f2f7ff" text-anchor="start" font-weight="600">Overlap</text>
+<rect x="189" y="256.00" width="275.05" height="30.00" rx="5" fill="#ffc181"/>
+<text x="326.52678125" y="277" font-size="17" fill="#0e1e31" text-anchor="middle" font-weight="700">Image</text>
+<rect x="263.0652" y="295.00" width="306.87" height="30.00" rx="5" fill="#58e6ca"/>
+<text x="416.497896875" y="316" font-size="17" fill="#0e1e31" text-anchor="middle" font-weight="700">LLM</text>
+<circle cx="315.2" cy="310" r="6" fill="#0e1e31" stroke="#fff" stroke-width="2"/>
+<path d="M569.9 252v78" stroke="#f2f7ff" stroke-width="2"/>
+<text x="870" y="299" font-size="24" fill="#58e6ca" text-anchor="end" font-weight="700">5.08 s</text>
+<circle cx="37" cy="378" r="6" fill="#0e1e31" stroke="#fff" stroke-width="2"/>
+<text x="53" y="384" font-size="17" fill="#f2f7ff" text-anchor="start" font-weight="400">First token</text>
+<text x="188" y="384" font-size="17" fill="#b3c7de" text-anchor="start" font-weight="400">Mean per pair  ·  12 images and 12 replies per mode</text>
+<text x="870" y="384" font-size="19" fill="#58e6ca" text-anchor="end" font-weight="700">26.6% less time</text>
+</g>
+</svg>

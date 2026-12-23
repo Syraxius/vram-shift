@@ -8,6 +8,17 @@ Users launch supported applications under VRAMShift once and keep using their no
 
 See the [transfer optimization plan](transfer-plan.md) for a breakdown of first and later interruptions, proposed changes and release checks.
 
+## Finish concurrent workloads sooner
+
+The [Windows pair study](experiments/33-concurrent.md) measures time from the first submission to the last finished output. The next step is to test the same decision on more workloads and a physical Linux GPU. A quick reply matters when a person or an agent needs to intervene. A short reply time alone says little about how soon all the jobs finish.
+
+1. Establish each model's best verified single-app configuration, including [CPU offload](experiments/32-inference-placement.md). Preserve identical inputs and output checks for every scheduling comparison.
+2. Compare sequential runs, priority handoffs and concurrent execution when the working sets fit. Test both independent jobs and an agent workflow with required intermediate replies. Hold CPU budget, GPU budget, number of interruptions and verification settings constant.
+3. Record end-to-end completion time, per-job completion, first-token latency, peak VRAM and RAM, and failed or changed outputs. Repeat in reverse order and on fresh inputs.
+4. Prefer overlap only where all work completes sooner without compromising output integrity or responsiveness. Keep exclusive scheduling as the fallback when the budget is uncertain.
+
+[Current evidence](../README.md#benchmarks) includes a staged workflow that benefits from avoiding reloads, and interruptions where prioritizing an answer delays the render. [Adaptive scheduling](experiments/20-adaptive.md) provides the starting point for overlap.
+
 ## Development history
 
 The [experimental alpha](alpha.md) adds a shared Tauri launcher and a Linux process checkpoint path for tested servers. The [Linux pilot](linux.md) covers two launch orders, [repeated render interruptions](linux.md#experimental-render-interruption) and one native Basalt handoff. Windows standalone video equality, full-size Linux qualification, longer stability runs and distribution review remain open.

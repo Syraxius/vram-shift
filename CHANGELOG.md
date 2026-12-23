@@ -1,5 +1,13 @@
 # Changes
 
+## [0.1.0-alpha.4](https://github.com/Syraxius/vramshift-unified-memory/releases/tag/v0.1.0-alpha.4) · workload planning
+
+- Plan a model split with `tune capacity` and reserve room for a second workload. Inspect local GGUF or safetensors headers without reading weights.
+- Choose a CPU layout across L2 caches with `tune cpus`. Shared rows can apply that selection on Windows and Linux.
+- Check two rounds of matching outputs, time to first token, time to both results and sampled VRAM before opting into a [measured pair launch](docs/cli.md#measured-concurrent-execution). The live headroom check remains in force.
+- Added opt-in compact mappings and transfer improvements on Windows. Linux custom stream checkpoints can omit zero regions inside mixed tiles.
+- Added [Lean proofs](docs/verification.md#what-lean-verifies), packaged controller checks and [replayable hardware measurements](docs/experiments/34-planning.md). Existing profiles keep their settings.
+
 ## [0.1.0-alpha.3](https://github.com/Syraxius/vramshift-unified-memory/releases/tag/v0.1.0-alpha.3) · scheduler recovery
 
 - Added a guardian for each managed app. The scheduler can restart while the apps keep their processes and GPU assignments. All six readbacks matched in a [three-worker RTX 4090 test](evidence/windows-scheduler-recovery-4090.json) with two scheduler terminations.

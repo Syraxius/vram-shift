@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 392" width="900" height="392" role="img">
+<title>How much does CPU placement matter for local inference?</title>
+<desc>Original prompts, 4 workers · 2 L2 caches took 21.06 s. Fresh prompts, 4 workers · 2 L2 caches took 15.06 s. Original prompts, 7 workers · 2 L2 caches took 17.35 s. Fresh prompts, 7 workers · 2 L2 caches took 11.91 s. Original prompts, 7 workers · 4 L2 caches took 15.44 s. Fresh prompts, 7 workers · 4 L2 caches took 10.37 s.</desc>
+<rect width="900" height="392" rx="18" fill="#0e1e31"/>
+<g font-family="Segoe UI, Arial, Liberation Sans, sans-serif">
+<text x="30" y="46" font-size="25" fill="#f2f7ff" text-anchor="start" font-weight="700">How much does CPU placement matter for local inference?</text>
+<text x="30" y="80" font-size="18" fill="#b3c7de" text-anchor="start" font-weight="400">Qwen4-35B-A3B  ·  Basalt  ·  Windows RTX 4090  ·  4,096 GPU expert slots</text>
+<text x="30" y="133" font-size="19" fill="#f2f7ff" text-anchor="start" font-weight="600">CPU expert pool</text>
+<text x="294" y="133" font-size="19" fill="#f2f7ff" text-anchor="start" font-weight="600">Original prompts</text>
+<text x="594" y="133" font-size="19" fill="#f2f7ff" text-anchor="start" font-weight="600">Fresh prompts</text>
+<path d="M30 149 H870" stroke="#39516a"/>
+<text x="30" y="193" font-size="18" fill="#79b0ff" text-anchor="start" font-weight="600">4 workers · 2 L2 caches</text>
+<rect x="294" y="174.00" width="190.00" height="24.00" rx="5" fill="#2a4059"/>
+<rect x="294" y="174.00" width="190.00" height="24.00" rx="5" fill="#79b0ff"/>
+<text x="570" y="193" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="600">21.06 s</text>
+<rect x="594" y="174.00" width="190.00" height="24.00" rx="5" fill="#2a4059"/>
+<rect x="594" y="174.00" width="135.89" height="24.00" rx="5" fill="#79b0ff"/>
+<text x="870" y="193" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="600">15.06 s</text>
+<text x="30" y="248" font-size="18" fill="#b3a6ff" text-anchor="start" font-weight="600">7 workers · 2 L2 caches</text>
+<rect x="294" y="229.00" width="190.00" height="24.00" rx="5" fill="#2a4059"/>
+<rect x="294" y="229.00" width="156.59" height="24.00" rx="5" fill="#b3a6ff"/>
+<text x="570" y="248" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="600">17.35 s</text>
+<rect x="594" y="229.00" width="190.00" height="24.00" rx="5" fill="#2a4059"/>
+<rect x="594" y="229.00" width="107.48" height="24.00" rx="5" fill="#b3a6ff"/>
+<text x="870" y="248" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="600">11.91 s</text>
+<text x="30" y="303" font-size="18" fill="#58e6ca" text-anchor="start" font-weight="600">7 workers · 4 L2 caches</text>
+<rect x="294" y="284.00" width="190.00" height="24.00" rx="5" fill="#2a4059"/>
+<rect x="294" y="284.00" width="139.32" height="24.00" rx="5" fill="#58e6ca"/>
+<text x="570" y="303" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="600">15.44 s</text>
+<rect x="594" y="284.00" width="190.00" height="24.00" rx="5" fill="#2a4059"/>
+<rect x="594" y="284.00" width="93.59" height="24.00" rx="5" fill="#58e6ca"/>
+<text x="870" y="303" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="600">10.37 s</text>
+<path d="M30 330 H870" stroke="#39516a"/>
+<text x="30" y="366" font-size="18" fill="#b3c7de" text-anchor="start" font-weight="400">Eight CPU cores per run  ·  12 replies per set  ·  Lower is faster</text>
+<text x="870" y="366" font-size="18" fill="#58e6ca" text-anchor="end" font-weight="600">All tokens matched</text>
+</g>
+</svg>

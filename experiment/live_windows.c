@@ -15,6 +15,10 @@
 #include <stdint.h>
 #include <string.h>
 
+#ifdef NVSB_APP
+#include "compact.h"
+#endif
+
 #ifdef NVSB_INFERENCE
 /* Separate full-model qualification build. Only for the local test harness. */
 static size_t capacity = (size_t)20 << 30;
@@ -38,6 +42,7 @@ typedef struct {
     CUmemGenericAllocationHandle handle;
     int direct, released, accessible;
     CUdeviceptr allocation;
+    PackedPage *page;
     void *tags;
     unsigned char *actions;
     U64 *disk;
@@ -161,9 +166,14 @@ static LONG64 tick(void) {
 static void print_costs(void) {
     LARGE_INTEGER freq;
     QueryPerformanceFrequency(&freq);
+    /* Query counters are protected by the heap lock, not the submission
+       gate. Skip a busy sample instead of waiting while holding the gate. */
+    if (!TryAcquireSRWLockShared(&heap)) return;
+    U64 query_count = queries;
+    ReleaseSRWLockShared(&heap);
     fprintf(stderr, "VRAMSHIFT_COSTS %lld %lld %lld %lld %lld %lld %lld %lld %lld %llu %llu\n",
         freq.QuadPart, gate_ticks, context_ticks, snapshot_ticks, map_ticks,
-        release_ticks, query_ticks, poll_ticks, transfer_ticks, submissions, queries);
+        release_ticks, query_ticks, poll_ticks, transfer_ticks, submissions, query_count);
     fflush(stderr);
 }
 #else
@@ -275,10 +285,56 @@ static CUresult CUDAAPI track_GraphLaunch(CUgraphExec g, CUstream s) {
  RANGE_IMPL(track_,real_,name,(dst d,src p,size_t n),(d,p,n),write,ranges) \
  RANGE_THREAD(name##Async,(dst d,src p,size_t n,CUstream s),(d,p,n,s),write,ranges) \
  RANGE_IMPL(track_,real_,name##Async,(dst d,src p,size_t n,CUstream s),(d,p,n,s),write,ranges)
-RANGE_PAIR(Memcpy,CUdeviceptr,CUdeviceptr,1,ACCESS(d,n); ACCESS(p,n))
-RANGE_PAIR(MemcpyDtoD,CUdeviceptr,CUdeviceptr,1,ACCESS(d,n); ACCESS(p,n))
-RANGE_PAIR(MemcpyHtoD,CUdeviceptr,const void *,1,ACCESS(d,n))
-RANGE_PAIR(MemcpyDtoH,void *,CUdeviceptr,0,ACCESS(p,n))
+#ifdef VRAMSHIFT_TRACE_VOLUME
+/* Counts submitted one-dimensional copy requests, including async requests.
+ * No pointers or payloads. Graph-internal copies do not pass this boundary.
+ * Compare cumulative snapshots only at quiescent request boundaries. */
+static volatile LONG64 copy_calls[4], copy_bytes[4];
+static void copy_volume(unsigned direction, size_t bytes) {
+    InterlockedIncrement64(&copy_calls[direction]);
+    InterlockedAdd64(&copy_bytes[direction], (LONG64)bytes);
+}
+static void print_volume(void) {
+    fprintf(stderr, "VRAMSHIFT_VOLUME %lld %lld %lld %lld %lld %lld %lld %lld\n",
+            copy_calls[0], copy_bytes[0], copy_calls[1], copy_bytes[1],
+            copy_calls[2], copy_bytes[2], copy_calls[3], copy_bytes[3]);
+    fflush(stderr);
+}
+#else
+#define copy_volume(direction, bytes) ((void)0)
+#endif
+#ifdef VRAMSHIFT_TRACE_COPIES
+/* Profiling build only. The private application log records a process-local
+ * source ID, never a pointer or the contents of a buffer. A recycled pointer
+ * can denote different data. These observations cannot authorize reuse. */
+static void trace_copy(char kind, uintptr_t source, size_t bytes) {
+    static SRWLOCK lock = SRWLOCK_INIT;
+    static uintptr_t sources[16384];
+    static unsigned ids[16384], count_sources, events;
+    if (!source || bytes < 65536) return;
+    AcquireSRWLockExclusive(&lock);
+    if (events < 100000 && count_sources < 8192) {
+        size_t i = ((source >> 8) ^ (source >> 22)) & 16383;
+        while (sources[i] && sources[i] != source) i = (i + 1) & 16383;
+        if (!sources[i]) {
+            sources[i] = source;
+            ids[i] = ++count_sources;
+        }
+        fprintf(stderr, "vrs-copy %c %u %zu\n", kind, ids[i], bytes);
+        ++events;
+        if (events == 100000 || count_sources == 8192) fprintf(stderr, "vrs-copy truncated\n");
+    }
+    ReleaseSRWLockExclusive(&lock);
+}
+#define TRACE_COPY(kind,p,n) trace_copy(kind,(uintptr_t)(p),(n))
+#else
+#define TRACE_COPY(kind,p,n) ((void)0)
+#endif
+RANGE_PAIR(Memcpy,CUdeviceptr,CUdeviceptr,1,ACCESS(d,n); ACCESS(p,n); TRACE_COPY('U',p,n); copy_volume(3,n))
+RANGE_PAIR(MemcpyDtoD,CUdeviceptr,CUdeviceptr,1,ACCESS(d,n); ACCESS(p,n); copy_volume(2,n))
+RANGE_PAIR(MemcpyHtoD,CUdeviceptr,const void *,1,ACCESS(d,n); TRACE_COPY('H',p,n); copy_volume(0,n))
+#undef TRACE_COPY
+RANGE_PAIR(MemcpyDtoH,void *,CUdeviceptr,0,ACCESS(p,n); copy_volume(1,n))
 RANGE_PAIR(MemsetD8,CUdeviceptr,unsigned char,1,ACCESS(d,n))
 RANGE_PAIR(MemsetD16,CUdeviceptr,unsigned short,1,ACCESS(d,n > SIZE_MAX/2 ? SIZE_MAX : n*2))
 RANGE_PAIR(MemsetD32,CUdeviceptr,unsigned int,1,ACCESS(d,n > SIZE_MAX/4 ? SIZE_MAX : n*4))
@@ -374,6 +430,12 @@ CAPTURE_HOOKS(per_thread_, thread_)
 static void drop_snapshot(Block *b) {
 #ifdef NVSB_APP
     forget_tiles(b);
+    if (b->page) {
+        /* Snapshot capacity is fixed even when the live prefix shrinks. */
+        b->request = b->span;
+        free(b->page);
+        b->page = NULL;
+    }
     if (b->host_handle) { remote_drop(b); return; }
     if (b->disk) {
         free(b->disk);
@@ -400,7 +462,7 @@ static CUresult make_snapshot(Block *b) {
         } else if (host_rc != CUDA_ERROR_OUT_OF_MEMORY) return host_rc;
     }
 #ifdef NVSB_APP
-    if (!b->pinned && backing.threshold && n >= TILE_BYTES) {
+    if (!b->page && !b->pinned && backing.threshold && n >= TILE_BYTES) {
         b->disk = calloc(n / TILE_BYTES, sizeof(U64) * 2); /* active offsets, then search hints */
         if (b->disk) {
             b->snapshot = VirtualAlloc(NULL, n, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
@@ -418,6 +480,57 @@ static CUresult make_snapshot(Block *b) {
 #ifdef NVSB_APP
 #include "app_vmm.h"
 #include "host_extension.h"
+
+/* The reserved host backing covers a whole page. Transfer only to the end
+ * of the last live allocation. A layout change invalidates even same-sized
+ * tile descriptors and old generation shortcuts. */
+static void pack_changed(Block *b) {
+    forget_tiles(b);
+    b->valid = b->skip = 0;
+    b->heat = 0;
+    bytes = bytes - b->request + b->page->end;
+    b->request = b->page->end;
+}
+
+static int pack_existing(CUdeviceptr *ptr, size_t n, CUcontext ctx, CUdevice device) {
+    for (size_t i = count; i; --i) {
+        Block *b = &blocks[i-1];
+        if (!b->page || b->origin != ctx || b->device != device || b->span != gran) continue;
+        size_t off = pack_find(b->page, gran, n);
+        if (off == gran) continue;
+        pack_insert(b->page, off, n);
+        pack_changed(b);
+        *ptr = b->ptr + off;
+        return 1;
+    }
+    return 0;
+}
+
+/* Last free destroys the entire mapping, even when slot zero was released
+ * earlier. Never forward an interior pointer to the device allocator. */
+static CUresult free_packed(size_t i, CUdeviceptr ptr) {
+    Block *b = &blocks[i];
+    size_t offset = ptr - b->ptr;
+    if (!pack_live(b->page, offset)) return CUDA_ERROR_INVALID_VALUE;
+    CUcontext ctx;
+    CUDA(real_CtxGetCurrent(&ctx));
+    if (ctx != b->origin) return CUDA_ERROR_INVALID_CONTEXT;
+    CUDA(real_CtxSynchronize());
+    if (!pack_remove(b->page, offset)) fault("packed-free", -1);
+    if (b->page->used) {
+        pack_changed(b);
+    } else {
+        CUDA(real_MemUnmap(b->ptr, b->span));
+        CUDA(real_MemAddressFree(b->ptr, b->span));
+        bytes -= b->request;
+        device_charge[b->device] -= b->span;
+        charge -= b->span;
+        drop_snapshot(b);
+        *b = blocks[--count];
+        if (!count && pool.chunk) pool_destroy();
+    }
+    return CUDA_SUCCESS;
+}
 #else
 #define incomplete_mapping() 0
 #define split_backing() ((void)0)
@@ -449,6 +562,10 @@ static CUresult allocate(CUdeviceptr *ptr, size_t n) {
     if (!gran || gran > CAP || n > SIZE_MAX - gran) return CUDA_ERROR_OUT_OF_MEMORY;
     size_t span = ((n + gran - 1) / gran) * gran;
 #ifdef NVSB_APP
+    /* A fit in a paid-for page needs neither table space nor new credit. */
+    int pack = compact_pages && gpu_count == 1 && !remote_mode && !host_limit &&
+        !captures && !incompatible && !peers[device] && pack_eligible(gran, n);
+    if (pack && pack_existing(ptr, n, current, device)) return CUDA_SUCCESS;
     if (host_limit) {
         size_t prefix = device_prefix(device, span);
         if (prefix < span) {
@@ -500,7 +617,21 @@ static CUresult allocate(CUdeviceptr *ptr, size_t n) {
 #endif
     Block b = { .origin=current, .device=device, .peer_write=peers[device], .request = n, .span = span };
     START(snap_time);
-    CUresult host = make_snapshot(&b);
+    CUresult host;
+#ifdef NVSB_APP
+    if (pack && (b.page = calloc(1, sizeof(*b.page)))) {
+        b.request = span;
+        host = make_snapshot(&b);
+        b.request = n;
+        if (host == CUDA_SUCCESS) pack_insert(b.page, 0, n);
+        else {
+            free(b.page);
+            b.page = NULL;
+            if (host == CUDA_ERROR_OUT_OF_MEMORY) host = make_snapshot(&b);
+        }
+    } else
+#endif
+    host = make_snapshot(&b);
     END(snap_time, snapshot);
     if (host != CUDA_SUCCESS) return host;
     START(map_time);
@@ -534,11 +665,18 @@ static CUresult CUDAAPI track_MemFree(CUdeviceptr ptr) {
     AcquireSRWLockExclusive(&heap);
     size_t i = 0;
     START(release_time);
-    while (i < count && blocks[i].ptr != ptr) i++;
+    if (count && ptr && blocks[count-1].ptr == ptr) i = count-1;
+    while (i < count && blocks[i].ptr != ptr) {
+#ifdef NVSB_APP
+        if (blocks[i].page && ptr > blocks[i].ptr && ptr - blocks[i].ptr < blocks[i].span) break;
+#endif
+        ++i;
+    }
     CUresult rc = CUDA_SUCCESS;
 #ifdef NVSB_APP
     size_t ext = extension_index(ptr);
     if (ext < extension_count) free_extension(ext);
+    else if (i < count && blocks[i].page) rc = free_packed(i, ptr);
     else if (i < count && blocks[i].allocation == ptr && ptr) {
         CUDA(real_CtxSynchronize());
         size_t total = 0;
@@ -780,19 +918,28 @@ static void save_range(size_t first, size_t end) {
         b->skip = b->remote || (reusable[state] && (incremental || (adaptive && b->direct && b->readonly)));
 #else
         b->skip = 0;
-#endif
-#ifdef NVSB_APP
-        int observed = delta_tiles && b->valid && b->tags;
-        size_t moved = plan_save(b);
-        // Recent dirty traffic predicts the cost of another eviction. Score
-        // only prior observations, never use heat for a correctness decision.
-        b->heat = b->heat / 2 + (observed && b->tags && moved ? 512 : 0);
-        copied_bytes += moved;
-        invalidate_written_tiles(b);
-#else
         if (!b->skip) copied_bytes += b->request;
 #endif
     }
+#ifdef NVSB_APP
+    for (size_t i = first; i < end;) {
+        size_t used, cursor = 0;
+        size_t stop = scan_batch(i, end, MAX_TAGS, &used);
+        for (; i < stop; i++) {
+            Block *b = blocks + i;
+            size_t tags = used ? save_tags(b) : 0;
+            if (tags > used - cursor) fault("scan-range", -1);
+            int observed = delta_tiles && b->valid && b->tags;
+            size_t moved = plan_save(b, tags ? scratch_tags + cursor : NULL);
+            cursor += tags; /* Consume even if this block lacked metadata memory. */
+            /* Heat orders candidates but never authorizes skipping a copy. */
+            b->heat = b->heat / 2 + (observed && b->tags && moved ? 512 : 0);
+            copied_bytes += moved;
+            invalidate_written_tiles(b);
+        }
+        if (cursor != used) fault("scan-length", -1);
+    }
+#endif
     int lanes = fast_save && copied_bytes >= chunk_bytes * TRANSFER_SLOTS;
 #ifdef NVSB_APP
     lanes |= inspect_tiles || skip_zero || delta_tiles || gpu_check;
@@ -872,7 +1019,7 @@ static int restore(void) {
 #ifdef NVSB_APP
     restoring_first = preloaded;
     restoring_end = count;
-    int allow_layers = !remote_mode && layer_inputs && !split_allocations && !preloaded && !backing.threshold;
+    int allow_layers = !compact_pages && !remote_mode && layer_inputs && !split_allocations && !preloaded && !backing.threshold;
     backing.failed = 0;
     if (backing.threshold && !commit_for_next_save()) {
         CUcontext popped;
@@ -897,7 +1044,15 @@ static int restore(void) {
     } else
 #endif
     if (mapped) {
-        if (transfer_mode >= STAGED && pool_init()) {
+        /* A single small plain mapping costs less to upload and read
+         * back directly than to register a cold 32 MiB transfer ring. */
+        int staged = transfer_mode >= STAGED;
+#ifdef NVSB_APP
+        if (compact_pages && !pool.chunk && !preloaded && count == 1 &&
+            blocks[0].request <= TILE_BYTES && !blocks[0].actions &&
+            !backing.threshold && !restoring_first) staged = 0;
+#endif
+        if (staged && pool_init()) {
             if (transfer_mode == PARALLEL && bytes >= pool.chunk * TRANSFER_SLOTS) parallel_copy(0);
             else pipeline(TRANSFER_SLOTS);
             CUDA(real_CtxSynchronize());
@@ -1084,6 +1239,9 @@ static DWORD WINAPI control(void *arg) {
             START(poll_time);
             report(incompatible ? "blocked" : "status");
             END(poll_time, poll);
+#ifdef VRAMSHIFT_TRACE_VOLUME
+            print_volume();
+#endif
 #ifdef NVSB_COSTS
             print_costs();
 #endif

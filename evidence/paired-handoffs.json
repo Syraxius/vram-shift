@@ -1,0 +1,389 @@
+{
+  "baseline": {
+    "name": "performance-before",
+    "trials": [
+      {
+        "case": "reply-193",
+        "elapsed_us": 1266000,
+        "output_sha256": "a8a90ee08eb2e52cb591fba52b1544a610cf45f2f8ecb20b2630b3f2e7d69c19"
+      },
+      {
+        "case": "clip-193",
+        "elapsed_us": 5670000,
+        "output_sha256": "db45aa3d841430f4ee8690a2c7dd65c77e158a9b5404b0b7ccdc2c00685ed785"
+      },
+      {
+        "case": "reply-194",
+        "elapsed_us": 1256000,
+        "output_sha256": "a8a90ee08eb2e52cb591fba52b1544a610cf45f2f8ecb20b2630b3f2e7d69c19"
+      },
+      {
+        "case": "clip-194",
+        "elapsed_us": 5910000,
+        "output_sha256": "2e1685b365e5e8615bb38d373d6b346263969a4b3ebed6c46b3391639dc7306f"
+      },
+      {
+        "case": "reply-195",
+        "elapsed_us": 1280000,
+        "output_sha256": "a8a90ee08eb2e52cb591fba52b1544a610cf45f2f8ecb20b2630b3f2e7d69c19"
+      },
+      {
+        "case": "clip-195",
+        "elapsed_us": 5601000,
+        "output_sha256": "d341c6664572bcd12410d8e8a27c5ea0d9135310e05356b1411bb1e2e1cb859c"
+      }
+    ]
+  },
+  "candidates": [
+    {
+      "name": "performance-batch",
+      "trials": [
+        {
+          "case": "reply-193",
+          "elapsed_us": 1210000,
+          "output_sha256": "a8a90ee08eb2e52cb591fba52b1544a610cf45f2f8ecb20b2630b3f2e7d69c19"
+        },
+        {
+          "case": "clip-193",
+          "elapsed_us": 5582000,
+          "output_sha256": "db45aa3d841430f4ee8690a2c7dd65c77e158a9b5404b0b7ccdc2c00685ed785"
+        },
+        {
+          "case": "reply-194",
+          "elapsed_us": 1225000,
+          "output_sha256": "a8a90ee08eb2e52cb591fba52b1544a610cf45f2f8ecb20b2630b3f2e7d69c19"
+        },
+        {
+          "case": "clip-194",
+          "elapsed_us": 5867000,
+          "output_sha256": "2e1685b365e5e8615bb38d373d6b346263969a4b3ebed6c46b3391639dc7306f"
+        },
+        {
+          "case": "reply-195",
+          "elapsed_us": 1219000,
+          "output_sha256": "a8a90ee08eb2e52cb591fba52b1544a610cf45f2f8ecb20b2630b3f2e7d69c19"
+        },
+        {
+          "case": "clip-195",
+          "elapsed_us": 5535000,
+          "output_sha256": "d341c6664572bcd12410d8e8a27c5ea0d9135310e05356b1411bb1e2e1cb859c"
+        }
+      ]
+    },
+    {
+      "name": "performance-wide-experiment",
+      "trials": [
+        {
+          "case": "reply-193",
+          "elapsed_us": 1214000,
+          "output_sha256": "a8a90ee08eb2e52cb591fba52b1544a610cf45f2f8ecb20b2630b3f2e7d69c19"
+        },
+        {
+          "case": "clip-193",
+          "elapsed_us": 5631000,
+          "output_sha256": "db45aa3d841430f4ee8690a2c7dd65c77e158a9b5404b0b7ccdc2c00685ed785"
+        },
+        {
+          "case": "reply-194",
+          "elapsed_us": 1227000,
+          "output_sha256": "a8a90ee08eb2e52cb591fba52b1544a610cf45f2f8ecb20b2630b3f2e7d69c19"
+        },
+        {
+          "case": "clip-194",
+          "elapsed_us": 5892000,
+          "output_sha256": "2e1685b365e5e8615bb38d373d6b346263969a4b3ebed6c46b3391639dc7306f"
+        },
+        {
+          "case": "reply-195",
+          "elapsed_us": 1184000,
+          "output_sha256": "a8a90ee08eb2e52cb591fba52b1544a610cf45f2f8ecb20b2630b3f2e7d69c19"
+        },
+        {
+          "case": "clip-195",
+          "elapsed_us": 5543000,
+          "output_sha256": "d341c6664572bcd12410d8e8a27c5ea0d9135310e05356b1411bb1e2e1cb859c"
+        }
+      ]
+    },
+    {
+      "name": "default",
+      "trials": [
+        {
+          "case": "reply-193",
+          "elapsed_us": 3785000,
+          "output_sha256": "a8a90ee08eb2e52cb591fba52b1544a610cf45f2f8ecb20b2630b3f2e7d69c19"
+        },
+        {
+          "case": "clip-193",
+          "elapsed_us": 8072000,
+          "output_sha256": "db45aa3d841430f4ee8690a2c7dd65c77e158a9b5404b0b7ccdc2c00685ed785"
+        },
+        {
+          "case": "reply-194",
+          "elapsed_us": 3780000,
+          "output_sha256": "a8a90ee08eb2e52cb591fba52b1544a610cf45f2f8ecb20b2630b3f2e7d69c19"
+        },
+        {
+          "case": "clip-194",
+          "elapsed_us": 8095000,
+          "output_sha256": "2e1685b365e5e8615bb38d373d6b346263969a4b3ebed6c46b3391639dc7306f"
+        },
+        {
+          "case": "reply-195",
+          "elapsed_us": 3743000,
+          "output_sha256": "a8a90ee08eb2e52cb591fba52b1544a610cf45f2f8ecb20b2630b3f2e7d69c19"
+        },
+        {
+          "case": "clip-195",
+          "elapsed_us": 8125000,
+          "output_sha256": "d341c6664572bcd12410d8e8a27c5ea0d9135310e05356b1411bb1e2e1cb859c"
+        }
+      ]
+    },
+    {
+      "name": "conservative-before",
+      "trials": [
+        {
+          "case": "reply-193",
+          "elapsed_us": 3144000,
+          "output_sha256": "a8a90ee08eb2e52cb591fba52b1544a610cf45f2f8ecb20b2630b3f2e7d69c19"
+        },
+        {
+          "case": "clip-193",
+          "elapsed_us": 7416000,
+          "output_sha256": "db45aa3d841430f4ee8690a2c7dd65c77e158a9b5404b0b7ccdc2c00685ed785"
+        },
+        {
+          "case": "reply-194",
+          "elapsed_us": 3131000,
+          "output_sha256": "a8a90ee08eb2e52cb591fba52b1544a610cf45f2f8ecb20b2630b3f2e7d69c19"
+        },
+        {
+          "case": "clip-194",
+          "elapsed_us": 7458000,
+          "output_sha256": "2e1685b365e5e8615bb38d373d6b346263969a4b3ebed6c46b3391639dc7306f"
+        },
+        {
+          "case": "reply-195",
+          "elapsed_us": 3126000,
+          "output_sha256": "a8a90ee08eb2e52cb591fba52b1544a610cf45f2f8ecb20b2630b3f2e7d69c19"
+        },
+        {
+          "case": "clip-195",
+          "elapsed_us": 7394000,
+          "output_sha256": "d341c6664572bcd12410d8e8a27c5ea0d9135310e05356b1411bb1e2e1cb859c"
+        }
+      ]
+    },
+    {
+      "name": "conservative-batch",
+      "trials": [
+        {
+          "case": "reply-193",
+          "elapsed_us": 3214000,
+          "output_sha256": "a8a90ee08eb2e52cb591fba52b1544a610cf45f2f8ecb20b2630b3f2e7d69c19"
+        },
+        {
+          "case": "clip-193",
+          "elapsed_us": 7363000,
+          "output_sha256": "db45aa3d841430f4ee8690a2c7dd65c77e158a9b5404b0b7ccdc2c00685ed785"
+        },
+        {
+          "case": "reply-194",
+          "elapsed_us": 3233000,
+          "output_sha256": "a8a90ee08eb2e52cb591fba52b1544a610cf45f2f8ecb20b2630b3f2e7d69c19"
+        },
+        {
+          "case": "clip-194",
+          "elapsed_us": 7387000,
+          "output_sha256": "2e1685b365e5e8615bb38d373d6b346263969a4b3ebed6c46b3391639dc7306f"
+        },
+        {
+          "case": "reply-195",
+          "elapsed_us": 3222000,
+          "output_sha256": "a8a90ee08eb2e52cb591fba52b1544a610cf45f2f8ecb20b2630b3f2e7d69c19"
+        },
+        {
+          "case": "clip-195",
+          "elapsed_us": 7386000,
+          "output_sha256": "d341c6664572bcd12410d8e8a27c5ea0d9135310e05356b1411bb1e2e1cb859c"
+        }
+      ]
+    },
+    {
+      "name": "scan-only-experiment",
+      "trials": [
+        {
+          "case": "reply-193",
+          "elapsed_us": 3200000,
+          "output_sha256": "a8a90ee08eb2e52cb591fba52b1544a610cf45f2f8ecb20b2630b3f2e7d69c19"
+        },
+        {
+          "case": "clip-193",
+          "elapsed_us": 7367000,
+          "output_sha256": "db45aa3d841430f4ee8690a2c7dd65c77e158a9b5404b0b7ccdc2c00685ed785"
+        },
+        {
+          "case": "reply-194",
+          "elapsed_us": 3280000,
+          "output_sha256": "a8a90ee08eb2e52cb591fba52b1544a610cf45f2f8ecb20b2630b3f2e7d69c19"
+        },
+        {
+          "case": "clip-194",
+          "elapsed_us": 7386000,
+          "output_sha256": "2e1685b365e5e8615bb38d373d6b346263969a4b3ebed6c46b3391639dc7306f"
+        },
+        {
+          "case": "reply-195",
+          "elapsed_us": 3246000,
+          "output_sha256": "a8a90ee08eb2e52cb591fba52b1544a610cf45f2f8ecb20b2630b3f2e7d69c19"
+        },
+        {
+          "case": "clip-195",
+          "elapsed_us": 7351000,
+          "output_sha256": "d341c6664572bcd12410d8e8a27c5ea0d9135310e05356b1411bb1e2e1cb859c"
+        }
+      ]
+    },
+    {
+      "name": "mapped-experiment",
+      "trials": [
+        {
+          "case": "reply-193",
+          "elapsed_us": 3464000,
+          "output_sha256": "a8a90ee08eb2e52cb591fba52b1544a610cf45f2f8ecb20b2630b3f2e7d69c19"
+        },
+        {
+          "case": "clip-193",
+          "elapsed_us": 7845000,
+          "output_sha256": "db45aa3d841430f4ee8690a2c7dd65c77e158a9b5404b0b7ccdc2c00685ed785"
+        },
+        {
+          "case": "reply-194",
+          "elapsed_us": 3441000,
+          "output_sha256": "a8a90ee08eb2e52cb591fba52b1544a610cf45f2f8ecb20b2630b3f2e7d69c19"
+        },
+        {
+          "case": "clip-194",
+          "elapsed_us": 7820000,
+          "output_sha256": "2e1685b365e5e8615bb38d373d6b346263969a4b3ebed6c46b3391639dc7306f"
+        },
+        {
+          "case": "reply-195",
+          "elapsed_us": 3415000,
+          "output_sha256": "a8a90ee08eb2e52cb591fba52b1544a610cf45f2f8ecb20b2630b3f2e7d69c19"
+        },
+        {
+          "case": "clip-195",
+          "elapsed_us": 7812000,
+          "output_sha256": "d341c6664572bcd12410d8e8a27c5ea0d9135310e05356b1411bb1e2e1cb859c"
+        }
+      ]
+    },
+    {
+      "name": "performance-batch-four",
+      "trials": [
+        {
+          "case": "reply-193",
+          "elapsed_us": 1274000,
+          "output_sha256": "a8a90ee08eb2e52cb591fba52b1544a610cf45f2f8ecb20b2630b3f2e7d69c19"
+        },
+        {
+          "case": "clip-193",
+          "elapsed_us": 5354000,
+          "output_sha256": "db45aa3d841430f4ee8690a2c7dd65c77e158a9b5404b0b7ccdc2c00685ed785"
+        },
+        {
+          "case": "reply-194",
+          "elapsed_us": 1262000,
+          "output_sha256": "a8a90ee08eb2e52cb591fba52b1544a610cf45f2f8ecb20b2630b3f2e7d69c19"
+        },
+        {
+          "case": "clip-194",
+          "elapsed_us": 5671000,
+          "output_sha256": "2e1685b365e5e8615bb38d373d6b346263969a4b3ebed6c46b3391639dc7306f"
+        },
+        {
+          "case": "reply-195",
+          "elapsed_us": 1260000,
+          "output_sha256": "a8a90ee08eb2e52cb591fba52b1544a610cf45f2f8ecb20b2630b3f2e7d69c19"
+        },
+        {
+          "case": "clip-195",
+          "elapsed_us": 5338000,
+          "output_sha256": "d341c6664572bcd12410d8e8a27c5ea0d9135310e05356b1411bb1e2e1cb859c"
+        }
+      ]
+    },
+    {
+      "name": "performance-four",
+      "trials": [
+        {
+          "case": "reply-193",
+          "elapsed_us": 1296000,
+          "output_sha256": "a8a90ee08eb2e52cb591fba52b1544a610cf45f2f8ecb20b2630b3f2e7d69c19"
+        },
+        {
+          "case": "clip-193",
+          "elapsed_us": 5499000,
+          "output_sha256": "db45aa3d841430f4ee8690a2c7dd65c77e158a9b5404b0b7ccdc2c00685ed785"
+        },
+        {
+          "case": "reply-194",
+          "elapsed_us": 1275000,
+          "output_sha256": "a8a90ee08eb2e52cb591fba52b1544a610cf45f2f8ecb20b2630b3f2e7d69c19"
+        },
+        {
+          "case": "clip-194",
+          "elapsed_us": 5652000,
+          "output_sha256": "2e1685b365e5e8615bb38d373d6b346263969a4b3ebed6c46b3391639dc7306f"
+        },
+        {
+          "case": "reply-195",
+          "elapsed_us": 1278000,
+          "output_sha256": "a8a90ee08eb2e52cb591fba52b1544a610cf45f2f8ecb20b2630b3f2e7d69c19"
+        },
+        {
+          "case": "clip-195",
+          "elapsed_us": 5413000,
+          "output_sha256": "d341c6664572bcd12410d8e8a27c5ea0d9135310e05356b1411bb1e2e1cb859c"
+        }
+      ]
+    },
+    {
+      "name": "performance-batch-four-repeat",
+      "trials": [
+        {
+          "case": "reply-193",
+          "elapsed_us": 1261000,
+          "output_sha256": "a8a90ee08eb2e52cb591fba52b1544a610cf45f2f8ecb20b2630b3f2e7d69c19"
+        },
+        {
+          "case": "clip-193",
+          "elapsed_us": 5261000,
+          "output_sha256": "db45aa3d841430f4ee8690a2c7dd65c77e158a9b5404b0b7ccdc2c00685ed785"
+        },
+        {
+          "case": "reply-194",
+          "elapsed_us": 1266000,
+          "output_sha256": "a8a90ee08eb2e52cb591fba52b1544a610cf45f2f8ecb20b2630b3f2e7d69c19"
+        },
+        {
+          "case": "clip-194",
+          "elapsed_us": 5803000,
+          "output_sha256": "2e1685b365e5e8615bb38d373d6b346263969a4b3ebed6c46b3391639dc7306f"
+        },
+        {
+          "case": "reply-195",
+          "elapsed_us": 1238000,
+          "output_sha256": "a8a90ee08eb2e52cb591fba52b1544a610cf45f2f8ecb20b2630b3f2e7d69c19"
+        },
+        {
+          "case": "clip-195",
+          "elapsed_us": 5251000,
+          "output_sha256": "d341c6664572bcd12410d8e8a27c5ea0d9135310e05356b1411bb1e2e1cb859c"
+        }
+      ]
+    }
+  ]
+}

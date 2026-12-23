@@ -1,10 +1,31 @@
 import VRAMShift.Groups
+import VRAMShift.Concurrent
+import VRAMShift.Planning
 import VRAMShift.Unified
 import VRAMShift.Remote
 import VRAMShift.TransferProofs
 import VRAMShift.Managed
 import VRAMShift.Residency
 open VRAMShift VRAMShift.Job
+
+example : Planning.capacity 8192 7680 4096 = 3072 := by decide
+example : Planning.layers 3072 2048 257 20 = 3 := by decide
+example : Planning.layers 3072 4096 257 20 = 0 := by decide
+example : Planning.layers 3072 2048 256 3 = 3 := by decide
+example : Planning.select [1, 5, 2, 6] 2 = some [1,5] := by decide
+example : Planning.select [1, 1] 1 = none := by decide
+example : Planning.select [1] 2 = none := by decide
+example : Planning.within 700 0 701 2000 = false := by decide
+example : Planning.within 700 2000 700 2000 = true := by decide
+example : Planning.within 0 2000 700 2001 = false := by decide
+example : Planning.decode (Planning.encode [0, 3, 0]) = [0, 3, 0] := by decide
+
+example : Concurrent.qualifies 100 95 3 2 0 0 50 45 512 = true := by decide
+example : Concurrent.qualifies 100 95 3 2 0 0 50 51 512 = false := by decide
+example : Concurrent.qualifies 100 80 3 3 1 0 50 40 512 = false := by decide
+example : Concurrent.admit true true 8192 7800 4608 3072 4096 = true := by decide
+example : Concurrent.admit true false 8192 7800 4608 3072 4096 = false := by decide
+example : Concurrent.admit true true 8192 7800 4607 3072 4096 = false := by decide
 
 -- A remote write supersedes the stale value in the old device copy.
 private def remapped := Remote.store (Unified.Page.mk 41 9 false) 42

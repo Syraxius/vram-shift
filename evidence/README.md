@@ -1,5 +1,23 @@
 # Reproduce the recorded GPU checks
 
+[Experiment 34](../docs/experiments/34-planning.md) records CPU layout, measured overlap and full GPU controls. Run `python3 tools/replay_planning.py` for the [Windows and Linux results](planning.json). Pass `--study split` or `--study gpu` to export one study for offline replay with `vramshiftctl tune pair -`.
+
+The [concurrent job measurements](concurrent-4090.json) include both outputs, sampling steps, timestamps and resource readings. Run `python3 tools/replay_joint.py` to check them and [replay the controller decisions](../docs/experiments/33-concurrent.md#offline-replay) without a GPU.
+
+The [placement study](inference-placement-4090.json) includes controls for CPU layout, worker count, per-thread affinity and GPU expert capacity. Run `python3 tools/replay_placement.py` or [replay a pair through the policy](../docs/experiments/32-inference-placement.md#offline-replay).
+
+The [CPU scheduling comparison](inference-scaling-4090.json) includes native controls, worker counts, CPU layouts, adaptive swaps and request-level CUDA copy counters. Use `python3 tools/replay_inference_scaling.py` for [experiment 31](../docs/experiments/31-inference-scaling.md).
+
+The [Basalt inference runs](inference-4090.json) record token digests, timings and worker counters. Use `python3 tools/replay_inference.py` to reproduce the [fixed-cache comparison and settings sweep](../docs/experiments/30-inference.md).
+
+The [compact allocation trials](compact-4090.json) cover two resident runs, one run with two save and restore cycles, and isolated CPU measurements. Run `python3 tools/replay_compact.py` for the full comparison. See [experiment 29](../docs/experiments/29-compact.md) for the workloads and proof scope.
+
+The [optimizer trials](optimizer-4090.json) include rejected profiles, per-request first-token and total timings, cold clips, prompt changes and a measured transfer trace. See [experiment 28](../docs/experiments/28-optimizer.md) for replay.
+
+The [single-app measurements](solo-4090.json) record one process at a time. See [experiment 27](../docs/experiments/27-single-app.md) for the native controls, cold clips, output checks and offline replay commands.
+
+Run `vramshiftctl tune compare evidence/paired-handoffs.json` with a development kit to replay [paired Windows handoffs](../docs/oversize.md#comparing-transfer-settings). The input contains timings for each reply and clip, plus their output digests. No model files or GPU are required.
+
 Run `python3 tools/evaluate.py --os windows` to check the [Codex session](agent-4090/codex-session.json) against the [uncut capture](../docs/media/agent-session.mp4) and replay [four coding trials](coding-4090.json). The live dashboard recorded from the experimental harness uses the packaged controller at `7277b96`. [Experiment 25](../docs/experiments/25-coding.md) covers the 26K-token follow-up.
 
 Run `python3 tools/replay_three.py` for [three live Windows workers using Performance mode](three-performance.json). The replay checks the sampler events, reply timing, output hashes and restore counters. [Experiment 24](../docs/experiments/24-three-performance.md) explains the differences from the earlier setup.

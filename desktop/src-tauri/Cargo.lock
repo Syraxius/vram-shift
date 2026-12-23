@@ -2307,7 +2307,7 @@ dependencies = [
 
 [[package]]
 name = "vramshift-desktop"
-version = "0.1.0-alpha.3"
+version = "0.1.0-alpha.4"
 dependencies = [
  "open",
  "rfd",

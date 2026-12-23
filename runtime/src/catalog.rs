@@ -160,6 +160,8 @@ pub fn transfer_flags(value: &str) -> Result<u32> {
             "overlap" => 32,
             "stream" => 64,
             "remote" => 128,
+            "batch" => 256,
+            "compact" => 512,
             _ => bail!("Unknown VRAMSHIFT_TRANSFER option."),
         };
         ensure!(flags & bit == 0, "Repeated transfer option.");
@@ -168,6 +170,10 @@ pub fn transfer_flags(value: &str) -> Result<u32> {
     ensure!(
         flags & 1 == 0 || flags & 14 == 0,
         "Use inspect separately from zero, delta or gpu-check."
+    );
+    ensure!(
+        flags & 256 == 0 || (flags & 64 != 0 && flags & 14 != 0),
+        "Use batch with stream and at least one of zero, delta or gpu-check."
     );
     ensure!(
         flags & 128 == 0 || flags == 128,
@@ -250,6 +256,14 @@ pub fn env_vars(a: &App, expand: bool) -> Result<App> {
             ensure!(
                 v == "1" && out.insert(k, v.into()).is_none(),
                 "Use VRAMSHIFT_ACCEPT_CHECKPOINT=1 once."
+            );
+            continue;
+        }
+        if k == planning::CPUS {
+            planning::parse(v)?;
+            ensure!(
+                a["Standalone"] == "false" && out.insert(k, v.to_owned()).is_none(),
+                "Use a single VRAMSHIFT_CPUS setting on a shared row."
             );
             continue;
         }

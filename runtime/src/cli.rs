@@ -9,11 +9,20 @@ pub const HELP: &str = "vramshiftctl — VRAMShift Unified Memory local JSON con
   remove ID --revision REV
   preview FILE
   apply FILE --preview HASH
-  start ID --revision REV
+  start ID --revision REV [--pair FILE]
   resume ID --revision REV --checkpoint FILE --sha256 HASH
   stop ID (--instance INSTANCE | --token TOKEN)
   watch ID --instance INSTANCE --prompt PROMPT_ID --timeout SECONDS
   check-gpu
+  tune cpus COUNT LOGICAL_ID_LIST
+  tune capacity (MODEL | COUNT UNIT_MIB) FIXED_MIB PEER_MIB
+  tune inspect MODEL
+  tune llama LOG (--model GGUF | --layers MOE_LAYER_COUNT)
+  tune sweep LOG (--model GGUF | --layers MOE_LAYER_COUNT)
+  tune compare FILE
+  tune confirm FIRST SECOND
+  tune pair-key FIRST_ID SECOND_ID
+  tune pair FILE
   export-diagnostics
   check [--gpu] [--rounds N] [--report PATH]
 Use - for stdin. Read the catalog revision and instance IDs from status.";
@@ -38,6 +47,11 @@ pub fn parse(args: &[String]) -> Result<V> {
             v["id"] = json!(id);
             v["app"] = read_json(path.as_ref())?;
             v["revision"] = json!(rev)
+        }
+        ["start", id, "--revision", rev, "--pair", path] => {
+            let study = read_json(path.as_ref())?;
+            ensure!(study.is_object(), "Expected a pair study.");
+            v = json!({"op":"start","id":id,"revision":rev,"pair":study});
         }
         ["resume", id, "--revision", rev, "--checkpoint", path, "--sha256", expected] => {
             v = json!({"op":"start","id":id,"revision":rev,"checkpoint":recovery::checkpoint(path,expected)?});
@@ -321,6 +335,17 @@ pub fn dispatch(q: V, desktop: bool) -> Result<V> {
             let mut request = json!({"op":op,"id":id,"revision":revision(&rows)});
             if op == "start" {
                 validate(a, false)?;
+                if !q["pair"].is_null() {
+                    ensure!(
+                        !desktop && q["checkpoint"].is_null() && a["Standalone"] == "false",
+                        "Pair studies need a fresh shared launch."
+                    );
+                    ensure!(
+                        serde_json::to_vec(&q["pair"])?.len() <= LIMIT / 2,
+                        "Pair study is too large."
+                    );
+                    request["pair"] = q["pair"].clone();
+                }
                 if !q["checkpoint"].is_null() {
                     ensure!(
                         !desktop,
@@ -355,7 +380,7 @@ pub fn dispatch(q: V, desktop: bool) -> Result<V> {
                 Ok(json!(true))
             } else {
                 Ok(
-                    json!({"id":id,"pid":result["pid"],"token":result["token"],"instance_id":instance_id(&result)}),
+                    json!({"id":id,"pid":result["pid"],"token":result["token"],"instance_id":instance_id(&result),"pair_mode":result["pair_mode"]}),
                 )
             }
         }

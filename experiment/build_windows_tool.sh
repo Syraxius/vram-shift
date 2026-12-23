@@ -27,6 +27,18 @@ if [[ " $* " == *" --inference "* ]]; then
         -DNVSB_INFERENCE -I"$mh/include" -c experiment/live_windows.c -o build/inference.obj
     zig cc -target x86_64-windows-gnu -O2 -shared build/inference.obj \
         "$mh"/src/{buffer,hook,trampoline,hde/hde64}.c -lshell32 -o build/nvsb-inference.dll
+    if [[ " $* " == *" --trace-copies "* ]]; then
+        zig cc -target x86_64-windows-gnu -std=gnu11 -O2 -g0 -Wall -Wextra -Werror -I"$include" \
+            -DNVSB_INFERENCE -DNVSB_APP -DVRAMSHIFT_TRACE_COPIES -I"$mh/include" -c experiment/live_windows.c -o build/trace-copies.obj
+        zig cc -target x86_64-windows-gnu -O2 -shared build/trace-copies.obj \
+            "$mh"/src/{buffer,hook,trampoline,hde/hde64}.c -lshell32 -o build/nvsb-trace-copies.dll
+    fi
+    if [[ " $* " == *" --volume "* ]]; then
+        zig cc -target x86_64-windows-gnu -std=gnu11 -O2 -g0 -Wall -Wextra -Werror -I"$include" \
+            -DNVSB_INFERENCE -DNVSB_APP -DVRAMSHIFT_TRACE_VOLUME -I"$mh/include" -c experiment/live_windows.c -o build/volume.obj
+        zig cc -target x86_64-windows-gnu -O2 -shared build/volume.obj \
+            "$mh"/src/{buffer,hook,trampoline,hde/hde64}.c -lshell32 -o build/nvsb-volume.dll
+    fi
     if [[ " $* " == *" --costs "* ]]; then
         zig cc -target x86_64-windows-gnu -std=gnu11 -O2 -g0 -Wall -Wextra -Werror -I"$include" \
             -DNVSB_INFERENCE -DNVSB_APP -DNVSB_COSTS -I"$mh/include" -c experiment/live_windows.c -o build/costs.obj

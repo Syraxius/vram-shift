@@ -145,6 +145,10 @@ pub fn request(cmd: &V) -> Result<V> {
         cmd["checkpoint"].is_null() || state["checkpoint_protocol"] == 1,
         "Finish the previous session before using a checkpoint."
     );
+    ensure!(
+        cmd["pair"].is_null() || state["pair_protocol"] == 1,
+        "Finish the previous session before using a pair study."
+    );
     let ticket = uid();
     let mut mail = cmd.clone();
     mail["session"] = json!(nonce);
@@ -363,7 +367,9 @@ impl Supervisor {
             v
         } else {
             host::ensure_idle_lab()?;
-            self.engine.start(&a, &mut self.state)?
+            let study: Option<concurrent::Study> =
+                serde_json::from_value(q["pair"].clone()).context("Invalid pair study.")?;
+            self.engine.start(&a, &mut self.state, study.as_ref())?
         };
         self.state["instances"][&key] = instance.clone();
         recovery::resolved(&mut self.state, &format!("app:{id}"), "restarted");
@@ -441,7 +447,7 @@ pub fn serve() -> Result<()> {
     }
     let pid = std::process::id();
     let nonce = uid();
-    let state = json!({"checkpoint_protocol":1,"recovery":recovery::history(),"permit":uid(),"pid":pid,"session":nonce,"created":host::started(pid).context("Missing supervisor identity")?,"instances":{},"transfers":[],"owner":null,"warning":""});
+    let state = json!({"pair_protocol":1,"checkpoint_protocol":1,"recovery":recovery::history(),"permit":uid(),"pid":pid,"session":nonce,"created":host::started(pid).context("Missing supervisor identity")?,"instances":{},"transfers":[],"owner":null,"warning":""});
     let mut s = Supervisor {
         state,
         direct: BTreeMap::new(),

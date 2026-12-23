@@ -19,7 +19,7 @@
       "linux": "vramshiftctl",
       "requires_gui": false,
       "output": "json",
-      "commands": ["status", "get", "watch", "check", "check-gpu", "export-diagnostics", "preview", "apply", "add", "update", "remove", "start", "resume", "stop"],
+      "commands": ["status", "get", "watch", "check", "check-gpu", "tune", "export-diagnostics", "preview", "apply", "add", "update", "remove", "start", "resume", "stop"],
       "catalog_guard": "--revision",
       "stop_guard": "--instance"
     },

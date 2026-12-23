@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 367" width="900" height="367" role="img">
+<title>Time to finish both jobs with CPU offload</title>
+<desc>One L2 per server took 62.01 s. Spread over both L2s took 48.54 s. Spread + overlap took 42.10 s.</desc>
+<rect width="900" height="367" rx="18" fill="#0e1e31"/>
+<g font-family="Segoe UI, Arial, Liberation Sans, sans-serif">
+<text x="30" y="46" font-size="25" fill="#f2f7ff" text-anchor="start" font-weight="700">Time to finish both jobs with CPU offload</text>
+<text x="30" y="80" font-size="18" fill="#b3c7de" text-anchor="start" font-weight="400">RTX 4070 Laptop  ·  Linux  ·  12 pairs of Qwen3 replies  ·  8 CPU cores</text>
+<text x="870" y="80" font-size="16" fill="#b3c7de" text-anchor="end" font-weight="400">Less time is better</text>
+<text x="30" y="132" font-size="18" fill="#f2f7ff" text-anchor="start" font-weight="600">One L2 per server</text>
+<rect x="245" y="113.00" width="445.00" height="26.00" rx="5" fill="#79b0ff"/>
+<text x="790" y="133" font-size="19" fill="#f2f7ff" text-anchor="end" font-weight="600">62.01 s</text>
+<text x="30" y="188" font-size="18" fill="#f2f7ff" text-anchor="start" font-weight="600">Spread over both L2s</text>
+<rect x="245" y="169.00" width="348.34" height="26.00" rx="5" fill="#b3a6ff"/>
+<text x="790" y="189" font-size="19" fill="#f2f7ff" text-anchor="end" font-weight="600">48.54 s</text>
+<text x="870" y="189" font-size="18" fill="#b3a6ff" text-anchor="end" font-weight="600">−21.7%</text>
+<text x="30" y="244" font-size="18" fill="#f2f7ff" text-anchor="start" font-weight="600">Spread + overlap</text>
+<rect x="245" y="225.00" width="302.09" height="26.00" rx="5" fill="#58e6ca"/>
+<text x="790" y="245" font-size="19" fill="#f2f7ff" text-anchor="end" font-weight="600">42.10 s</text>
+<text x="870" y="245" font-size="18" fill="#58e6ca" text-anchor="end" font-weight="600">−32.1%</text>
+<path d="M30 277H870" stroke="#39516a"/>
+<text x="30" y="311" font-size="18" fill="#f2f7ff" text-anchor="start" font-weight="400">Same CPU offload in every run. The clock stops when both replies are complete.</text>
+<text x="30" y="340" font-size="17" fill="#b3c7de" text-anchor="start" font-weight="400">Two llama.cpp servers  ·  32 and 64 output tokens  ·  All paired outputs matched</text>
+</g>
+</svg>

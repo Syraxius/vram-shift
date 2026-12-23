@@ -127,6 +127,7 @@ fn environment(
     vars.remove("VRAMSHIFT_RESUME_FILE");
     vars.remove("VRAMSHIFT_RESUME_SHA256");
     vars.extend(catalog::env_vars(a, true)?);
+    vars.remove(planning::CPUS);
     vars.extend(recovery::app_environment(a));
     let cap: u64 = limits.iter().sum();
     if plan.multi_host {
@@ -191,6 +192,7 @@ impl Drop for Attributes {
     }
 }
 fn launch_native(a: &App, plan: &groups::Placement, limits: &[u64], pins: u64) -> Result<Process> {
+    let cpus = planning::affinity(a)?;
     let (input, send) = std::io::pipe()?;
     let (reader, output) = std::io::pipe()?;
     let log = session::log(data()?.join(format!("{}.log", a["Id"])))?;
@@ -247,14 +249,47 @@ fn launch_native(a: &App, plan: &groups::Placement, limits: &[u64], pins: u64) -
             null(),
             null(),
             1,
-            EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT | CREATE_NO_WINDOW,
+            EXTENDED_STARTUPINFO_PRESENT
+                | CREATE_UNICODE_ENVIRONMENT
+                | CREATE_NO_WINDOW
+                | if cpus.is_some() { CREATE_SUSPENDED } else { 0 },
             env.as_ptr().cast(),
             cwd.as_ptr(),
             &si.StartupInfo,
             &mut pi,
         ))?;
-        CloseHandle(pi.hThread);
-        OwnedHandle::from_raw_handle(pi.hProcess)
+        let thread = OwnedHandle::from_raw_handle(pi.hThread);
+        let process = OwnedHandle::from_raw_handle(pi.hProcess);
+        if let Some(mask) = cpus {
+            // Apply only to this worker. Its first instruction runs after selection.
+            // A Windows job object can override a narrower request even
+            // when the affinity setter reports success. Verify before resume.
+            let mut actual = 0;
+            let mut system = 0;
+            let configured = (|| -> Result<()> {
+                ok(SetProcessAffinityMask(pi.hProcess, mask as usize))?;
+                ok(GetProcessAffinityMask(
+                    pi.hProcess,
+                    &mut actual,
+                    &mut system,
+                ))?;
+                ensure!(
+                    actual == mask as usize,
+                    "Windows overrode the selected CPUs. Check the parent job limits."
+                );
+                ensure!(
+                    ResumeThread(thread.as_raw_handle()) == 1,
+                    "Cannot resume the configured worker."
+                );
+                Ok(())
+            })();
+            if let Err(err) = configured {
+                TerminateProcess(pi.hProcess, 1);
+                WaitForSingleObject(pi.hProcess, 10000);
+                return Err(err);
+            }
+        }
+        process
     };
     let (tx, events) = mpsc::sync_channel(128);
     let child = Process {

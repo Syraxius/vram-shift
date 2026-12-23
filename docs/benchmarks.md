@@ -8,6 +8,18 @@
 
 On an RTX 4090, the packaged launcher started Glimmer with a 131K context and ComfyUI. After image step 2, Glimmer returned its first token in 4.31 seconds. The same render resumed at step 3 and matched the solo pixels. The recording shows live test telemetry from both servers being ready through the final checks. It captures one run.
 
+## Planning two jobs on Linux
+
+On a Linux RTX 4070 Laptop with CPU offload, [two Qwen3 servers](experiments/34-planning.md) took 62.01 seconds to finish 12 pairs sequentially. Distributing the same eight cores across L2 caches saved 21.7%. Adding overlap brought the saving to 32.1%. With full GPU offload this small model ran faster and overlap no longer helped.
+
+## Concurrent inference and rendering
+
+On a Windows RTX 4090, [12 mid-render questions](experiments/33-concurrent.md) with CPU expert offload took 83.05 seconds in sequence and 60.95 seconds with overlap, including the images. The [measured launch](cli.md#measured-concurrent-execution) accepted the first eight comparisons and saved 30.8% on four further pairs. On eight independent jobs per app, overlapping the requests saved 38.9%. The same policy declined a GPU expert cache configuration that lost all eight timing comparisons.
+
+## Single-model inference
+
+[CPU placement on Windows](experiments/32-inference-placement.md) reduced total time for 12 Qwen4 replies from 17.35 to 15.44 seconds with seven Basalt workers, and from 11.91 to 10.37 seconds on fresh prompts. The larger combined gain shown in the [README](../README.md#can-one-model-run-faster) starts with four workers. Both comparisons used the same eight-core allowance and 4,096 GPU expert slots. Choose a larger GPU cache where possible. [Test your own CPU layout](oversize.md#tune-cpu-offload).
+
 ## A coding session during a render
 
 [Run a 26K-token Rust follow-up](experiments/25-coding.md) with a warm context. During a 33-frame Wan render, all 256 tokens arrived in **8.89 s** with interruption and **151.56 s** with queuing. Both tasks finished in **181.11 s** and **177.34 s** respectively. One matched pair on a Windows RTX 4090.

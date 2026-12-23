@@ -161,6 +161,21 @@ int main(void) {
         assert(!memcmp(dst+1, src, n) && dst[n+1] == 0xa5);
     }
     prefetch_banks = 1;
+    chunk_bytes = 65537;
+    for (oom_at = 1; oom_at <= MAX_SLOTS + 1; ++oom_at) {
+        calls = 0;
+        if (oom_at == 1) {
+            assert(pool_create(1) && !pool.arena && resources == 3 * MAX_SLOTS);
+        } else {
+            assert(!pool_create(1) && !resources && !pool.chunk);
+        }
+        pool_destroy();
+        assert(!resources);
+    }
+    oom_at = 0;
+    assert(pool_create(1) && pool.arena && resources == MAX_SLOTS + 1);
+    exercise(13, 65537);
+    assert(!resources);
     exercise(13, 65537);
     prefetch_banks = 0;
     for (double_buffer = 0; double_buffer <= 1; ++double_buffer) {

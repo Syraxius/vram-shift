@@ -1,0 +1,2382 @@
+{
+  "schema": 1,
+  "date": "2026-12-23",
+  "base": "d433ab5101452e3cc934abb6b2a55f2eb100078c",
+  "linux": {
+    "split": {
+      "schema": 1,
+      "spread": true,
+      "cpu_sets": [
+        "12,16,13,17",
+        "14,18,15,19"
+      ],
+      "layers": 18,
+      "manifest_sha256": "c4b8b8c3e88dbba918fe7731ad8854625936a686bf783573c87e6108cbf87ef5",
+      "rounds": [
+        [
+          {
+            "case": "r0-0",
+            "serial": {
+              "ready_us": 81330,
+              "sent_us": 2622751,
+              "first_us": 2703971,
+              "reply_us": 3480657,
+              "background_us": 2622677,
+              "free_mib": 3252,
+              "outputs": [
+                "3b9c36a10db2208729962314e19e14ae378bfe61dd72cc2bcd3024f8acaef093",
+                "33fa3105fd3d3e93ccd55daaf8446851b28b8eb1e682610810332ea8ebaf47bc"
+              ]
+            },
+            "concurrent": {
+              "ready_us": 80124,
+              "sent_us": 80129,
+              "first_us": 104429,
+              "reply_us": 974575,
+              "background_us": 3025891,
+              "free_mib": 3226,
+              "outputs": [
+                "3b9c36a10db2208729962314e19e14ae378bfe61dd72cc2bcd3024f8acaef093",
+                "33fa3105fd3d3e93ccd55daaf8446851b28b8eb1e682610810332ea8ebaf47bc"
+              ]
+            }
+          },
+          {
+            "case": "r0-1",
+            "serial": {
+              "ready_us": 80273,
+              "sent_us": 2618812,
+              "first_us": 2642962,
+              "reply_us": 3431531,
+              "background_us": 2618745,
+              "free_mib": 3226,
+              "outputs": [
+                "8fb188d661a6a6a52cdbcf5e42410c91e184126f0ce6cbb8c80b52cf73ab7967",
+                "59c96e272af0d7dacaa278fb4baa5621f72d4b20c306f5e5ac1b50af18f37f98"
+              ]
+            },
+            "concurrent": {
+              "ready_us": 80206,
+              "sent_us": 80211,
+              "first_us": 102041,
+              "reply_us": 965628,
+              "background_us": 3024660,
+              "free_mib": 3226,
+              "outputs": [
+                "8fb188d661a6a6a52cdbcf5e42410c91e184126f0ce6cbb8c80b52cf73ab7967",
+                "59c96e272af0d7dacaa278fb4baa5621f72d4b20c306f5e5ac1b50af18f37f98"
+              ]
+            }
+          },
+          {
+            "case": "r0-2",
+            "serial": {
+              "ready_us": 80210,
+              "sent_us": 2578056,
+              "first_us": 2605586,
+              "reply_us": 3383377,
+              "background_us": 2577911,
+              "free_mib": 3226,
+              "outputs": [
+                "e254940ec9998004bb97900769798b6607b60d052e69171f3052c314724c2e64",
+                "651b0a7fe1237ed5ab1e19ad0ca60a7749c7e2ca94906079927717fbe6eebb92"
+              ]
+            },
+            "concurrent": {
+              "ready_us": 80175,
+              "sent_us": 80183,
+              "first_us": 110053,
+              "reply_us": 979611,
+              "background_us": 3008990,
+              "free_mib": 3226,
+              "outputs": [
+                "e254940ec9998004bb97900769798b6607b60d052e69171f3052c314724c2e64",
+                "651b0a7fe1237ed5ab1e19ad0ca60a7749c7e2ca94906079927717fbe6eebb92"
+              ]
+            }
+          }
+        ],
+        [
+          {
+            "case": "r1-0",
+            "concurrent": {
+              "ready_us": 80250,
+              "sent_us": 80256,
+              "first_us": 103366,
+              "reply_us": 1005638,
+              "background_us": 5420658,
+              "free_mib": 3200,
+              "outputs": [
+                "b5a1e9d6bc4794ea9b327fb30e4a3359763c57243e3530951158320a913f2225",
+                "63035f17d7799e35f5086af39c51c45e5e682e350622987d2705a65716859256"
+              ]
+            },
+            "serial": {
+              "ready_us": 80217,
+              "sent_us": 5033237,
+              "first_us": 5051577,
+              "reply_us": 5830328,
+              "background_us": 5033093,
+              "free_mib": 3196,
+              "outputs": [
+                "b5a1e9d6bc4794ea9b327fb30e4a3359763c57243e3530951158320a913f2225",
+                "63035f17d7799e35f5086af39c51c45e5e682e350622987d2705a65716859256"
+              ]
+            }
+          },
+          {
+            "case": "r1-1",
+            "concurrent": {
+              "ready_us": 80199,
+              "sent_us": 80202,
+              "first_us": 99822,
+              "reply_us": 910122,
+              "background_us": 3062136,
+              "free_mib": 3196,
+              "outputs": [
+                "b4863170d3f67ae9693bfa0e0efd37a72b0af87394a5a225e2aa59f1c1fc9895",
+                "cd3fc7a1acf3f25a68f60b2fec0dd1d85aebf7656c657204960be878713e4a9a"
+              ]
+            },
+            "serial": {
+              "ready_us": 80258,
+              "sent_us": 2889822,
+              "first_us": 2910502,
+              "reply_us": 3681532,
+              "background_us": 2889670,
+              "free_mib": 3196,
+              "outputs": [
+                "b4863170d3f67ae9693bfa0e0efd37a72b0af87394a5a225e2aa59f1c1fc9895",
+                "cd3fc7a1acf3f25a68f60b2fec0dd1d85aebf7656c657204960be878713e4a9a"
+              ]
+            }
+          },
+          {
+            "case": "r1-2",
+            "concurrent": {
+              "ready_us": 80159,
+              "sent_us": 80163,
+              "first_us": 332143,
+              "reply_us": 1155799,
+              "background_us": 3507570,
+              "free_mib": 3192,
+              "outputs": [
+                "217b26dcddcbb47b7084a454b488c19c77d108d16425a69a9cc0ae63bd754212",
+                "96c66ed26116d7a7f69c746d81da4539b2abc7ae03201522bed4dcf7830ff200"
+              ]
+            },
+            "serial": {
+              "ready_us": 80174,
+              "sent_us": 3401881,
+              "first_us": 3656641,
+              "reply_us": 4478139,
+              "background_us": 3401806,
+              "free_mib": 3192,
+              "outputs": [
+                "217b26dcddcbb47b7084a454b488c19c77d108d16425a69a9cc0ae63bd754212",
+                "96c66ed26116d7a7f69c746d81da4539b2abc7ae03201522bed4dcf7830ff200"
+              ]
+            }
+          }
+        ]
+      ],
+      "screen": {
+        "qualified": true,
+        "rounds": [
+          {
+            "cases": 3,
+            "changed": 0,
+            "concurrent_us": 9059541,
+            "concurrent_wait_us": 76018,
+            "min_free_mib": 3226,
+            "outliers": 0,
+            "qualified": true,
+            "serial_us": 10295565,
+            "serial_wait_us": 7710706,
+            "wins": 3
+          },
+          {
+            "cases": 3,
+            "changed": 0,
+            "concurrent_us": 11990364,
+            "concurrent_wait_us": 294723,
+            "min_free_mib": 3192,
+            "outliers": 0,
+            "qualified": true,
+            "serial_us": 13989999,
+            "serial_wait_us": 11378071,
+            "wins": 3
+          }
+        ]
+      },
+      "holdout": {
+        "concurrent": {
+          "ready_us": 80177,
+          "sent_us": 80185,
+          "first_us": 111215,
+          "reply_us": 975721,
+          "background_us": 3041475,
+          "free_mib": 3196,
+          "outputs": [
+            "f82b1e26b6924293ee5217db014de0cd50878e16a8f27ea9014376ad0b3f4560",
+            "1fdf6a7e4c5fd953c0b8d0a9fd574e38e01e5cf01e81c50954678b1792e4f1b1"
+          ]
+        },
+        "serial": {
+          "ready_us": 80248,
+          "sent_us": 2644474,
+          "first_us": 2663284,
+          "reply_us": 3440106,
+          "background_us": 2644314,
+          "free_mib": 3196,
+          "outputs": [
+            "f82b1e26b6924293ee5217db014de0cd50878e16a8f27ea9014376ad0b3f4560",
+            "1fdf6a7e4c5fd953c0b8d0a9fd574e38e01e5cf01e81c50954678b1792e4f1b1"
+          ]
+        }
+      }
+    },
+    "packed": {
+      "schema": 1,
+      "spread": false,
+      "cpu_sets": [
+        "12,13,14,15",
+        "16,17,18,19"
+      ],
+      "layers": 18,
+      "manifest_sha256": "c4b8b8c3e88dbba918fe7731ad8854625936a686bf783573c87e6108cbf87ef5",
+      "rounds": [
+        [
+          {
+            "case": "r0-0",
+            "serial": {
+              "ready_us": 81128,
+              "sent_us": 3803955,
+              "first_us": 3848785,
+              "reply_us": 4617116,
+              "background_us": 3803793,
+              "free_mib": 3252,
+              "outputs": [
+                "3b9c36a10db2208729962314e19e14ae378bfe61dd72cc2bcd3024f8acaef093",
+                "33fa3105fd3d3e93ccd55daaf8446851b28b8eb1e682610810332ea8ebaf47bc"
+              ]
+            },
+            "concurrent": {
+              "ready_us": 80271,
+              "sent_us": 80278,
+              "first_us": 105058,
+              "reply_us": 964371,
+              "background_us": 4262665,
+              "free_mib": 3226,
+              "outputs": [
+                "3b9c36a10db2208729962314e19e14ae378bfe61dd72cc2bcd3024f8acaef093",
+                "33fa3105fd3d3e93ccd55daaf8446851b28b8eb1e682610810332ea8ebaf47bc"
+              ]
+            }
+          },
+          {
+            "case": "r0-1",
+            "serial": {
+              "ready_us": 80286,
+              "sent_us": 3782057,
+              "first_us": 3804627,
+              "reply_us": 4572017,
+              "background_us": 3781878,
+              "free_mib": 3226,
+              "outputs": [
+                "8fb188d661a6a6a52cdbcf5e42410c91e184126f0ce6cbb8c80b52cf73ab7967",
+                "59c96e272af0d7dacaa278fb4baa5621f72d4b20c306f5e5ac1b50af18f37f98"
+              ]
+            },
+            "concurrent": {
+              "ready_us": 80138,
+              "sent_us": 80144,
+              "first_us": 101914,
+              "reply_us": 958503,
+              "background_us": 4190827,
+              "free_mib": 3226,
+              "outputs": [
+                "8fb188d661a6a6a52cdbcf5e42410c91e184126f0ce6cbb8c80b52cf73ab7967",
+                "59c96e272af0d7dacaa278fb4baa5621f72d4b20c306f5e5ac1b50af18f37f98"
+              ]
+            }
+          },
+          {
+            "case": "r0-2",
+            "serial": {
+              "ready_us": 80294,
+              "sent_us": 3774994,
+              "first_us": 3803144,
+              "reply_us": 4572384,
+              "background_us": 3774806,
+              "free_mib": 3226,
+              "outputs": [
+                "e254940ec9998004bb97900769798b6607b60d052e69171f3052c314724c2e64",
+                "651b0a7fe1237ed5ab1e19ad0ca60a7749c7e2ca94906079927717fbe6eebb92"
+              ]
+            },
+            "concurrent": {
+              "ready_us": 80272,
+              "sent_us": 80279,
+              "first_us": 108669,
+              "reply_us": 964572,
+              "background_us": 4210398,
+              "free_mib": 3226,
+              "outputs": [
+                "e254940ec9998004bb97900769798b6607b60d052e69171f3052c314724c2e64",
+                "651b0a7fe1237ed5ab1e19ad0ca60a7749c7e2ca94906079927717fbe6eebb92"
+              ]
+            }
+          }
+        ],
+        [
+          {
+            "case": "r1-0",
+            "concurrent": {
+              "ready_us": 80269,
+              "sent_us": 80277,
+              "first_us": 102137,
+              "reply_us": 1006542,
+              "background_us": 6471418,
+              "free_mib": 3200,
+              "outputs": [
+                "b5a1e9d6bc4794ea9b327fb30e4a3359763c57243e3530951158320a913f2225",
+                "63035f17d7799e35f5086af39c51c45e5e682e350622987d2705a65716859256"
+              ]
+            },
+            "serial": {
+              "ready_us": 80142,
+              "sent_us": 5987583,
+              "first_us": 6007433,
+              "reply_us": 6786778,
+              "background_us": 5987417,
+              "free_mib": 3196,
+              "outputs": [
+                "b5a1e9d6bc4794ea9b327fb30e4a3359763c57243e3530951158320a913f2225",
+                "63035f17d7799e35f5086af39c51c45e5e682e350622987d2705a65716859256"
+              ]
+            }
+          },
+          {
+            "case": "r1-1",
+            "concurrent": {
+              "ready_us": 80247,
+              "sent_us": 80250,
+              "first_us": 99990,
+              "reply_us": 897536,
+              "background_us": 4270461,
+              "free_mib": 3196,
+              "outputs": [
+                "b4863170d3f67ae9693bfa0e0efd37a72b0af87394a5a225e2aa59f1c1fc9895",
+                "cd3fc7a1acf3f25a68f60b2fec0dd1d85aebf7656c657204960be878713e4a9a"
+              ]
+            },
+            "serial": {
+              "ready_us": 80238,
+              "sent_us": 4084983,
+              "first_us": 4105863,
+              "reply_us": 4875298,
+              "background_us": 4084782,
+              "free_mib": 3196,
+              "outputs": [
+                "b4863170d3f67ae9693bfa0e0efd37a72b0af87394a5a225e2aa59f1c1fc9895",
+                "cd3fc7a1acf3f25a68f60b2fec0dd1d85aebf7656c657204960be878713e4a9a"
+              ]
+            }
+          },
+          {
+            "case": "r1-2",
+            "concurrent": {
+              "ready_us": 80235,
+              "sent_us": 80239,
+              "first_us": 332299,
+              "reply_us": 1154748,
+              "background_us": 4666476,
+              "free_mib": 3192,
+              "outputs": [
+                "217b26dcddcbb47b7084a454b488c19c77d108d16425a69a9cc0ae63bd754212",
+                "96c66ed26116d7a7f69c746d81da4539b2abc7ae03201522bed4dcf7830ff200"
+              ]
+            },
+            "serial": {
+              "ready_us": 80289,
+              "sent_us": 4601405,
+              "first_us": 4854725,
+              "reply_us": 5667671,
+              "background_us": 4601210,
+              "free_mib": 3192,
+              "outputs": [
+                "217b26dcddcbb47b7084a454b488c19c77d108d16425a69a9cc0ae63bd754212",
+                "96c66ed26116d7a7f69c746d81da4539b2abc7ae03201522bed4dcf7830ff200"
+              ]
+            }
+          }
+        ]
+      ],
+      "screen": {
+        "qualified": true,
+        "rounds": [
+          {
+            "cases": 3,
+            "changed": 0,
+            "concurrent_us": 12663890,
+            "concurrent_wait_us": 74960,
+            "min_free_mib": 3226,
+            "outliers": 0,
+            "qualified": true,
+            "serial_us": 13761517,
+            "serial_wait_us": 11214848,
+            "wins": 3
+          },
+          {
+            "cases": 3,
+            "changed": 0,
+            "concurrent_us": 15408355,
+            "concurrent_wait_us": 293675,
+            "min_free_mib": 3192,
+            "outliers": 0,
+            "qualified": true,
+            "serial_us": 17329747,
+            "serial_wait_us": 14727352,
+            "wins": 3
+          }
+        ]
+      },
+      "holdout": {
+        "concurrent": {
+          "ready_us": 80143,
+          "sent_us": 80151,
+          "first_us": 111531,
+          "reply_us": 970336,
+          "background_us": 4182662,
+          "free_mib": 3196,
+          "outputs": [
+            "f82b1e26b6924293ee5217db014de0cd50878e16a8f27ea9014376ad0b3f4560",
+            "1fdf6a7e4c5fd953c0b8d0a9fd574e38e01e5cf01e81c50954678b1792e4f1b1"
+          ]
+        },
+        "serial": {
+          "ready_us": 80180,
+          "sent_us": 3770026,
+          "first_us": 3788986,
+          "reply_us": 4558127,
+          "background_us": 3769975,
+          "free_mib": 3196,
+          "outputs": [
+            "f82b1e26b6924293ee5217db014de0cd50878e16a8f27ea9014376ad0b3f4560",
+            "1fdf6a7e4c5fd953c0b8d0a9fd574e38e01e5cf01e81c50954678b1792e4f1b1"
+          ]
+        }
+      }
+    },
+    "packed2": {
+      "schema": 1,
+      "spread": false,
+      "cpu_sets": [
+        "12,13,14,15",
+        "16,17,18,19"
+      ],
+      "layers": 18,
+      "manifest_sha256": "c4b8b8c3e88dbba918fe7731ad8854625936a686bf783573c87e6108cbf87ef5",
+      "rounds": [
+        [
+          {
+            "case": "r0-0",
+            "serial": {
+              "ready_us": 81320,
+              "sent_us": 3813520,
+              "first_us": 3858040,
+              "reply_us": 4627722,
+              "background_us": 3813443,
+              "free_mib": 3252,
+              "outputs": [
+                "3b9c36a10db2208729962314e19e14ae378bfe61dd72cc2bcd3024f8acaef093",
+                "33fa3105fd3d3e93ccd55daaf8446851b28b8eb1e682610810332ea8ebaf47bc"
+              ]
+            },
+            "concurrent": {
+              "ready_us": 80119,
+              "sent_us": 80125,
+              "first_us": 103255,
+              "reply_us": 962729,
+              "background_us": 4230965,
+              "free_mib": 3226,
+              "outputs": [
+                "3b9c36a10db2208729962314e19e14ae378bfe61dd72cc2bcd3024f8acaef093",
+                "33fa3105fd3d3e93ccd55daaf8446851b28b8eb1e682610810332ea8ebaf47bc"
+              ]
+            }
+          },
+          {
+            "case": "r0-1",
+            "serial": {
+              "ready_us": 80263,
+              "sent_us": 3778185,
+              "first_us": 3800615,
+              "reply_us": 4570959,
+              "background_us": 3778013,
+              "free_mib": 3226,
+              "outputs": [
+                "8fb188d661a6a6a52cdbcf5e42410c91e184126f0ce6cbb8c80b52cf73ab7967",
+                "59c96e272af0d7dacaa278fb4baa5621f72d4b20c306f5e5ac1b50af18f37f98"
+              ]
+            },
+            "concurrent": {
+              "ready_us": 80257,
+              "sent_us": 80261,
+              "first_us": 102131,
+              "reply_us": 960185,
+              "background_us": 4191070,
+              "free_mib": 3226,
+              "outputs": [
+                "8fb188d661a6a6a52cdbcf5e42410c91e184126f0ce6cbb8c80b52cf73ab7967",
+                "59c96e272af0d7dacaa278fb4baa5621f72d4b20c306f5e5ac1b50af18f37f98"
+              ]
+            }
+          },
+          {
+            "case": "r0-2",
+            "serial": {
+              "ready_us": 80210,
+              "sent_us": 3722122,
+              "first_us": 3749682,
+              "reply_us": 4519672,
+              "background_us": 3721943,
+              "free_mib": 3226,
+              "outputs": [
+                "e254940ec9998004bb97900769798b6607b60d052e69171f3052c314724c2e64",
+                "651b0a7fe1237ed5ab1e19ad0ca60a7749c7e2ca94906079927717fbe6eebb92"
+              ]
+            },
+            "concurrent": {
+              "ready_us": 80248,
+              "sent_us": 80256,
+              "first_us": 106656,
+              "reply_us": 963208,
+              "background_us": 4188310,
+              "free_mib": 3226,
+              "outputs": [
+                "e254940ec9998004bb97900769798b6607b60d052e69171f3052c314724c2e64",
+                "651b0a7fe1237ed5ab1e19ad0ca60a7749c7e2ca94906079927717fbe6eebb92"
+              ]
+            }
+          }
+        ],
+        [
+          {
+            "case": "r1-0",
+            "concurrent": {
+              "ready_us": 80278,
+              "sent_us": 80286,
+              "first_us": 103316,
+              "reply_us": 1006666,
+              "background_us": 6391385,
+              "free_mib": 3200,
+              "outputs": [
+                "b5a1e9d6bc4794ea9b327fb30e4a3359763c57243e3530951158320a913f2225",
+                "63035f17d7799e35f5086af39c51c45e5e682e350622987d2705a65716859256"
+              ]
+            },
+            "serial": {
+              "ready_us": 80275,
+              "sent_us": 5921658,
+              "first_us": 5940578,
+              "reply_us": 6710394,
+              "background_us": 5921469,
+              "free_mib": 3196,
+              "outputs": [
+                "b5a1e9d6bc4794ea9b327fb30e4a3359763c57243e3530951158320a913f2225",
+                "63035f17d7799e35f5086af39c51c45e5e682e350622987d2705a65716859256"
+              ]
+            }
+          },
+          {
+            "case": "r1-1",
+            "concurrent": {
+              "ready_us": 80266,
+              "sent_us": 80271,
+              "first_us": 100361,
+              "reply_us": 897971,
+              "background_us": 4212948,
+              "free_mib": 3196,
+              "outputs": [
+                "b4863170d3f67ae9693bfa0e0efd37a72b0af87394a5a225e2aa59f1c1fc9895",
+                "cd3fc7a1acf3f25a68f60b2fec0dd1d85aebf7656c657204960be878713e4a9a"
+              ]
+            },
+            "serial": {
+              "ready_us": 80251,
+              "sent_us": 4078614,
+              "first_us": 4099484,
+              "reply_us": 4870225,
+              "background_us": 4078422,
+              "free_mib": 3196,
+              "outputs": [
+                "b4863170d3f67ae9693bfa0e0efd37a72b0af87394a5a225e2aa59f1c1fc9895",
+                "cd3fc7a1acf3f25a68f60b2fec0dd1d85aebf7656c657204960be878713e4a9a"
+              ]
+            }
+          },
+          {
+            "case": "r1-2",
+            "concurrent": {
+              "ready_us": 80251,
+              "sent_us": 80255,
+              "first_us": 331515,
+              "reply_us": 1154439,
+              "background_us": 4653794,
+              "free_mib": 3192,
+              "outputs": [
+                "217b26dcddcbb47b7084a454b488c19c77d108d16425a69a9cc0ae63bd754212",
+                "96c66ed26116d7a7f69c746d81da4539b2abc7ae03201522bed4dcf7830ff200"
+              ]
+            },
+            "serial": {
+              "ready_us": 80235,
+              "sent_us": 4557185,
+              "first_us": 4810685,
+              "reply_us": 5623524,
+              "background_us": 4557094,
+              "free_mib": 3192,
+              "outputs": [
+                "217b26dcddcbb47b7084a454b488c19c77d108d16425a69a9cc0ae63bd754212",
+                "96c66ed26116d7a7f69c746d81da4539b2abc7ae03201522bed4dcf7830ff200"
+              ]
+            }
+          }
+        ]
+      ],
+      "screen": {
+        "qualified": true,
+        "rounds": [
+          {
+            "cases": 3,
+            "changed": 0,
+            "concurrent_us": 12610345,
+            "concurrent_wait_us": 71418,
+            "min_free_mib": 3226,
+            "outliers": 0,
+            "qualified": true,
+            "serial_us": 13718353,
+            "serial_wait_us": 11166544,
+            "wins": 3
+          },
+          {
+            "cases": 3,
+            "changed": 0,
+            "concurrent_us": 15258127,
+            "concurrent_wait_us": 294397,
+            "min_free_mib": 3192,
+            "outliers": 0,
+            "qualified": true,
+            "serial_us": 17204143,
+            "serial_wait_us": 14609986,
+            "wins": 3
+          }
+        ]
+      },
+      "holdout": {
+        "concurrent": {
+          "ready_us": 80220,
+          "sent_us": 80226,
+          "first_us": 111046,
+          "reply_us": 969866,
+          "background_us": 4157545,
+          "free_mib": 3196,
+          "outputs": [
+            "f82b1e26b6924293ee5217db014de0cd50878e16a8f27ea9014376ad0b3f4560",
+            "1fdf6a7e4c5fd953c0b8d0a9fd574e38e01e5cf01e81c50954678b1792e4f1b1"
+          ]
+        },
+        "serial": {
+          "ready_us": 80281,
+          "sent_us": 3751519,
+          "first_us": 3770449,
+          "reply_us": 4539703,
+          "background_us": 3751415,
+          "free_mib": 3196,
+          "outputs": [
+            "f82b1e26b6924293ee5217db014de0cd50878e16a8f27ea9014376ad0b3f4560",
+            "1fdf6a7e4c5fd953c0b8d0a9fd574e38e01e5cf01e81c50954678b1792e4f1b1"
+          ]
+        }
+      }
+    },
+    "split2": {
+      "schema": 1,
+      "spread": true,
+      "cpu_sets": [
+        "12,16,13,17",
+        "14,18,15,19"
+      ],
+      "layers": 18,
+      "manifest_sha256": "c4b8b8c3e88dbba918fe7731ad8854625936a686bf783573c87e6108cbf87ef5",
+      "rounds": [
+        [
+          {
+            "case": "r0-0",
+            "serial": {
+              "ready_us": 81511,
+              "sent_us": 2635162,
+              "first_us": 2679632,
+              "reply_us": 3457198,
+              "background_us": 2635088,
+              "free_mib": 3252,
+              "outputs": [
+                "3b9c36a10db2208729962314e19e14ae378bfe61dd72cc2bcd3024f8acaef093",
+                "33fa3105fd3d3e93ccd55daaf8446851b28b8eb1e682610810332ea8ebaf47bc"
+              ]
+            },
+            "concurrent": {
+              "ready_us": 80164,
+              "sent_us": 80170,
+              "first_us": 105860,
+              "reply_us": 974139,
+              "background_us": 3033256,
+              "free_mib": 3226,
+              "outputs": [
+                "3b9c36a10db2208729962314e19e14ae378bfe61dd72cc2bcd3024f8acaef093",
+                "33fa3105fd3d3e93ccd55daaf8446851b28b8eb1e682610810332ea8ebaf47bc"
+              ]
+            }
+          },
+          {
+            "case": "r0-1",
+            "serial": {
+              "ready_us": 80250,
+              "sent_us": 2615601,
+              "first_us": 2639551,
+              "reply_us": 3432162,
+              "background_us": 2615446,
+              "free_mib": 3226,
+              "outputs": [
+                "8fb188d661a6a6a52cdbcf5e42410c91e184126f0ce6cbb8c80b52cf73ab7967",
+                "59c96e272af0d7dacaa278fb4baa5621f72d4b20c306f5e5ac1b50af18f37f98"
+              ]
+            },
+            "concurrent": {
+              "ready_us": 80188,
+              "sent_us": 80195,
+              "first_us": 104975,
+              "reply_us": 976320,
+              "background_us": 3023565,
+              "free_mib": 3226,
+              "outputs": [
+                "8fb188d661a6a6a52cdbcf5e42410c91e184126f0ce6cbb8c80b52cf73ab7967",
+                "59c96e272af0d7dacaa278fb4baa5621f72d4b20c306f5e5ac1b50af18f37f98"
+              ]
+            }
+          },
+          {
+            "case": "r0-2",
+            "serial": {
+              "ready_us": 80176,
+              "sent_us": 2622634,
+              "first_us": 2650374,
+              "reply_us": 3427396,
+              "background_us": 2622544,
+              "free_mib": 3226,
+              "outputs": [
+                "e254940ec9998004bb97900769798b6607b60d052e69171f3052c314724c2e64",
+                "651b0a7fe1237ed5ab1e19ad0ca60a7749c7e2ca94906079927717fbe6eebb92"
+              ]
+            },
+            "concurrent": {
+              "ready_us": 80139,
+              "sent_us": 80148,
+              "first_us": 110828,
+              "reply_us": 976826,
+              "background_us": 3035178,
+              "free_mib": 3226,
+              "outputs": [
+                "e254940ec9998004bb97900769798b6607b60d052e69171f3052c314724c2e64",
+                "651b0a7fe1237ed5ab1e19ad0ca60a7749c7e2ca94906079927717fbe6eebb92"
+              ]
+            }
+          }
+        ],
+        [
+          {
+            "case": "r1-0",
+            "concurrent": {
+              "ready_us": 80280,
+              "sent_us": 80287,
+              "first_us": 103437,
+              "reply_us": 1009020,
+              "background_us": 5400401,
+              "free_mib": 3200,
+              "outputs": [
+                "b5a1e9d6bc4794ea9b327fb30e4a3359763c57243e3530951158320a913f2225",
+                "63035f17d7799e35f5086af39c51c45e5e682e350622987d2705a65716859256"
+              ]
+            },
+            "serial": {
+              "ready_us": 80225,
+              "sent_us": 4980702,
+              "first_us": 4999172,
+              "reply_us": 5780871,
+              "background_us": 4980527,
+              "free_mib": 3196,
+              "outputs": [
+                "b5a1e9d6bc4794ea9b327fb30e4a3359763c57243e3530951158320a913f2225",
+                "63035f17d7799e35f5086af39c51c45e5e682e350622987d2705a65716859256"
+              ]
+            }
+          },
+          {
+            "case": "r1-1",
+            "concurrent": {
+              "ready_us": 80184,
+              "sent_us": 80189,
+              "first_us": 100169,
+              "reply_us": 912366,
+              "background_us": 3062355,
+              "free_mib": 3196,
+              "outputs": [
+                "b4863170d3f67ae9693bfa0e0efd37a72b0af87394a5a225e2aa59f1c1fc9895",
+                "cd3fc7a1acf3f25a68f60b2fec0dd1d85aebf7656c657204960be878713e4a9a"
+              ]
+            },
+            "serial": {
+              "ready_us": 80241,
+              "sent_us": 2893453,
+              "first_us": 2914333,
+              "reply_us": 3689452,
+              "background_us": 2893306,
+              "free_mib": 3196,
+              "outputs": [
+                "b4863170d3f67ae9693bfa0e0efd37a72b0af87394a5a225e2aa59f1c1fc9895",
+                "cd3fc7a1acf3f25a68f60b2fec0dd1d85aebf7656c657204960be878713e4a9a"
+              ]
+            }
+          },
+          {
+            "case": "r1-2",
+            "concurrent": {
+              "ready_us": 80133,
+              "sent_us": 80137,
+              "first_us": 327867,
+              "reply_us": 1152944,
+              "background_us": 3494192,
+              "free_mib": 3192,
+              "outputs": [
+                "217b26dcddcbb47b7084a454b488c19c77d108d16425a69a9cc0ae63bd754212",
+                "96c66ed26116d7a7f69c746d81da4539b2abc7ae03201522bed4dcf7830ff200"
+              ]
+            },
+            "serial": {
+              "ready_us": 80183,
+              "sent_us": 3399987,
+              "first_us": 3656537,
+              "reply_us": 4470297,
+              "background_us": 3399837,
+              "free_mib": 3192,
+              "outputs": [
+                "217b26dcddcbb47b7084a454b488c19c77d108d16425a69a9cc0ae63bd754212",
+                "96c66ed26116d7a7f69c746d81da4539b2abc7ae03201522bed4dcf7830ff200"
+              ]
+            }
+          }
+        ]
+      ],
+      "screen": {
+        "qualified": true,
+        "rounds": [
+          {
+            "cases": 3,
+            "changed": 0,
+            "concurrent_us": 9091999,
+            "concurrent_wait_us": 81172,
+            "min_free_mib": 3226,
+            "outliers": 0,
+            "qualified": true,
+            "serial_us": 10316756,
+            "serial_wait_us": 7727620,
+            "wins": 3
+          },
+          {
+            "cases": 3,
+            "changed": 0,
+            "concurrent_us": 11956948,
+            "concurrent_wait_us": 290876,
+            "min_free_mib": 3192,
+            "outliers": 0,
+            "qualified": true,
+            "serial_us": 13940620,
+            "serial_wait_us": 11329393,
+            "wins": 3
+          }
+        ]
+      },
+      "holdout": {
+        "concurrent": {
+          "ready_us": 80158,
+          "sent_us": 80163,
+          "first_us": 108153,
+          "reply_us": 982732,
+          "background_us": 2989573,
+          "free_mib": 3196,
+          "outputs": [
+            "f82b1e26b6924293ee5217db014de0cd50878e16a8f27ea9014376ad0b3f4560",
+            "1fdf6a7e4c5fd953c0b8d0a9fd574e38e01e5cf01e81c50954678b1792e4f1b1"
+          ]
+        },
+        "serial": {
+          "ready_us": 80241,
+          "sent_us": 2654319,
+          "first_us": 2672879,
+          "reply_us": 3449848,
+          "background_us": 2654178,
+          "free_mib": 3196,
+          "outputs": [
+            "f82b1e26b6924293ee5217db014de0cd50878e16a8f27ea9014376ad0b3f4560",
+            "1fdf6a7e4c5fd953c0b8d0a9fd574e38e01e5cf01e81c50954678b1792e4f1b1"
+          ]
+        }
+      }
+    },
+    "gpu": {
+      "schema": 1,
+      "spread": true,
+      "cpu_sets": [
+        "12,16,13,17",
+        "14,18,15,19"
+      ],
+      "layers": 99,
+      "manifest_sha256": "c4b8b8c3e88dbba918fe7731ad8854625936a686bf783573c87e6108cbf87ef5",
+      "rounds": [
+        [
+          {
+            "case": "r0-0",
+            "serial": {
+              "ready_us": 81299,
+              "sent_us": 433614,
+              "first_us": 477534,
+              "reply_us": 1250553,
+              "background_us": 433513,
+              "free_mib": 2016,
+              "outputs": [
+                "3b9c36a10db2208729962314e19e14ae378bfe61dd72cc2bcd3024f8acaef093",
+                "33fa3105fd3d3e93ccd55daaf8446851b28b8eb1e682610810332ea8ebaf47bc"
+              ]
+            },
+            "concurrent": {
+              "ready_us": 80166,
+              "sent_us": 80171,
+              "first_us": 122501,
+              "reply_us": 1221804,
+              "background_us": 751116,
+              "free_mib": 2016,
+              "outputs": [
+                "3b9c36a10db2208729962314e19e14ae378bfe61dd72cc2bcd3024f8acaef093",
+                "33fa3105fd3d3e93ccd55daaf8446851b28b8eb1e682610810332ea8ebaf47bc"
+              ]
+            }
+          },
+          {
+            "case": "r0-1",
+            "serial": {
+              "ready_us": 80253,
+              "sent_us": 401930,
+              "first_us": 423890,
+              "reply_us": 1199273,
+              "background_us": 401858,
+              "free_mib": 2016,
+              "outputs": [
+                "8fb188d661a6a6a52cdbcf5e42410c91e184126f0ce6cbb8c80b52cf73ab7967",
+                "59c96e272af0d7dacaa278fb4baa5621f72d4b20c306f5e5ac1b50af18f37f98"
+              ]
+            },
+            "concurrent": {
+              "ready_us": 80250,
+              "sent_us": 80254,
+              "first_us": 117424,
+              "reply_us": 1215267,
+              "background_us": 745323,
+              "free_mib": 2016,
+              "outputs": [
+                "8fb188d661a6a6a52cdbcf5e42410c91e184126f0ce6cbb8c80b52cf73ab7967",
+                "59c96e272af0d7dacaa278fb4baa5621f72d4b20c306f5e5ac1b50af18f37f98"
+              ]
+            }
+          },
+          {
+            "case": "r0-2",
+            "serial": {
+              "ready_us": 80273,
+              "sent_us": 405203,
+              "first_us": 431343,
+              "reply_us": 1204858,
+              "background_us": 405037,
+              "free_mib": 2016,
+              "outputs": [
+                "e254940ec9998004bb97900769798b6607b60d052e69171f3052c314724c2e64",
+                "651b0a7fe1237ed5ab1e19ad0ca60a7749c7e2ca94906079927717fbe6eebb92"
+              ]
+            },
+            "concurrent": {
+              "ready_us": 80175,
+              "sent_us": 80177,
+              "first_us": 127917,
+              "reply_us": 1223565,
+              "background_us": 747297,
+              "free_mib": 2016,
+              "outputs": [
+                "e254940ec9998004bb97900769798b6607b60d052e69171f3052c314724c2e64",
+                "651b0a7fe1237ed5ab1e19ad0ca60a7749c7e2ca94906079927717fbe6eebb92"
+              ]
+            }
+          }
+        ],
+        [
+          {
+            "case": "r1-0",
+            "concurrent": {
+              "ready_us": 80192,
+              "sent_us": 80197,
+              "first_us": 121747,
+              "reply_us": 1487166,
+              "background_us": 1227548,
+              "free_mib": 2012,
+              "outputs": [
+                "b5a1e9d6bc4794ea9b327fb30e4a3359763c57243e3530951158320a913f2225",
+                "63035f17d7799e35f5086af39c51c45e5e682e350622987d2705a65716859256"
+              ]
+            },
+            "serial": {
+              "ready_us": 80270,
+              "sent_us": 655207,
+              "first_us": 673507,
+              "reply_us": 1451290,
+              "background_us": 654974,
+              "free_mib": 2012,
+              "outputs": [
+                "b5a1e9d6bc4794ea9b327fb30e4a3359763c57243e3530951158320a913f2225",
+                "63035f17d7799e35f5086af39c51c45e5e682e350622987d2705a65716859256"
+              ]
+            }
+          },
+          {
+            "case": "r1-1",
+            "concurrent": {
+              "ready_us": 80260,
+              "sent_us": 80265,
+              "first_us": 115165,
+              "reply_us": 1214815,
+              "background_us": 743051,
+              "free_mib": 2012,
+              "outputs": [
+                "dfe976ff925debf595da0627231a637de134a3d60d2f7e58bd161b23b61b1d0f",
+                "cd3fc7a1acf3f25a68f60b2fec0dd1d85aebf7656c657204960be878713e4a9a"
+              ]
+            },
+            "serial": {
+              "ready_us": 80168,
+              "sent_us": 403356,
+              "first_us": 423596,
+              "reply_us": 1203049,
+              "background_us": 403210,
+              "free_mib": 2012,
+              "outputs": [
+                "dfe976ff925debf595da0627231a637de134a3d60d2f7e58bd161b23b61b1d0f",
+                "cd3fc7a1acf3f25a68f60b2fec0dd1d85aebf7656c657204960be878713e4a9a"
+              ]
+            }
+          },
+          {
+            "case": "r1-2",
+            "concurrent": {
+              "ready_us": 80143,
+              "sent_us": 80147,
+              "first_us": 561447,
+              "reply_us": 1489641,
+              "background_us": 768854,
+              "free_mib": 2008,
+              "outputs": [
+                "217b26dcddcbb47b7084a454b488c19c77d108d16425a69a9cc0ae63bd754212",
+                "96c66ed26116d7a7f69c746d81da4539b2abc7ae03201522bed4dcf7830ff200"
+              ]
+            },
+            "serial": {
+              "ready_us": 80161,
+              "sent_us": 407140,
+              "first_us": 661890,
+              "reply_us": 1477701,
+              "background_us": 407036,
+              "free_mib": 2008,
+              "outputs": [
+                "217b26dcddcbb47b7084a454b488c19c77d108d16425a69a9cc0ae63bd754212",
+                "96c66ed26116d7a7f69c746d81da4539b2abc7ae03201522bed4dcf7830ff200"
+              ]
+            }
+          }
+        ]
+      ],
+      "screen": {
+        "qualified": false,
+        "rounds": [
+          {
+            "cases": 3,
+            "changed": 0,
+            "concurrent_us": 3660636,
+            "concurrent_wait_us": 127251,
+            "min_free_mib": 2016,
+            "outliers": 0,
+            "qualified": false,
+            "serial_us": 3654684,
+            "serial_wait_us": 1090942,
+            "wins": 1
+          },
+          {
+            "cases": 3,
+            "changed": 0,
+            "concurrent_us": 4191622,
+            "concurrent_wait_us": 557764,
+            "min_free_mib": 2008,
+            "outliers": 0,
+            "qualified": false,
+            "serial_us": 4132040,
+            "serial_wait_us": 1518394,
+            "wins": 0
+          }
+        ]
+      }
+    }
+  },
+  "windows": {
+    "separate": {
+      "passed": true,
+      "samples": 2647,
+      "free_mib": 1965,
+      "ram_free_mib": 56874,
+      "llm": "qwen",
+      "preload": true,
+      "build": "d433ab5-dev34",
+      "layers": 99,
+      "llm_mib": 5850,
+      "image_mib": 15360,
+      "cpus": [
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23
+      ],
+      "independent": false,
+      "rounds": [
+        {
+          "mode": "serial",
+          "tokens": 64,
+          "seed": 710,
+          "steps_us": [
+            706459,
+            1005056,
+            1318778,
+            1636873,
+            1946671,
+            2259480,
+            2570766,
+            2885762
+          ],
+          "samples": 112,
+          "free_mib": 2631,
+          "ram_free_mib": 57035,
+          "ready_us": 1005056,
+          "image_us": 3103006,
+          "sent_us": 3103141,
+          "reply_us": 6847530,
+          "first_us": 3878151,
+          "text": "49875d8af1305bde8526e1a07d78b1d8b12363c94067b083d08314f5073bdb1b",
+          "prompt_tokens": 71,
+          "pixels": "ac49b0ee1f8d1f07ed70d7929b8d16f1ee53f6556964d6c6a9d95bcdb5274a5a",
+          "transfers": [],
+          "tracked_mib": {
+            "llama": 4286,
+            "comfy": 14302
+          },
+          "owners": 2,
+          "suite": "original"
+        },
+        {
+          "mode": "serial",
+          "tokens": 64,
+          "seed": 711,
+          "steps_us": [
+            793812,
+            1092598,
+            1408146,
+            1722417,
+            2034426,
+            2346839,
+            2662949,
+            2980924
+          ],
+          "samples": 112,
+          "free_mib": 2644,
+          "ram_free_mib": 56935,
+          "ready_us": 1092598,
+          "image_us": 3226890,
+          "sent_us": 3227013,
+          "reply_us": 6896742,
+          "first_us": 3810693,
+          "text": "501a420764b0a9d25ebf99209760eda3607ba9aae27a982524ce805b5d8585cc",
+          "prompt_tokens": 48,
+          "pixels": "10a4d38cc578c13c74fce3406fe5c2a366ff674ad89731626983d0b76a9caf73",
+          "transfers": [],
+          "tracked_mib": {
+            "llama": 4286,
+            "comfy": 13676
+          },
+          "owners": 2,
+          "suite": "original"
+        },
+        {
+          "mode": "serial",
+          "tokens": 64,
+          "seed": 712,
+          "steps_us": [
+            719864,
+            1020878,
+            1332681,
+            1647482,
+            1958195,
+            2270461,
+            2583248,
+            2903501
+          ],
+          "samples": 112,
+          "free_mib": 2655,
+          "ram_free_mib": 56942,
+          "ready_us": 1020878,
+          "image_us": 3136557,
+          "sent_us": 3136644,
+          "reply_us": 6837483,
+          "first_us": 3642844,
+          "text": "f797fa8ae85df2933726952349477a735305b3ec387ceec8b1cb47a038ac1469",
+          "prompt_tokens": 37,
+          "pixels": "4a6bded75c3eb945943550fef68b03c6de73baa3d63f06d0f9adb9c09f0e1134",
+          "transfers": [],
+          "tracked_mib": {
+            "llama": 4286,
+            "comfy": 13676
+          },
+          "owners": 2,
+          "suite": "original"
+        },
+        {
+          "mode": "serial",
+          "tokens": 64,
+          "seed": 713,
+          "steps_us": [
+            707274,
+            1007487,
+            1319018,
+            1634400,
+            1945936,
+            2259678,
+            2572099,
+            2884719
+          ],
+          "samples": 110,
+          "free_mib": 2655,
+          "ram_free_mib": 56987,
+          "ready_us": 1007487,
+          "image_us": 3108253,
+          "sent_us": 3108368,
+          "reply_us": 6813615,
+          "first_us": 3796908,
+          "text": "e7d268191fcdeb58cf350e926c4cd11866b2d1c2ae4b18cc627c06b54af1ad99",
+          "prompt_tokens": 66,
+          "pixels": "6cc02993524d788d8e3e39963bd0ae2fdfeb6cecdff875ccae38a799c1bebfd3",
+          "transfers": [],
+          "tracked_mib": {
+            "llama": 4286,
+            "comfy": 14302
+          },
+          "owners": 2,
+          "suite": "original"
+        },
+        {
+          "mode": "concurrent",
+          "tokens": 64,
+          "seed": 710,
+          "steps_us": [
+            791722,
+            1093469,
+            1471174,
+            1845101,
+            2207561,
+            2600739,
+            2984543,
+            3386552
+          ],
+          "samples": 89,
+          "free_mib": 2655,
+          "ram_free_mib": 56991,
+          "ready_us": 1093469,
+          "sent_us": 1093569,
+          "image_us": 3686824,
+          "reply_us": 5440715,
+          "first_us": 2080279,
+          "text": "49875d8af1305bde8526e1a07d78b1d8b12363c94067b083d08314f5073bdb1b",
+          "prompt_tokens": 71,
+          "pixels": "ac49b0ee1f8d1f07ed70d7929b8d16f1ee53f6556964d6c6a9d95bcdb5274a5a",
+          "transfers": [],
+          "tracked_mib": {
+            "llama": 4286,
+            "comfy": 13676
+          },
+          "owners": 2,
+          "suite": "original"
+        },
+        {
+          "mode": "concurrent",
+          "tokens": 64,
+          "seed": 711,
+          "steps_us": [
+            706703,
+            1012340,
+            1393766,
+            1757643,
+            2138926,
+            2522891,
+            2922701,
+            3310127
+          ],
+          "samples": 87,
+          "free_mib": 2655,
+          "ram_free_mib": 57061,
+          "ready_us": 1012340,
+          "sent_us": 1012442,
+          "image_us": 3560844,
+          "reply_us": 5271198,
+          "first_us": 1860492,
+          "text": "501a420764b0a9d25ebf99209760eda3607ba9aae27a982524ce805b5d8585cc",
+          "prompt_tokens": 48,
+          "pixels": "10a4d38cc578c13c74fce3406fe5c2a366ff674ad89731626983d0b76a9caf73",
+          "transfers": [],
+          "tracked_mib": {
+            "llama": 4286,
+            "comfy": 14302
+          },
+          "owners": 2,
+          "suite": "original"
+        },
+        {
+          "mode": "concurrent",
+          "tokens": 64,
+          "seed": 712,
+          "steps_us": [
+            807229,
+            1113719,
+            1514244,
+            1877418,
+            2293340,
+            2704533,
+            3105295,
+            3498020
+          ],
+          "samples": 87,
+          "free_mib": 1965,
+          "ram_free_mib": 56913,
+          "ready_us": 1113719,
+          "sent_us": 1113812,
+          "image_us": 3766495,
+          "reply_us": 5290298,
+          "first_us": 1836072,
+          "text": "f797fa8ae85df2933726952349477a735305b3ec387ceec8b1cb47a038ac1469",
+          "prompt_tokens": 37,
+          "pixels": "4a6bded75c3eb945943550fef68b03c6de73baa3d63f06d0f9adb9c09f0e1134",
+          "transfers": [],
+          "tracked_mib": {
+            "llama": 4286,
+            "comfy": 13676
+          },
+          "owners": 2,
+          "suite": "original"
+        },
+        {
+          "mode": "concurrent",
+          "tokens": 64,
+          "seed": 713,
+          "steps_us": [
+            744444,
+            1052625,
+            1440107,
+            1820769,
+            2194494,
+            2590884,
+            2976879,
+            3374818
+          ],
+          "samples": 88,
+          "free_mib": 2482,
+          "ram_free_mib": 56946,
+          "ready_us": 1052625,
+          "sent_us": 1052730,
+          "image_us": 3633963,
+          "reply_us": 5403703,
+          "first_us": 1961740,
+          "text": "e7d268191fcdeb58cf350e926c4cd11866b2d1c2ae4b18cc627c06b54af1ad99",
+          "prompt_tokens": 66,
+          "pixels": "6cc02993524d788d8e3e39963bd0ae2fdfeb6cecdff875ccae38a799c1bebfd3",
+          "transfers": [],
+          "tracked_mib": {
+            "llama": 4286,
+            "comfy": 14302
+          },
+          "owners": 2,
+          "suite": "original"
+        },
+        {
+          "mode": "concurrent",
+          "tokens": 64,
+          "seed": 720,
+          "steps_us": [
+            803058,
+            1115055,
+            1444230,
+            1797526,
+            2177812,
+            2573661,
+            2971674,
+            3362699
+          ],
+          "samples": 88,
+          "free_mib": 2482,
+          "ram_free_mib": 56937,
+          "ready_us": 1115055,
+          "sent_us": 1115142,
+          "image_us": 3620918,
+          "reply_us": 5367854,
+          "first_us": 1782042,
+          "text": "f7c5519f37408047feda7f81986a394a2e6a46b0ea6de680353e87cc2ad4b894",
+          "prompt_tokens": 22,
+          "pixels": "529d06fade5798ae82cb82e83daf59284f1efba20848f1a302bbfe76ecb4c5c2",
+          "transfers": [],
+          "tracked_mib": {
+            "llama": 4286,
+            "comfy": 13676
+          },
+          "owners": 2,
+          "suite": "fresh"
+        },
+        {
+          "mode": "concurrent",
+          "tokens": 64,
+          "seed": 721,
+          "steps_us": [
+            754942,
+            1061746,
+            1402398,
+            1749906,
+            2145414,
+            2540695,
+            2940866,
+            3329403
+          ],
+          "samples": 84,
+          "free_mib": 2483,
+          "ram_free_mib": 56926,
+          "ready_us": 1061746,
+          "sent_us": 1061836,
+          "image_us": 3581652,
+          "reply_us": 5109599,
+          "first_us": 1713296,
+          "text": "35bf1ccde4c72480c33ebe218e8176ef82a22b8a56c801853bcd2e7e3bc2d5b7",
+          "prompt_tokens": 16,
+          "pixels": "cf805c52639304657b2c14ff5b8b90843857d280cf4e107fad68f8dd10b23a3f",
+          "transfers": [],
+          "tracked_mib": {
+            "llama": 4286,
+            "comfy": 14302
+          },
+          "owners": 2,
+          "suite": "fresh"
+        },
+        {
+          "mode": "concurrent",
+          "tokens": 64,
+          "seed": 722,
+          "steps_us": [
+            771889,
+            1077388,
+            1415308,
+            1760111,
+            2145410,
+            2535633,
+            2936840,
+            3319820
+          ],
+          "samples": 86,
+          "free_mib": 2521,
+          "ram_free_mib": 56889,
+          "ready_us": 1077388,
+          "sent_us": 1077483,
+          "image_us": 3577391,
+          "reply_us": 5278743,
+          "first_us": 1768873,
+          "text": "e16c63590e934e08573e76a8b91d714ada517aa5dd6b4b4cf4f7642930c359dd",
+          "prompt_tokens": 17,
+          "pixels": "b47a0ff7a513fa9c7fd12318ebc08ffb6d6982fa4cd40414ac9531eded827e84",
+          "transfers": [],
+          "tracked_mib": {
+            "llama": 4286,
+            "comfy": 13676
+          },
+          "owners": 2,
+          "suite": "fresh"
+        },
+        {
+          "mode": "concurrent",
+          "tokens": 64,
+          "seed": 723,
+          "steps_us": [
+            731661,
+            1031493,
+            1365678,
+            1697660,
+            2063085,
+            2453617,
+            2844311,
+            3231026
+          ],
+          "samples": 88,
+          "free_mib": 2538,
+          "ram_free_mib": 56880,
+          "ready_us": 1031493,
+          "sent_us": 1032575,
+          "image_us": 3504470,
+          "reply_us": 5389129,
+          "first_us": 1884335,
+          "text": "3c5a5cf6d2ba858a6ad42089d1eeda046347cece6b7840a5a89960fad43a57bf",
+          "prompt_tokens": 30,
+          "pixels": "bd0c2c75dab9dce7c94c39477b5f8d4b19dbbf08b0c13235cf154d7aed4f2371",
+          "transfers": [],
+          "tracked_mib": {
+            "llama": 4286,
+            "comfy": 14302
+          },
+          "owners": 2,
+          "suite": "fresh"
+        },
+        {
+          "mode": "serial",
+          "tokens": 64,
+          "seed": 720,
+          "steps_us": [
+            781871,
+            1083165,
+            1407763,
+            1721343,
+            2030332,
+            2344258,
+            2658936,
+            2974077
+          ],
+          "samples": 113,
+          "free_mib": 2542,
+          "ram_free_mib": 56928,
+          "ready_us": 1083165,
+          "image_us": 3194969,
+          "sent_us": 3195072,
+          "reply_us": 6894003,
+          "first_us": 3759422,
+          "text": "f7c5519f37408047feda7f81986a394a2e6a46b0ea6de680353e87cc2ad4b894",
+          "prompt_tokens": 22,
+          "pixels": "529d06fade5798ae82cb82e83daf59284f1efba20848f1a302bbfe76ecb4c5c2",
+          "transfers": [],
+          "tracked_mib": {
+            "llama": 4286,
+            "comfy": 13676
+          },
+          "owners": 2,
+          "suite": "fresh"
+        },
+        {
+          "mode": "serial",
+          "tokens": 64,
+          "seed": 721,
+          "steps_us": [
+            754559,
+            1054918,
+            1367652,
+            1685016,
+            1995475,
+            2314586,
+            2629700,
+            2941808
+          ],
+          "samples": 108,
+          "free_mib": 2227,
+          "ram_free_mib": 56964,
+          "ready_us": 1054918,
+          "image_us": 3178971,
+          "sent_us": 3179089,
+          "reply_us": 6589251,
+          "first_us": 3647649,
+          "text": "35bf1ccde4c72480c33ebe218e8176ef82a22b8a56c801853bcd2e7e3bc2d5b7",
+          "prompt_tokens": 16,
+          "pixels": "cf805c52639304657b2c14ff5b8b90843857d280cf4e107fad68f8dd10b23a3f",
+          "transfers": [],
+          "tracked_mib": {
+            "llama": 4286,
+            "comfy": 14302
+          },
+          "owners": 2,
+          "suite": "fresh"
+        },
+        {
+          "mode": "serial",
+          "tokens": 64,
+          "seed": 722,
+          "steps_us": [
+            622245,
+            926472,
+            1239557,
+            1553121,
+            1866549,
+            2186486,
+            2501916,
+            2825775
+          ],
+          "samples": 108,
+          "free_mib": 2458,
+          "ram_free_mib": 56924,
+          "ready_us": 926472,
+          "image_us": 3062605,
+          "sent_us": 3062730,
+          "reply_us": 6598877,
+          "first_us": 3590070,
+          "text": "e16c63590e934e08573e76a8b91d714ada517aa5dd6b4b4cf4f7642930c359dd",
+          "prompt_tokens": 17,
+          "pixels": "b47a0ff7a513fa9c7fd12318ebc08ffb6d6982fa4cd40414ac9531eded827e84",
+          "transfers": [],
+          "tracked_mib": {
+            "llama": 4286,
+            "comfy": 14302
+          },
+          "owners": 2,
+          "suite": "fresh"
+        },
+        {
+          "mode": "serial",
+          "tokens": 64,
+          "seed": 723,
+          "steps_us": [
+            887291,
+            1193018,
+            1515728,
+            1858643,
+            2173590,
+            2486818,
+            2805678,
+            3134076
+          ],
+          "samples": 125,
+          "free_mib": 2011,
+          "ram_free_mib": 56896,
+          "ready_us": 1193018,
+          "image_us": 3397301,
+          "sent_us": 3397421,
+          "reply_us": 7628379,
+          "first_us": 4205341,
+          "text": "3c5a5cf6d2ba858a6ad42089d1eeda046347cece6b7840a5a89960fad43a57bf",
+          "prompt_tokens": 30,
+          "pixels": "bd0c2c75dab9dce7c94c39477b5f8d4b19dbbf08b0c13235cf154d7aed4f2371",
+          "transfers": [],
+          "tracked_mib": {
+            "llama": 4286,
+            "comfy": 13676
+          },
+          "owners": 2,
+          "suite": "fresh"
+        }
+      ],
+      "threads": 6,
+      "host_experts": 37,
+      "affinity": {
+        "llama": "16,17,18,20,21,22",
+        "comfy": "19,23"
+      },
+      "warm": {
+        "mode": "serial",
+        "tokens": 12,
+        "seed": 700,
+        "steps_us": [
+          19668371,
+          19965603,
+          20272890,
+          20582270,
+          20903224,
+          21209639,
+          21524190,
+          21833031
+        ],
+        "samples": 381,
+        "free_mib": 2649,
+        "ram_free_mib": 57120,
+        "ready_us": 19965603,
+        "image_us": 22546139,
+        "sent_us": 22546307,
+        "reply_us": 23642292,
+        "first_us": 23094457,
+        "text": "7d46a51304339268f89b825b6cf5b1e4e9bd7dd624d7f2cdcbc52835e5de9ede",
+        "prompt_tokens": 10,
+        "pixels": "e8d37da27642eca7ccc6751245c9c99b2bda7b3704943984c96318c045e4864a",
+        "transfers": [],
+        "tracked_mib": {
+          "llama": 4278,
+          "comfy": 13676
+        },
+        "owners": 2
+      },
+      "cleanup_complete": true,
+      "manifest_sha256": "17375ea0ae7bfa08032dfaad8bec38689bfbfbf3abdba38eba545fc4ffcc5de4"
+    },
+    "spread": {
+      "passed": true,
+      "samples": 2603,
+      "free_mib": 2166,
+      "ram_free_mib": 52599,
+      "llm": "qwen",
+      "preload": true,
+      "build": "d433ab5-dev34",
+      "layers": 99,
+      "llm_mib": 5850,
+      "image_mib": 15360,
+      "cpus": [
+        16,
+        17,
+        20,
+        21,
+        24,
+        25,
+        28,
+        29
+      ],
+      "independent": false,
+      "rounds": [
+        {
+          "mode": "serial",
+          "tokens": 64,
+          "seed": 710,
+          "steps_us": [
+            699438,
+            1000594,
+            1312935,
+            1625143,
+            1940012,
+            2252645,
+            2568820,
+            2880550
+          ],
+          "samples": 108,
+          "free_mib": 2631,
+          "ram_free_mib": 52590,
+          "ready_us": 1000594,
+          "image_us": 3122171,
+          "sent_us": 3122417,
+          "reply_us": 6661182,
+          "first_us": 3899267,
+          "text": "49875d8af1305bde8526e1a07d78b1d8b12363c94067b083d08314f5073bdb1b",
+          "prompt_tokens": 71,
+          "pixels": "ac49b0ee1f8d1f07ed70d7929b8d16f1ee53f6556964d6c6a9d95bcdb5274a5a",
+          "transfers": [],
+          "tracked_mib": {
+            "llama": 4286,
+            "comfy": 14302
+          },
+          "owners": 2,
+          "suite": "original"
+        },
+        {
+          "mode": "serial",
+          "tokens": 64,
+          "seed": 711,
+          "steps_us": [
+            835851,
+            1135128,
+            1448464,
+            1761792,
+            2074186,
+            2386265,
+            2699435,
+            3010848
+          ],
+          "samples": 110,
+          "free_mib": 2626,
+          "ram_free_mib": 52739,
+          "ready_us": 1135128,
+          "image_us": 3282089,
+          "sent_us": 3282212,
+          "reply_us": 6735062,
+          "first_us": 3849642,
+          "text": "501a420764b0a9d25ebf99209760eda3607ba9aae27a982524ce805b5d8585cc",
+          "prompt_tokens": 48,
+          "pixels": "10a4d38cc578c13c74fce3406fe5c2a366ff674ad89731626983d0b76a9caf73",
+          "transfers": [],
+          "tracked_mib": {
+            "llama": 4286,
+            "comfy": 13676
+          },
+          "owners": 2,
+          "suite": "original"
+        },
+        {
+          "mode": "serial",
+          "tokens": 64,
+          "seed": 712,
+          "steps_us": [
+            738559,
+            1038944,
+            1352107,
+            1665270,
+            1978107,
+            2290603,
+            2603029,
+            2918802
+          ],
+          "samples": 107,
+          "free_mib": 2626,
+          "ram_free_mib": 52790,
+          "ready_us": 1038944,
+          "image_us": 3162956,
+          "sent_us": 3163041,
+          "reply_us": 6610307,
+          "first_us": 3673141,
+          "text": "f797fa8ae85df2933726952349477a735305b3ec387ceec8b1cb47a038ac1469",
+          "prompt_tokens": 37,
+          "pixels": "4a6bded75c3eb945943550fef68b03c6de73baa3d63f06d0f9adb9c09f0e1134",
+          "transfers": [],
+          "tracked_mib": {
+            "llama": 4286,
+            "comfy": 14302
+          },
+          "owners": 2,
+          "suite": "original"
+        },
+        {
+          "mode": "serial",
+          "tokens": 64,
+          "seed": 713,
+          "steps_us": [
+            725149,
+            1025577,
+            1339638,
+            1651839,
+            1965768,
+            2278201,
+            2591213,
+            2903934
+          ],
+          "samples": 110,
+          "free_mib": 2626,
+          "ram_free_mib": 52756,
+          "ready_us": 1025577,
+          "image_us": 3142033,
+          "sent_us": 3142116,
+          "reply_us": 6766201,
+          "first_us": 3799946,
+          "text": "e7d268191fcdeb58cf350e926c4cd11866b2d1c2ae4b18cc627c06b54af1ad99",
+          "prompt_tokens": 66,
+          "pixels": "6cc02993524d788d8e3e39963bd0ae2fdfeb6cecdff875ccae38a799c1bebfd3",
+          "transfers": [],
+          "tracked_mib": {
+            "llama": 4286,
+            "comfy": 14302
+          },
+          "owners": 2,
+          "suite": "original"
+        },
+        {
+          "mode": "concurrent",
+          "tokens": 64,
+          "seed": 710,
+          "steps_us": [
+            810685,
+            1113776,
+            1488543,
+            1892175,
+            2311215,
+            2682425,
+            3048101,
+            3450505
+          ],
+          "samples": 89,
+          "free_mib": 2626,
+          "ram_free_mib": 53326,
+          "ready_us": 1113776,
+          "sent_us": 1113877,
+          "image_us": 3805713,
+          "reply_us": 5650022,
+          "first_us": 2114567,
+          "text": "49875d8af1305bde8526e1a07d78b1d8b12363c94067b083d08314f5073bdb1b",
+          "prompt_tokens": 71,
+          "pixels": "ac49b0ee1f8d1f07ed70d7929b8d16f1ee53f6556964d6c6a9d95bcdb5274a5a",
+          "transfers": [],
+          "tracked_mib": {
+            "llama": 4286,
+            "comfy": 13676
+          },
+          "owners": 2,
+          "suite": "original"
+        },
+        {
+          "mode": "concurrent",
+          "tokens": 64,
+          "seed": 711,
+          "steps_us": [
+            708690,
+            1008296,
+            1385464,
+            1760997,
+            2133929,
+            2508874,
+            2869072,
+            3228758
+          ],
+          "samples": 85,
+          "free_mib": 2626,
+          "ram_free_mib": 53315,
+          "ready_us": 1008296,
+          "sent_us": 1008382,
+          "image_us": 3556010,
+          "reply_us": 5359744,
+          "first_us": 1798512,
+          "text": "501a420764b0a9d25ebf99209760eda3607ba9aae27a982524ce805b5d8585cc",
+          "prompt_tokens": 48,
+          "pixels": "10a4d38cc578c13c74fce3406fe5c2a366ff674ad89731626983d0b76a9caf73",
+          "transfers": [],
+          "tracked_mib": {
+            "llama": 4286,
+            "comfy": 14302
+          },
+          "owners": 2,
+          "suite": "original"
+        },
+        {
+          "mode": "concurrent",
+          "tokens": 64,
+          "seed": 712,
+          "steps_us": [
+            743545,
+            1042974,
+            1415093,
+            1786413,
+            2157026,
+            2537221,
+            2899674,
+            3321574
+          ],
+          "samples": 85,
+          "free_mib": 2218,
+          "ram_free_mib": 53289,
+          "ready_us": 1042974,
+          "sent_us": 1043062,
+          "image_us": 3627498,
+          "reply_us": 5360896,
+          "first_us": 1793972,
+          "text": "f797fa8ae85df2933726952349477a735305b3ec387ceec8b1cb47a038ac1469",
+          "prompt_tokens": 37,
+          "pixels": "4a6bded75c3eb945943550fef68b03c6de73baa3d63f06d0f9adb9c09f0e1134",
+          "transfers": [],
+          "tracked_mib": {
+            "llama": 4286,
+            "comfy": 13676
+          },
+          "owners": 2,
+          "suite": "original"
+        },
+        {
+          "mode": "concurrent",
+          "tokens": 64,
+          "seed": 713,
+          "steps_us": [
+            732338,
+            1033815,
+            1408930,
+            1792022,
+            2219133,
+            2628172,
+            3066297,
+            3435560
+          ],
+          "samples": 86,
+          "free_mib": 2189,
+          "ram_free_mib": 53310,
+          "ready_us": 1033815,
+          "sent_us": 1033906,
+          "image_us": 3716609,
+          "reply_us": 5319254,
+          "first_us": 1816446,
+          "text": "e7d268191fcdeb58cf350e926c4cd11866b2d1c2ae4b18cc627c06b54af1ad99",
+          "prompt_tokens": 66,
+          "pixels": "6cc02993524d788d8e3e39963bd0ae2fdfeb6cecdff875ccae38a799c1bebfd3",
+          "transfers": [],
+          "tracked_mib": {
+            "llama": 4286,
+            "comfy": 14302
+          },
+          "owners": 2,
+          "suite": "original"
+        },
+        {
+          "mode": "concurrent",
+          "tokens": 64,
+          "seed": 720,
+          "steps_us": [
+            721931,
+            1023742,
+            1422607,
+            1829278,
+            2283800,
+            2766495,
+            3224764,
+            3632281
+          ],
+          "samples": 81,
+          "free_mib": 2278,
+          "ram_free_mib": 53346,
+          "ready_us": 1023742,
+          "sent_us": 1023837,
+          "image_us": 4030350,
+          "reply_us": 5221056,
+          "first_us": 1722057,
+          "text": "f7c5519f37408047feda7f81986a394a2e6a46b0ea6de680353e87cc2ad4b894",
+          "prompt_tokens": 22,
+          "pixels": "529d06fade5798ae82cb82e83daf59284f1efba20848f1a302bbfe76ecb4c5c2",
+          "transfers": [],
+          "tracked_mib": {
+            "llama": 4286,
+            "comfy": 13676
+          },
+          "owners": 2,
+          "suite": "fresh"
+        },
+        {
+          "mode": "concurrent",
+          "tokens": 64,
+          "seed": 721,
+          "steps_us": [
+            592630,
+            893537,
+            1260609,
+            1654838,
+            2052226,
+            2487643,
+            2916664,
+            3304610
+          ],
+          "samples": 78,
+          "free_mib": 2140,
+          "ram_free_mib": 53171,
+          "ready_us": 893537,
+          "sent_us": 893627,
+          "image_us": 3771566,
+          "reply_us": 5080256,
+          "first_us": 1615317,
+          "text": "35bf1ccde4c72480c33ebe218e8176ef82a22b8a56c801853bcd2e7e3bc2d5b7",
+          "prompt_tokens": 16,
+          "pixels": "cf805c52639304657b2c14ff5b8b90843857d280cf4e107fad68f8dd10b23a3f",
+          "transfers": [],
+          "tracked_mib": {
+            "llama": 4286,
+            "comfy": 14302
+          },
+          "owners": 2,
+          "suite": "fresh"
+        },
+        {
+          "mode": "concurrent",
+          "tokens": 64,
+          "seed": 722,
+          "steps_us": [
+            654431,
+            964007,
+            1348966,
+            1779605,
+            2203677,
+            2684558,
+            3103302,
+            3504368
+          ],
+          "samples": 80,
+          "free_mib": 2234,
+          "ram_free_mib": 53157,
+          "ready_us": 964007,
+          "sent_us": 964093,
+          "image_us": 3833767,
+          "reply_us": 5012365,
+          "first_us": 1474003,
+          "text": "e16c63590e934e08573e76a8b91d714ada517aa5dd6b4b4cf4f7642930c359dd",
+          "prompt_tokens": 17,
+          "pixels": "b47a0ff7a513fa9c7fd12318ebc08ffb6d6982fa4cd40414ac9531eded827e84",
+          "transfers": [],
+          "tracked_mib": {
+            "llama": 4286,
+            "comfy": 0
+          },
+          "owners": 2,
+          "suite": "fresh"
+        },
+        {
+          "mode": "concurrent",
+          "tokens": 64,
+          "seed": 723,
+          "steps_us": [
+            631755,
+            960739,
+            1422143,
+            1964075,
+            2442653,
+            2877015,
+            3308729,
+            3781027
+          ],
+          "samples": 81,
+          "free_mib": 2294,
+          "ram_free_mib": 53169,
+          "ready_us": 960739,
+          "sent_us": 961782,
+          "image_us": 4104164,
+          "reply_us": 5215959,
+          "first_us": 1634152,
+          "text": "3c5a5cf6d2ba858a6ad42089d1eeda046347cece6b7840a5a89960fad43a57bf",
+          "prompt_tokens": 30,
+          "pixels": "bd0c2c75dab9dce7c94c39477b5f8d4b19dbbf08b0c13235cf154d7aed4f2371",
+          "transfers": [],
+          "tracked_mib": {
+            "llama": 4286,
+            "comfy": 14302
+          },
+          "owners": 2,
+          "suite": "fresh"
+        },
+        {
+          "mode": "serial",
+          "tokens": 64,
+          "seed": 720,
+          "steps_us": [
+            786058,
+            1154336,
+            1525526,
+            1890149,
+            2251341,
+            2589120,
+            2905700,
+            3220866
+          ],
+          "samples": 115,
+          "free_mib": 2299,
+          "ram_free_mib": 53155,
+          "ready_us": 1154336,
+          "image_us": 3658610,
+          "sent_us": 3658697,
+          "reply_us": 7047631,
+          "first_us": 4152357,
+          "text": "f7c5519f37408047feda7f81986a394a2e6a46b0ea6de680353e87cc2ad4b894",
+          "prompt_tokens": 22,
+          "pixels": "529d06fade5798ae82cb82e83daf59284f1efba20848f1a302bbfe76ecb4c5c2",
+          "transfers": [],
+          "tracked_mib": {
+            "llama": 4286,
+            "comfy": 13676
+          },
+          "owners": 2,
+          "suite": "fresh"
+        },
+        {
+          "mode": "serial",
+          "tokens": 64,
+          "seed": 721,
+          "steps_us": [
+            764318,
+            1082239,
+            1403047,
+            1719985,
+            2046559,
+            2369045,
+            2683592,
+            2997836
+          ],
+          "samples": 104,
+          "free_mib": 2395,
+          "ram_free_mib": 53154,
+          "ready_us": 1082239,
+          "image_us": 3211872,
+          "sent_us": 3211987,
+          "reply_us": 6408606,
+          "first_us": 3571827,
+          "text": "35bf1ccde4c72480c33ebe218e8176ef82a22b8a56c801853bcd2e7e3bc2d5b7",
+          "prompt_tokens": 16,
+          "pixels": "cf805c52639304657b2c14ff5b8b90843857d280cf4e107fad68f8dd10b23a3f",
+          "transfers": [],
+          "tracked_mib": {
+            "llama": 4286,
+            "comfy": 14302
+          },
+          "owners": 2,
+          "suite": "fresh"
+        },
+        {
+          "mode": "serial",
+          "tokens": 64,
+          "seed": 722,
+          "steps_us": [
+            707506,
+            1042597,
+            1375643,
+            1706155,
+            2043936,
+            2434398,
+            2805781,
+            3184064
+          ],
+          "samples": 108,
+          "free_mib": 2180,
+          "ram_free_mib": 52748,
+          "ready_us": 1042597,
+          "image_us": 3425035,
+          "sent_us": 3425227,
+          "reply_us": 6604962,
+          "first_us": 3814217,
+          "text": "e16c63590e934e08573e76a8b91d714ada517aa5dd6b4b4cf4f7642930c359dd",
+          "prompt_tokens": 17,
+          "pixels": "b47a0ff7a513fa9c7fd12318ebc08ffb6d6982fa4cd40414ac9531eded827e84",
+          "transfers": [],
+          "tracked_mib": {
+            "llama": 4286,
+            "comfy": 14302
+          },
+          "owners": 2,
+          "suite": "fresh"
+        },
+        {
+          "mode": "serial",
+          "tokens": 64,
+          "seed": 723,
+          "steps_us": [
+            739663,
+            1040463,
+            1360780,
+            1676358,
+            1993504,
+            2306883,
+            2622259,
+            2942253
+          ],
+          "samples": 110,
+          "free_mib": 2317,
+          "ram_free_mib": 53328,
+          "ready_us": 1040463,
+          "image_us": 3179426,
+          "sent_us": 3179576,
+          "reply_us": 6802691,
+          "first_us": 3808146,
+          "text": "3c5a5cf6d2ba858a6ad42089d1eeda046347cece6b7840a5a89960fad43a57bf",
+          "prompt_tokens": 30,
+          "pixels": "bd0c2c75dab9dce7c94c39477b5f8d4b19dbbf08b0c13235cf154d7aed4f2371",
+          "transfers": [],
+          "tracked_mib": {
+            "llama": 4286,
+            "comfy": 13676
+          },
+          "owners": 2,
+          "suite": "fresh"
+        }
+      ],
+      "threads": 7,
+      "host_experts": 37,
+      "affinity": {
+        "llama": "16,20,24,28,17,21,25,29",
+        "comfy": null
+      },
+      "warm": {
+        "mode": "serial",
+        "tokens": 12,
+        "seed": 700,
+        "steps_us": [
+          20731239,
+          21030335,
+          21348303,
+          21655530,
+          21966209,
+          22278377,
+          22589936,
+          22901794
+        ],
+        "samples": 399,
+        "free_mib": 2657,
+        "ram_free_mib": 52673,
+        "ready_us": 21030335,
+        "image_us": 23971555,
+        "sent_us": 23971724,
+        "reply_us": 24772129,
+        "first_us": 24311004,
+        "text": "7d46a51304339268f89b825b6cf5b1e4e9bd7dd624d7f2cdcbc52835e5de9ede",
+        "prompt_tokens": 10,
+        "pixels": "e8d37da27642eca7ccc6751245c9c99b2bda7b3704943984c96318c045e4864a",
+        "transfers": [],
+        "tracked_mib": {
+          "llama": 4278,
+          "comfy": 13676
+        },
+        "owners": 2
+      },
+      "cleanup_complete": true,
+      "manifest_sha256": "9c09149c6c7203bd86ef51884df78615c46a64f93cf39514be52982f4e1b43ed"
+    }
+  },
+  "linux_checks": {
+    "pressure": {
+      "total_mib": 7807,
+      "each_mib": 5120,
+      "free_before_second_mib": 2339,
+      "allocate_and_fill_ms": 770,
+      "verified_bytes": 5368709120
+    },
+    "plain": {
+      "torch": "2.11.0+cu128",
+      "types": [
+        2,
+        2
+      ],
+      "ms": 19.038,
+      "output_sha256": "966caef030ed75833d3a5babb83797c6d02dbd6eb8185d09ca6e0b624312cd96"
+    },
+    "allocator": {
+      "torch": "2.11.0+cu128",
+      "types": [
+        3,
+        3
+      ],
+      "ms": 19.063,
+      "output_sha256": "966caef030ed75833d3a5babb83797c6d02dbd6eb8185d09ca6e0b624312cd96"
+    },
+    "hardware": {
+      "hardware": {
+        "device": "NVIDIA GeForce RTX 4070 Laptop GPU",
+        "driver": "595.112.07",
+        "free_mib": 7729,
+        "vram_mib": 8188
+      },
+      "manifest_sha256": "c4b8b8c3e88dbba918fe7731ad8854625936a686bf783573c87e6108cbf87ef5",
+      "os": "Linux",
+      "passed": true,
+      "result": {
+        "bytes": 75497472,
+        "checkpoints": 9,
+        "grants": 12,
+        "switches": 11
+      },
+      "revision": "d433ab5101452e3cc934abb6b2a55f2eb100078c-dirty",
+      "schema": 1,
+      "seconds": 0.647697544,
+      "test": "linux-arena"
+    }
+  }
+}

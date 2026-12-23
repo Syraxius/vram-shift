@@ -151,6 +151,116 @@ def latency(replay):
     return figure("How long until the LLM starts answering?", " ".join(description), 448, elements)
 
 
+def inference(_):
+    from tools.replay_placement import ARCHIVE as placement, validate
+    return inference_chart(validate(json.loads(placement.read_bytes())))
+
+
+def inference_chart(rows):
+    from tools.replay_inference import compare, metrics
+    titles = ["Original prompts", "Fresh prompts"]
+    elements = [
+        label(30, 80, "Qwen4-35B-A3B  ·  Basalt  ·  Windows RTX 4090  ·  4,096 GPU expert slots", 18),
+        label(30, 133, "CPU expert pool", 19, WHITE, weight=600),
+        label(294, 133, titles[0], 19, WHITE, weight=600),
+        label(594, 133, titles[1], 19, WHITE, weight=600),
+        '<path d="M30 149 H870" stroke="#39516a"/>',
+    ]
+    descriptions = []
+    sets = [("first4", "first7", "repeat-spread7"),
+            ("fresh-first4", "fresh-first7", "repeat-fresh-spread7")]
+    totals = [[metrics(rows[key])["total_ms"] for key in suite] for suite in sets]
+    scale = 190 / max(max(values) for values in totals)
+    for i, (workers, caches, color) in enumerate(((4, 2, BLUE), (7, 2, LAVENDER), (7, 4, MINT))):
+        y = 186 + i * 55
+        caption = f"{workers} workers · {caches} L2 caches"
+        elements.append(label(30, y+7, caption, 18, color, weight=600))
+        for col, suite in enumerate(sets):
+            if compare(rows, suite[0], suite[i]):
+                raise ValueError("Model outputs changed across CPU layouts")
+            x = 294 + col * 300
+            ms = totals[col][i]
+            elements += [bar(x, y-12, 190, 24, GRID), bar(x, y-12, ms*scale, 24, color),
+                         label(x+276, y+7, seconds(ms), 18, WHITE, "end", 600)]
+            descriptions.append(f"{titles[col]}, {caption} took {seconds(ms)}.")
+    elements += ['<path d="M30 330 H870" stroke="#39516a"/>',
+                 label(30, 366, "Eight CPU cores per run  ·  12 replies per set  ·  Lower is faster", 18),
+                 label(870, 366, "All tokens matched", 18, MINT, "end", 600)]
+    return figure("How much does CPU placement matter for local inference?",
+                  " ".join(descriptions), 392, elements)
+
+
+def concurrent(_):
+    from tools.replay_joint import ARCHIVE as source, validate
+    return pair_chart(validate(json.loads(source.read_bytes()))["trigger"])
+
+
+def pair_chart(rows):
+    from tools.replay_joint import finish
+    # Each lane is a mean over the same twelve requests. Never draw a mean
+    # completion marker at the end of the wrong job.
+    start, scale = 189, 75
+    elements = [label(30, 80, "Qwen3.5 35B in llama.cpp  +  Qwen Image 2.1 in ComfyUI  ·  Windows RTX 4090", 18)]
+    for tick in range(8):
+        x = start + tick * scale
+        elements += [f'<path d="M{x} 130V346" stroke="{GRID}"/>',
+                     label(x, 119, f"{tick} s", 16, anchor="middle")]
+    elements += [label(870, 119, "Both done", 17, WHITE, "end", 600),
+                 '<path d="M30 238H870" stroke="#39516a"/>']
+    descriptions, totals = [], []
+    for i, (name, mode) in enumerate((("Wait for image", "serial"), ("Overlap", "concurrent"))):
+        part = [r for r in rows if r["mode"] == mode]
+        if len(part) != 12 or any(finish(r) != r["reply_us"] for r in part):
+            raise ValueError("Check completion order before drawing the timing lanes")
+        def mean(key):
+            return sum(r[key] for r in part) / len(part) / 1e6
+        image, sent, first, done = map(mean, ("image_us", "sent_us", "first_us", "reply_us"))
+        totals.append(done)
+        y = 144 + i * 112
+        end = start + done * scale
+        elements += [label(30, y+41, name, 20, WHITE, weight=600),
+                     bar(start, y, image*scale, 30, GOLD),
+                     label(start + image*scale/2, y+21, "Image", 17, "#0e1e31", "middle", 700),
+                     bar(start + sent*scale, y+39, (done-sent)*scale, 30, MINT),
+                     label(start + (sent+done)*scale/2, y+60, "LLM", 17, "#0e1e31", "middle", 700),
+                     f'<circle cx="{start+first*scale:.1f}" cy="{y+54}" r="6" fill="#0e1e31" stroke="#fff" stroke-width="2"/>',
+                     f'<path d="M{end:.1f} {y-4}v78" stroke="{WHITE}" stroke-width="2"/>',
+                     label(870, y+43, seconds(done*1000), 24, WHITE if not i else MINT, "end", 700)]
+        descriptions.append(f"{name}. The image finished at {image:.2f} s, the first token at "
+                            f"{first:.2f} s and both jobs at {done:.2f} s.")
+    saved = 100 * (1 - totals[1]/totals[0])
+    elements += [f'<circle cx="37" cy="378" r="6" fill="#0e1e31" stroke="#fff" stroke-width="2"/>',
+                 label(53, 384, "First token", 17, WHITE),
+                 label(188, 384, "Mean per pair  ·  12 images and 12 replies per mode", 17),
+                 label(870, 384, f"{saved:.1f}% less time", 19, MINT, "end", 700)]
+    return figure("What if the LLM replies while the image renders?", " ".join(descriptions), 410, elements)
+
+
+def planning(_):
+    from tools.replay_planning import ARCHIVE as source, replay as studies, total
+    runs = studies(json.loads(source.read_bytes()))
+    lanes = [("One L2 per server", ("packed", "packed2"), "serial", BLUE),
+             ("Spread over both L2s", ("split", "split2"), "serial", LAVENDER),
+             ("Spread + overlap", ("split", "split2"), "concurrent", MINT)]
+    base = total(runs, lanes[0][1], "serial")
+    content = [label(30, 80, "RTX 4070 Laptop  ·  Linux  ·  12 pairs of Qwen3 replies  ·  8 CPU cores", 18),
+               label(870, 80, "Less time is better", 16, anchor="end")]
+    desc = []
+    for i, (name, profiles, mode, color) in enumerate(lanes):
+        us = total(runs, profiles, mode)
+        y = 126 + i * 56
+        value = seconds(us / 1000)
+        content += [label(30, y+6, name, 18, WHITE, weight=600), bar(245, y-13, 445*us/base, 26, color),
+                    label(790, y+7, value, 19, WHITE, "end", 600)]
+        if i:
+            content.append(label(870, y+7, f"−{100*(1-us/base):.1f}%", 18, color, "end", 600))
+        desc.append(f"{name} took {value}.")
+    content += ['<path d="M30 277H870" stroke="#39516a"/>',
+                label(30, 311, "Same CPU offload in every run. The clock stops when both replies are complete.", 18, WHITE),
+                label(30, 340, "Two llama.cpp servers  ·  32 and 64 output tokens  ·  All paired outputs matched", 17)]
+    return figure("Time to finish both jobs with CPU offload", " ".join(desc), 367, content)
+
+
 def unified(_):
     runs = replay(json.loads(ARCHIVE.read_bytes()))
     elements = [label(30, 79, "Linux  ·  RTX 4070 Laptop 8 GiB  ·  Three questions per render  ·  Lower is faster", 18),
@@ -184,7 +294,8 @@ if __name__ == "__main__":
     data = stack_results()
     for name, draw in (("workflow-time", elapsed), ("first-token", latency),
                        ("video-reply", video_reply), ("unified-memory", unified),
-                       ("three-performance", nested)):
+                       ("three-performance", nested), ("cpu-inference", inference),
+                       ("concurrent-inference", concurrent), ("linux-planning", planning)):
         path, svg = MEDIA / f"{name}.svg", draw(data)
         if args.check:
             if path.read_text(encoding="utf-8") != svg:

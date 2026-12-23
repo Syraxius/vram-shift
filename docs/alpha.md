@@ -1,6 +1,6 @@
 # Alpha qualification
 
-[**v0.1.0-alpha.3**](https://github.com/Syraxius/vramshift-unified-memory/releases/tag/v0.1.0-alpha.3) is an experimental prerelease. See [installation and verification](install.md) and [the checklist](release.md) for outstanding qualification. The project uses [Apache 2.0](../LICENSE). [Agent setup](agents.md) uses the same controller as the desktop.
+[**v0.1.0-alpha.4**](https://github.com/Syraxius/vramshift-unified-memory/releases/tag/v0.1.0-alpha.4) is an experimental prerelease. See [installation and verification](install.md) and [the checklist](release.md) for outstanding qualification. The project uses [Apache 2.0](../LICENSE). [Agent setup](agents.md) uses the same controller as the desktop.
 
 ## Validation status
 

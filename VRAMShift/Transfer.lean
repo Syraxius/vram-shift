@@ -129,6 +129,62 @@ theorem reuse_requires_backup (z v d s : Bool) :
     tileAction z v d s = 2 ↔ z = false ∧ v = true ∧ d = true ∧ s = true := by
   cases z <;> cases v <;> cases d <;> cases s <;> decide
 
+/-- Each nonempty scan writes immediately after its predecessors. Zero tags
+    consume no space. Exhaustion closes the batch before launching a scan. -/
+def appendTags (limit used count : Nat) : Option Nat :=
+  if used ≤ limit ∧ count ≤ limit - used then some (used + count) else none
+
+theorem appendTags_bounds {limit used count stop : Nat}
+    (h : appendTags limit used count = some stop) :
+    stop = used + count ∧ stop ≤ limit ∧
+    ∀ i < count, used ≤ used + i ∧ used + i < stop := by
+  unfold appendTags at h
+  split at h <;> simp at h
+  refine ⟨h.symm, by omega, ?_⟩
+  intro i hi
+  omega
+
+/-- Adjacent equal-action tiles form one interval. Merging cannot skip or
+    double-count a byte, including a short final tile. -/
+theorem merged_interval (start firstLen suffix i : Nat) :
+    (start ≤ i ∧ i < start + (firstLen + suffix)) ↔
+    ((start ≤ i ∧ i < start + firstLen) ∨
+     (start + firstLen ≤ i ∧ i < start + firstLen + suffix)) := by
+  omega
+
+/-- The native loop appends at most one tile at a time. It only crosses
+    a boundary for a direct transfer, which has no staging slot size limit. -/
+theorem extend_direct_run {left tile n : Nat}
+    (hw : 0 < tile) (h : n < left) (room : n ≤ 7 * tile) :
+    n < n + min tile (left - n) ∧ n + min tile (left - n) ≤ left ∧
+    n + min tile (left - n) ≤ 8 * tile := by
+  omega
+
+/-- A candidate must improve total elapsed time by at least 5%, win a
+    majority of paired trials and have no output or latency regressions
+    flagged by the caller. Timing and digest measurements are inputs. -/
+def preferProfile (base elapsed pairs wins mismatches slow : Nat) : Bool :=
+  decide (0 < elapsed ∧ 3 ≤ pairs ∧ wins ≤ pairs ∧ pairs < 2 * wins ∧
+          20 * elapsed ≤ 19 * base ∧ mismatches = 0 ∧ slow = 0)
+
+theorem preferred_profile_guard {base elapsed pairs wins mismatches slow : Nat}
+    (h : preferProfile base elapsed pairs wins mismatches slow = true) :
+    elapsed < base ∧ 3 ≤ pairs ∧ pairs < 2 * wins ∧ mismatches = 0 ∧ slow = 0 := by
+  simp [preferProfile] at h
+  omega
+
+/-- A faster total must not hide a phase regression above 10%. -/
+def phaseGuard (base first elapsed token : Nat) : Bool :=
+  decide (first ≤ base ∧ token ≤ elapsed ∧ 10 * token ≤ 11 * first ∧
+          10 * (elapsed - token) ≤ 11 * (base - first))
+
+theorem protected_phases {base first elapsed token : Nat}
+    (h : phaseGuard base first elapsed token = true) :
+    token ≤ first + first / 10 ∧
+    elapsed - token ≤ base - first + (base - first) / 10 := by
+  simp [phaseGuard] at h
+  omega
+
 /-- A preload is private to the waiting process, and cannot consume more
     device space than the outgoing worker has already unmapped. -/
 def preload (released requested : Nat) := min released requested

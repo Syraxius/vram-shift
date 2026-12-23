@@ -5,7 +5,9 @@
 #include <stddef.h>
 
 #define CUDAAPI
-#define MAX_BLOCKS 8
+#ifndef MAX_BLOCKS
+#define MAX_BLOCKS 257
+#endif
 #define CAP 8192
 enum { CUDA_SUCCESS = 0, CUDA_ERROR_OUT_OF_MEMORY = 2,
        CU_MEM_ACCESS_FLAGS_PROT_READ = 1, CU_MEM_LOCATION_TYPE_HOST_NUMA = 3, CU_MEM_ACCESS_FLAGS_PROT_READWRITE = 3 };
@@ -72,7 +74,59 @@ static int zero_fill(const Block *b, size_t off) { return b->ptr == 2048 && !off
 static int disk_source(const Block *b, size_t off) { (void)b; (void)off; return 0; }
 #include "../experiment/app_vmm.h"
 
+/* Differential oracle for the former scan-and-swap policy. Compare the
+ * complete order, including ties, skipped remote mappings and the suffix. */
+static uint32_t rng = 911;
+static unsigned sample(void) {
+    rng = 1664525u * rng + 1013904223u;
+    return rng >> 8;
+}
+
+static size_t reference(Block *ref, size_t n, size_t budget) {
+    size_t left=n;
+    while (budget && left) {
+        size_t best=left;
+        for (size_t i=0; i<left; i++) {
+            Block *x=&ref[i];
+            if (x->remote || x->span>budget) continue;
+            if (best==left) {best=i; continue;}
+            Block *y=&ref[best];
+            if (x->candidate!=y->candidate ? !x->candidate :
+                double_buffer && x->cost!=y->cost ? x->cost>y->cost : x->span>y->span) best=i;
+        }
+        if (best==left) break;
+        Block item=ref[best];
+        ref[best]=ref[--left];
+        ref[left]=item;
+        budget-=item.span;
+    }
+    return left;
+}
+
+static void compare_retention(void) {
+    Block ref[MAX_BLOCKS];
+    for (size_t trial=0; trial<2000; ++trial) {
+        size_t n = trial % (MAX_BLOCKS+1), budget = sample() % (1 + n*4096);
+        double_buffer = sample() & 1;
+        for (size_t i=0; i<n; ++i) {
+            size_t size = 2048 * (1 + sample() % 5);
+            blocks[i] = (Block){.ptr=2048*(i+1), .request=size-(sample()%9), .span=size,
+                .candidate=sample()%3==0, .remote=sample()%5==0, .heat=sample()%3, .pinned=sample()&1};
+            ref[i] = blocks[i];
+            if (double_buffer) ref[i].cost = retention_cost(&ref[i]);
+        }
+        count=n;
+        retain_backing(budget);
+        size_t left=reference(ref,n,budget);
+        CHECK(count==left && held==n-left && retained==held);
+        join_backing();
+        for (size_t i=0; i<n; ++i) CHECK(ref[i].ptr==blocks[i].ptr);
+    }
+    count=0;
+}
+
 int main(void) {
+    compare_retention();
     double_buffer=1;
     blocks[0]=(Block){.request=2048,.span=2048,.ptr=2048};
     blocks[1]=(Block){.request=2048,.span=2048,.ptr=4096};

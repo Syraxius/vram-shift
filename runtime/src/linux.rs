@@ -218,7 +218,9 @@ pub fn guard(msg: &str) -> Result<()> {
     if plan.multi_host {
         cmd.env("CUDA_VISIBLE_DEVICES", plan.ids.join(","));
     }
-    cmd.env_remove("VRAMSHIFT_CHECKPOINT")
+    let cpus = planning::affinity(&a)?;
+    cmd.env_remove(planning::CPUS)
+        .env_remove("VRAMSHIFT_CHECKPOINT")
         .env_remove("VRAMSHIFT_BACKING_FILE")
         .env_remove("VRAMSHIFT_BACKING_FREE_MIB")
         .env("NVSB_ACTIVITY_FD", n.to_string())
@@ -235,6 +237,22 @@ pub fn guard(msg: &str) -> Result<()> {
     // descriptor stays close-on-exec in the parent.
     unsafe {
         cmd.pre_exec(move || {
+            if let Some(mask) = cpus {
+                let mut set = std::mem::zeroed::<libc::cpu_set_t>();
+                for i in 0..64 {
+                    if mask & (1u64 << i) != 0 {
+                        libc::CPU_SET(i, &mut set);
+                    }
+                }
+                // Reject silent cpuset truncation before executing the target.
+                let mut got = std::mem::zeroed::<libc::cpu_set_t>();
+                if libc::sched_setaffinity(0, size_of_val(&set), &set) != 0
+                    || libc::sched_getaffinity(0, size_of_val(&got), &mut got) != 0
+                    || !libc::CPU_EQUAL(&set, &got)
+                {
+                    return Err(std::io::Error::from_raw_os_error(libc::EINVAL));
+                }
+            }
             if libc::fcntl(n, libc::F_SETFD, 0) < 0
                 || libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL, 0, 0, 0) != 0
                 || libc::getppid() != parent as i32

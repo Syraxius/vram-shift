@@ -30,6 +30,24 @@ fn integrity_changes_require_explicit_literal_flags() {
         114
     );
     assert!(catalog::transfer_flags("stream,stream").is_err());
+    assert_eq!(catalog::transfer_flags("zero,stream,batch").unwrap(), 322);
+    assert_eq!(
+        catalog::transfer_flags("delta,gpu-check,stream,batch").unwrap(),
+        332
+    );
+    for flags in [
+        "batch",
+        "batch,stream",
+        "batch,zero",
+        "batch,remote",
+        "batch,stream,zero,batch",
+    ] {
+        assert!(catalog::transfer_flags(flags).is_err());
+    }
+    assert_eq!(catalog::transfer_flags("compact").unwrap(), 512);
+    assert_eq!(catalog::transfer_flags("stream,compact").unwrap(), 576);
+    assert!(catalog::transfer_flags("compact,compact").is_err());
+    assert!(catalog::transfer_flags("remote,compact").is_err());
     assert_eq!(catalog::transfer_flags("remote").unwrap(), 128);
     assert!(catalog::transfer_flags("remote,stream").is_err());
     assert!(catalog::transfer_flags("gpu-check,remote").is_err());
@@ -381,6 +399,20 @@ fn lean_recovery_preserves_authorized_phase() -> Result<()> {
         return Ok(());
     }
     let mut p = policy::Policy::at(path)?;
+    assert_eq!(p.call("expert-fit 40 25200 19474")?, "19");
+    assert_eq!(p.call("expert-fit 40 25200 12600")?, "0");
+    assert_eq!(p.call("expert-fit 40 25200 25200")?, "0");
+    assert_eq!(p.call("prefer-profile 300 285 3 2 0 0")?, "yes");
+    for request in [
+        "300 286 3 2 0 0",
+        "300 200 3 1 0 0",
+        "300 200 3 3 1 0",
+        "300 200 3 2 0 1",
+        "300 200 2 2 0 0",
+        "300 0 3 3 0 0",
+    ] {
+        assert_eq!(p.call(&format!("prefer-profile {request}"))?, "no");
+    }
     for request in 0..16 {
         for live in 0..16 {
             let expected = if request & live == 0 { request } else { 0 };

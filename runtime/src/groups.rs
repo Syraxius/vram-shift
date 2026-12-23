@@ -213,7 +213,8 @@ fn physical(slot: u64) -> u64 {
 
 #[derive(Default)]
 struct Adaptive {
-    peaks: BTreeMap<String, u64>,
+    // The launch digest stays attached to the worker, independent of later catalog edits.
+    peaks: BTreeMap<String, (u64, String)>,
     initial: u64,
     concurrent: bool,
     sample: Option<Instant>,
@@ -224,7 +225,7 @@ struct Adaptive {
 /// CUDA budgets limit tracked data, so allow extra workspace for each server.
 /// An explicit working set already includes workspace. An unbounded app
 /// cannot be sized from a single idle sample.
-fn admission(a: &App, windows: bool, cards: usize) -> Result<Option<u64>> {
+pub(crate) fn admission(a: &App, windows: bool, cards: usize) -> Result<Option<u64>> {
     if cards != 1 || a["Standalone"] != "false" || a.contains_key("Exclusive") {
         return Ok(None);
     }
@@ -252,15 +253,29 @@ impl Adaptive {
         }
         Ok(self.policy.as_mut().unwrap())
     }
-    fn admit(&mut self, hw: &V, key: &str, incoming: u64) -> Result<bool> {
-        let Some(live) = self.peaks.get(key).copied() else {
+    fn admit(
+        &mut self,
+        hw: &V,
+        key: &str,
+        incoming: u64,
+        app: &App,
+        study: Option<&concurrent::Study>,
+    ) -> Result<bool> {
+        let Some((live, first)) = self.peaks.get(key).cloned() else {
+            ensure!(study.is_none(), "First worker has no shared budget.");
             return Ok(false);
+        };
+        let gate = if let Some(s) = study {
+            let profile = concurrent::key(&first, &concurrent::identity(app), hw)?;
+            s.gate(self.policy()?, &profile)?
+        } else {
+            "coexist".to_owned()
         };
         let total = hw["total"].as_u64().context("Missing capacity")?;
         let free = hw["free"].as_u64().context("Missing headroom")?;
         let initial = self.initial;
         Ok(self.policy()?.call(&format!(
-            "coexist {total} {initial} {free} {live} {incoming}"
+            "{gate} {total} {initial} {free} {live} {incoming}"
         ))? == "ok")
     }
     fn sample(&mut self, all: &[String]) -> Result<()> {
@@ -376,7 +391,12 @@ impl Router {
             self.adaptive = Adaptive::default();
         }
     }
-    pub fn start(&mut self, a: &App, state: &mut V) -> Result<V> {
+    pub fn start(
+        &mut self,
+        a: &App,
+        state: &mut V,
+        study: Option<&concurrent::Study>,
+    ) -> Result<V> {
         let hw = host::hardware()?;
         let all = inventory(&hw);
         ensure!(
@@ -399,14 +419,20 @@ impl Router {
             .count();
         ensure!(instances < 32, "At most 32 shared apps.");
         let key = catalog::binding(a)?;
-        if let (Some(incoming), Some(engine)) = (peak, self.engines.get(&1)) {
-            if instances == 1 && self.engines.len() == 1 && engine.occupied() {
-                if let Some(owner) = engine.owner.as_deref() {
-                    if self.adaptive.admit(&hw, owner, incoming)? {
-                        mask = COMPANION;
-                    }
-                }
+        let owner = self
+            .engines
+            .get(&1)
+            .filter(|engine| instances == 1 && self.engines.len() == 1 && engine.occupied())
+            .and_then(|engine| engine.owner.as_deref());
+        if let (Some(incoming), Some(owner)) = (peak, owner) {
+            if self.adaptive.admit(&hw, owner, incoming, a, study)? {
+                mask = COMPANION;
             }
+        } else {
+            ensure!(
+                study.is_none(),
+                "Pair launch needs one resident peer and a bounded incoming app."
+            );
         }
         #[cfg(windows)]
         for (k, e) in &self.engines {
@@ -441,7 +467,16 @@ impl Router {
             }
             let mut v = engine.start(a, state, &plan)?;
             if let Some(peak) = peak {
-                self.adaptive.peaks.insert(key, peak);
+                self.adaptive
+                    .peaks
+                    .insert(key, (peak, concurrent::identity(a)));
+            }
+            if study.is_some() {
+                v["pair_mode"] = json!(if mask == COMPANION {
+                    "concurrent"
+                } else {
+                    "priority"
+                });
             }
             v["gpu_uuids"] = json!(plan.ids);
             v["admission_mib"] = json!(peak);

@@ -238,4 +238,198 @@ theorem two_words_exact {a b rest : List LocatedWord} {i j : Fin 65536}
   have second := Nat.mul_left_cancel (Nat.sub_pos_of_lt order) separated
   exact ⟨Fin.ext (by omega), Fin.ext second⟩
 
+namespace Prefetch
+
+/-- One edge per observed predecessor. Two consecutive observations of the
+    same successor enable a prediction. An alternative restarts the count. -/
+def observe (prior : Option (Nat × Nat)) (target : Nat) : Option (Nat × Nat) :=
+  match prior with
+  | some (candidate, count) =>
+    some (target, if candidate = target then min 2 (count + 1) else 1)
+  | none => some (target, 1)
+
+def predict : Option (Nat × Nat) → Option Nat
+  | some (candidate, 2) => some candidate
+  | _ => none
+
+theorem two_observations (prior : Option (Nat × Nat)) (i : Nat) :
+    predict (observe (observe prior i) i) = some i := by
+  match prior with
+  | none => simp [observe, predict]
+  | some (k, n) =>
+    have h : min 2 ((if k = i then min 2 (n + 1) else 1) + 1) = 2 := by
+      split <;> omega
+    simp [observe, h, predict]
+
+theorem contradiction_resets (i j n : Nat) (different : i ≠ j) :
+    predict (observe (some (i, n)) j) = none := by
+  simp [predict, observe, different]
+
+/-- An accelerator slot is identified within one forward on an immutable
+    stack. A mismatch is discarded before issuing the requested load. The
+    wait predicate models the stream dependency on the selected slot. -/
+def selectSlot (pending : Option Nat) (requested : Nat) : Nat :=
+  match pending with
+  | some slot => if slot = requested then slot else requested
+  | none => requested
+
+theorem actual_dependency (pending : Option Nat) (i : Nat) :
+    selectSlot pending i = i := by
+  cases pending <;> simp [selectSlot]
+
+def execute (guess : Nat → Option Nat) (wait : Nat → Bool) :
+    Option Nat → List Nat → Option (List Nat)
+  | _, [] => some []
+  | pending, requested :: rest => do
+      let slot := selectSlot pending requested
+      guard (wait slot)
+      let done ← execute guess wait (guess requested) rest
+      return slot :: done
+
+/-- Even an adversarial prediction cannot change which sequence completes.
+    Failed waits have no successful execution in this model. -/
+theorem completed_order (guess : Nat → Option Nat) (wait : Nat → Bool)
+    (pending : Option Nat) (actual done : List Nat)
+    (ok : execute guess wait pending actual = some done) :
+    done = actual ∧ ∀ i ∈ done, wait i = true := by
+  induction actual generalizing pending done with
+  | nil => simp [execute] at ok; simp [ok]
+  | cons head tail ih =>
+    cases hw : wait head with
+    | false =>
+      simp [execute, actual_dependency, guard, hw] at ok
+      contradiction
+    | true =>
+      cases hr : execute guess wait (guess head) tail with
+      | none => simp [execute, actual_dependency, guard, hw, hr] at ok
+      | some rest =>
+        obtain ⟨eq, h⟩ := ih _ _ hr
+        simp [execute, actual_dependency, guard, hw, hr] at ok
+        subst done
+        subst rest
+        simpa [hw] using h
+
+end Prefetch
+
+namespace Projection
+
+/- A key includes the input bytes and layout, immutable parameters and
+   computation mode. A successful validation must identify this entire key.
+   Discovery, admission and eviction are arbitrary. -/
+variable {Key Value : Type} (compute : Key → Value) (matchesKey : Key → Key → Bool)
+
+def lookup (key : Key) : List (Key × Value) → Value
+  | [] => compute key
+  | (saved, output) :: rest =>
+      if matchesKey saved key then output else lookup key rest
+
+def valid (cache : List (Key × Value)) : Prop :=
+  ∀ entry ∈ cache, entry.2 = compute entry.1
+
+theorem lookup_exact (sound : ∀ a b, matchesKey a b = true → a = b)
+    (key : Key) (cache : List (Key × Value)) (ok : valid compute cache) :
+    lookup compute matchesKey key cache = compute key := by
+  induction cache with
+  | nil => rfl
+  | cons entry rest ih =>
+    obtain ⟨saved, output⟩ := entry
+    simp only [lookup]
+    split
+    next h =>
+      rw [← sound saved key h]
+      exact ok (saved, output) (by simp)
+    next => exact ih (fun e he => ok e (List.mem_cons_of_mem _ he))
+
+/-- Arbitrary subsets may be kept after a hit or miss. This permits
+    a byte cap or a replacement rule driven by transfer cost. -/
+theorem retain_valid (sound : ∀ a b, matchesKey a b = true → a = b)
+    (key : Key) (cache retained : List (Key × Value)) (ok : valid compute cache)
+    (subset : ∀ e ∈ retained, e ∈ (key, lookup compute matchesKey key cache) :: cache) :
+    valid compute retained := by
+  intro e he
+  rcases List.mem_cons.mp (subset e he) with eq | old
+  · subst e
+    exact lookup_exact compute matchesKey sound key cache ok
+  · exact ok e old
+
+end Projection
+
+namespace Lookahead
+
+/-- Accounting for selected transfers on a single lookahead stream. A row
+    contains the bytes charged for its prefetch, or zero on demand.
+    The current transfer can coexist with its successor only. -/
+def admissible (budget current : Nat) : List Nat → Bool
+  | [] => true
+  | next :: rest => decide (current + next ≤ budget) && admissible budget next rest
+
+theorem live_pair_bound (budget current : Nat) (earlier tail : List Nat) (a b : Nat)
+    (ok : admissible budget current (earlier ++ a :: b :: tail)) :
+    a + b ≤ budget := by
+  induction earlier generalizing current with
+  | nil =>
+    simp [admissible] at ok
+    exact ok.2.1
+  | cons h t ih =>
+    simp only [List.cons_append, admissible, Bool.and_eq_true] at ok
+    exact ih h ok.2
+
+end Lookahead
+
+/-- If the same option passes on two separate prompt suites, aggregating
+    their elapsed times and counts preserves the screening guarantees.
+    The converse need not hold, so screen each suite before combining. -/
+theorem combine_profile_results
+    {b₁ b₂ t₁ t₂ n₁ n₂ w₁ w₂ m₁ m₂ s₁ s₂ : Nat}
+    (a : preferProfile b₁ t₁ n₁ w₁ m₁ s₁)
+    (b : preferProfile b₂ t₂ n₂ w₂ m₂ s₂) :
+    preferProfile (b₁ + b₂) (t₁ + t₂) (n₁ + n₂) (w₁ + w₂) (m₁ + m₂) (s₁ + s₂) := by
+  simp only [preferProfile, decide_eq_true_eq] at *
+  omega
+
+theorem combine_phase_results {b₁ b₂ f₁ f₂ t₁ t₂ r₁ r₂ : Nat}
+    (a : phaseGuard b₁ f₁ t₁ r₁) (b : phaseGuard b₂ f₂ t₂ r₂) :
+    phaseGuard (b₁ + b₂) (f₁ + f₂) (t₁ + t₂) (r₁ + r₂) := by
+  simp only [phaseGuard, decide_eq_true_eq] at *
+  omega
+
+-- A large improvement can hide a second round that got slower.
+example : preferProfile (100 + 100) (60 + 110) (4 + 4) (4 + 2) 0 0 = true ∧
+    preferProfile 100 110 4 2 0 0 = false := by decide
+
+namespace CachePlacement
+
+/-- The launcher's rank-zero CPUs (one per L2 group) precede every later
+    rank. The topology reader and the resulting permutation are checked
+    separately. Sorting the selected IDs for the OS preserves membership. -/
+theorem budget {eligible leaders rest : List Nat} {n : Nat}
+    (perm : eligible.Perm (leaders ++ rest)) (unique : eligible.Nodup)
+    (fits : n ≤ eligible.length) :
+    let picked := (leaders ++ rest).take n
+    picked.length = n ∧ picked.Nodup ∧ ∀ cpu ∈ picked, cpu ∈ eligible := by
+  dsimp only
+  refine ⟨?_, (perm.nodup unique).sublist (List.take_sublist ..), ?_⟩
+  · rw [List.length_take, ← perm.length_eq, Nat.min_eq_left fits]
+  · exact fun _ h => perm.mem_iff.mpr (List.mem_of_mem_take h)
+
+/-- With one representative of each distinct cache first, the first
+    min(budget, cache count) choices touch distinct caches. -/
+theorem first_round (cache : Nat → Nat) (leaders rest : List Nat) (n : Nat)
+    (distinct : (leaders.map cache).Nodup) :
+    let groups := ((leaders ++ rest).take (min n leaders.length)).map cache
+    groups.Nodup ∧ groups.length = min n leaders.length := by
+  dsimp only
+  have le := Nat.min_le_right n leaders.length
+  rw [List.take_append_of_le_length le, List.map_take]
+  exact ⟨distinct.sublist (List.take_sublist ..), by
+    rw [List.length_take, List.length_map, Nat.min_eq_left le]⟩
+
+theorem covered (cache : Nat → Nat) (leaders rest : List Nat) (n : Nat)
+    (fits : leaders.length ≤ n) :
+    ∀ group ∈ leaders.map cache, group ∈ ((leaders ++ rest).take n).map cache := by
+  rw [List.take_append, List.take_of_length_le fits, List.map_append]
+  exact fun _ h => List.mem_append_left _ h
+
+end CachePlacement
+
 end VRAMShift.Transfer

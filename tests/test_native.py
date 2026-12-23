@@ -13,6 +13,13 @@ REPLIES = ["go 1", "allocated 0 0", "go 2", f"released {BUDGET}"]
 
 
 class NativeTests(unittest.TestCase):
+    def test_compact_page_lifetimes(self):
+        compiler = ["cc"] if shutil.which("cc") else ["zig", "cc"]
+        program = self.program.with_name("compact-test")
+        subprocess.run(compiler + ["-std=gnu11", "-Wall", "-Wextra", "-Werror", "-O2",
+                                   "tests/compact_stub.c", "-o", program], cwd=ROOT, timeout=90, check=True)
+        subprocess.run([program], check=True, timeout=5)
+
     def test_transfer_tiles_and_preload_rollback(self):
         compiler = ["cc"] if shutil.which("cc") else ["zig", "cc"]
         program = self.program.with_name("tile-test")

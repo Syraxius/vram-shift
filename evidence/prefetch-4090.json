@@ -1,0 +1,352 @@
+{
+  "schema": 1,
+  "trace": {
+    "llama": {
+      "uploads": 10247,
+      "source_ids": 5,
+      "distinct_pairs": 28,
+      "top_four_pairs": 9905,
+      "transitions": 10246,
+      "predictions": 9967,
+      "matches": 9848,
+      "bytes_uploaded": 10464296960,
+      "predicted_bytes": 10263773184,
+      "matched_bytes": 10141077504
+    },
+    "comfy": {
+      "uploads": 6130,
+      "source_ids": 696,
+      "distinct_pairs": 715,
+      "top_four_pairs": 100,
+      "transitions": 6129,
+      "predictions": 5066,
+      "matches": 5059,
+      "bytes_uploaded": 306469873664,
+      "predicted_bytes": 258228436992,
+      "matched_bytes": 258091937792,
+      "tensors": 1095,
+      "one_size_candidate": 103,
+      "multiple_size_candidates": 5539
+    }
+  },
+  "short": {
+    "seeds": [
+      191,
+      192,
+      193,
+      194,
+      195
+    ],
+    "steps": 5,
+    "output_sha256": [
+      "3084cefb4edaa910fa02722d94d3881f0233fd71c25c34c24e3fefd4d26f2681",
+      "6e783c9ac8258a267bfd73259c455afcdb4e6c06772afa7f9e84bb3399eec63d",
+      "db45aa3d841430f4ee8690a2c7dd65c77e158a9b5404b0b7ccdc2c00685ed785",
+      "2e1685b365e5e8615bb38d373d6b346263969a4b3ebed6c46b3391639dc7306f",
+      "d341c6664572bcd12410d8e8a27c5ea0d9135310e05356b1411bb1e2e1cb859c"
+    ],
+    "profiles": {
+      "native": {
+        "elapsed_us": [
+          12744300,
+          2739200,
+          2767500,
+          2752400,
+          2990700
+        ],
+        "digest_sequence_sha256": "a1cb16d47bfc806218b476216458d9dd28d107e16260022c6e4945c965339f67",
+        "warm": {}
+      },
+      "demand": {
+        "elapsed_us": [
+          10538100,
+          2804600,
+          2826500,
+          2859900,
+          3043000
+        ],
+        "digest_sequence_sha256": "a1cb16d47bfc806218b476216458d9dd28d107e16260022c6e4945c965339f67",
+        "warm": {
+          "calls": 800,
+          "hits": 0,
+          "misses": 0,
+          "stages": 800,
+          "streamed": 400
+        }
+      },
+      "inspect": {
+        "elapsed_us": [
+          10621000,
+          2827200,
+          2827800,
+          2833800,
+          3037000
+        ],
+        "digest_sequence_sha256": "a1cb16d47bfc806218b476216458d9dd28d107e16260022c6e4945c965339f67",
+        "warm": {
+          "calls": 800,
+          "hits": 780,
+          "misses": 0,
+          "stages": 800,
+          "streamed": 419
+        }
+      },
+      "learned": {
+        "elapsed_us": [
+          10599900,
+          2803800,
+          2843200,
+          2833200,
+          3040400
+        ],
+        "digest_sequence_sha256": "a1cb16d47bfc806218b476216458d9dd28d107e16260022c6e4945c965339f67",
+        "warm": {
+          "calls": 800,
+          "hits": 468,
+          "misses": 0,
+          "stages": 800,
+          "streamed": 414
+        }
+      },
+      "hybrid": {
+        "elapsed_us": [
+          10618300,
+          2855900,
+          2867100,
+          2810000,
+          3042800
+        ],
+        "digest_sequence_sha256": "a1cb16d47bfc806218b476216458d9dd28d107e16260022c6e4945c965339f67",
+        "warm": {
+          "calls": 800,
+          "hits": 780,
+          "misses": 0,
+          "stages": 800,
+          "streamed": 424
+        }
+      },
+      "child-inspect": {
+        "elapsed_us": [
+          10463900,
+          2651900,
+          2633600,
+          2606000,
+          2602200
+        ],
+        "digest_sequence_sha256": "a1cb16d47bfc806218b476216458d9dd28d107e16260022c6e4945c965339f67",
+        "warm": {
+          "calls": 3200,
+          "hits": 3180,
+          "misses": 0,
+          "stages": 3200,
+          "streamed": 660
+        }
+      },
+      "child-learned": {
+        "elapsed_us": [
+          10468200,
+          2706400,
+          2674800,
+          2687500,
+          2967800
+        ],
+        "digest_sequence_sha256": "a1cb16d47bfc806218b476216458d9dd28d107e16260022c6e4945c965339f67",
+        "warm": {
+          "calls": 3200,
+          "hits": 1908,
+          "misses": 0,
+          "stages": 3200,
+          "streamed": 680
+        }
+      },
+      "miss-test": {
+        "elapsed_us": [
+          10963400,
+          2812100,
+          2874100,
+          2863000,
+          3044600
+        ],
+        "digest_sequence_sha256": "a1cb16d47bfc806218b476216458d9dd28d107e16260022c6e4945c965339f67",
+        "warm": {
+          "calls": 800,
+          "hits": 760,
+          "misses": 20,
+          "stages": 820,
+          "streamed": 425
+        }
+      }
+    }
+  },
+  "long": {
+    "seeds": [
+      301,
+      302,
+      303,
+      304
+    ],
+    "steps": 8,
+    "output_sha256": [
+      "524c2bba9295d5825cbbee9b4524bd06a8ba8354c58ef15ded0b2ce4cae362cc",
+      "73dc06238b09a7d2c33c29141c9fa16fcc56327f4783ed1de1a55c38ae578d79",
+      "e75564569047ecb324b54dd489e95623589819f01e6a052419056e46de708e49",
+      "4be1b51e35ca93467dc54e72ae38165f5bb48e7fbda7c8889bc1df54123bf8c9"
+    ],
+    "profiles": {
+      "native": {
+        "elapsed_us": [
+          18075300,
+          10967500,
+          10978100,
+          11002600
+        ],
+        "digest_sequence_sha256": "0a3fa416646171ba05da7a2e376270843b3bc259e7f32e5d0a2cde27aacf5b2a",
+        "warm": {}
+      },
+      "learned": {
+        "elapsed_us": [
+          18024000,
+          11023800,
+          11125500,
+          11123500
+        ],
+        "digest_sequence_sha256": "0a3fa416646171ba05da7a2e376270843b3bc259e7f32e5d0a2cde27aacf5b2a",
+        "warm": {
+          "calls": 960,
+          "hits": 702,
+          "misses": 0,
+          "stages": 960,
+          "streamed": 525
+        }
+      },
+      "inspect": {
+        "elapsed_us": [
+          18312200,
+          11042500,
+          11042700,
+          11344700
+        ],
+        "digest_sequence_sha256": "0a3fa416646171ba05da7a2e376270843b3bc259e7f32e5d0a2cde27aacf5b2a",
+        "warm": {
+          "calls": 960,
+          "hits": 936,
+          "misses": 0,
+          "stages": 960,
+          "streamed": 529
+        }
+      },
+      "demand": {
+        "elapsed_us": [
+          18191300,
+          13611600,
+          11634300,
+          11091300
+        ],
+        "digest_sequence_sha256": "0a3fa416646171ba05da7a2e376270843b3bc259e7f32e5d0a2cde27aacf5b2a",
+        "warm": {
+          "calls": 960,
+          "hits": 0,
+          "misses": 0,
+          "stages": 960,
+          "streamed": 527
+        }
+      },
+      "child-inspect": {
+        "elapsed_us": [
+          17978100,
+          11058400,
+          11191000,
+          11059000
+        ],
+        "digest_sequence_sha256": "0a3fa416646171ba05da7a2e376270843b3bc259e7f32e5d0a2cde27aacf5b2a",
+        "warm": {
+          "calls": 3840,
+          "hits": 3816,
+          "misses": 0,
+          "stages": 3840,
+          "streamed": 873
+        }
+      },
+      "child-learned": {
+        "elapsed_us": [
+          17939000,
+          11157300,
+          11027800,
+          11012000
+        ],
+        "digest_sequence_sha256": "0a3fa416646171ba05da7a2e376270843b3bc259e7f32e5d0a2cde27aacf5b2a",
+        "warm": {
+          "calls": 3840,
+          "hits": 2862,
+          "misses": 0,
+          "stages": 3840,
+          "streamed": 874
+        }
+      }
+    }
+  },
+  "reverse": {
+    "seeds": [
+      191,
+      192,
+      193,
+      194,
+      195
+    ],
+    "steps": 5,
+    "output_sha256": [
+      "3084cefb4edaa910fa02722d94d3881f0233fd71c25c34c24e3fefd4d26f2681",
+      "6e783c9ac8258a267bfd73259c455afcdb4e6c06772afa7f9e84bb3399eec63d",
+      "db45aa3d841430f4ee8690a2c7dd65c77e158a9b5404b0b7ccdc2c00685ed785",
+      "2e1685b365e5e8615bb38d373d6b346263969a4b3ebed6c46b3391639dc7306f",
+      "d341c6664572bcd12410d8e8a27c5ea0d9135310e05356b1411bb1e2e1cb859c"
+    ],
+    "profiles": {
+      "child-learned": {
+        "elapsed_us": [
+          10323300,
+          2664900,
+          2606000,
+          2634700,
+          2860900
+        ],
+        "digest_sequence_sha256": "a1cb16d47bfc806218b476216458d9dd28d107e16260022c6e4945c965339f67",
+        "warm": {
+          "calls": 3200,
+          "hits": 1908,
+          "misses": 0,
+          "stages": 3200,
+          "streamed": 660
+        }
+      },
+      "child-inspect": {
+        "elapsed_us": [
+          10306300,
+          2664800,
+          2626300,
+          2661400,
+          2843700
+        ],
+        "digest_sequence_sha256": "a1cb16d47bfc806218b476216458d9dd28d107e16260022c6e4945c965339f67",
+        "warm": {
+          "calls": 3200,
+          "hits": 3180,
+          "misses": 0,
+          "stages": 3200,
+          "streamed": 659
+        }
+      },
+      "native": {
+        "elapsed_us": [
+          10250300,
+          2673600,
+          2673300,
+          2634100,
+          2876100
+        ],
+        "digest_sequence_sha256": "a1cb16d47bfc806218b476216458d9dd28d107e16260022c6e4945c965339f67",
+        "warm": {}
+      }
+    }
+  }
+}

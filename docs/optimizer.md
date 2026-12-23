@@ -1,0 +1,44 @@
+# Inference and GPU scheduling research
+
+Updated 23 December 2026. Start with an oversized model, then measure the time to finish two jobs on the same card. The target is shorter end-to-end time on the same GPU with the same precision, inputs, output lengths and verified results. A 1.5–2× improvement is a research goal. Use measured numbers below for any performance claims.
+
+## Evidence for the README
+
+- [Experiment 34](experiments/34-planning.md) isolates CPU placement and overlapping requests on native Linux, in both launch orders for the configurations. The 32.1% combined saving applies to CPU offload. The GPU-only control ran faster and the overlap decision was negative. The additional Windows trials retained more expert layers and did not improve the earlier eight-pair time.
+
+- [Experiment 33](experiments/33-concurrent.md) compares sequential and concurrent requests on an RTX 4090. With CPU expert offload, answering during sampling reduced mean time to both outputs from 6.92 to 5.08 seconds over 12 matched cases. With the GPU expert cache, the same strategy took 8.9% longer across eight cases. These are within-configuration comparisons. Keep the CPU split, request trigger and warmup method with the result.
+
+- [Experiment 32](experiments/32-inference-placement.md) supplies the [README inference chart](../README.md#can-one-model-run-faster). At 4,096 GPU expert slots, spreading eight efficiency cores over four L2 groups reduced wall time by 11.0% and 12.9% at seven Basalt workers. The combined change from four workers on two L2 groups reduced time by 26.7% and 31.1%. The 9,000-slot test saw only a 1.2% worker-count gain. Keep the cache budget, CPU allowance and app flags with these results.
+- [Experiment 31](experiments/31-inference-scaling.md) measures CPU offload on Windows. With 4,096 GPU expert slots and eight efficiency cores, six Basalt workers plus a spread CPU layout cut time by 23.2% on the original requests and 25.3% on fresh ones. CPU placement alone saved 10.5% and 12.2% at six workers. No setting qualified at 9,000 slots. The experimental launcher is separate from the desktop and does not require interception. Replay with `python3 tools/replay_inference_scaling.py`.
+- [Experiment 30](experiments/30-inference.md) checks compact mode during Basalt Qwen4 inference. It saved 208 MiB of tracked GPU memory. The 0.36% timing difference reversed in the second round. Keep standard for inference speed. Replay all 288 timed replies with `python3 tools/replay_inference.py`.
+- [Experiment 29](experiments/29-compact.md) tests the CUDA allocator independently of frameworks. Compact mode reduced 192 small mappings to one on the RTX 4090. With no handoffs it beat native CUDA on 19 of 20 tiny-buffer trials. Native won the mixed and large medians. Report this as allocator overhead only. The Linux measurements isolate CPU work. Replay with `python3 tools/replay_compact.py`.
+
+- [Experiment 28](experiments/28-optimizer.md) compares a new placement sweep, selective prefetch and projection reuse across repeated renders. Use the held-out and long controls as well as the first round. The fastest 96-token profile did not clear the total-time gate on the mixed reply lengths.
+- [Experiment 27](experiments/27-single-app.md) and [recorded timings](../evidence/solo-4090.json) cover direct runs on one Windows RTX 4090. For Qwen3.5 35B A3B Q6_K, the suggested llama.cpp placement reduced reply time by 15.7% on two rounds and 16.4% on six new prompts. These numbers compare native flags with the same batch size. Header inspection automates the choice. It adds no inference kernels.
+- Across those 18 pairs, time to the first token totaled 9.196 s with native placement and 6.271 s with 19 host expert layers. The rest of generation totaled 12.692 s and 12.135 s. About 84% of the 3.481 s saved preceded the first token. Keep these metrics separate when evaluating decode optimizations. The first twelve pairs repeat six prompts.
+- The experimental ComfyUI node saved 7.16% on six fresh short Wan clips with reuse alone. The same method took 1.22% longer across the original short rounds. All 96 clips matched their references. [Experiment 26](experiments/26-prefetch.md) explains why even accurate prefetch can lose. Treat this as a workload-dependent development result.
+- The test Wan BF16 header contains 80 cross-attention key and value matrices of 5,120 × 5,120 elements, or 4,000 MiB. The observed input snapshot and 78 cached outputs used 790 MiB. These are different measurements. Verify projection identities and physical residency before claiming any VRAM reclaimed.
+- [Experiment 20](experiments/20-adaptive.md) measured two processes on a Linux RTX 4070 Laptop. Its speedup came from avoiding handoffs when both working sets fit. Keep that comparison separate from single-app tuning.
+- Check [release status](release.md), [compatibility](../compatibility.json) and [proof scope](verification.md) before describing features as shipped. Cite native controls and fresh cases, distinguish an optional framework integration from CUDA interception, and report regressions with the winning cases. Paper speedups apply to their own systems.
+
+## Research to test
+
+| Direction | Prior work | Experiment |
+| --- | --- | --- |
+| Native scheduling | [llama.cpp](https://github.com/ggml-org/llama.cpp/blob/master/docs/moe-cache.md), [Basalt](https://github.com/FahadAlAlawi/basalt-RTX40/blob/main/docs/running.md) | Vary prompt batch, expert placement, pinned loads and CPU assistance independently. Preserve the user's context. |
+| Heterogeneous computation | [HybriMoE](https://arxiv.org/abs/2504.05897), [adaptive expert assignment](https://arxiv.org/abs/2610.23006) | Compare the time to compute a miss on CPU with the cost of transfer and GPU execution. The engine must know the routing and actual token counts. |
+| Memory value | [WiSP](https://arxiv.org/abs/2606.21868) | Estimate exposed wait avoided per retained byte. Protect live KV and scratch space. Charge speculative traffic for displacing useful data. |
+| Repeated inputs | [Diffusers text KV](https://huggingface.co/docs/diffusers/main/en/optimization/cache), [group offloading](https://huggingface.co/docs/diffusers/main/en/optimization/memory) | Discover shared inputs by identity, verify exact bytes, compare temporary casts with persistent weight caching, and fall back on a miss. |
+| Trace planning | [Xema](https://arxiv.org/abs/2607.11136), [SeqMoE](https://arxiv.org/abs/2609.12978) | Replay tensor lifetimes, copy stalls and deadlines. Spend memory only during profitable intervals. Keep stable addresses for [CUDA graphs](https://docs.nvidia.com/cuda/cuda-programming-guide/04-special-topics/cuda-graphs.html). |
+| Amortizing expert loads | [SpecMoEOff](https://arxiv.org/abs/2508.21706), [EcoSpec](https://arxiv.org/abs/2607.12696) | Measure accepted tokens per transferred byte. Changing draft selection needs engine support. Preserve target verification and compare actual output digests. |
+| Small working sets | [Precision-preserving subtensor inference](https://arxiv.org/abs/2611.08023) | Test bounded staging within an oversized operator with a framework that exposes the partition. Inspect memory and latency separately. |
+
+## Sequence
+
+1. Record transfer waits, compute windows, memory peaks and actual order. Buffer addresses alone cannot identify a weight.
+2. Compare keeping a weight, staging it once, retaining its output or recomputing. Avoid double counting the same saved transfer.
+3. Simulate alternative schedules. Verify the best options on hardware with a native control, a reversed order, held-out workloads and exact output comparison.
+4. Keep tuning opt-in. Invalidate decisions when device, engine, model, shape, memory budget or precision changes.
+5. After single-app validation, explore elastic budgets, partial residency and concurrent scheduling with exclusive fallback. Measure both reply latency and total workflow duration.
+
+These are research directions. Establish novelty separately before making a priority claim.

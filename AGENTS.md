@@ -7,6 +7,9 @@ VRAMShift lets supported local AI apps share one or more NVIDIA GPUs. [GPU group
 | Request | Start here |
 | --- | --- |
 | Evaluate fit | [Comparison](docs/choosing.md) and [measured results](docs/benchmarks.md). Run `python3 tools/evaluate.py --os windows` or `--os linux` to verify archived evidence offline. |
+| Decide whether two apps should run together | [Measured pair launch](docs/cli.md#measured-concurrent-execution). Confirm two local rounds with matching outputs, then check live owners and headroom. |
+| Plan a shared launch | [Capacity and CPU planner](docs/cli.md#plan-a-shared-launch). Use measured bounds, physical cores and the user's CPU allowance. Confirm actual peaks after launch. |
+| Tune a CPU-offloaded model | [CPU layout experiment](docs/oversize.md#tune-cpu-offload) and [paired controls](docs/experiments/32-inference-placement.md). Preview the CPU set first. Keep a larger GPU cache if it fits. Compare against the user's own launch on fresh inputs before changing a profile. |
 | Set up VRAMShift with local apps | [Setup skill](skills/vramshift-setup/SKILL.md), [discover apps](skills/vramshift-discover/SKILL.md) and [add the selected apps](skills/vramshift-add-app/SKILL.md). |
 | Have a local LLM use ComfyUI, inspect the image or continue to video | [Workflow skill](skills/vramshift-workflow/SKILL.md) and [single-GPU example](docs/local-agent.md). |
 | Inspect, edit, start, stop or remove | [Operations skill](skills/vramshift-operate/SKILL.md) and [JSON CLI](docs/cli.md). No tray interaction is needed. |
@@ -24,5 +27,7 @@ For long workflows, [wait on the exact ComfyUI job](docs/local-agent.md#wait-for
 Use the user's existing programs and weights. The maintainer fixtures under tray and experiment depend on a particular development machine. Keep them out of user profiles. Preserve unrelated processes, ports and saved entries. For tests, stop only disposable instances you created. Honor explicit requests to operate existing rows. Distinguish hardware checks, app readiness and verified handoffs.
 
 ## Develop the repository
+
+For README or performance work, start with the [optimization research and evidence](docs/optimizer.md). Check the linked measurements and release status before describing an experimental result as a product capability.
 
 Follow [CONTRIBUTING.md](CONTRIBUTING.md). Run `./check.sh` for Lean, Rust, the Python suite and offline evidence replay. The packaged controller and CLI live in [runtime](runtime). The Python controllers in `experiment` are historical references and development fixtures. From `desktop` run `npm run build` then `npm test`. See [build dependencies](docs/alpha.md#reproduce-the-desktop). The [documentation index](docs/README.md) maps code, tests, experiments and release checks.

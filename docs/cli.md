@@ -31,6 +31,14 @@ Run these after the executable above. Each operation returns one JSON object on 
 | `remove ID --revision REV` | Remove a stopped entry. Executables, models and outputs remain on disk. |
 | `watch ID --instance INSTANCE --prompt PROMPT_ID --timeout SECONDS` | Return a [single job event](local-agent.md#wait-for-a-job-or-an-alarm) to the agent host. |
 | `check` | Verify the local manifest, native library and Lean policy recovery offline. Append `--gpu --report NEW_FILE` to include the CUDA test and save its report. |
+| `tune sweep LOG --model GGUF` | Generate a bounded list of native llama.cpp batch and placement candidates. Also accepts `--layers N`. See [safe comparisons](oversize.md#confirm-an-optimization). |
+| `tune pair-key FIRST_ID SECOND_ID` | Get the ordered profile key for two bounded shared apps on the local GPU. Development build. |
+| `tune pair FILE` | Compare two rounds of sequential and overlapping jobs, including wait time and output hashes. Development build. |
+| `start ID --revision REV --pair FILE` | Check the study and available memory when starting the second app. Development build. |
+| `tune confirm FIRST SECOND` | Confirm a candidate on two comparison files with distinct case IDs. Uses the matching Lean binary. Leaves running apps and saved settings untouched. |
+| `tune compare FILE` | [Compare matched local runs](oversize.md#compare-settings-for-any-model) on any engine. Returns a recommendation and per-candidate results. The command leaves running apps and saved settings untouched. |
+| `tune inspect MODEL` | Summarize a local GGUF v3 or safetensors header. Returns counts and eligible expert layout without loading the model on a GPU. |
+| `tune llama LOG --model GGUF` | Preview [expert placement](oversize.md#llamacpp-expert-placement) from a single native fit log and a uniform GGUF. Use `--layers N` instead only for an independently verified uniform layer count. Requires the new policy binary. Leaves apps and the catalog untouched. |
 | `check-gpu` | Run the [three-worker check](../tray/README.md#check-gpu-sharing) on an idle GPU. Expect status passed, completed 5, workers 3 and 75,497,472 verified bytes. |
 | `export-diagnostics` | Save local counters and the GPU check summary. Returns a local path. Review before sharing. |
 | `start ID --revision REV` | Launch one row. Returns `pid`, `instance_id` and the legacy private `token`. |
@@ -52,6 +60,33 @@ Windows automatically considers standard shared llama.cpp and ComfyUI rows with 
 On a standalone Linux test row, [try managed allocation](linux.md#experimental-managed-allocation-for-standalone-apps) with `VRAMSHIFT_ALLOCATOR=managed`. This setting cannot be combined with shared checkpointing.
 
 For the [native Linux managed-memory pilot](linux.md#cuda-unified-memory-for-llamacpp), add `VRAMSHIFT_CHECKPOINT=managed` to `Variables` on a stopped shared llama.cpp row. Preserve the other lines. Check `managed_memory` on the running instance. On events with this flag, `Saved` means a confirmed lock and `Restored` means an unlock. These times measure the handoff. CUDA can move pages later. Use the `sequence` field to follow the sliding event window within one session. A gap requires a new observation.
+
+### Plan a shared launch
+
+Use an idle, single-GPU system for capacity planning. Existing apps keep their settings. These commands are available in alpha.4 on Windows and Linux.
+
+| Command | What it returns |
+| --- | --- |
+| `vramshiftctl tune capacity MODEL.gguf 4000 15360` | A whole-layer split for uniform routed experts. Reserve 4,000 MiB for the first app's other allocations and 15,360 MiB for the second app in this example. |
+| `vramshiftctl tune capacity 40 630 4000 15360` | The same calculation for any 40 interchangeable 630 MiB units. Supply a measured upper bound for each unit. Use zero for the last argument when planning one app. |
+| `vramshiftctl tune cpus 4 12,13,14,15,16,17,18,19` | A `VRAMSHIFT_CPUS` line to paste into a shared row's **Environment variables**, plus the remaining CPU IDs for another row. Use your own IDs. |
+
+Measure the fixed peak with the model's movable layers on the host. Include the context, scratch buffers, caches, transient allocations and a margin. The preview keeps 1,024 MiB of total capacity and 512 MiB of currently free VRAM in reserve, subject to the 20,480 MiB working set limit. It reports `resident` and `host` counts. Apply placement through the app's supported flags, for example `-ncmoe` with the host count for a compatible llama.cpp build. Validate actual peaks before setting either shared row's working set. The controller does not change engine flags, allocate GPU memory or promise a fit from a model header.
+
+For CPU placement, list one thread per physical core from the same speed class and NUMA node. The planner uses each available L2 group before taking another CPU from it. Choose 1–32 CPUs within IDs 0–63 on a single Windows processor group or a Linux affinity mask. Configured CPU lists are literal, comma-separated decimal IDs. Remove the line to restore normal OS scheduling. At startup the controller rejects masks outside its allowance and checks the resulting mask before running the app. An application can subsequently change its own affinity. Remeasure after hardware, CPU allowance or engine changes.
+
+### Measured concurrent execution
+
+The alpha.4 CLI can use a local benchmark to decide whether to let two GPU apps run together. Use this for a repeatable pair of jobs. Your client or agent still sends requests directly to the two apps. The controller decides whether to allow overlapping GPU submissions. It never issues an inference request or interprets your prompts.
+
+1. Configure two bounded shared rows as above. Order them by **launch order**. Run `vramshiftctl tune pair-key FIRST_ID SECOND_ID`. Record the returned `key` and `revision`. Keep this information local.
+2. Measure the same work twice. First let the background job finish before sending the second request. Then send that request as soon as it is ready during the background job. Keep both apps warm and resident for both measurements. Start the clock at the first submission and mark the same readiness event in each run. Record both output hashes, all completion times and minimum sampled device headroom. Require two owners, stable instances and zero handoffs throughout the concurrent run. Repeat for at least three cases. Use different inputs and reverse the order in a second round.
+3. Run `vramshiftctl tune pair study.json` and check both rounds. The [measurement format and Windows runner](experiments/33-concurrent.md) show how to produce the file. Recalibrate after engine, hardware, model, prompt shape, precision, CPU or workload changes. The key covers the ordered catalog definitions, OS, controller version, GPU UUID, capacity and driver. It cannot detect changed files at the same paths or different requests sent to a server.
+4. At the next fresh launch, start the first app normally. Wait for it to hold the GPU and start the second with `vramshiftctl start SECOND_ID --revision REV --pair study.json`. Check `result.pair_mode` and refresh `status` before submitting jobs. A valid study that misses the threshold, or insufficient headroom, keeps ordinary priority scheduling. A stale key, malformed report or unsupported combination rejects the measured launch. If sequential completion is faster, the agent can simply wait for the first output before submitting the next request.
+
+For interactive work, add optional top-level `max_wait_us` and `max_background_us` fields to the local study. Both are positive integer microseconds, up to one day. The first measures time from the question becoming ready to the first token. The second measures the entire background job. The worst observation in each concurrent round must fit each supplied limit. The report shows both maxima. These checks apply to historical observations. They cannot guarantee future deadlines.
+
+This option applies to one launch. It cannot override an exclusive row, grant extra memory or disable pressure handling. Omit `--pair` to use ordinary adaptive scheduling. The example evidence has a placeholder key for offline replay. Never attach someone else's timings to your own pair.
 
 ## Recover after an unexpected exit
 
@@ -146,10 +181,12 @@ This example keeps byte-for-byte verification. Adaptive transfers on one Windows
 
 | Option | Operation | Assurance |
 | --- | --- | --- |
+| `compact` | Pack small synchronous private CUDA allocations into shared mappings on one Windows GPU. | Keeps the selected verification mode. Avoid apps that depend on separate allocation boundaries, export pointers or free asynchronously. [When to try it](experiments/29-compact.md#when-to-try-it). |
 | `inspect` | Compare each saved 2 MiB chunk with its previous RAM copy and count complete zero chunks. | Exact. Use separately from `zero`, `delta` and `gpu-check`. |
 | `zero` | Scan every byte on the GPU and reconstruct entirely zero chunks locally. | Exact reduction and full readback with default verification. |
 | `split` | Back large worker-owned reservations with independently movable 64 MiB mappings. | Same client base address. Application-owned CUDA VMM handles stay whole. |
 | `stream` | Pipeline saves and restores with two slots per lane. With `overlap` and `stream` on both rows, large saves can release space in 512 MiB windows. | Exact unless you add `gpu-check` or `delta`. The [measured comparison](experiments/17-stream.md) includes both settings. |
+| `batch` | Collect several allocation scans before waiting. Merge adjacent pinned transfers with the same operation into runs of up to 16 MiB. | Requires `stream` and at least one of `zero`, `delta`, `gpu-check`. Keeps the selected verification mode. [Compare your own runs](oversize.md#compare-settings-for-any-model). |
 | `overlap` | Start restoring the next worker into space already released, while the outgoing worker finishes saving. | Both submission gates remain closed during the transfer. |
 | `delta` | Skip saves of chunks with matching GPU fingerprints and a valid prior backup. | **Probabilistic reuse.** A collision could reuse stale data even with full readback. |
 | `gpu-check` | Compare device fingerprints after upload for tagged blocks. | **Probabilistic verification.** A collision could hide a restore error. |

@@ -132,7 +132,7 @@ def read_snapshot(state):
             time.sleep(.02)
 
 
-def exercise(kit, folder, groups=False, adaptive=False, compare=False, automatic=False):
+def exercise(kit, folder, groups=False, adaptive=False, compare=False, automatic=False, measured=False):
     import _winapi
 
     cli = folder / "vramshiftctl.exe"
@@ -220,8 +220,33 @@ def exercise(kit, folder, groups=False, adaptive=False, compare=False, automatic
             print("PASS simulated Windows alternating requests", len(ops), "transfer events")
             return
         if adaptive:
-            for row in ids:
-                cmd(op="start", id=row, revision=board["revision"])
+            cmd(op="start", id=ids[0], revision=board["revision"])
+            if measured:
+                def call(*args, study=None, ok=True):
+                    p = subprocess.run([cli, *args], cwd=folder, env=env, timeout=25, capture_output=True,
+                                       input=json.dumps(study).encode() if study else None)
+                    response = json.loads(p.stdout)
+                    assert (p.returncode == 0) == ok, response.get("error")
+                    return response.get("result")
+
+                wait(lambda s: a in s["owners"])
+                outputs = ["1"*64, "2"*64]
+                serial = dict(ready_us=10, sent_us=60, first_us=65, reply_us=100,
+                              background_us=60, free_mib=700, outputs=outputs)
+                overlap = dict(serial, sent_us=12, first_us=18, reply_us=52)
+                inputs = [[dict(case=str(3*i+j), serial=serial, concurrent=overlap)
+                           for j in range(3)] for i in range(2)]
+                request = ["start", ids[1], "--revision", board["revision"], "--pair", "-"]
+                wrong = call("tune", "pair-key", *reversed(ids))["key"]
+                call(*request, study=dict(key=wrong, rounds=inputs), ok=False)
+                assert list(read_snapshot(state)["instances"]) == [a]
+                key = call("tune", "pair-key", *ids)["key"]
+                evidence = dict(key=key, rounds=inputs)
+                assert call("tune", "pair", "-", study=evidence)["qualified"]
+                assert call(*request, study=evidence)["pair_mode"] == "concurrent"
+                print("PASS measured pair admission and swapped identity rejection")
+            else:
+                cmd(op="start", id=ids[1], revision=board["revision"])
             pair = wait(lambda s: set(s["owners"]) == {a, b})
             assert pair["adaptive"]["mode"] == "concurrent"
             if automatic:
@@ -231,6 +256,18 @@ def exercise(kit, folder, groups=False, adaptive=False, compare=False, automatic
             assert single["adaptive"]["low_samples"] == 2
             assert all(single["instances"][k]["pid"] == pair["instances"][k]["pid"] for k in (a,b))
             print("PASS Windows joint admission, emergency pressure handoff and stable processes")
+            if measured:
+                # The next launch sees a single resident owner again, but this time
+                # a mismatch in the second round must veto the same pair.
+                cmd(op="stop", id=ids[1], token=single["instances"][b]["token"])
+                (folder/"low").unlink()
+                (folder/"first/request").touch()
+                wait(lambda s: s["owner"] == a)
+                inputs[1][-1]["concurrent"] = dict(overlap, outputs=["2"*64, "3"*64])
+                assert not call("tune", "pair", "-", study=evidence)["qualified"]
+                assert call(*request, study=evidence)["pair_mode"] == "priority"
+                wait(lambda s: s["owner"] == b and s["adaptive"]["mode"] == "exclusive")
+                print("PASS failed confirmation keeps priority scheduling")
             return
         if groups:
             a, b, split, invalid = ids
@@ -329,6 +366,8 @@ if __name__ == "__main__":
                 exercise(Path(sys.argv[1]).resolve(), Path(path), adaptive=adaptive, compare=True)
         with tempfile.TemporaryDirectory(prefix="adaptive smoke ") as path:
             exercise(Path(sys.argv[1]).resolve(), Path(path), adaptive=True)
+        with tempfile.TemporaryDirectory(prefix="measured pairing ") as path:
+            exercise(Path(sys.argv[1]).resolve(), Path(path), adaptive=True, measured=True)
         with tempfile.TemporaryDirectory(prefix="auto pairing ") as path:
             exercise(Path(sys.argv[1]).resolve(), Path(path), adaptive=True, automatic=True)
         with tempfile.TemporaryDirectory(prefix="gate smoke ") as path:

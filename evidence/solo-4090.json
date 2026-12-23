@@ -1,0 +1,681 @@
+{
+  "schema": 1,
+  "base": "d433ab5101452e3cc934abb6b2a55f2eb100078c-dirty",
+  "gpu": "RTX 4090",
+  "driver": "621.47",
+  "os": "Windows",
+  "runs": {
+    "placement": {
+      "output_sha256": [
+        "775cca8bb9880194f8f3ed7df6ac017a5f7b9995a96c65d1ee41d4d703973027",
+        "56efd77dc51620ece352566f669b9a550386aa23750f5e4a843967105eff400a",
+        "6785edf08d9e021b6d4a692d58eb7ec5cc656e359fb66b6dc24560aabfa9ba36",
+        "24c286f4065bff489df71f5c9ff85eefddab83068ebc7c6fedd67d26075942c5",
+        "c9ebe09400afea944dfc9d4065cda199817516d13627bfd1e0650d233a802efe",
+        "89acf796eaa82889cfcc375a82fa6110fd03dc8a75932c63c194e0a6f36b9afc"
+      ],
+      "prompt_tokens": [
+        284,
+        71,
+        639,
+        48,
+        37,
+        66
+      ],
+      "order": [
+        "native",
+        "host-19",
+        "host-14",
+        "host-12",
+        "host-16",
+        "host-11",
+        "host-23"
+      ],
+      "profiles": {
+        "native": {
+          "elapsed_us": [
+            1835700,
+            1380280,
+            1385100,
+            1006170,
+            951210,
+            947730
+          ],
+          "digest_sequence_sha256": "4e34ef93cefce433a5bd4dc5395bb0012dae8770cf4f56f42d479df986073310",
+          "first_token_us": [
+            983460,
+            539770,
+            758420,
+            294640,
+            275370,
+            298910
+          ]
+        },
+        "host-19": {
+          "elapsed_us": [
+            1186620,
+            1129640,
+            1207750,
+            993160,
+            888290,
+            920210
+          ],
+          "digest_sequence_sha256": "4e34ef93cefce433a5bd4dc5395bb0012dae8770cf4f56f42d479df986073310",
+          "first_token_us": [
+            533390,
+            338240,
+            615770,
+            270780,
+            209740,
+            239360
+          ]
+        },
+        "host-14": {
+          "elapsed_us": [
+            1049200,
+            1194020,
+            1167560,
+            1061470,
+            947240,
+            1023340
+          ],
+          "digest_sequence_sha256": "4e34ef93cefce433a5bd4dc5395bb0012dae8770cf4f56f42d479df986073310",
+          "first_token_us": [
+            439530,
+            305990,
+            557440,
+            248110,
+            202930,
+            259020
+          ]
+        },
+        "host-12": {
+          "elapsed_us": [
+            1042380,
+            1295390,
+            1200990,
+            1127600,
+            1049950,
+            1116150
+          ],
+          "digest_sequence_sha256": "4e34ef93cefce433a5bd4dc5395bb0012dae8770cf4f56f42d479df986073310",
+          "first_token_us": [
+            397270,
+            321790,
+            556380,
+            242790,
+            195560,
+            268070
+          ]
+        },
+        "host-16": {
+          "elapsed_us": [
+            1107490,
+            1170680,
+            1221070,
+            1021740,
+            931050,
+            978500
+          ],
+          "digest_sequence_sha256": "4e34ef93cefce433a5bd4dc5395bb0012dae8770cf4f56f42d479df986073310",
+          "first_token_us": [
+            476550,
+            323050,
+            623150,
+            258720,
+            219510,
+            263410
+          ]
+        },
+        "host-11": {
+          "elapsed_us": [
+            1280300,
+            1317550,
+            1349230,
+            1157860,
+            1108210,
+            1179560
+          ],
+          "digest_sequence_sha256": "4e34ef93cefce433a5bd4dc5395bb0012dae8770cf4f56f42d479df986073310",
+          "first_token_us": [
+            394300,
+            296370,
+            551580,
+            236110,
+            191130,
+            265810
+          ]
+        },
+        "host-23": {
+          "elapsed_us": [
+            1270070,
+            1141990,
+            1258920,
+            963890,
+            894510,
+            904950
+          ],
+          "digest_sequence_sha256": "4e34ef93cefce433a5bd4dc5395bb0012dae8770cf4f56f42d479df986073310",
+          "first_token_us": [
+            593050,
+            367450,
+            667970,
+            264880,
+            226620,
+            251110
+          ]
+        }
+      }
+    },
+    "placement-reverse": {
+      "output_sha256": [
+        "775cca8bb9880194f8f3ed7df6ac017a5f7b9995a96c65d1ee41d4d703973027",
+        "56efd77dc51620ece352566f669b9a550386aa23750f5e4a843967105eff400a",
+        "6785edf08d9e021b6d4a692d58eb7ec5cc656e359fb66b6dc24560aabfa9ba36",
+        "24c286f4065bff489df71f5c9ff85eefddab83068ebc7c6fedd67d26075942c5",
+        "c9ebe09400afea944dfc9d4065cda199817516d13627bfd1e0650d233a802efe",
+        "89acf796eaa82889cfcc375a82fa6110fd03dc8a75932c63c194e0a6f36b9afc"
+      ],
+      "prompt_tokens": [
+        284,
+        71,
+        639,
+        48,
+        37,
+        66
+      ],
+      "order": [
+        "host-19",
+        "native"
+      ],
+      "profiles": {
+        "host-19": {
+          "elapsed_us": [
+            1170600,
+            1106540,
+            1241140,
+            998270,
+            890720,
+            929480
+          ],
+          "digest_sequence_sha256": "4e34ef93cefce433a5bd4dc5395bb0012dae8770cf4f56f42d479df986073310",
+          "first_token_us": [
+            523760,
+            321900,
+            632180,
+            265030,
+            214300,
+            250790
+          ]
+        },
+        "native": {
+          "elapsed_us": [
+            1800010,
+            1379340,
+            1394880,
+            1011910,
+            969780,
+            957530
+          ],
+          "digest_sequence_sha256": "4e34ef93cefce433a5bd4dc5395bb0012dae8770cf4f56f42d479df986073310",
+          "first_token_us": [
+            961240,
+            535260,
+            774720,
+            312890,
+            296930,
+            304490
+          ]
+        }
+      }
+    },
+    "pilot": {
+      "output_sha256": [
+        "3084cefb4edaa910fa02722d94d3881f0233fd71c25c34c24e3fefd4d26f2681",
+        "6e783c9ac8258a267bfd73259c455afcdb4e6c06772afa7f9e84bb3399eec63d",
+        "db45aa3d841430f4ee8690a2c7dd65c77e158a9b5404b0b7ccdc2c00685ed785",
+        "2e1685b365e5e8615bb38d373d6b346263969a4b3ebed6c46b3391639dc7306f",
+        "d341c6664572bcd12410d8e8a27c5ea0d9135310e05356b1411bb1e2e1cb859c"
+      ],
+      "seeds": [
+        191,
+        192,
+        193,
+        194,
+        195
+      ],
+      "order": [
+        "native",
+        "reuse",
+        "reuse-check"
+      ],
+      "profiles": {
+        "native": {
+          "elapsed_us": [
+            10573400,
+            2706100,
+            2736400,
+            2752300,
+            2940000
+          ],
+          "digest_sequence_sha256": "a1cb16d47bfc806218b476216458d9dd28d107e16260022c6e4945c965339f67"
+        },
+        "reuse": {
+          "elapsed_us": [
+            10493400,
+            2578500,
+            2616800,
+            2670000,
+            2847800
+          ],
+          "digest_sequence_sha256": "a1cb16d47bfc806218b476216458d9dd28d107e16260022c6e4945c965339f67",
+          "reused_projections": 1000,
+          "max_cached_bytes": 534773760,
+          "input_checks": 25
+        },
+        "reuse-check": {
+          "elapsed_us": [
+            10896400,
+            2793900,
+            2758600,
+            2766400,
+            2961500
+          ],
+          "digest_sequence_sha256": "a1cb16d47bfc806218b476216458d9dd28d107e16260022c6e4945c965339f67",
+          "reused_projections": 1000,
+          "max_cached_bytes": 534773760,
+          "input_checks": 1390
+        }
+      }
+    },
+    "pilot-reverse": {
+      "output_sha256": [
+        "3084cefb4edaa910fa02722d94d3881f0233fd71c25c34c24e3fefd4d26f2681",
+        "6e783c9ac8258a267bfd73259c455afcdb4e6c06772afa7f9e84bb3399eec63d",
+        "db45aa3d841430f4ee8690a2c7dd65c77e158a9b5404b0b7ccdc2c00685ed785",
+        "2e1685b365e5e8615bb38d373d6b346263969a4b3ebed6c46b3391639dc7306f",
+        "d341c6664572bcd12410d8e8a27c5ea0d9135310e05356b1411bb1e2e1cb859c"
+      ],
+      "seeds": [
+        191,
+        192,
+        193,
+        194,
+        195
+      ],
+      "order": [
+        "reuse",
+        "native"
+      ],
+      "profiles": {
+        "reuse": {
+          "elapsed_us": [
+            11234900,
+            2912900,
+            2948900,
+            2959900,
+            3271600
+          ],
+          "digest_sequence_sha256": "a1cb16d47bfc806218b476216458d9dd28d107e16260022c6e4945c965339f67",
+          "reused_projections": 1000,
+          "max_cached_bytes": 534773760,
+          "input_checks": 25
+        },
+        "native": {
+          "elapsed_us": [
+            11175300,
+            2937800,
+            2851700,
+            2920500,
+            3104500
+          ],
+          "digest_sequence_sha256": "a1cb16d47bfc806218b476216458d9dd28d107e16260022c6e4945c965339f67"
+        }
+      }
+    },
+    "pilot-long": {
+      "output_sha256": [
+        "524c2bba9295d5825cbbee9b4524bd06a8ba8354c58ef15ded0b2ce4cae362cc",
+        "73dc06238b09a7d2c33c29141c9fa16fcc56327f4783ed1de1a55c38ae578d79",
+        "e75564569047ecb324b54dd489e95623589819f01e6a052419056e46de708e49",
+        "4be1b51e35ca93467dc54e72ae38165f5bb48e7fbda7c8889bc1df54123bf8c9"
+      ],
+      "seeds": [
+        301,
+        302,
+        303,
+        304
+      ],
+      "order": [
+        "native",
+        "reuse"
+      ],
+      "profiles": {
+        "native": {
+          "elapsed_us": [
+            17812600,
+            11063600,
+            12330500,
+            11002500
+          ],
+          "digest_sequence_sha256": "0a3fa416646171ba05da7a2e376270843b3bc259e7f32e5d0a2cde27aacf5b2a"
+        },
+        "reuse": {
+          "elapsed_us": [
+            18314800,
+            10934800,
+            11367400,
+            11112300
+          ],
+          "digest_sequence_sha256": "0a3fa416646171ba05da7a2e376270843b3bc259e7f32e5d0a2cde27aacf5b2a",
+          "reused_projections": 1400,
+          "max_cached_bytes": 534773760,
+          "input_checks": 32
+        }
+      }
+    },
+    "short": {
+      "output_sha256": [
+        "3084cefb4edaa910fa02722d94d3881f0233fd71c25c34c24e3fefd4d26f2681",
+        "6e783c9ac8258a267bfd73259c455afcdb4e6c06772afa7f9e84bb3399eec63d",
+        "db45aa3d841430f4ee8690a2c7dd65c77e158a9b5404b0b7ccdc2c00685ed785",
+        "2e1685b365e5e8615bb38d373d6b346263969a4b3ebed6c46b3391639dc7306f",
+        "d341c6664572bcd12410d8e8a27c5ea0d9135310e05356b1411bb1e2e1cb859c"
+      ],
+      "seeds": [
+        191,
+        192,
+        193,
+        194,
+        195
+      ],
+      "order": [
+        "native",
+        "reuse-wide",
+        "child-reuse"
+      ],
+      "profiles": {
+        "native": {
+          "elapsed_us": [
+            10291800,
+            2682100,
+            2697600,
+            2693900,
+            2917400
+          ],
+          "digest_sequence_sha256": "a1cb16d47bfc806218b476216458d9dd28d107e16260022c6e4945c965339f67"
+        },
+        "reuse-wide": {
+          "elapsed_us": [
+            10562000,
+            2501000,
+            2521600,
+            2587500,
+            2700000
+          ],
+          "digest_sequence_sha256": "a1cb16d47bfc806218b476216458d9dd28d107e16260022c6e4945c965339f67",
+          "reused_projections": 1560,
+          "max_cached_bytes": 828375040,
+          "input_checks": 25
+        },
+        "child-reuse": {
+          "elapsed_us": [
+            10407200,
+            2537700,
+            2657300,
+            2607200,
+            2729000
+          ],
+          "digest_sequence_sha256": "a1cb16d47bfc806218b476216458d9dd28d107e16260022c6e4945c965339f67",
+          "reused_projections": 1560,
+          "max_cached_bytes": 828375040,
+          "input_checks": 25
+        }
+      }
+    },
+    "short-reverse": {
+      "output_sha256": [
+        "3084cefb4edaa910fa02722d94d3881f0233fd71c25c34c24e3fefd4d26f2681",
+        "6e783c9ac8258a267bfd73259c455afcdb4e6c06772afa7f9e84bb3399eec63d",
+        "db45aa3d841430f4ee8690a2c7dd65c77e158a9b5404b0b7ccdc2c00685ed785",
+        "2e1685b365e5e8615bb38d373d6b346263969a4b3ebed6c46b3391639dc7306f",
+        "d341c6664572bcd12410d8e8a27c5ea0d9135310e05356b1411bb1e2e1cb859c"
+      ],
+      "seeds": [
+        191,
+        192,
+        193,
+        194,
+        195
+      ],
+      "order": [
+        "child-reuse",
+        "reuse-wide",
+        "native"
+      ],
+      "profiles": {
+        "child-reuse": {
+          "elapsed_us": [
+            10589500,
+            2606900,
+            2559100,
+            2578800,
+            2795400
+          ],
+          "digest_sequence_sha256": "a1cb16d47bfc806218b476216458d9dd28d107e16260022c6e4945c965339f67",
+          "reused_projections": 1560,
+          "max_cached_bytes": 828375040,
+          "input_checks": 25
+        },
+        "reuse-wide": {
+          "elapsed_us": [
+            10567600,
+            3312700,
+            3207100,
+            2635700,
+            2736900
+          ],
+          "digest_sequence_sha256": "a1cb16d47bfc806218b476216458d9dd28d107e16260022c6e4945c965339f67",
+          "reused_projections": 1560,
+          "max_cached_bytes": 828375040,
+          "input_checks": 25
+        },
+        "native": {
+          "elapsed_us": [
+            11390300,
+            2688200,
+            2672000,
+            2674600,
+            2909800
+          ],
+          "digest_sequence_sha256": "a1cb16d47bfc806218b476216458d9dd28d107e16260022c6e4945c965339f67"
+        }
+      }
+    },
+    "long": {
+      "output_sha256": [
+        "524c2bba9295d5825cbbee9b4524bd06a8ba8354c58ef15ded0b2ce4cae362cc",
+        "73dc06238b09a7d2c33c29141c9fa16fcc56327f4783ed1de1a55c38ae578d79",
+        "e75564569047ecb324b54dd489e95623589819f01e6a052419056e46de708e49",
+        "4be1b51e35ca93467dc54e72ae38165f5bb48e7fbda7c8889bc1df54123bf8c9"
+      ],
+      "seeds": [
+        301,
+        302,
+        303,
+        304
+      ],
+      "order": [
+        "native",
+        "child-reuse",
+        "reuse-wide"
+      ],
+      "profiles": {
+        "native": {
+          "elapsed_us": [
+            18143300,
+            11190700,
+            11124200,
+            11037200
+          ],
+          "digest_sequence_sha256": "0a3fa416646171ba05da7a2e376270843b3bc259e7f32e5d0a2cde27aacf5b2a"
+        },
+        "child-reuse": {
+          "elapsed_us": [
+            18140700,
+            11127900,
+            11342400,
+            13001600
+          ],
+          "digest_sequence_sha256": "0a3fa416646171ba05da7a2e376270843b3bc259e7f32e5d0a2cde27aacf5b2a",
+          "reused_projections": 2184,
+          "max_cached_bytes": 828375040,
+          "input_checks": 32
+        },
+        "reuse-wide": {
+          "elapsed_us": [
+            18184200,
+            11095100,
+            10962300,
+            10978000
+          ],
+          "digest_sequence_sha256": "0a3fa416646171ba05da7a2e376270843b3bc259e7f32e5d0a2cde27aacf5b2a",
+          "reused_projections": 2184,
+          "max_cached_bytes": 828375040,
+          "input_checks": 32
+        }
+      }
+    },
+    "fresh-text": {
+      "output_sha256": [
+        "484bb2018ff4f71c77888c9d9faa817365adf242a4655c03dd6cef28def5187f",
+        "be01afae2477352be22b954c15945b2089feb4581d20ceafd0f4c9d6d20b4c82",
+        "7c6acace7e033a806bdda943b6ee2586cefaba6942e31f62b0e04b33f33f81d0",
+        "64f8ae3612e238fcb7e0b170f942ed59f2854de82bb254ccca6bbab3147781bb",
+        "961a3588fb8aae8f68b48d2950f98fd252727446764687776a549fccec99a3df",
+        "b5519e68b9b73119c6f9b2ab379fb0e042864ccff369d99eda32272f7b903308"
+      ],
+      "prompt_tokens": [
+        22,
+        1171,
+        16,
+        17,
+        30,
+        402
+      ],
+      "order": [
+        "native",
+        "host-19"
+      ],
+      "profiles": {
+        "native": {
+          "elapsed_us": [
+            1099800,
+            2370920,
+            823040,
+            746730,
+            781680,
+            1046070
+          ],
+          "digest_sequence_sha256": "445106b77d3809120356c18d9e0c405ed898909cb34bfdeb18922d5c3b59a9e3",
+          "first_token_us": [
+            307580,
+            1684460,
+            156750,
+            126180,
+            150660,
+            434010
+          ]
+        },
+        "host-19": {
+          "elapsed_us": [
+            832160,
+            1531570,
+            805970,
+            743950,
+            824040,
+            1006820
+          ],
+          "digest_sequence_sha256": "445106b77d3809120356c18d9e0c405ed898909cb34bfdeb18922d5c3b59a9e3",
+          "first_token_us": [
+            184780,
+            909490,
+            126060,
+            107950,
+            158640,
+            369320
+          ]
+        }
+      }
+    },
+    "fresh-video": {
+      "output_sha256": [
+        "8b2ab31fc5479f789f043a627bba10ac9bed64586a5323f4332f4e3c43e51eef",
+        "158a817704c6298f6ffd1002178e04c813f8107af8ea7c913347934cf48a8048",
+        "45411f8fde9b4304aca612c4e291c8df240ce2bbe3c882082f6c7e1f69b0c9b3",
+        "497824d580f0c79575532ae0e6868c55e930f4e521a0455816157e9c11dffb22",
+        "1163564432487407270ad97253a4595e4e85e58fbfd8cda8ec25a1937a03704f",
+        "b11edf64ac250c0457ae55c7404cef05606bdde61ca8061b3532e935ff33c124",
+        "6bb52770dfcd21ed8e64c14ae80fbff988ace925111a95cbe5658a7cc978717e"
+      ],
+      "seeds": [
+        601,
+        602,
+        603,
+        604,
+        605,
+        606,
+        607
+      ],
+      "order": [
+        "child-reuse",
+        "native",
+        "reuse-wide"
+      ],
+      "profiles": {
+        "child-reuse": {
+          "elapsed_us": [
+            10355100,
+            2543300,
+            2553700,
+            2526800,
+            2740700,
+            2513300,
+            2606100
+          ],
+          "digest_sequence_sha256": "24f0efbb584cd8ed65f251c47d786b3dd467e915223be8eab1860babf3dc9d45",
+          "reused_projections": 2184,
+          "max_cached_bytes": 828375040,
+          "input_checks": 35
+        },
+        "native": {
+          "elapsed_us": [
+            10463300,
+            2713600,
+            2711400,
+            2729400,
+            2960700,
+            2688900,
+            2724800
+          ],
+          "digest_sequence_sha256": "24f0efbb584cd8ed65f251c47d786b3dd467e915223be8eab1860babf3dc9d45"
+        },
+        "reuse-wide": {
+          "elapsed_us": [
+            10638400,
+            2526600,
+            2494500,
+            2594000,
+            2724500,
+            2480500,
+            2525900
+          ],
+          "digest_sequence_sha256": "24f0efbb584cd8ed65f251c47d786b3dd467e915223be8eab1860babf3dc9d45",
+          "reused_projections": 2184,
+          "max_cached_bytes": 828375040,
+          "input_checks": 35
+        }
+      }
+    }
+  }
+}

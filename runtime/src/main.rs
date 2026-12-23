@@ -12,14 +12,17 @@ use std::{
 
 mod catalog;
 mod cli;
+mod concurrent;
 mod diagnostics;
 mod groups;
 mod host;
+mod inspection;
 #[cfg(unix)]
 mod install;
 mod kit;
 #[cfg(unix)]
 mod linux;
+mod planning;
 mod policy;
 #[cfg(any(windows, test))]
 mod protocol;
@@ -31,6 +34,7 @@ mod session;
 mod spawn;
 #[cfg(test)]
 mod tests;
+mod tuning;
 mod watch;
 #[cfg(windows)]
 mod windows;
@@ -90,6 +94,9 @@ fn read_limited(path: &Path) -> Result<Vec<u8>> {
     bounded(fs::File::open(path)?)
 }
 fn read_json(path: &Path) -> Result<V> {
+    read_json_as(path)
+}
+fn read_json_as<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T> {
     let b = if path == Path::new("-") {
         bounded(std::io::stdin().lock())?
     } else {
@@ -186,6 +193,7 @@ fn main() {
         #[cfg(unix)]
         Some("install") => install::run(&args[1..]),
         Some("watch") => watch::run(&args[1..]),
+        Some("tune") => tuning::run(&args[1..]),
         Some("check") => kit::check(&args[1..]),
         Some("--help" | "-h") | None => {
             println!("{}", cli::HELP);

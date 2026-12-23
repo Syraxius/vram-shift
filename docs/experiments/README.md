@@ -4,6 +4,15 @@ Start with the [current test report](../qualification.md) for package results. E
 
 | Report | Question |
 | --- | --- |
+| [34 · Workload planning](34-planning.md) | How do CPU placement, memory budgets and overlapping requests interact on an 8 GiB laptop and a 24 GiB desktop? |
+| [33 · Concurrent inference and rendering](33-concurrent.md) | When does overlap finish both jobs sooner, and when should the scheduler decline it? |
+| [32 · Inference with CPU offload](32-inference-placement.md) | How do worker count and cache placement affect a model that runs partly on the CPU? |
+| [31 · Scheduling CPU work during GPU inference](31-inference-scaling.md) | When do CPU placement, expert workers and GPU transfer volume matter? |
+| [30 · Real inference with compact allocations](30-inference.md) | Do fewer CUDA mappings improve first-token latency or decode throughput on a 35B model? |
+| [29 · Compact CUDA allocations](29-compact.md) | When can many small buffers share a mapping and beat the native allocator? |
+| [28 · Single-app optimizer](28-optimizer.md) | When do temporary weights, repeated inputs and selective prefetch help? |
+| [27 · Single-app reuse](27-single-app.md) | When can we avoid transferring weights or repeating a calculation? |
+| [26 · Predicting the next transfer](26-prefetch.md) | Can inspected or learned block order beat native offloading on a model larger than VRAM? |
 | [25 · Coding during a render](25-coding.md) | Can a local LLM generate a 256-token Rust reply in a 26K-token session before the next video step? |
 | [24 · Three apps in Performance mode](24-three-performance.md) | How quickly can Glimmer answer while Qwen Image and Wan video are both running? |
 | [23 · Windows host extension](23-windows-extension.md) | Can one CUDA allocation exceed the card's physical VRAM and survive a handoff? |

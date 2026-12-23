@@ -15,6 +15,20 @@ Use the verified kit as the desktop user. Run `.\vramshiftctl.exe` on Windows or
 
 A running process is separate from a verified GPU handoff. For a handoff request use the [real-workload checks](../../docs/agents.md#verify-a-real-handoff).
 
+## Compare local performance
+
+Check for [capacity and CPU planning](../../docs/cli.md#plan-a-shared-launch) in the installed CLI. Use measured peak bounds and an idle device. Preview the proposed placements. Apply only to approved rows, preserving other variables and engine settings. Check the CPU allowance, actual memory peaks, throughput and both output digests on fresh inputs. Keep the original configuration when the change cannot be confirmed.
+
+For a single oversized model, check for `tune inspect` in the installed CLI. Inspect only the selected local GGUF or safetensors file. Use the reported structure as a hint. For a uniform expert GGUF and a native llama.cpp fit log from the same model and launch settings, preview `tune llama LOG --model GGUF`. Keep native placement if inspection or the log check fails. Never infer the routed expert count from the longest indexed stack. See [model inspection](../../docs/oversize.md#inspect-a-local-model).
+
+For a tuning request, check `--help` for `tune compare`. Use the user's current setup as the baseline. Keep precision, inputs, output lengths and verification mode fixed. Collect at least three paired cases and compare [the timings and output digests](../../docs/oversize.md#compare-settings-for-any-model) with `tune compare FILE`. Separate standalone generation from switching between apps. Report mismatches, incomplete trials and slow cases. Keep the baseline if the evidence is inconclusive. The command only reads measurements. Confirm a recommendation on fresh cases before applying it to the chosen apps.
+
+If the installed CLI exposes `tune sweep`, use the [native sweep and confirmation guide](../../docs/oversize.md#confirm-an-optimization). Check current app support before trying flags. Include an unrestricted fit, identical inputs within each comparison, distinct IDs across rounds and first-token time for every text request. Use `tune confirm` on a second independent measurement. Keep results scoped to that device, model, precision, context and workload. Do not install experimental ComfyUI nodes into a user's working instance as part of routine tuning.
+
+## Run two workloads concurrently
+
+Check for `tune pair` in the local CLI help. Follow the [measured launch procedure](../../docs/cli.md#measured-concurrent-execution) for two bounded shared rows. Use the user's approved workloads. Compare completion of both jobs, waiting time from the same trigger, free VRAM and both output hashes. Never reuse public evidence as local measurements or stop an existing session to calibrate. Only use `--pair` with the matching ordered profiles. Inspect `pair_mode`, current owners and `adaptive.mode` before claiming overlap. Keep dependent steps in order.
+
 ## Recover an interrupted session
 
 Read [recovery status](../../docs/recovery.md#what-agents-should-watch) before changing anything. If the scheduler restarted and the instance ID still matches, keep watching the same job. Check the app's history and saved files on `unconfirmed`, `intervention` or an unknown command outcome. Never automatically replay a prompt or restart a busy worker.

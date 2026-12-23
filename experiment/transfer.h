@@ -26,6 +26,7 @@ typedef struct {
 
 typedef struct {
     TransferSlot slots[MAX_SLOTS];
+    unsigned char *arena;
     size_t width;
     size_t chunk;
     int fallback;
@@ -83,16 +84,25 @@ static void pool_destroy(void) {
         TransferSlot *slot = &pool.slots[i];
         if (slot->size) fault("busy-slot", -1);
         if (slot->stream) CUDA(real_StreamDestroy(slot->stream));
-        if (slot->upload) CUDA(real_MemFreeHost(slot->upload));
-        if (slot->readback) CUDA(real_MemFreeHost(slot->readback));
+        if (!pool.arena && slot->upload) CUDA(real_MemFreeHost(slot->upload));
+        if (!pool.arena && slot->readback) CUDA(real_MemFreeHost(slot->readback));
     }
+    if (pool.arena) CUDA(real_MemFreeHost(pool.arena));
     memset(&pool, 0, sizeof pool);
 }
 
-static int pool_init(void) {
+static int pool_create(int contiguous) {
     if (pool.chunk) return 1;
     if (pool.fallback) return 0;
     pool.width = (double_buffer || prefetch_banks) ? MAX_SLOTS : TRANSFER_SLOTS;
+    /* One page-lock operation, disjoint upload and readback slices.
+       If a large contiguous allocation fails, try the individual slots. */
+    if (contiguous && chunk_bytes && chunk_bytes <= SIZE_MAX / (2 * pool.width)) {
+        void *base;
+        CUresult rc = real_MemAllocHost(&base, 2 * pool.width * chunk_bytes);
+        if (rc == CUDA_SUCCESS) pool.arena = base;
+        else if (rc != CUDA_ERROR_OUT_OF_MEMORY) fault("transfer-arena", rc);
+    }
     for (size_t i = 0; i < pool.width; ++i) {
         TransferSlot *slot = &pool.slots[i];
         /* Failure may leave a CUDA out-parameter unspecified. Only publish
@@ -102,6 +112,11 @@ static int pool_init(void) {
         CUresult rc = real_StreamCreate(&stream, CU_STREAM_NON_BLOCKING);
         if (rc == CUDA_SUCCESS) {
             slot->stream = stream;
+            if (pool.arena) {
+                slot->upload = pool.arena + 2 * i * chunk_bytes;
+                slot->readback = slot->upload + chunk_bytes;
+                continue;
+            }
             rc = real_MemAllocHost(&buffer, chunk_bytes);
         }
         if (rc == CUDA_SUCCESS) {
@@ -118,6 +133,14 @@ static int pool_init(void) {
     }
     pool.chunk = chunk_bytes;
     return 1;
+}
+
+static int pool_init(void) {
+#ifdef NVSB_APP
+    return pool_create(compact_pages);
+#else
+    return pool_create(0);
+#endif
 }
 
 /* Large single-use, aligned writes would otherwise pull the destination
@@ -227,15 +250,16 @@ static void save_lane(size_t lane) {
     for (size_t i = first; i < end; ++i) {
         const Block *b = blocks + i;
         if (b->skip) continue;
-        for (size_t off = 0; off < b->request; off += pool.chunk) {
+        for (size_t off = 0, n; off < b->request; off += n) {
+            n = b->request - off;
+            if (n > pool.chunk) n = pool.chunk;
 #ifdef NVSB_APP
             if (b->actions && b->actions[off / TILE_BYTES]) continue;
+            n = direct_run(b, off, pool.chunk, 0);
 #endif
             size_t index = ordinal++ % pool.width;
             if (index % TRANSFER_SLOTS != lane) continue;
             TransferSlot *s = &pool.slots[index];
-            size_t n = b->request - off;
-            if (n > pool.chunk) n = pool.chunk;
             finish_save(s, pinned[index]);
             int direct = b->pinned;
 #ifdef NVSB_APP
@@ -262,8 +286,12 @@ static void pipeline_range(size_t lane, size_t first, size_t end) {
         if (b->remote) continue;
 #endif
         for (size_t off = 0; off < b->request;) {
+#ifdef NVSB_APP
+            size_t n = direct_run(b, off, pool.chunk, 1);
+#else
             size_t n = b->request - off;
             if (n > pool.chunk) n = pool.chunk;
+#endif
             size_t index = next;
             next = (next + 1) % pool.width;
             if (lane == TRANSFER_SLOTS || index % TRANSFER_SLOTS == lane) {

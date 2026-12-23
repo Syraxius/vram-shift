@@ -1,10 +1,33 @@
 # GPU sharing benchmarks for local AI
 
-**Start with [the alpha.4 release tests](experiments/35-release.md).** See how model placement, the number of CPU workers and overlapping requests affect end-to-end time. The [raw archive](../evidence/alpha4.json) includes a direct Basalt control on Windows and Standalone controls on both platforms. The [Windows headroom comparison](experiments/35-release.md#what-changes-if-both-apps-already-fit) holds concurrent execution fixed and compares the free VRAM left with and without per-app budgets. The separate [320-trial Windows comparison](qualification.md#320-trials-on-one-rtx-4090) covers both launch orders and two context sizes.
+[Release measurements](experiments/35-release.md) · [Hardware and app versions](qualification.md#tested-configurations) · [Raw samples](../evidence/alpha4.json) · [Reproduce a handoff](test-your-stack.md)
+
+## How to read the results
+
+Choose the comparison that answers your question. Use the same model, context, GPU offload, render settings and inputs across launch modes. Time both the first reply token and the last completed output. A faster reply can delay the image or video.
+
+| Question | Control and result | What changes the interpretation |
+| --- | --- | --- |
+| Do GPU budgets help when both apps fit? | [RTX 4090, Windows](experiments/35-release.md#what-changes-if-both-apps-already-fit) · Two launches in each mode, eight concurrent pairs per launch. The minimum sampled free VRAM was 843 MiB in Standalone and 3,806 MiB with budgets. | Total time increased 0.54%. Free memory is a board-wide reading sampled every 50 ms. The workload used llama.cpp CPU expert offload in both modes. |
+| Can the same servers finish more work? | [Windows image and reply](experiments/35-release.md#llamacpp-and-comfyui) · Overlapping submissions saved 35% with both requests ready at the start. At image step 2, overlap saved 23.3%. | Both arms used VRAMShift. At step 2 the image alone took 0.53 s longer on average. A different [GPU expert cache configuration](experiments/33-concurrent.md) took 8.9% longer overall, so the policy declined overlap. |
+| Does CPU placement help? | [Basalt on Windows](experiments/35-release.md#basalt-inference) · At seven workers and 4,096 slots, spreading the same cores across more L2 caches saved 11.6% and 13.1% on two prompt sets. | The 95 to 133 tokens/s result also changes the worker count. Manually tuned Basalt was within 1.3%. At [9,000 slots](experiments/35-release.md#why-the-chart-stops-at-4096-slots), three of twelve token sequences differed from direct execution. That configuration is excluded. |
+| How much can two servers save on Linux? | [RTX 4070 Laptop](experiments/35-release.md#two-llamacpp-servers) · With CPU offload, core placement saved 22.5% in sequence. Adding overlap saved 32.4% overall. | Full GPU offload was fastest for this small model. Overlap added 0.9% in that control and the controller declined it. |
+| Will my agent answer during a render? | [Windows development comparison](qualification.md#december-23-study) · With 131K Glimmer launched first, the median first token arrived in 4.62 s when interrupted and 154.03 s when deferred. | Video took 8.91 s longer. Uncontended Wan exceeded the 5% overhead target. [Reserve settings can affect pixels](qualification.md#why-pixel-equality-is-still-a-gate). This study predates alpha.4. |
+| Does Linux managed memory help? | [Wan on Linux](experiments/35-release.md#linux-video) · CUDA Unified Memory reduced median first-token wait during interruption from 3.02 to 1.32 seconds. | With both workers resident, adaptive sharing and Standalone took 39 and 38 ms. Compare video completion times too. |
+
+### Replay without a GPU
+
+From a trusted checkout, run `python3 tools/replay_release.py` to validate the alpha.4 samples. For the platform report, run `python3 tools/evaluate.py --os linux` or `python tools/evaluate.py --os windows`. The `alpha4` section includes the release comparisons. On Windows, look for `headroom` and `first_run`. The separate `windows_matrix_d433ab5` study distinguishes completion and output checks from timing targets. [Evidence index](../evidence/README.md)
+
+To measure another machine, [compare your own launch modes](test-your-stack.md#run-once) and [prepare a local summary](test-your-stack.md#contribute-another-gpu). Include your RAM capacity and free VRAM, app versions, model settings and GPU driver. Keep unsuccessful runs with the settings that produced them.
 
 ## Earlier builds
 
 [Compare the Windows transfer pipeline and the Linux CUDA Unified Memory pilot](experiments/19-unified-memory.md) with the previous build. Each run includes three questions during a single render. The [concurrent baseline](experiments/19-unified-memory.md#when-the-apps-can-run-concurrently) shows when both apps can already coexist.
+
+The earlier Linux tests measured both image and video requests. [Responding sooner during image generation](experiments/19-unified-memory.md#same-linux-package-alternating-settings) added 3.54 s to the full image workflow.
+
+![Earlier CUDA Unified Memory comparison for Linux image and video jobs](media/unified-memory.svg)
 
 **29.18 seconds for three required LLM replies and a finished Qwen image.** In four Windows trials with the Performance configuration, llama.cpp and ComfyUI stayed running throughout. [Replay the measurements](../evidence/README.md) or [review the checks](experiments/18-word-check.md).
 
@@ -61,13 +84,15 @@ The [test client](../tools/check_stack.py) starts a timer at each sampler milest
 | **Pause to answer, mean** | **3.41** | **1.93** | **1.91** | **28.44** |
 | Wait for render, one control | 7.625 | 7.156 | 6.687 | 20.719 |
 
+![Time to first token at steps 2, 4 and 6 with pauses and with questions queued](media/first-token.svg)
+
 **Where did the 7.16 seconds at step 4 go?** The render had 1.828 s left. The next 5.328 s included switching the GPU back to Glimmer, answering the first question and starting the second reply. The queued control restored Glimmer with full byte readback. The pause runs used Performance transfers. The chart compares both workflows end to end, so the difference includes both scheduling and transfer settings.
 
 [Raw requests and transfer counters](../evidence/windows-word-check-4090.json) · [Conservative on the earlier build](experiments/17-stream.md#three-interruptions-during-a-single-render) · [Reproduce both workflows](experiments/18-word-check.md#reproduce)
 
 ## Three live apps on one RTX 4090
 
-[Three Performance runs](experiments/24-three-performance.md) used the packaged Rust controller on the same desktop. They tracked time from the LLM request to its first token, the end of the reply and the next image step. All three apps stayed running.
+[Three Performance runs](experiments/24-three-performance.md) used the packaged Rust controller on the same desktop. They tracked time from the LLM request to its first token, the end of the reply and the next image step. All three apps stayed running. The first token took 1.20–1.25 seconds. A [separate trace](experiments/09-three-workers.md) with an earlier controller and different pinning settings parked up to 46.9 GiB in RAM.
 
 ![Glimmer replying during two ComfyUI jobs in Performance mode](media/three-performance.svg)
 
@@ -107,11 +132,11 @@ In a separate test, two PyTorch processes took turns with **4.5 GiB of synthetic
 
 | Your workload | Current evidence |
 |---|---|
-| Windows 11 x64, one NVIDIA GPU, local llama.cpp and ComfyUI, enough host RAM | Experimental candidate. See the [Qwen results](../evidence/windows/qwen-16k) and the [small Windows handoff test](../evidence/windows-4090.json). |
+| Windows 11 x64, one NVIDIA GPU, local llama.cpp and ComfyUI, enough host RAM | [See the alpha.4 handoff](experiments/35-release.md#memory-and-priority) and [test your own pair](test-your-stack.md). |
 | Linux x86-64, NVIDIA CUDA VMM | [Run the Linux kit](linux.md). The native tests cover [three small clients](../evidence/linux-4070.json) and [two PyTorch workers](../evidence/linux-checkpoint-4070.json). The [launcher pilot](linux.md#launch-local-servers) detects incoming work on the configured server port. |
 | Glimmer 131K with Qwen Image | The [tray controller test](../evidence/tray-131k-4090.json) reused 65,538 cached tokens and resumed a busy renderer. A [separate near-limit test](experiments/08-handoff-cost.md) needed a pretokenized request to meet its timing window. |
 | Basalt RTX40 | Both [Qwen](../evidence/basalt-qwen-4090.json) and [DeepSeek](../evidence/basalt-deepseek-4090.json) resumed after a small worker ran. [Qwen released 3.45 GiB of mappings](experiments/11-basalt.md) and DeepSeek needed a smaller test cache. Use between requests. |
-| Wan video, 12 or 16 GiB GPUs | Wan's unrestricted pixel comparison failed. The 12 or 16 GiB test is pending. |
+| Wan video on Windows | On the 4090, [the unrestricted run changed pixels](qualification.md#why-pixel-equality-is-still-a-gate). With 8.5 GiB reserved, the 320-trial comparison matched all outputs. Windows results on 12 and 16 GiB GPUs are pending. |
 | Arbitrary CUDA programs, distributed multi-process serving, SSD spill, attaching to running apps | Outside the current scope. |
 
 For a machine-readable answer, use [compatibility.json](../compatibility.json). Run `python3 tools/evaluate.py --os windows` or select `linux` or `wsl2`. This replays saved event checks and recalculates measured transfer medians offline. It makes no changes and downloads nothing.

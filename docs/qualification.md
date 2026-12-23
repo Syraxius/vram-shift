@@ -1,17 +1,33 @@
-# What a handoff costs on one GPU
+# Hardware results and GPU handoff checks
 
-[Watch the 35-second live test](media/handoff-4090.webm) · [Inspect the events](../evidence/alpha-9486f4e/windows-image.json) · [Reproduce the builds](alpha.md)
-
-Measurements in this report are historical development runs. Revision identifiers refer to the original builds. See [evidence provenance](../evidence/README.md) for replay instructions.
+[Release measurements](experiments/35-release.md) · [How to read the comparisons](benchmarks.md#how-to-read-the-results) · [Machine-readable compatibility](../compatibility.json) · [Test your own apps](test-your-stack.md)
 
 ## Tested configurations
 
-| Platform | GPU | Workloads and results |
-| --- | --- | --- |
-| Windows 11 | GeForce RTX 4090 · 24 GiB | [Glimmer with two ComfyUI renders](experiments/24-three-performance.md) · [CUDA allocation test](experiments/23-windows-extension.md#one-contiguous-allocation) · [Basalt](experiments/11-basalt.md) |
-| Native Linux | GeForce RTX 4070 Laptop · 8 GiB | [Qwen3 with ComfyUI image and video workflows](linux.md#native-image-and-video-results) · [CUDA Unified Memory](experiments/19-unified-memory.md) |
+The [alpha.4 package tests](experiments/35-release.md#what-we-ran) used the published Windows and native Linux builds. Each link below gives the settings, comparison and outputs for a particular workload.
 
-For app versions, driver requirements and per-workload results, see the [compatibility data](../compatibility.json). To check another configuration, [compare a handoff with an uninterrupted run](test-your-stack.md).
+| System | Results from alpha.4 | Other builds and traces |
+| --- | --- | --- |
+| Windows 11 · RTX 4090 · 24 GiB | [Empty profile checks](experiments/35-release.md#before-adding-any-apps) · [llama.cpp + ComfyUI](experiments/35-release.md#llamacpp-and-comfyui) · [Basalt](experiments/35-release.md#basalt-inference) · [Three applications](experiments/35-release.md#memory-and-priority) | [Three runs](experiments/24-three-performance.md) · [Allocation test](experiments/23-windows-extension.md#one-contiguous-allocation) · [Basalt handoff](experiments/11-basalt.md) · [320 trials](#december-23-study) |
+| Native Linux · RTX 4070 Laptop · 8 GiB | [Two llama.cpp servers](experiments/35-release.md#two-llamacpp-servers) · [Wan with three replies](experiments/35-release.md#linux-video) · [Basalt handoff](experiments/35-release.md#memory-and-priority) | [Qwen3 with image and video](linux.md#native-image-and-video-results) · [CUDA Unified Memory](experiments/19-unified-memory.md) · [Render interruption](#native-linux-preemption) |
+
+### Check a different configuration
+
+1. **Identify the resources.** Open [Compatibility](../tray/README.md#check-compatibility) or run [`vramshiftctl status`](cli.md#find-the-command). Check the driver, device, free VRAM and available system RAM. Include space for parked data and the engines’ CPU offload. A model file’s size alone cannot predict peak use.
+2. **Verify the GPU.** Run [Diagnostics](../tray/README.md#check-gpu-sharing) on the idle card. The result covers the package and small CUDA workers. Validate your engine, allocator and plugins with an actual workload.
+3. **Use a known workload.** [Compare a handoff with an uninterrupted run](test-your-stack.md). Match context, resolution, batch size, seed, sampler and precision. Keep the original processes and job ID. Check decoded outputs, time to first token and time to both results. If both apps fit, include [ordinary simultaneous launches](test-your-stack.md#run-once).
+4. **Record the result.** Keep failures and settings together. The [local report tool](test-your-stack.md#contribute-another-gpu) summarizes a successful paired test. Review the summary before [sharing a result](https://github.com/Syraxius/vramshift-unified-memory/issues/new?template=hardware.yml). Nothing is uploaded automatically.
+
+### Coverage by feature
+
+- **Scheduling.** Windows supports selected CUDA paths. Native Linux switches at idle by default. To interrupt an active render, [enable it on the ComfyUI entry](linux.md#experimental-render-interruption) and start a new process. A server already running outside the launcher cannot join retroactively.
+- **Oversized allocations.** Each active workload normally needs to fit on its turn. The [Windows host extension](cli.md#windows-host-extension) and [Linux managed memory](linux.md#cuda-unified-memory-for-llamacpp) apply to eligible allocations. Neither setting guarantees that an arbitrary model will load.
+- **Multiple GPUs.** The [group scheduler](gpu-groups.md) reserves the GPUs required by a split model together and preserves the originating device of each allocation. The policy has simulation coverage and awaits physical multi-card validation.
+- **Output fidelity.** Review [Basalt cache sizes](experiments/35-release.md#why-the-chart-stops-at-4096-slots) and [Wan guidance under memory pressure](#why-pixel-equality-is-still-a-gate). Confirm output for your own settings before relying on a new configuration.
+
+## Development runs
+
+The following measurements refer to the original builds. [Watch a 35-second Windows handoff](media/handoff-4090.webm) · [Inspect the events](../evidence/alpha-9486f4e/windows-image.json) · [Reproduce builds](alpha.md) · [Replay saved evidence](../evidence/README.md)
 
 ## Native Linux preemption
 

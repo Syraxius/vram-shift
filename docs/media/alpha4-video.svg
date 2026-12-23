@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 488" width="900" height="488" role="img">
+<title>Can the agent answer while Wan keeps rendering?</title>
+<desc>Wait for Wan to finish. First token in 8607 ms. Total time 16.01 s. Pause for each reply. First token in 3017 ms. Total time 30.98 s. Pause + Unified Memory. First token in 1316 ms. Total time 20.07 s. VRAMShift · Shared GPU. First token in 39 ms. Total time 13.28 s. Standalone · Both fit. First token in 38 ms. Total time 13.13 s.</desc>
+<rect width="900" height="488" rx="18" fill="#0e1e31"/>
+<g font-family="Segoe UI, Arial, Liberation Sans, sans-serif">
+<text x="30" y="46" font-size="25" fill="#f2f7ff" text-anchor="start" font-weight="700">Can the agent answer while Wan keeps rendering?</text>
+<text x="30" y="82" font-size="18" fill="#b3c7de" text-anchor="start" font-weight="400">Linux  ·  RTX 4070 Laptop 8 GiB  ·  Qwen3 4B + Wan 2.1 1.3B in ComfyUI</text>
+<text x="30" y="128" font-size="18" fill="#f2f7ff" text-anchor="start" font-weight="600">Scheduling mode</text>
+<text x="316" y="128" font-size="18" fill="#f2f7ff" text-anchor="start" font-weight="600">Wait for first token</text>
+<text x="605" y="128" font-size="18" fill="#f2f7ff" text-anchor="start" font-weight="600">All three replies + video</text>
+<path d="M30 144H870" stroke="#2a4059"/>
+<text x="30" y="182" font-size="18" fill="#79b0ff" text-anchor="start" font-weight="600">Wait for Wan to finish</text>
+<rect x="316" y="165.00" width="158.00" height="22.00" rx="5" fill="#2a4059"/>
+<rect x="316" y="165.00" width="158.00" height="22.00" rx="5" fill="#79b0ff"/>
+<text x="579" y="182" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="700">8.61 s</text>
+<rect x="605" y="165.00" width="158.00" height="22.00" rx="5" fill="#2a4059"/>
+<rect x="605" y="165.00" width="81.63" height="22.00" rx="5" fill="#79b0ff"/>
+<text x="868" y="182" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="700">16.01 s</text>
+<text x="30" y="236" font-size="18" fill="#b3a6ff" text-anchor="start" font-weight="600">Pause for each reply</text>
+<rect x="316" y="219.00" width="158.00" height="22.00" rx="5" fill="#2a4059"/>
+<rect x="316" y="219.00" width="55.38" height="22.00" rx="5" fill="#b3a6ff"/>
+<text x="579" y="236" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="700">3.02 s</text>
+<rect x="605" y="219.00" width="158.00" height="22.00" rx="5" fill="#2a4059"/>
+<rect x="605" y="219.00" width="158.00" height="22.00" rx="5" fill="#b3a6ff"/>
+<text x="868" y="236" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="700">30.98 s</text>
+<text x="30" y="290" font-size="18" fill="#ffc181" text-anchor="start" font-weight="600">Pause + Unified Memory</text>
+<rect x="316" y="273.00" width="158.00" height="22.00" rx="5" fill="#2a4059"/>
+<rect x="316" y="273.00" width="24.16" height="22.00" rx="5" fill="#ffc181"/>
+<text x="579" y="290" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="700">1.32 s</text>
+<rect x="605" y="273.00" width="158.00" height="22.00" rx="5" fill="#2a4059"/>
+<rect x="605" y="273.00" width="102.34" height="22.00" rx="5" fill="#ffc181"/>
+<text x="868" y="290" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="700">20.07 s</text>
+<text x="30" y="344" font-size="18" fill="#58e6ca" text-anchor="start" font-weight="600">VRAMShift · Shared GPU</text>
+<rect x="316" y="327.00" width="158.00" height="22.00" rx="5" fill="#2a4059"/>
+<rect x="316" y="327.00" width="0.72" height="22.00" rx="5" fill="#58e6ca"/>
+<text x="579" y="344" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="700">39 ms</text>
+<rect x="605" y="327.00" width="158.00" height="22.00" rx="5" fill="#2a4059"/>
+<rect x="605" y="327.00" width="67.74" height="22.00" rx="5" fill="#58e6ca"/>
+<text x="868" y="344" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="700">13.28 s</text>
+<text x="30" y="398" font-size="18" fill="#b3c7de" text-anchor="start" font-weight="600">Standalone · Both fit</text>
+<rect x="316" y="381.00" width="158.00" height="22.00" rx="5" fill="#2a4059"/>
+<rect x="316" y="381.00" width="0.70" height="22.00" rx="5" fill="#b3c7de"/>
+<text x="579" y="398" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="700">38 ms</text>
+<rect x="605" y="381.00" width="158.00" height="22.00" rx="5" fill="#2a4059"/>
+<rect x="605" y="381.00" width="66.96" height="22.00" rx="5" fill="#b3c7de"/>
+<text x="868" y="398" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="700">13.13 s</text>
+<path d="M30 431H870" stroke="#2a4059"/>
+<text x="30" y="462" font-size="17" fill="#b3c7de" text-anchor="start" font-weight="400">Medians of 9 questions and 3 videos per mode. Both scales start at zero.</text>
+</g>
+</svg>

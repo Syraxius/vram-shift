@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 366" width="900" height="366" role="img">
+<title>How quickly can Glimmer reply during two ComfyUI jobs?</title>
+<desc>Windows  ·  RTX 4090 24 GiB  ·  One alpha.4 run  ·  Time from asking Glimmer. Glimmer · First token in 1.25 s. Glimmer · Reply complete in 1.70 s. Qwen Image · Next step in 3.55 s. Wan resumed the same video. The image and all 33 frames matched the solo runs.</desc>
+<rect width="900" height="366" rx="18" fill="#0e1e31"/>
+<g font-family="Segoe UI, Arial, Liberation Sans, sans-serif">
+<text x="30" y="46" font-size="25" fill="#f2f7ff" text-anchor="start" font-weight="700">How quickly can Glimmer reply during two ComfyUI jobs?</text>
+<text x="30" y="81" font-size="18" fill="#b3c7de" text-anchor="start" font-weight="400">Windows  ·  RTX 4090 24 GiB  ·  One alpha.4 run  ·  Time from asking Glimmer</text>
+<path d="M305.0 104V260" stroke="#2a4059"/>
+<text x="305.0" y="287" font-size="17" fill="#b3c7de" text-anchor="middle" font-weight="400">0 s</text>
+<path d="M418.8 104V260" stroke="#2a4059"/>
+<text x="418.75" y="287" font-size="17" fill="#b3c7de" text-anchor="middle" font-weight="400">1 s</text>
+<path d="M532.5 104V260" stroke="#2a4059"/>
+<text x="532.5" y="287" font-size="17" fill="#b3c7de" text-anchor="middle" font-weight="400">2 s</text>
+<path d="M646.2 104V260" stroke="#2a4059"/>
+<text x="646.25" y="287" font-size="17" fill="#b3c7de" text-anchor="middle" font-weight="400">3 s</text>
+<path d="M760.0 104V260" stroke="#2a4059"/>
+<text x="760.0" y="287" font-size="17" fill="#b3c7de" text-anchor="middle" font-weight="400">4 s</text>
+<text x="30" y="137" font-size="19" fill="#f2f7ff" text-anchor="start" font-weight="600">Glimmer · First token</text>
+<rect x="305" y="117.00" width="142.19" height="26.00" rx="5" fill="#58e6ca"/>
+<text x="870" y="137" font-size="22" fill="#58e6ca" text-anchor="end" font-weight="700">1.25 s</text>
+<text x="30" y="188" font-size="19" fill="#f2f7ff" text-anchor="start" font-weight="600">Glimmer · Reply complete</text>
+<rect x="305" y="168.00" width="193.72" height="26.00" rx="5" fill="#58e6ca"/>
+<text x="870" y="188" font-size="22" fill="#58e6ca" text-anchor="end" font-weight="700">1.70 s</text>
+<text x="30" y="239" font-size="19" fill="#f2f7ff" text-anchor="start" font-weight="600">Qwen Image · Next step</text>
+<rect x="305" y="219.00" width="403.47" height="26.00" rx="5" fill="#ffc181"/>
+<text x="870" y="239" font-size="22" fill="#ffc181" text-anchor="end" font-weight="700">3.55 s</text>
+<text x="30" y="337" font-size="18" fill="#b3c7de" text-anchor="start" font-weight="400">Wan resumed the same video. The image and all 33 frames matched the solo runs.</text>
+</g>
+</svg>

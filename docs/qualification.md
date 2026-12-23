@@ -55,6 +55,27 @@ A [diagnostic build](../evidence/windows/profile-qwen.jsonl) measured 1.608 s in
 
 ## 320 trials on one RTX 4090
 
+### December 23 study
+
+[All 320 observations](../evidence/matrix-d433ab5) were recorded with the Windows development harness based on `d433ab5`, on the 24 GiB RTX 4090 with 128 GiB RAM. The controller test processes used eight efficiency cores at below-normal priority. This run predates [the packaged alpha.4 tests](experiments/35-release.md). Wan reserved 8.5 GiB. Each row includes ten matched repetitions of all four modes. The question comes after sampling step 2. Times are medians in seconds. Extra render time compares pausing with deferring. Overhead compares an uncontended managed render with a solo run.
+
+| Render | Context | Started first | Wait if deferred | Wait if interrupted | Extra render time | Uncontended overhead |
+| --- | ---: | --- | ---: | ---: | ---: | ---: |
+| Qwen Image | 16K | Glimmer | 7.09 | 4.53 | 9.37 | -0.14% |
+| Qwen Image | 16K | ComfyUI | 7.05 | 4.51 | 9.35 | -0.51% |
+| Qwen Image | 131K | Glimmer | 7.55 | 5.01 | 9.68 | -0.51% |
+| Qwen Image | 131K | ComfyUI | 7.54 | 4.97 | 9.66 | 0.88% |
+| Wan video | 16K | Glimmer | 153.41 | 4.05 | 8.38 | 6.40% |
+| Wan video | 16K | ComfyUI | 153.44 | 4.07 | 8.47 | 6.32% |
+| Wan video | 131K | Glimmer | 154.03 | 4.62 | 8.91 | 6.31% |
+| Wan video | 131K | ComfyUI | 153.99 | 4.66 | 8.72 | 6.41% |
+
+All 80 sets matched on decoded pixels. The deferred and interrupted replies matched on generated tokens and answer digests. All groups reduced the wait for an answer. **The four Wan groups missed the 5% uncontended overhead target.** All four Qwen Image groups met it. Timing differences between studies cannot isolate a cause because launch conditions also changed.
+
+Run `python3 tools/matrix_report.py evidence/matrix-d433ab5` to replay the complete study. The earlier comparison remains available under `windows_repeated` in the offline evaluator.
+
+### Earlier study
+
 [Download the raw observations and input manifests](../evidence/matrix-9486f4e). This completed run used the Windows development harness from **9486f4e**, a 24 GiB 4090, 128 GiB system RAM and an **8.5 GiB reserve for Wan**. We tested two workloads, two Glimmer contexts, both launch orders and four scheduling modes, ten times each. The packaged Rust controller has separate tests.
 
 The clock starts when the agent wants a reply after sampling step 2. Deferral includes waiting to send the request until rendering finishes. Interruption lets Glimmer answer before step 3. The times below are medians in seconds. Extra render time compares interruption against deferral. The final column compares managed rendering with no competing request against rendering alone.

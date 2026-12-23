@@ -32,9 +32,9 @@ Run these after the executable above. Each operation returns one JSON object on 
 | `watch ID --instance INSTANCE --prompt PROMPT_ID --timeout SECONDS` | Return a [single job event](local-agent.md#wait-for-a-job-or-an-alarm) to the agent host. |
 | `check` | Verify the local manifest, native library and Lean policy recovery offline. Append `--gpu --report NEW_FILE` to include the CUDA test and save its report. |
 | `tune sweep LOG --model GGUF` | Generate a bounded list of native llama.cpp batch and placement candidates. Also accepts `--layers N`. See [safe comparisons](oversize.md#confirm-an-optimization). |
-| `tune pair-key FIRST_ID SECOND_ID` | Get the ordered profile key for two bounded shared apps on the local GPU. Development build. |
-| `tune pair FILE` | Compare two rounds of sequential and overlapping jobs, including wait time and output hashes. Development build. |
-| `start ID --revision REV --pair FILE` | Check the study and available memory when starting the second app. Development build. |
+| `tune pair-key FIRST_ID SECOND_ID` | Get the ordered profile key for two bounded shared apps on the local GPU. Available in alpha.4. |
+| `tune pair FILE` | Compare two rounds of sequential and overlapping jobs, including wait time and output hashes. Available in alpha.4. |
+| `start ID --revision REV --pair FILE` | Check the study and available memory when starting the second app. Available in alpha.4. |
 | `tune confirm FIRST SECOND` | Confirm a candidate on two comparison files with distinct case IDs. Uses the matching Lean binary. Leaves running apps and saved settings untouched. |
 | `tune compare FILE` | [Compare matched local runs](oversize.md#compare-settings-for-any-model) on any engine. Returns a recommendation and per-candidate results. The command leaves running apps and saved settings untouched. |
 | `tune inspect MODEL` | Summarize a local GGUF v3 or safetensors header. Returns counts and eligible expert layout without loading the model on a GPU. |

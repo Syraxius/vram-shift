@@ -1,0 +1,55 @@
+"""The README should reject mismatched outputs or incomplete paired samples."""
+import json
+from pathlib import Path
+import unittest
+
+from tools import replay_release as study
+from tools.matrix_report import report
+
+
+class AlphaFourTests(unittest.TestCase):
+    def setUp(self):
+        self.data = json.loads(study.ARCHIVE.read_bytes())
+
+    def test_release_and_control_counts(self):
+        result = study.replay(self.data)
+        win = result["windows"]
+        self.assertEqual(win["images"]["trigger"]["concurrent"]["early"], 12)
+        self.assertEqual(win["images"]["both"]["serial"]["cases"], 8)
+        self.assertEqual(win["allocation"]["checked_mib"], 25 * 1024)
+        self.assertEqual(win["basalt"]["large_changes"]["full4_vs_full7"],
+                         ["p2048", "p1536", "p3072"])
+        self.assertNotIn("full7", win["basalt"])
+        linux = result["linux"]
+        self.assertEqual(linux["servers"]["gpu"]["approved"], 0)
+        self.assertEqual(linux["servers"]["spread"]["pairs"], 12)
+        self.assertEqual(linux["wan"]["adaptive"]["first_ms"], 39)
+
+    def test_release_rejects_mismatches(self):
+        for field, key, value in [
+            (self.data["images"]["trigger"]["rounds"][-1], "pixels", "0"*64),
+            (self.data["images"]["both"]["rounds"][0], "tokens", 63),
+            (self.data["images"]["more"]["screen"]["rounds"][0], "serial_us", 0),
+            (self.data["videos"]["m1"]["checkpoints"][1], "managed_memory", False),
+            (self.data["videos"]["a2"], "total_ms", 1),
+            (self.data["videos"]["d1"], "frame_sha256", []),
+            (self.data["servers"]["spread"]["rounds"][0][0]["serial"], "outputs", ["1"*64]*2),
+            (self.data["basalt"]["split7"]["rows"][1], "sha256", "0"*64),
+            (self.data["basalt"]["native4"], "workers", 6),
+            (self.data["allocation"], "prefix_mib", 0),
+            (self.data["three"], "same_instances", False),
+            (self.data["basalt_linux"], "second", "0"*64),
+            (self.data, "revision", "0"*40),
+        ]:
+            with self.subTest(key=key):
+                original, field[key] = field[key], value
+                with self.assertRaises(ValueError):
+                    study.replay(self.data)
+                field[key] = original
+
+    def test_timing_is_separate_from_correctness(self):
+        matrix = report(Path(__file__).resolve().parents[1] / "evidence/matrix-d433ab5")
+        self.assertTrue(matrix["complete"])
+        self.assertEqual(matrix["observed"], 320)
+        self.assertFalse(matrix["timing_pass"])
+        self.assertEqual([g["group"][1] for g in matrix["groups"] if not g["timing_pass"]], ["wan"]*4)

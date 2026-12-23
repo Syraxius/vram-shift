@@ -1,6 +1,10 @@
 # GPU sharing benchmarks for local AI
 
-[Compare the new Windows transfer pipeline and the Linux CUDA Unified Memory pilot](experiments/19-unified-memory.md) with the previous build. Each run includes three questions during a single render. The [concurrent baseline](experiments/19-unified-memory.md#when-the-apps-can-run-concurrently) shows when both apps can already coexist.
+**Start with [the alpha.4 release tests](experiments/35-release.md).** See how model placement, the number of CPU workers and overlapping requests affect end-to-end time. The [raw archive](../evidence/alpha4.json) includes direct Basalt and Standalone Linux controls. The separate [320-trial Windows comparison](qualification.md#320-trials-on-one-rtx-4090) covers both launch orders and two context sizes.
+
+## Earlier builds
+
+[Compare the Windows transfer pipeline and the Linux CUDA Unified Memory pilot](experiments/19-unified-memory.md) with the previous build. Each run includes three questions during a single render. The [concurrent baseline](experiments/19-unified-memory.md#when-the-apps-can-run-concurrently) shows when both apps can already coexist.
 
 **29.18 seconds for three required LLM replies and a finished Qwen image.** In four Windows trials with the Performance configuration, llama.cpp and ComfyUI stayed running throughout. [Replay the measurements](../evidence/README.md) or [review the checks](experiments/18-word-check.md).
 
@@ -18,7 +22,7 @@ On a Windows RTX 4090, [12 mid-render questions](experiments/33-concurrent.md) w
 
 ## Single-model inference
 
-[CPU placement on Windows](experiments/32-inference-placement.md) reduced total time for 12 Qwen4 replies from 17.35 to 15.44 seconds with seven Basalt workers, and from 11.91 to 10.37 seconds on fresh prompts. The larger combined gain shown in the [README](../README.md#can-one-model-run-faster) starts with four workers. Both comparisons used the same eight-core allowance and 4,096 GPU expert slots. Choose a larger GPU cache where possible. [Test your own CPU layout](oversize.md#tune-cpu-offload).
+[CPU placement on Windows](experiments/32-inference-placement.md) reduced total time for 12 Qwen4 replies from 17.35 to 15.44 seconds with seven Basalt workers, and from 11.91 to 10.37 seconds on fresh prompts. The [alpha.4 rerun](experiments/35-release.md#basalt-inference) also measures direct Basalt at the same settings. Both comparisons used the same eight-core allowance and 4,096 GPU expert slots. Choose a larger GPU cache where possible. [Test your own CPU layout](oversize.md#tune-cpu-offload).
 
 ## A coding session during a render
 

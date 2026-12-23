@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 355" width="900" height="355" role="img">
+<title>Two llama.cpp servers, one GPU</title>
+<desc>Grouped cores, In sequence. 62.42 s. Spread cores, In sequence. 48.39 s. Spread cores, Together. 42.20 s.</desc>
+<rect width="900" height="355" rx="18" fill="#0e1e31"/>
+<g font-family="Segoe UI, Arial, Liberation Sans, sans-serif">
+<text x="30" y="46" font-size="25" fill="#f2f7ff" text-anchor="start" font-weight="700">Two llama.cpp servers, one GPU</text>
+<text x="30" y="80" font-size="18" fill="#b3c7de" text-anchor="start" font-weight="400">Linux  ·  RTX 4070 Laptop 8 GiB  ·  Qwen3 4B  ·  12 pairs of replies with CPU offload</text>
+<text x="30" y="124" font-size="19" fill="#f2f7ff" text-anchor="start" font-weight="600">Grouped cores</text>
+<text x="30" y="146" font-size="17" fill="#b3c7de" text-anchor="start" font-weight="400">In sequence</text>
+<rect x="210" y="115.00" width="505.00" height="27.00" rx="5" fill="#79b0ff"/>
+<text x="870" y="135" font-size="22" fill="#79b0ff" text-anchor="end" font-weight="700">62.42 s</text>
+<text x="30" y="184" font-size="19" fill="#f2f7ff" text-anchor="start" font-weight="600">Spread cores</text>
+<text x="30" y="206" font-size="17" fill="#b3c7de" text-anchor="start" font-weight="400">In sequence</text>
+<rect x="210" y="175.00" width="391.47" height="27.00" rx="5" fill="#b3a6ff"/>
+<text x="870" y="195" font-size="22" fill="#b3a6ff" text-anchor="end" font-weight="700">48.39 s</text>
+<text x="30" y="244" font-size="19" fill="#f2f7ff" text-anchor="start" font-weight="600">Spread cores</text>
+<text x="30" y="266" font-size="17" fill="#b3c7de" text-anchor="start" font-weight="400">Together</text>
+<rect x="210" y="235.00" width="341.41" height="27.00" rx="5" fill="#58e6ca"/>
+<text x="870" y="255" font-size="22" fill="#58e6ca" text-anchor="end" font-weight="700">42.20 s</text>
+<path d="M30 292H870" stroke="#2a4059"/>
+<text x="30" y="329" font-size="17" fill="#b3c7de" text-anchor="start" font-weight="400">Same eight cores. Both servers use both L2 caches in the last two runs.</text>
+<text x="870" y="330" font-size="20" fill="#58e6ca" text-anchor="end" font-weight="700">32.4% less time</text>
+</g>
+</svg>

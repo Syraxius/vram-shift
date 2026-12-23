@@ -38,7 +38,7 @@ In 14 controlled turns with two 64 MiB blocks, the worker restored the hot block
 
 ### Glimmer and ComfyUI
 
-The application check uses llama.cpp with Muse Glimmer 1.5 30B and a 131,072-token context alongside ComfyUI 0.49.0 with [Qwen Image 2.1](../../workflows/qwen.json). The LLM device budget was deliberately reduced to 16 GiB, with a 4 GiB host allowance. The Glimmer test exceeded its configured VRAM budget. The [25 GiB allocation test](#one-contiguous-allocation) exceeded the card’s physical VRAM with a single buffer. A single model larger than the card’s physical VRAM remains untested.
+The application check uses llama.cpp with Muse Glimmer 1.5 30B and a 131,072-token context alongside ComfyUI 0.49.0 with [Qwen Image 2.1](../../workflows/qwen.json). The LLM device budget was deliberately reduced to 16 GiB, with a 4 GiB host allowance. The Glimmer test exceeded its configured VRAM budget. The [25 GiB allocation test](#one-contiguous-allocation) exceeded the card’s physical VRAM with a single buffer. A later [27 GiB model test](35-release.md#llamacpp-and-comfyui) used llama.cpp CPU offload. It did not use this host-extension path.
 
 In the final paired run, the controller observed **2,536 MiB** in the LLM's host extension. The LLM answered all three questions before the image finished, with first tokens in 3.562, 3.281 and 3.360 seconds. The run took 33.234 seconds. The same workers stayed alive and the image and three reply hashes matched the sequential control. The control took 17.141 seconds and delivered all replies after rendering. This comparison checks capacity and continuity. A single run per mode with different interruption timing cannot establish a speedup.
 

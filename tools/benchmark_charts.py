@@ -42,18 +42,21 @@ def figure(title, description, height, elements):
 
 
 def video_reply(_):
-    rows = load_archive(MEDIA.parents[1] / "evidence/matrix-9486f4e/wan-131072")
+    rows = load_archive(MEDIA.parents[1] / "evidence/matrix-d433ab5/wan-131072")
     rows = [r for r in rows if r["order"] == "llm-image"]
     group, = compare(rows)
-    if not group["timing_pass"] or group["n"] != 10:
+    # This newer run passed output checks but missed the solo overhead target.
+    # Keep the qualification result visible next to the latency result.
+    if group["n"] != 10 or group["timing_pass"] or group["solo_overhead"] <= .05:
         raise ValueError("Incomplete Wan comparison")
     def wait(mode):
         return median(check_trial(r)["ttft_ms"] for r in rows if r["mode"] == mode)
     before, after = wait("deferred"), wait("interrupt")
     cost = seconds(group["render_vs_deferred_ms"])
+    solo = f'With no questions, managed Wan took {group["solo_overhead"]:.1%} longer than Wan alone. Target below 5%.'
     desc = (f"Median wait for the first token. Waiting for Wan to finish took {seconds(before)}. "
-            f"Pausing Wan took {seconds(after)}. The render took {cost} longer.")
-    elements = [label(30, 82, "Wan video · Glimmer 131K · Windows RTX 4090 · Median of 10 runs per mode", 18)]
+            f"Pausing Wan took {seconds(after)}. The render took {cost} longer. {solo}")
+    elements = [label(30, 82, "Windows RTX 4090  ·  Wan + Glimmer 131K  ·  10 runs per mode  ·  Build d433ab5", 18)]
     start, scale = 292, 466 / 165000
     for tick in (0, 40, 80, 120, 160):
         x = start + tick * 1000 * scale
@@ -64,14 +67,24 @@ def video_reply(_):
         elements += [label(30, y+7, name, 20, WHITE, weight=600), bar(start, y-14, ms*scale, 28, color),
                      label(870, y+7, seconds(ms), 21, color, "end", 700)]
     elements += [label(30, 285, f"First token {seconds(before-after)} sooner", 21, MINT, weight=700),
-                 label(870, 285, f"Video render took {cost} longer", 19, anchor="end")]
-    return figure("How long until the LLM starts replying during a video render?", desc, 318, elements)
+                 label(870, 285, f"Video render took {cost} longer", 19, anchor="end"),
+                 label(30, 323, solo, 17)]
+    return figure("How long until the LLM starts replying during a video render?", desc, 347, elements)
 
 
 def nested(_):
     runs, times = replay_three()
     n = len(runs)
     sub = f"Windows · RTX 4090 24 GiB · Performance · Median of {n} runs from the LLM request"
+    return handoff(times, sub)
+
+
+def release_three(report):
+    return handoff(report["windows"]["three"],
+                   "Windows  ·  RTX 4090 24 GiB  ·  One alpha.4 run  ·  Time from asking Glimmer")
+
+
+def handoff(times, sub):
     elements = [label(30, 81, sub, 18)]
     origin, limit = 305, max(4, int(times["resume_ms"] / 1000) + 1)
     scale = 455 / limit
@@ -287,16 +300,162 @@ def unified(_):
                   " ".join(description), 456, elements)
 
 
+
+def savings(a, b):
+    return f"{100*(1-b/a):.1f}% less time"
+
+
+def release_pairs(report):
+    runs = report["windows"]["images"]
+    elements = [label(30, 79, "Windows  ·  RTX 4090 24 GiB  ·  Qwen3.5 35B in llama.cpp + Qwen Image 2.1 in ComfyUI"),
+                label(30, 119, "Mean time per pair", 18, WHITE, weight=600),
+                label(870, 119, "Time until both outputs are ready", 17, anchor="end")]
+    desc = []
+    for idx, (key, caption) in enumerate([("both", "Both ready at the start"), ("trigger", "Question at step 2 of 8")]):
+        modes = runs[key]
+        base, overlap = (modes[k]["total_s"]/modes[k]["cases"] for k in ("serial", "concurrent"))
+        y = 154+idx*116
+        elements += [f'<path d="M30 {y-21}H870" stroke="{GRID}"/>',
+                     label(30, y+11, caption, 19, WHITE, weight=600),
+                     label(30, y+42, f'{modes["serial"]["cases"]} matched pairs', 17),
+                     label(30, y+70, savings(base, overlap), 18, MINT, weight=700)]
+        for j, (duration, mode, color) in enumerate([(base, "In sequence", BLUE), (overlap, "Together", MINT)]):
+            top = y-4+j*40
+            elements += [bar(275, top, duration*68, 32, color),
+                         label(287, top+22, mode, 17, "#0e1e31", weight=700),
+                         label(870, top+23, seconds(duration*1000), 20, color, "end", 700)]
+        desc.append(f"{caption}. In sequence {base:.2f} s. Together {overlap:.2f} s.")
+    elements += [f'<path d="M30 356H870" stroke="{GRID}"/>',
+                 label(30, 389, "Same precision, CPU offload and GPU budgets. All images and replies matched.", 18)]
+    return figure("How fast can I get the image and the answer?", " ".join(desc), 414, elements)
+
+
+def release_cpus(report):
+    results = report["windows"]["basalt"]
+    names = ["native4", "group4", "group7", "split7", "direct7"]
+    rows = [("Basalt", "4 workers", "2 caches", BLUE),
+            ("+ VRAMShift", "4 workers", "2 caches", BLUE),
+            ("+ VRAMShift", "7 workers", "2 caches", LAVENDER),
+            ("+ VRAMShift", "7 workers", "4 caches", MINT),
+            ("Basalt", "7 workers", "4 caches", MUTED)]
+    values = [[results[prefix+n]["total_ms"] for n in names] for prefix in ("", "fresh-")]
+    scale = 140 / max(map(max, values))
+    el = [label(30, 80, "Qwen4-35B-A3B  ·  Windows RTX 4090  ·  4,096 GPU expert slots  ·  Eight CPU cores"),
+          label(30, 130, "Basalt launch", 17, WHITE, weight=600),
+          label(184, 130, "CPU pool", 17, WHITE, weight=600),
+          label(300, 130, "L2 layout", 17, WHITE, weight=600),
+          label(418, 130, "12 prompts", 17, WHITE, weight=600),
+          label(658, 130, "12 fresh prompts", 17, WHITE, weight=600),
+          f'<path d="M30 145H870" stroke="{GRID}"/>']
+    desc = []
+    for i, (mode, pool, caches, color) in enumerate(rows):
+        y = 175 + i * 48
+        if i == 3:
+            el.append(bar(18, y-27, 864, 42, "#15394a"))
+        for x, caption in [(30, mode), (184, pool), (300, caches)]:
+            el.append(label(x, y, caption, 17, MINT if i == 3 else WHITE, weight=700 if i==3 else 400))
+        for j, x in enumerate([418, 658]):
+            ms = values[j][i]
+            el += [bar(x, y-16, ms*scale, 20, color), label(x+212, y, seconds(ms), 17, color, "end", 600)]
+        desc.append(f"{mode}, {pool}, {caches}. {seconds(values[0][i])} and {seconds(values[1][i])}.")
+    el += [f'<path d="M30 392H870" stroke="{GRID}"/>',
+           label(30, 423, "Total time per set after warmup. The last row uses the same tuning directly in Basalt.", 17)]
+    return figure("Where does the Basalt speedup come from?", " ".join(desc), 450, el)
+
+
+def release_linux(report):
+    results = report["linux"]["servers"]
+    a, b = results["grouped"], results["spread"]
+    rows = [("Grouped cores", "In sequence", a["serial_s"], BLUE),
+            ("Spread cores", "In sequence", b["serial_s"], LAVENDER),
+            ("Spread cores", "Together", b["concurrent_s"], MINT)]
+    el = [label(30, 80, "Linux  ·  RTX 4070 Laptop 8 GiB  ·  Qwen3 4B  ·  12 pairs of replies with CPU offload")]
+    desc = []
+    for i, (title, mode, value, color) in enumerate(rows):
+        y = 124+i*60
+        el += [label(30, y, title, 19, WHITE, weight=600), label(30, y+22, mode, 17),
+               bar(210, y-9, 505*value/a["serial_s"], 27, color),
+               label(870, y+11, seconds(value*1000), 22, color, "end", 700)]
+        desc.append(f"{title}, {mode}. {seconds(value*1000)}.")
+    el += [f'<path d="M30 292H870" stroke="{GRID}"/>',
+           label(30, 329, "Same eight cores. Both servers use both L2 caches in the last two runs.", 17),
+           label(870, 330, savings(a["serial_s"], b["concurrent_s"]), 20, MINT, "end", 700)]
+    return figure("Two llama.cpp servers, one GPU", " ".join(desc), 355, el)
+
+
+def release_video(report):
+    data = report["linux"]["wan"]
+    names = [("sequential", "Wait for Wan to finish", BLUE), ("interrupt", "Pause for each reply", LAVENDER),
+             ("managed", "Pause + Unified Memory", GOLD), ("adaptive", "VRAMShift · Shared GPU", MINT),
+             ("concurrent", "Standalone · Both fit", MUTED)]
+    top = [label(30, 82, "Linux  ·  RTX 4070 Laptop 8 GiB  ·  Qwen3 4B + Wan 2.1 1.3B in ComfyUI"),
+           label(30, 128, "Scheduling mode", 18, WHITE, weight=600),
+           label(316, 128, "Wait for first token", 18, WHITE, weight=600),
+           label(605, 128, "All three replies + video", 18, WHITE, weight=600),
+           f'<path d="M30 144H870" stroke="{GRID}"/>']
+    desc = []
+    for idx, (key, name, color) in enumerate(names):
+        entry = data[key]
+        y = 182+idx*54
+        top.append(label(30, y, name, 18, color, weight=600))
+        for field, x in [("first_ms", 316), ("total_ms", 605)]:
+            value = entry[field]
+            scale = 158/max(r[field] for r in data.values())
+            text = seconds(value) if value >= 1000 else f"{value} ms"
+            top += [bar(x, y-17, 158, 22, GRID), bar(x, y-17, value*scale, 22, color),
+                    label(x+263, y, text, 18, WHITE, "end", 700)]
+        desc.append(f'{name}. First token in {entry["first_ms"]} ms. Total time {seconds(entry["total_ms"])}.')
+    top += [f'<path d="M30 431H870" stroke="{GRID}"/>',
+            label(30, 462, "Medians of 9 questions and 3 videos per mode. Both scales start at zero.", 17)]
+    return figure("Can the agent answer while Wan keeps rendering?", " ".join(desc), 488, top)
+
+
+def capacity(report):
+    alloc = report["windows"]["allocation"]
+    data = json.loads((MEDIA.parents[1] / "evidence/windows-file-4090.json").read_bytes())
+    run = data["stack"][3]
+    saved = run["transfer_bytes"][0]
+    if not (run["backing"] and run["passed"] and run["matches_control"]
+            and saved["role"] == "llm" and saved["kind"] == "copied"
+            and 0 < saved["file_bytes"] < saved["logical_bytes"]):
+        raise ValueError("Expected the verified file-backed snapshot")
+    kept, disk = (saved["logical_bytes"] - saved["file_bytes"])/2**30, saved["file_bytes"]/2**30
+    left, right = alloc["prefix_mib"]/1024, alloc["ram_mib"]/1024
+    results = [
+        ("One CUDA allocation", f"{left+right:.0f} GiB", left, right, MINT, BLUE,
+         f"{left:.0f} GiB in VRAM", f"{right:.0f} GiB in RAM",
+         "One pointer crossed both pools. Every byte matched after the GPU switched jobs."),
+        ("Glimmer snapshot", f"{kept+disk:.2f} GiB", kept, disk, BLUE, LAVENDER,
+         f"{kept:.2f} GiB private", f"{disk:.2f} GiB reused from the GGUF file",
+         "An earlier file-backed run kept only the unmatched portion in private storage.")]
+    el = [label(30, 81, "Windows RTX 4090  ·  24 GiB VRAM  ·  Two separate tests, each bar shows its own total", 17)]
+    desc = []
+    for i, (title, total, a, b, c1, c2, l1, l2, hint) in enumerate(results):
+        y, w = 120 + 137*i, 834*a/(a+b)
+        el += [label(30, y, title, 20, WHITE, weight=600), label(870, y, total, 20, WHITE, "end", 700),
+               bar(30, y+15, w, 40, c1), bar(36+w, y+15, 834-w, 40, c2),
+               label(30+w/2, y+41, l1, 18, "#0e1e31", "middle", 700),
+               label(36+w+(834-w)/2, y+41, l2, 18, "#0e1e31", "middle", 700),
+               label(30, y+84, hint, 17)]
+        desc.append(f"{title}. {l1} and {l2}. {hint}")
+    return figure("Where does the extra capacity come from?", " ".join(desc), 371, el)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="Fail if a committed chart is out of date.")
     args = parser.parse_args()
+    from tools.replay_release import load
+    results = load()
     data = stack_results()
     for name, draw in (("workflow-time", elapsed), ("first-token", latency),
                        ("video-reply", video_reply), ("unified-memory", unified),
                        ("three-performance", nested), ("cpu-inference", inference),
-                       ("concurrent-inference", concurrent), ("linux-planning", planning)):
-        path, svg = MEDIA / f"{name}.svg", draw(data)
+                       ("concurrent-inference", concurrent), ("linux-planning", planning),
+                       ("alpha4-three", release_three), ("alpha4-images", release_pairs), ("alpha4-basalt", release_cpus),
+                       ("alpha4-linux", release_linux), ("alpha4-video", release_video),
+                       ("alpha4-memory", capacity)):
+        path, svg = MEDIA / f"{name}.svg", draw(results if name.startswith("alpha4-") else data)
         if args.check:
             if path.read_text(encoding="utf-8") != svg:
                 raise SystemExit(f"Regenerate {path.name} with python3 tools/benchmark_charts.py")

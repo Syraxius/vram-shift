@@ -1,5 +1,9 @@
 # Reproduce the recorded GPU checks
 
+[Experiment 35](../docs/experiments/35-release.md) uses the [published alpha.4 binaries](alpha4.json). Run `python3 tools/replay_release.py` to validate the comparisons and recompute the charts’ inputs. Run `python3 tools/benchmark_charts.py --check` to check the committed figures.
+
+The [December 23 Windows study](matrix-d433ab5) is a separate development run. Use `python3 tools/matrix_report.py evidence/matrix-d433ab5`. All 320 trials finished and passed the output checks. Four Wan groups missed the uncontended timing target. Read both `complete` and `timing_pass`.
+
 [Experiment 34](../docs/experiments/34-planning.md) records CPU layout, measured overlap and full GPU controls. Run `python3 tools/replay_planning.py` for the [Windows and Linux results](planning.json). Pass `--study split` or `--study gpu` to export one study for offline replay with `vramshiftctl tune pair -`.
 
 The [concurrent job measurements](concurrent-4090.json) include both outputs, sampling steps, timestamps and resource readings. Run `python3 tools/replay_joint.py` to check them and [replay the controller decisions](../docs/experiments/33-concurrent.md#offline-replay) without a GPU.

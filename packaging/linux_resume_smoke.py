@@ -33,7 +33,7 @@ typedef struct {void *handle; Mapping *devices; unsigned count;} Info;
 static unsigned char gpu[(6<<20)+3];
 static Mapping mapping = {gpu, sizeof gpu, &mapping};
 static Info info = {&mapping,&mapping,1};
-static int active, clears, outstanding;
+static int active, clears, outstanding, short_runs;
 int cuDeviceGetCount(int *n){*n=1;return 0;}
 #ifdef MANAGED
 int cuDeviceGetAttribute(int *out,int attr,int device){
@@ -66,6 +66,10 @@ int cuMemcpyDtoHAsync_v2(void *dst,void *src,size_t n,void *s){
 }
 int cuMemcpyHtoDAsync_v2(void *dst,void *src,size_t n,void *s){
     static int injected;
+    if(n==(64<<10)) {
+        assert(dst==gpu || dst==gpu+(2<<20)-(64<<10));
+        short_runs++;
+    }
     memcpy(dst,src,n);
 #ifdef PERSISTENT
     if (n) ((unsigned char*)dst)[n-1]^=1;
@@ -88,7 +92,7 @@ static int begin(int p,void *args,int restore) {
         if(i<offset || i>=offset+8) assert(!((char*)args)[i]);
     Info **out=*(Info***)((char*)args+offset);
     assert(!*out && !active);
-    *out=&info; active=p; clears=0;
+    *out=&info; active=p; clears=short_runs=0;
     if(restore) memset(gpu,0xab,sizeof gpu); else sample(p);
     *entry(p)=restore?5:4;
     return 0;
@@ -99,7 +103,11 @@ int cuCheckpointOperationComplete(void *h){
     assert(*s==4 || *s==5);
     if(*s==4){ *s=2; owner=0; }
     else {
-        assert(clears==2 && gpu[0]==1 && gpu[(2<<20)-1]==2);
+        // Two entirely zero tiles, plus the sparse tile cleared before
+        // uploading its first and last 64 KiB. Verify every resulting byte.
+        assert(clears==3 && short_runs==2 && gpu[0]==1 && gpu[(2<<20)-1]==2);
+        for(size_t i=1;i<(2<<20)-1;i++)assert(!gpu[i]);
+        assert(!gpu[6<<20] && !gpu[(6<<20)+1]);
         assert(gpu[sizeof gpu-1]==(unsigned char)(active|1));
         for(size_t i=2<<20;i<(6<<20);i++)assert(!gpu[i]);
         *s=1; owner=active;

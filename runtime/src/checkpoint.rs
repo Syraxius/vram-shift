@@ -117,6 +117,8 @@ pub(super) struct Storage {
     length: usize,
     poisoned: bool,
     repaired: bool,
+    #[cfg(test)]
+    dense_control: bool,
 }
 
 // Ask the slice comparator to check contiguous runs. Include the partial
@@ -210,6 +212,37 @@ fn expand(mask: u32, data: &[u8], dst: &mut [u8]) -> Result<()> {
     Ok(())
 }
 
+// Keep a bounded scatter plan on the stack. Validate the complete mask,
+// including a partial last page, before enqueueing even the initial fill.
+// Each extra submission must avoid at least two full pages of PCIe traffic.
+#[derive(Default, Clone, Copy, Debug, PartialEq, Eq)]
+struct Run {
+    offset: usize,
+    length: usize,
+}
+
+fn scatter(mask: u32, data: &[u8], n: usize) -> Result<Option<[Run; 4]>> {
+    let mut runs = [Run::default(); 4];
+    let mut count = 0;
+    ensure!(
+        pages(mask, data, n, |offset, length, src| {
+            if src.is_some() && count <= runs.len() {
+                if count > 0 && runs[count - 1].offset + runs[count - 1].length == offset {
+                    runs[count - 1].length += length;
+                } else {
+                    if let Some(run) = runs.get_mut(count) {
+                        *run = Run { offset, length };
+                    }
+                    count += 1;
+                }
+            }
+            true
+        }),
+        "Invalid sparse checkpoint."
+    );
+    Ok((count > 0 && count <= runs.len() && data.len() + count * 2 * PAGE <= n).then_some(runs))
+}
+
 fn matches_pages(mask: u32, data: &[u8], actual: &[u8]) -> bool {
     pages(mask, data, actual.len(), |offset, n, src| {
         let bytes = &actual[offset..offset + n];
@@ -279,6 +312,8 @@ impl Storage {
             length: 0,
             poisoned: false,
             repaired: false,
+            #[cfg(test)]
+            dense_control: false,
         };
         storage.with_context(|s| {
             for slot in &mut s.slots {
@@ -338,11 +373,15 @@ impl Storage {
                             std::ptr::copy_nonoverlapping(expected.as_ptr(), slot.buffer.cast(), n)
                         }
                         Tile::Zero => slot.buffer.write_bytes(0, n),
-                        Tile::Sparse(mask, data) => expand(
-                            *mask,
-                            data,
-                            std::slice::from_raw_parts_mut(slot.buffer.cast(), n),
-                        )?,
+                        Tile::Sparse(mask, data) => {
+                            // A scatter upload may have staged just the compact prefix.
+                            slot.buffer.write_bytes(0, n);
+                            expand(
+                                *mask,
+                                data,
+                                std::slice::from_raw_parts_mut(slot.buffer.cast(), n),
+                            )?;
+                        }
                         // This bank still holds the immutable file tile.
                         Tile::File(_) => {}
                     }
@@ -408,14 +447,36 @@ impl Storage {
                     match &self.chunks[i] {
                         Tile::Zero => check((self.api.zero)(dst, 0, n, d.stream))?,
                         Tile::Sparse(mask, data) => {
-                            // Pinned storage may still be uninitialized on first use.
-                            slot.buffer.write_bytes(0, n);
-                            expand(
-                                *mask,
-                                data,
-                                std::slice::from_raw_parts_mut(slot.buffer.cast(), n),
-                            )?;
-                            check((self.api.upload)(dst, slot.buffer, n, d.stream))?;
+                            let runs = scatter(*mask, data, n)?;
+                            #[cfg(test)]
+                            let runs = runs.filter(|_| !self.dense_control);
+                            if let Some(runs) = runs {
+                                std::ptr::copy_nonoverlapping(
+                                    data.as_ptr(),
+                                    slot.buffer.cast(),
+                                    data.len(),
+                                );
+                                check((self.api.zero)(dst, 0, n, d.stream))?;
+                                let mut cursor = 0;
+                                for run in runs.into_iter().take_while(|r| r.length > 0) {
+                                    check((self.api.upload)(
+                                        dst + run.offset as u64,
+                                        slot.buffer.add(cursor),
+                                        run.length,
+                                        d.stream,
+                                    ))?;
+                                    cursor += run.length;
+                                }
+                            } else {
+                                // Fragmented layouts use a single dense upload.
+                                slot.buffer.write_bytes(0, n);
+                                expand(
+                                    *mask,
+                                    data,
+                                    std::slice::from_raw_parts_mut(slot.buffer.cast(), n),
+                                )?;
+                                check((self.api.upload)(dst, slot.buffer, n, d.stream))?;
+                            }
                         }
                         Tile::Ram(data) => {
                             ensure!(data.len() == n, "Invalid snapshot chunk.");
@@ -629,6 +690,107 @@ fn device_round_trip() -> Result<()> {
             }
             check((s.api.zero)(d.address, 0xff, d.size, d.stream))?;
             s.transfer(&d, true)
+        })();
+        check((s.api.drain)(d.stream))?;
+        check(destroy(d.stream))?;
+        check(free(d.address))?;
+        result
+    })
+}
+
+#[test]
+fn sparse_upload_validates_then_coalesces() -> Result<()> {
+    let n = TILE - 123;
+    for mask in [1, 3, 0b101, 0x8000_0001, 0x8000_001b, 0x5555_5555u32] {
+        let count = mask.count_ones() as usize * PAGE - if mask >> 31 != 0 { 123 } else { 0 };
+        let data = (0..count).map(|i| 1 + (i % 239) as u8).collect::<Vec<_>>();
+        assert!(scatter(mask, &data[..count - 1], n).is_err());
+        assert!(scatter(mask, &data[..count - 1], n - PAGE).is_err() || mask >> 31 == 0);
+        let Some(runs) = scatter(mask, &data, n)? else {
+            assert_eq!(mask, 0x5555_5555);
+            continue;
+        };
+        let mut image = vec![0; n];
+        let mut pos = 0;
+        let mut last = None;
+        for r in runs.into_iter().take_while(|r| r.length > 0) {
+            assert!(last.is_none_or(|end| end < r.offset));
+            last = Some(r.offset + r.length);
+            image[r.offset..r.offset + r.length].copy_from_slice(&data[pos..pos + r.length]);
+            pos += r.length;
+        }
+        assert_eq!(pos, data.len());
+        assert!(matches_pages(mask, &data, &image));
+    }
+    assert!(scatter(1, &[42], 1)?.is_none());
+    assert!(scatter(2, &[42], 1).is_err());
+    Ok(())
+}
+
+/// Same bytes, stream, full readback and comparison in both paths. A
+/// dedicated test process allocates its own buffer on an idle GPU.
+#[test]
+#[ignore = "requires one idle CUDA GPU"]
+fn sparse_device_comparison() -> Result<()> {
+    let driver = super::Driver::new()?;
+    let mut storage = Storage::buffers(Api::load()?, None, None)?;
+    storage.with_context(|s| unsafe {
+        let alloc = driver
+            .0
+            .get::<unsafe extern "C" fn(*mut u64, usize) -> i32>(b"cuMemAlloc_v2\0")?;
+        let free = driver
+            .0
+            .get::<unsafe extern "C" fn(u64) -> i32>(b"cuMemFree_v2\0")?;
+        let create = driver
+            .0
+            .get::<unsafe extern "C" fn(*mut Ptr, u32) -> i32>(b"cuStreamCreate\0")?;
+        let destroy = driver
+            .0
+            .get::<unsafe extern "C" fn(Ptr) -> i32>(b"cuStreamDestroy_v2\0")?;
+        let mut d = DeviceData {
+            address: 0,
+            size: 64 * TILE,
+            stream: null_mut(),
+        };
+        check(alloc(&mut d.address, d.size))?;
+        check(create(&mut d.stream, 1))?;
+        let result = (|| -> Result<()> {
+            for mask in [1u32, 0x8000_0007, 0x5555_5555] {
+                check((s.api.zero)(d.address, 0, d.size, d.stream))?;
+                for page in 0..d.size / PAGE {
+                    if mask & (1 << (page % 32)) != 0 {
+                        check((s.api.zero)(
+                            d.address + (page * PAGE) as u64,
+                            (1 + page % 251) as u8,
+                            PAGE,
+                            d.stream,
+                        ))?;
+                    }
+                }
+                s.transfer(&d, false)?;
+                ensure!(
+                    s.chunks
+                        .iter()
+                        .all(|t| matches!(t,Tile::Sparse(m,_) if *m==mask)),
+                    "Bad fixture."
+                );
+                for round in 0..9 {
+                    for pass in 0..2 {
+                        let dense = (pass + round) % 2 == 0;
+                        check((s.api.zero)(d.address, 0xff, d.size, d.stream))?;
+                        check((s.api.drain)(d.stream))?;
+                        s.dense_control = dense;
+                        let start = Instant::now();
+                        s.transfer(&d, true)?;
+                        let elapsed = start.elapsed().as_micros();
+                        ensure!(!s.repaired, "Unexpected repair.");
+                        println!("CHECKPOINT {mask} {round} {dense} {elapsed}");
+                    }
+                }
+                s.chunks.clear();
+                s.length = 0;
+            }
+            Ok(())
         })();
         check((s.api.drain)(d.stream))?;
         check(destroy(d.stream))?;

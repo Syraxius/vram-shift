@@ -493,17 +493,26 @@ static void pack_changed(Block *b) {
 }
 
 static int pack_existing(CUdeviceptr *ptr, size_t n, CUcontext ctx, CUdevice device) {
+    Block *winner = NULL;
+    size_t best = SIZE_MAX, offset = 0;
     for (size_t i = count; i; --i) {
         Block *b = &blocks[i-1];
         if (!b->page || b->origin != ctx || b->device != device || b->span != gran) continue;
         size_t off = pack_find(b->page, gran, n);
         if (off == gran) continue;
-        pack_insert(b->page, off, n);
-        pack_changed(b);
-        *ptr = b->ptr + off;
-        return 1;
+        size_t score = pack_score(b->page, gran, off, n);
+        if (score < best) {
+            best = score;
+            winner = b;
+            offset = off;
+            if (!best) break;
+        }
     }
-    return 0;
+    if (!winner) return 0;
+    pack_insert(winner->page, offset, n);
+    pack_changed(winner);
+    *ptr = winner->ptr + offset;
+    return 1;
 }
 
 /* Last free destroys the entire mapping, even when slot zero was released

@@ -267,6 +267,14 @@ pub fn env_vars(a: &App, expand: bool) -> Result<App> {
             );
             continue;
         }
+        if k == groups::LANE {
+            groups::lane(v)?;
+            ensure!(
+                a["Standalone"] == "false" && out.insert(k, v.to_string()).is_none(),
+                "Set VRAMSHIFT_LANE only once, on a shared app."
+            );
+            continue;
+        }
         if k == "VRAMSHIFT_WORKING_SET_MIB" {
             ensure!(
                 a["Standalone"] == "false"
@@ -373,6 +381,17 @@ pub fn env_vars(a: &App, expand: bool) -> Result<App> {
         out.insert(k, val);
     }
     let disk = out.contains_key("VRAMSHIFT_BACKING_FILE");
+    if let Some(spec) = out.get(groups::LANE) {
+        let (_, parked) = groups::lane(spec)?;
+        ensure!(
+            !a.contains_key("Exclusive")
+                && !out.contains_key("VRAMSHIFT_HOST_MIB")
+                && !out.contains_key("VRAMSHIFT_CHECKPOINT")
+                && out.get("VRAMSHIFT_WORKING_SET_MIB").is_some_and(|s|
+                    s.parse::<u64>().is_ok_and(|peak| parked <= peak)),
+            "Lanes need a measured peak covering parked memory, Exclusive off and normal GPU backing."
+        );
+    }
     let managed = out
         .get("VRAMSHIFT_CHECKPOINT")
         .is_some_and(|mode| mode == "managed");

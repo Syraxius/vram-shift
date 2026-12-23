@@ -72,10 +72,9 @@ impl Pipe {
             .context("Scheduler stopped.")?
             .try_send(line.to_owned())
             .map_err(|_| anyhow::anyhow!("Scheduler stopped."))?;
-        Ok(self
-            .reply
+        self.reply
             .recv_timeout(Duration::from_secs(5))
-            .context("Decision timed out or disconnected.")?)
+            .context("Decision timed out or disconnected.")
     }
 }
 

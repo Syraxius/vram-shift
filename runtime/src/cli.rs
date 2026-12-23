@@ -14,6 +14,7 @@ pub const HELP: &str = "vramshiftctl — VRAMShift Unified Memory local JSON con
   stop ID (--instance INSTANCE | --token TOKEN)
   watch ID --instance INSTANCE --prompt PROMPT_ID --timeout SECONDS
   check-gpu
+  tune balance FILE
   tune cpus COUNT LOGICAL_ID_LIST
   tune capacity (MODEL | COUNT UNIT_MIB) FIXED_MIB PEER_MIB
   tune inspect MODEL
@@ -175,7 +176,8 @@ fn list(rows: &[App], state: &V, desktop: bool) -> Result<V> {
             json!({
                 "id":a["Id"], "name":a["Name"], "adapter":a["Adapter"],
                 "rank":a["Rank"].parse::<u32>()?, "shared":a["Standalone"]=="false",
-                "exclusive":a.contains_key("Exclusive"), "admission_mib": live["admission_mib"], "budget_mib":a["BudgetMiB"].parse::<u32>()?, "auto_pin":a["AutoPin"]=="true",
+                "exclusive":a.contains_key("Exclusive"), "admission_mib": live["admission_mib"],
+                "lane":live["lane"], "parked_bound_mib":live["parked_bound_mib"], "budget_mib":a["BudgetMiB"].parse::<u32>()?, "auto_pin":a["AutoPin"]=="true",
                 "linux_preempt":a.contains_key("LinuxPreempt"), "managed_memory":live["managed_memory"]==true, "resume_pending":live["resume_pending"]==true,
                 "port":p, "status":status, "pid":live["pid"], "owner":owner, "instance_id":instance_id(live),
                 "accepts_checkpoint":catalog::env_vars(a,false).is_ok_and(|m|m.contains_key("VRAMSHIFT_ACCEPT_CHECKPOINT")),"guardian_pid":live["guardian_pid"], "gpu_uuids":live["gpu_uuids"], "tracked_mib":live["tracked"], "parked_mib":live["snapshot"],
@@ -354,6 +356,9 @@ pub fn dispatch(q: V, desktop: bool) -> Result<V> {
                     request["checkpoint"] = q["checkpoint"].clone();
                 }
                 if a["Standalone"] == "false" {
+                    if catalog::env_vars(a, false)?.contains_key(groups::LANE) {
+                        request["lanes"] = json!(true);
+                    }
                     host::ensure_idle_lab()?;
                 }
                 ensure!(

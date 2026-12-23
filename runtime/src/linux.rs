@@ -220,6 +220,7 @@ pub fn guard(msg: &str) -> Result<()> {
     }
     let cpus = planning::affinity(&a)?;
     cmd.env_remove(planning::CPUS)
+        .env_remove(groups::LANE)
         .env_remove("VRAMSHIFT_CHECKPOINT")
         .env_remove("VRAMSHIFT_BACKING_FILE")
         .env_remove("VRAMSHIFT_BACKING_FREE_MIB")
@@ -699,7 +700,7 @@ impl Engine {
         self.workers.contains_key(key)
     }
     // The router already received the joint admission grant from Lean.
-    pub fn authorize_pair(&mut self) -> Result<()> {
+    pub fn authorize_shared(&mut self) -> Result<()> {
         ensure!(self.empty(), "Shared lease needs a fresh worker.");
         self.runtime = Some((Driver::new()?, Policy::new()?));
         Ok(())

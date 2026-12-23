@@ -142,8 +142,17 @@ fn order(mask: u64, groups: Vec<u64>) -> Result<Vec<u32>> {
     Ok(items.into_iter().map(|(_, cpu)| cpu).collect())
 }
 
-fn csv(ids: &[u32]) -> String {
+pub fn csv(ids: &[u32]) -> String {
     ids.iter().map(u32::to_string).collect::<Vec<_>>().join(",")
+}
+
+pub fn cpu_order(pool: &str) -> Result<Vec<u32>> {
+    let mask = parse(pool)?;
+    ensure!(
+        mask & !allowed()? == 0,
+        "CPU pool exceeds the launcher's allowance."
+    );
+    order(mask, caches(mask)?)
 }
 
 pub fn cpus(count: usize, pool: &str) -> Result<V> {

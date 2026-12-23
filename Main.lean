@@ -10,6 +10,8 @@ import VRAMShift.ExpertFit
 import VRAMShift.Compact
 import VRAMShift.Concurrent
 import VRAMShift.Planning
+import VRAMShift.Lanes
+import VRAMShift.Balance
 
 open VRAMShift
 
@@ -88,6 +90,16 @@ def liveStep (s : Residency.Session) (cmd : List String) : Option (Residency.Ses
       (← wins.toNat?) (← changes.toNat?) (← outliers.toNat?)
       (← waited.toNat?) (← replied.toNat?) (← free.toNat?)
     return (s, if ok then "yes" else "no")
+  | "balance" :: gpu :: ram :: cpus :: rows => do
+    guard (!rows.isEmpty && rows.length ≤ 256)
+    let budget : Balance.Budget := ⟨← gpu.toNat?, ← ram.toNat?, ← cpus.toNat?⟩
+    let best ← Balance.choose budget (← rows.mapM Balance.parse)
+    return (s, s!"{best.id} {Balance.cost best}")
+  | "lanes" :: total :: initial :: free :: peak :: lanes => do
+    guard (!lanes.isEmpty && lanes.length ≤ 32)
+    let layout ← lanes.mapM Lanes.parse
+    let ok := Lanes.admit (← total.toNat?) (← initial.toNat?) (← free.toNat?) (← peak.toNat?) layout
+    return (s, if ok then toString (Lanes.footprint layout) else "denied")
   | ["capacity", total, free, peer, fixed, size, count] =>
     let cap := Planning.capacity (← total.toNat?) (← free.toNat?) (← peer.toNat?)
     let n := Planning.layers cap (← fixed.toNat?) (← size.toNat?) (← count.toNat?)

@@ -16,7 +16,7 @@ static void churn(size_t span) {
     for (int iter = 0; iter < 30000; ++iter) {
         size_t i = (pick() >> 12) % slots;
         if (pick() & 0x1000) {
-            size_t n = 1 + (pick() >> 8) % (span/4);
+            size_t n = 1 + (pick() >> 8) % (span - PACK_UNIT);
             size_t off = pack_find(&page, span, n);
             size_t expected = span;
             for (size_t j = 0, free_units = 0; j < slots; j++) {
@@ -58,7 +58,7 @@ static void churn(size_t span) {
 int main(void) {
     PackedPage p = {0};
     assert(!pack_eligible(0, 1) && !pack_eligible(PACK_MAX+PACK_UNIT, 1));
-    assert(!pack_eligible(PACK_MAX, 0) && !pack_eligible(PACK_MAX, PACK_MAX/4+1));
+    assert(!pack_eligible(PACK_MAX, 0) && !pack_eligible(PACK_MAX, PACK_MAX-PACK_UNIT+1));
     assert(!pack_eligible(PACK_MAX-1, 17) && !pack_eligible(4096, 1));
     assert(!pack_remove(&p, SIZE_MAX));
     for (size_t i=0; i<512; i++) {
@@ -71,6 +71,17 @@ int main(void) {
     assert(pack_find(&p, PACK_MAX, PACK_UNIT+1) == PACK_MAX);
     for (size_t i=1; i<512; i+=2) assert(pack_remove(&p, i*PACK_UNIT));
     assert(!p.used && !p.end);
+    assert(pack_eligible(PACK_MAX, PACK_MAX-PACK_UNIT));
+    for (size_t first=PACK_UNIT; first<PACK_MAX; first+=PACK_UNIT) {
+        pack_insert(&p, 0, first);
+        assert(pack_find(&p, PACK_MAX, PACK_MAX-first)==first);
+        size_t tail = pack_score(&p, PACK_MAX, first, PACK_MAX-first);
+        pack_insert(&p, first, PACK_MAX-first);
+        assert(pack_remove(&p, 0));
+        assert(pack_find(&p, PACK_MAX, first)==0);
+        assert(pack_score(&p, PACK_MAX, 0, first)==0 && tail>0);
+        assert(pack_remove(&p, first));
+    }
     churn(65536);
     churn(23*PACK_UNIT);
     churn(PACK_MAX);

@@ -1,3 +1,5 @@
+import VRAMShift.Lanes
+import VRAMShift.Balance
 import VRAMShift.Groups
 import VRAMShift.Concurrent
 import VRAMShift.Planning
@@ -169,3 +171,11 @@ example : Remote.partition 0 64 64 = some (0, 64) := by decide
 example : Remote.partition 0 64 65 = none := by decide
 example : Remote.withScratch 256 128 320 32 = some (224, 96) := by decide
 example : Remote.withScratch 16384 9280 25600 1024 = some (16384, 9216) := by decide
+
+example : Lanes.charge [⟨3900, 300⟩, ⟨4000, 500⟩] = 4400 := by decide
+example : Lanes.admit 8192 7680 5600 4000 [[⟨2600,400⟩],[⟨3900,300⟩,⟨4000,500⟩]] := by decide
+example : Lanes.admit 8192 7680 4511 4000 [[⟨2600,400⟩],[⟨4000,500⟩]] = false := by decide
+#guard Lanes.parseApp "2048:2049" == none
+example : (Balance.choose ⟨4000,8000,8⟩
+    [⟨1,⟨3999,8000,8⟩,300,140,1⟩, ⟨2,⟨4000,8000,8⟩,300,100,0⟩,
+     ⟨3,⟨4001,8000,8⟩,200,90,0⟩]).map Balance.Plan.id = some 2 := by decide

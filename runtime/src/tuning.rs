@@ -1,5 +1,6 @@
 //! Offline suggestions only. Never execute a command from an application log.
 use super::*;
+mod balance;
 
 fn fit(log: &str) -> Result<(u64, u64)> {
     let mut experts = None;
@@ -297,6 +298,9 @@ pub fn run(args: &[String]) -> Result<V> {
         }
     }
     if let [command, path] = args {
+        if command == "balance" {
+            return balance::run(path);
+        }
         if command == "pair" {
             let pair: concurrent::Study = read_json_as(path.as_ref())?;
             return pair.evaluate(&mut policy::Policy::new()?);
@@ -312,7 +316,7 @@ pub fn run(args: &[String]) -> Result<V> {
     }
     let [engine, path, option, count] = args else {
         bail!(
-            "Expected tune inspect, compare, confirm, pair, pair-key, sweep or llama. See --help."
+            "Expected tune balance, inspect, compare, confirm, pair, pair-key, sweep or llama. See --help."
         )
     };
     ensure!(

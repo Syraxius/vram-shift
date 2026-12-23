@@ -73,12 +73,13 @@ static size_t length(int kind, int i, unsigned seed) {
     if (kind == 0) return 1 + (i*79u + seed) % 4096;
     if (kind == 1) return 3 + (i*13291u + seed) % 152113;
     if (kind == 2) return i%16 ? 8192 + i*179u : (3u << 20) - 11 - i;
+    if (kind == 4) return (i % 2 ? 768u : 1280u) * 1024 - (i % 41);
     return (3u << 20) - 1 - i;
 }
 
 static void trial(CUcontext ctx, int run, int kind, int variant, int pinned, int pressure) {
     int n = kind == 3 ? 14 : 192;
-    static const char *names[] = {"tiny","varied","mixed","large"};
+    static const char *names[] = {"tiny","varied","mixed","large","complementary"};
     static const char *modes[] = {"native","original","compact"};
     native = variant == 0;
 #ifdef PACK_UNIT
@@ -185,8 +186,13 @@ static void page_regressions(CUcontext ctx) {
 #endif
 
 int main(int argc, char **argv) {
-    if (argc != 2 && (argc != 3 || strcmp(argv[2], "--resident"))) return 2;
-    resident = argc == 3;
+    if (argc < 2 || argc > 4) return 2;
+    int paired = 0;
+    for (int arg = 2; arg < argc; ++arg) {
+        if (!strcmp(argv[arg], "--resident")) resident = 1;
+        else if (!strcmp(argv[arg], "--complementary")) paired = 1;
+        else return 2;
+    }
     int rounds = atoi(argv[1]);
     if (rounds < 1 || rounds > 30) return 2;
     CUcontext ctx = bench_context();
@@ -199,7 +205,7 @@ int main(int argc, char **argv) {
     running = adaptive = fast_save = prefetch_banks = 1;
     chunk_bytes = TILE_BYTES;
     for (int run = 0; run <= rounds; run++) {
-        for (int kind = 0; kind < 4; kind++) {
+        for (int kind = paired ? 4 : 0; kind < (paired ? 5 : 4); kind++) {
             if (!(run&1)) trial(ctx,run,kind,0,0,0);
             for (int pin=0; pin<=1; ++pin)
                 for (int j=0; j<2; ++j)

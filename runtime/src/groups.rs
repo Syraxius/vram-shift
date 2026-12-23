@@ -7,6 +7,8 @@ use crate::linux::Engine;
 use crate::windows::Engine;
 use catalog::App;
 use std::collections::BTreeMap;
+mod lanes;
+pub(crate) use lanes::{lane, LANE};
 
 pub fn uuid(s: &str) -> Result<String> {
     let raw = s
@@ -207,9 +209,6 @@ pub struct Request {
 // Slot zero is a second independent lease on physical mask 1. It exists
 // only on a single-device host after an explicit joint admission decision.
 const COMPANION: u64 = 0;
-fn physical(slot: u64) -> u64 {
-    slot.max(1)
-}
 
 #[derive(Default)]
 struct Adaptive {
@@ -309,14 +308,25 @@ impl Adaptive {
 pub struct Router {
     all: Vec<String>,
     adaptive: Adaptive,
+    lanes: BTreeMap<String, lanes::Member>,
     engines: BTreeMap<u64, Engine>,
     retry: BTreeMap<u64, Instant>,
 }
 impl Router {
+    // A lane ID must never be interpreted as a physical GPU bitmask.
+    fn physical(&self, slot: u64) -> u64 {
+        if self.all.len() == 1 {
+            1
+        } else {
+            slot
+        }
+    }
     fn conflicts(&self, mask: u64) -> Vec<u64> {
         self.engines
             .iter()
-            .filter(|(k, e)| **k != mask && physical(**k) & physical(mask) != 0 && e.occupied())
+            .filter(|(k, e)| {
+                **k != mask && self.physical(**k) & self.physical(mask) != 0 && e.occupied()
+            })
             .map(|(k, _)| *k)
             .collect()
     }
@@ -325,8 +335,8 @@ impl Router {
             // Each private engine has already been admitted by the joint
             // budget rule. An exclusive grant cannot admit this overlap.
             ensure!(
-                self.all.len() == 1 && self.engines.len() == 2,
-                "Invalid shared pair."
+                self.all.len() == 1 && (self.engines.len() == 2 || !self.lanes.is_empty()),
+                "Invalid shared admission."
             );
             return Ok(());
         }
@@ -341,16 +351,19 @@ impl Router {
             .engines
             .iter()
             .filter(|(k, e)| **k != mask && e.occupied())
-            .fold(0, |m, (k, _)| m | physical(*k));
-        ensure!(physical(mask) & occupied == 0, "GPU group is still busy.");
+            .fold(0, |m, (k, _)| m | self.physical(*k));
+        let home = self.physical(mask);
+        ensure!(home & occupied == 0, "GPU group is still busy.");
         self.engines
             .get_mut(&mask)
             .unwrap()
-            .authorize(physical(mask), occupied)
+            .authorize(home, occupied)
     }
     fn sync(&mut self, state: &mut V) {
         self.engines.retain(|_, e| !e.empty());
         self.retry.retain(|mask, _| self.engines.contains_key(mask));
+        self.lanes
+            .retain(|key, m| self.engines.get(&m.slot).is_some_and(|e| e.contains(key)));
         if self.engines.len() < 2 {
             if let Some(engine) = self.engines.remove(&COMPANION) {
                 self.engines.insert(1, engine);
@@ -366,15 +379,17 @@ impl Router {
         } else {
             let mode = if self.adaptive.concurrent {
                 "concurrent"
-            } else if self.engines.contains_key(&COMPANION)
-                && self.engines.values().all(|e| e.occupied())
-            {
+            } else if self.draining() {
                 "draining"
             } else {
                 "exclusive"
             };
             json!({"mode": mode, "low_samples": self.adaptive.pressure})
         };
+        if let Some((count, budget)) = self.lane_status() {
+            state["adaptive"]["lanes"] = json!(count);
+            state["adaptive"]["reserved_mib"] = json!(budget);
+        }
         let owners: Vec<_> = self
             .engines
             .values()
@@ -418,6 +433,17 @@ impl Router {
             .filter(|i| i["adapter"] != "standalone")
             .count();
         ensure!(instances < 32, "At most 32 shared apps.");
+        let vars = catalog::env_vars(a, false)?;
+        if let Some(spec) = vars.get(LANE) {
+            ensure!(study.is_none(), "A pair study cannot admit a lane.");
+            let result = self.start_lane(a, state, &hw, plan, spec);
+            self.sync(state);
+            return result;
+        }
+        ensure!(
+            self.lanes.is_empty(),
+            "Set a lane on every shared row or finish the lane session first."
+        );
         let key = catalog::binding(a)?;
         let owner = self
             .engines
@@ -463,7 +489,7 @@ impl Router {
             }
             let engine = self.engines.get_mut(&mask).unwrap();
             if mask == COMPANION {
-                engine.authorize_pair()?;
+                engine.authorize_shared()?;
             }
             let mut v = engine.start(a, state, &plan)?;
             if let Some(peak) = peak {
@@ -513,19 +539,31 @@ impl Router {
         }
         self.engines.get_mut(&mask).unwrap().tick(state)
     }
+    fn draining(&self) -> bool {
+        !self.adaptive.concurrent
+            && self.all.len() == 1
+            && self
+                .engines
+                .values()
+                .filter(|e| e.occupied())
+                .take(2)
+                .count()
+                == 2
+    }
     pub fn tick(&mut self, state: &mut V) -> Result<()> {
         let mut failure = self.adaptive.sample(&self.all);
         if failure.is_err() {
             // A lost memory reading cannot authorize a new concurrent grant.
             self.adaptive.concurrent = false;
         }
-        if !self.adaptive.concurrent
-            && self.engines.contains_key(&COMPANION)
-            && self.engines.values().all(|e| e.occupied())
-        {
-            // Latch exclusive until one process leaves. Prefer the lower
-            // priority worker, but permit an idle peer to yield instead.
-            let mut slots = [COMPANION, 1];
+        if self.draining() {
+            // Keep draining even when earlier slots have already yielded.
+            let mut slots: Vec<_> = self
+                .engines
+                .iter()
+                .filter(|(_, e)| e.occupied())
+                .map(|(id, _)| *id)
+                .collect();
             slots.sort_by_key(|slot| {
                 self.engines[slot]
                     .owner

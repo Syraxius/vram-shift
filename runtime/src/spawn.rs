@@ -128,6 +128,7 @@ fn environment(
     vars.remove("VRAMSHIFT_RESUME_SHA256");
     vars.extend(catalog::env_vars(a, true)?);
     vars.remove(planning::CPUS);
+    vars.remove(groups::LANE);
     vars.extend(recovery::app_environment(a));
     let cap: u64 = limits.iter().sum();
     if plan.multi_host {

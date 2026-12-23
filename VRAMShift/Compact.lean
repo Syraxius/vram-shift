@@ -11,7 +11,7 @@ structure Slice where
 abbrev ends (a : Slice) := a.start + a.size
 abbrev apart (a b : Slice) := ends a ≤ b.start ∨ ends b ≤ a.start
 abbrev fits (span : Nat) (a : Slice) :=
-  0 < a.size ∧ a.size ≤ span / 4 ∧ a.start % 4096 = 0 ∧ ends a ≤ span
+  0 < a.size ∧ a.size + 4096 ≤ span ∧ a.start % 4096 = 0 ∧ ends a ≤ span
 
 def Valid (span : Nat) (xs : List Slice) :=
   (∀ a ∈ xs, fits span a) ∧ xs.Pairwise apart
@@ -67,6 +67,18 @@ theorem read_restored {xs : List Slice} {a : Slice} {k : Nat}
     after (a.start + k) = before (a.start + k) := by
   apply check
   exact Nat.lt_of_lt_of_le (Nat.add_lt_add_left offset _) (extent_bound.mp (Nat.le_refl _) a live)
+
+/-- Mapping candidates differ first by added snapshot bytes, then by
+    the remaining 4 KiB units, which never exceed 512. -/
+theorem preferGap {growthA growthB unitsA unitsB : Nat}
+    (smaller : growthA < growthB) (bound : unitsA ≤ 512) :
+    growthA * 513 + unitsA < growthB * 513 + unitsB := by omega
+
+theorem complements {span a : Nat} (aligned : a % 4096 = 0) (lo : 4096 ≤ a)
+    (hi : a + 4096 ≤ span) :
+    fits span ⟨0,a⟩ ∧ fits span ⟨a,span-a⟩ ∧ apart ⟨0,a⟩ ⟨a,span-a⟩ := by
+  simp [fits, apart, ends]
+  omega
 
 /-- Discarding an oversize candidate remains valid at every smaller budget. -/
 theorem discard_large {span room later : Nat} (miss : room < span) (budget : later ≤ room) :

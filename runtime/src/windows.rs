@@ -187,6 +187,7 @@ pub struct Engine {
     policy: Option<Policy>,
     pub(super) owner: Option<String>,
     multi: bool,
+    pub(super) partitioned: bool,
     since: Option<Instant>,
     last: Option<Instant>,
     phase: &'static str,
@@ -256,7 +257,7 @@ impl Engine {
         self.workers.get_mut(&key).unwrap().adaptive = drained.room.is_some();
         // Only a peer on the very same physical card can spend retained or
         // preloaded bytes. A group release must free all optional backing.
-        if let Some(target) = target.filter(|_| !self.multi) {
+        if let Some(target) = target.filter(|_| !self.multi && !self.partitioned) {
             if self.workers.len() == 2 && self.workers.values().all(|w| w.retry.is_none()) {
                 // Charge the peer only for its missing allocation budget. A retained
                 // span is acknowledged by both layouts and stays mapped until grant.
@@ -630,7 +631,7 @@ impl Engine {
         })
     }
     // The router already received the joint admission grant from Lean.
-    pub fn authorize_pair(&mut self) -> Result<()> {
+    pub fn authorize_shared(&mut self) -> Result<()> {
         ensure!(self.empty(), "Shared lease needs a fresh worker.");
         self.policy = Some(Policy::new()?);
         Ok(())

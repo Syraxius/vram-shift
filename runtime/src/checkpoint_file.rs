@@ -151,9 +151,11 @@ impl Drop for FileStore {
     }
 }
 
+type ReadResult = std::io::Result<(usize, Vec<u8>)>;
+
 #[derive(Default)]
 pub(super) struct Readers {
-    inputs: Vec<mpsc::Receiver<std::io::Result<(usize, Vec<u8>)>>>,
+    inputs: Vec<mpsc::Receiver<ReadResult>>,
     jobs: Vec<JoinHandle<()>>,
     recycle: Vec<mpsc::SyncSender<Vec<u8>>>,
 }

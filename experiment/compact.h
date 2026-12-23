@@ -17,7 +17,7 @@ static size_t pack_units(size_t n) {
 
 static int pack_eligible(size_t span, size_t n) {
     return span >= 16 * PACK_UNIT && span <= PACK_MAX && !(span % PACK_UNIT)
-        && n && n <= span / 4;
+        && n && n <= span - PACK_UNIT;
 }
 
 /* Return span on a miss. Skip whole live allocations. A dense prefix
@@ -39,6 +39,15 @@ static size_t pack_find(const PackedPage *p, size_t span, size_t n) {
         }
     }
     return span;
+}
+
+/* Prefer a gap within the transferred prefix, then the smallest remaining
+ * capacity. A score of zero is optimal. The bound is below 2^31 even at
+ * the largest permitted mapping, and a choice never relocates live data. */
+static inline size_t pack_score(const PackedPage *p, size_t span, size_t off, size_t n) {
+    size_t growth = off + n > p->end ? off + n - p->end : 0;
+    size_t remaining = span / PACK_UNIT - p->used - pack_units(n);
+    return growth * (1 + PACK_MAX / PACK_UNIT) + remaining;
 }
 
 /* Called only with a successful pack_find under the same lock. */

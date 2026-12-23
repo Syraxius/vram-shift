@@ -80,3 +80,37 @@ theorem roundTrip (pages : List (List UInt8)) :
   | cons p ps ih => simp only [List.map_cons, one, ih]
 
 end VRAMShift.Planning
+
+namespace VRAMShift.Planning.Scatter
+
+/-- A gap carries a length. A copied run carries its bytes. Only lengths
+    and positions (the mask) are needed to replay the compact payload. -/
+abbrev Part := Nat ⊕ List UInt8
+
+def payload : List Part → List UInt8
+  | [] => []
+  | .inl _ :: ps => payload ps
+  | .inr data :: ps => data ++ payload ps
+
+def replay : List Part → List UInt8 → List UInt8
+  | [], _ => []
+  | .inl n :: ps, src => List.replicate n 0 ++ replay ps src
+  | .inr run :: ps, src => src.take run.length ++ replay ps (src.drop run.length)
+
+theorem exact (ps : List Part) :
+    replay ps (payload ps) = (ps.map decode).flatten := by
+  induction ps with
+  | nil => rfl
+  | cons p ps ih =>
+    cases p <;> simp [payload, replay, decode, ih]
+
+theorem reconstruct (pages : List (List UInt8)) :
+    replay (pages.map encode) (payload (pages.map encode)) = pages.flatten := by
+  rw [exact, roundTrip]
+
+theorem coalesce (a b : List UInt8) (ps : List Part) (src : List UInt8)
+    :
+    replay (.inr a :: .inr b :: ps) src = replay (.inr (a ++ b) :: ps) src := by
+  simp [replay, List.drop_drop, ← List.append_assoc, List.take_add]
+
+end VRAMShift.Planning.Scatter

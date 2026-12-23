@@ -149,6 +149,10 @@ pub fn request(cmd: &V) -> Result<V> {
         cmd["pair"].is_null() || state["pair_protocol"] == 1,
         "Finish the previous session before using a pair study."
     );
+    ensure!(
+        cmd["lanes"] != true || state["lane_protocol"] == 1,
+        "Finish the previous session before using GPU lanes."
+    );
     let ticket = uid();
     let mut mail = cmd.clone();
     mail["session"] = json!(nonce);
@@ -447,7 +451,7 @@ pub fn serve() -> Result<()> {
     }
     let pid = std::process::id();
     let nonce = uid();
-    let state = json!({"pair_protocol":1,"checkpoint_protocol":1,"recovery":recovery::history(),"permit":uid(),"pid":pid,"session":nonce,"created":host::started(pid).context("Missing supervisor identity")?,"instances":{},"transfers":[],"owner":null,"warning":""});
+    let state = json!({"lane_protocol":1,"pair_protocol":1,"checkpoint_protocol":1,"recovery":recovery::history(),"permit":uid(),"pid":pid,"session":nonce,"created":host::started(pid).context("Missing supervisor identity")?,"instances":{},"transfers":[],"owner":null,"warning":""});
     let mut s = Supervisor {
         state,
         direct: BTreeMap::new(),
@@ -476,16 +480,16 @@ pub fn serve() -> Result<()> {
         let changed = previous["instances"] != s.state["instances"]
             || previous["owners"] != s.state["owners"];
         scheduler::monitor(&mut s.state, changed);
-        if previous != s.state || flush.is_some() {
-            if flush.is_none_or(|time| Instant::now() >= time) {
-                if s.publish().is_err() {
-                    recovery::event(&mut s.state, "storage", "status_unavailable", "recovering");
-                    flush = Some(Instant::now() + Duration::from_millis(500));
-                } else {
-                    let dirty = s.state["recovery"]["active"]["storage"].is_object();
-                    recovery::resolved(&mut s.state, "storage", "status_recovered");
-                    flush = dirty.then(Instant::now);
-                }
+        if (previous != s.state || flush.is_some())
+            && flush.is_none_or(|time| Instant::now() >= time)
+        {
+            if s.publish().is_err() {
+                recovery::event(&mut s.state, "storage", "status_unavailable", "recovering");
+                flush = Some(Instant::now() + Duration::from_millis(500));
+            } else {
+                let dirty = s.state["recovery"]["active"]["storage"].is_object();
+                recovery::resolved(&mut s.state, "storage", "status_recovered");
+                flush = dirty.then(Instant::now);
             }
         }
         // Never let a damaged mailbox unwind live process owners. Stop

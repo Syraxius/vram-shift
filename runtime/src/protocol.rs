@@ -43,7 +43,7 @@ impl Report {
                     ("status", 13)
                         | ("drained", 13 | 15)
                         | ("copied", 16 | 17)
-                        | ("restored", 14 | 15 | 16)
+                        | ("restored", 14..=16)
                         | ("backed", 12)
                 ))
                 && f[0] == epoch,
@@ -101,7 +101,7 @@ impl Report {
         ) {
             r.disk = *f.last().unwrap();
             ensure!(
-                r.disk <= bytes && r.disk % (2 << 20) == 0,
+                r.disk <= bytes && r.disk.is_multiple_of(2 << 20),
                 "Invalid backing length."
             );
         }
@@ -121,7 +121,7 @@ impl Report {
                 ensure!(r.host <= 16384 << 20, "Invalid host extension.");
             }
             ensure!(
-                r.remote <= bytes.min(pinned).min(256 << 20) && r.remote % (2 << 20) == 0,
+                r.remote <= bytes.min(pinned).min(256 << 20) && r.remote.is_multiple_of(2 << 20),
                 "Invalid remote backing."
             );
             if kind == "restored" {
@@ -195,7 +195,7 @@ pub fn prefix_reply(line: &str, kind: &str, epoch: u64, limit: u64) -> Result<u6
 pub fn retention_plan(report: Report, cap_mib: u64) -> Option<(u64, u64, u64)> {
     let (free, total) = report.room?;
     let movable = report.layout.2.checked_sub(report.remote)? >> 20;
-    if movable < 64 || total < movable || cap_mib > 20480 || cap_mib < 256 {
+    if movable < 64 || total < movable || !(256..=20480).contains(&cap_mib) {
         return None;
     }
     let need = cap_mib + 1024 + (total / 32).max(512);

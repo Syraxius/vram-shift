@@ -1,0 +1,166 @@
+/* Public Driver API entry points for x86_64 Linux. The vendor library is
+ * an absolute DT_NEEDED dependency. Internal checkpoint calls go straight
+ * to it. Calls obtained through cuGetProcAddress keep the exact version
+ * and stream semantics that the installed driver selected. */
+#if !defined(__linux__) || !defined(__x86_64__) || defined(__ILP32__)
+#error Unsupported CUDA ABI
+#endif
+#include <time.h>
+typedef unsigned char B;
+typedef unsigned short H;
+typedef unsigned U;
+typedef uint64_t W;
+typedef void *P;
+typedef float F;
+typedef struct { char bytes[64]; } Block;
+
+#define API(name, params, args) int name params;
+#include "cuda_abi.inc"
+#undef API
+int cuGetProcAddress(const char *, void **, int, W);
+int cuGetProcAddress_v2(const char *, void **, int, W, int *);
+
+enum {
+#define API(name, params, args) I_##name,
+#include "cuda_abi.inc"
+#undef API
+    I_cuGetProcAddress, I_cuGetProcAddress_v2, FUNCTIONS
+};
+
+enum { ORDINARY, CONTEXT, BEGIN_CAPTURE, END_CAPTURE, PIN };
+static struct {
+    const char *name;
+    void *wrapper, *target;
+    unsigned kind;
+} api[FUNCTIONS] = {
+#define API(name, params, args) {#name, (void *)name, NULL, ORDINARY},
+#include "cuda_abi.inc"
+    API(cuGetProcAddress, (), ())
+    API(cuGetProcAddress_v2, (), ())
+#undef API
+};
+
+static pthread_once_t linked = PTHREAD_ONCE_INIT;
+static pthread_mutex_t gate = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t changed = PTHREAD_COND_INITIALIZER;
+static _Thread_local unsigned depth;
+static unsigned calls, captures, pending;
+static int closed, ready, pinned, child, ended, requested;
+enum { DEINITIALIZED = 4 };
+static uint64_t activity;
+
+static uint64_t now_ms(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (uint64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000;
+}
+
+static void link_driver(void) {
+    for (unsigned i = 0; i < FUNCTIONS; ++i) {
+        const char *name = api[i].name;
+        api[i].target = dlsym(RTLD_NEXT, name);
+#define PREFIX(s) (!strncmp(name, s, sizeof(s)-1))
+        if (PREFIX("cuStreamBeginCapture")) api[i].kind = BEGIN_CAPTURE;
+        else if (PREFIX("cuStreamEndCapture")) api[i].kind = END_CAPTURE;
+        else if (PREFIX("cuLaunchHostFunc") || PREFIX("cuStreamAddCallback") ||
+                 PREFIX("cuGraphAddHostNode") || PREFIX("cuUserObjectCreate") ||
+                 PREFIX("cuMemAllocManaged") || PREFIX("cuIpc") || PREFIX("cuImportExternal") ||
+                 PREFIX("cuMemExport") || PREFIX("cuMemImport") || PREFIX("cuGraphics") ||
+                 PREFIX("cuMulticast") || PREFIX("cuCheckpointProcess")) api[i].kind = PIN;
+        else if (PREFIX("cuInit") || PREFIX("cuDevicePrimaryCtxRetain") || PREFIX("cuCtxCreate") ||
+                 PREFIX("cuMemAlloc") || PREFIX("cuMemCreate") || PREFIX("cuLaunchKernel"))
+            api[i].kind = CONTEXT;
+#undef PREFIX
+    }
+}
+
+static int enter_driver(void) {
+    pthread_once(&linked, link_driver);
+    if (child || depth++) return 1;
+    pthread_mutex_lock(&gate);
+    if (closed) {
+        ++pending;
+        pthread_cond_broadcast(&changed);
+        while (closed && !ended) pthread_cond_wait(&changed, &gate);
+        --pending;
+    }
+    if (ended) {
+        --depth;
+        pthread_mutex_unlock(&gate);
+        return 0;
+    }
+    ++calls;
+    pthread_mutex_unlock(&gate);
+    return 1;
+}
+
+/* Both paths run under gate. A busy client may have only a few
+ * microseconds between calls, so catch the next boundary on return. */
+static void close_if_safe(void) {
+    if (auto_close[requested + 2 * ready + 4 * !calls + 8 * !captures + 16 * !pinned])
+        closed = 1;
+}
+
+static int leave_driver(unsigned i, int rc) {
+    if (child || --depth) return rc;
+    pthread_mutex_lock(&gate);
+    if (!rc) {
+        switch (api[i].kind) {
+        case CONTEXT: ready = 1; break;
+        case BEGIN_CAPTURE: ++captures; break;
+        case END_CAPTURE: if (captures) --captures; break;
+        case PIN: pinned = 1; break;
+        }
+    }
+    activity = now_ms();
+    --calls;
+    if (requested) close_if_safe();
+    pthread_mutex_unlock(&gate);
+    return rc;
+}
+
+#define API(name, params, args) \
+    int name params { \
+        if (!enter_driver()) return DEINITIALIZED; \
+        void *fn = api[I_##name].target; \
+        int rc = fn ? ((int (*)params)fn) args : 801; \
+        return leave_driver(I_##name, rc); \
+    }
+#include "cuda_abi.inc"
+#undef API
+
+static int wrap_result(unsigned i, const char *name, int rc, void **result) {
+    if (!rc && result && *result) {
+        for (unsigned j = 0; j < FUNCTIONS; ++j) {
+            if (*result == api[j].target) {
+                *result = api[j].wrapper;
+                return leave_driver(i, rc);
+            }
+        }
+        /* CUDART eagerly looks up unrelated graphics and profiler extensions.
+         * An unfamiliar compute entry, however, could bypass our stream gate.
+         * Keep the vendor pointer intact and retain this process's turn. */
+        if (!child && name && strncmp(name, "cuGL", 4) && strncmp(name, "cuEGL", 5) &&
+            strncmp(name, "cuVDPAU", 7) && strncmp(name, "cuGraphics", 10) &&
+            strncmp(name, "cuProfiler", 10)) {
+            pthread_mutex_lock(&gate);
+            pinned = 1;
+            pthread_mutex_unlock(&gate);
+        }
+    }
+    return leave_driver(i, rc);
+}
+
+int cuGetProcAddress(const char *name, void **out, int version, W flags) {
+    if (!enter_driver()) return DEINITIALIZED;
+    int (*get)(const char *, void **, int, W) = api[I_cuGetProcAddress].target;
+    int rc = get ? get(name, out, version, flags) : 801;
+    return wrap_result(I_cuGetProcAddress, name, rc, out);
+}
+
+int cuGetProcAddress_v2(const char *name, void **out, int version, W flags, int *status) {
+    if (!enter_driver()) return DEINITIALIZED;
+    int (*get)(const char *, void **, int, W, int *) = api[I_cuGetProcAddress_v2].target;
+    int rc = get ? get(name, out, version, flags, status) : 801;
+    return wrap_result(I_cuGetProcAddress_v2, name, rc, out);
+}

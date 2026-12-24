@@ -6,7 +6,7 @@ using System.Security.Cryptography;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
-// A version is immutable. Switching versions only changes the Start shortcut.
+// Each version is immutable. The per-user sharing preference lives outside it.
 // The user catalog, logs and third-party programs live outside this tree.
 class Setup
 {
@@ -101,6 +101,13 @@ class Setup
 
     static void Uninstall(string folder)
     {
+        var autoDll = Path.Combine(folder, "build", "nvsb-apps.dll");
+        var autoHome = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "vramshift-auto");
+        if (String.Equals(Environment.GetEnvironmentVariable("CUDA_INJECTION64_PATH", EnvironmentVariableTarget.User),
+                          autoDll, StringComparison.OrdinalIgnoreCase) ||
+            new[] { "enabled", "login" }.Any(name => File.Exists(Path.Combine(autoHome, name)) &&
+                String.Equals(File.ReadAllText(Path.Combine(autoHome, name)), autoDll, StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidOperationException("Turn off Automatic in VRAMShift and close its CUDA apps before removing this version.");
         var files = Inventory(folder);
         var parents = new HashSet<string>();
         foreach (var file in files.Keys)
@@ -202,14 +209,15 @@ class Setup
             var choice = install ? DialogResult.Yes : remove ? DialogResult.No :
 #if BUNDLED
                 MessageBox.Show("Install VRAMShift Unified Memory for this user?\n\n" +
-                "Close VRAMShift and its apps first. Your saved apps and models will be kept.\n\n" +
-                "Open VRAMShift Unified Memory Preview from the Start menu after installation.",
+                "Close VRAMShift and its apps first. Your settings and models will be kept.\n\n" +
+                "On first launch, VRAMShift checks your GPU before turning on sharing. If you turned sharing off, it stays off.",
                 "Install VRAMShift Unified Memory", MessageBoxButtons.OKCancel, MessageBoxIcon.Information);
             if (choice == DialogResult.OK) choice = DialogResult.Yes;
 #else
                 MessageBox.Show("Install or activate this version for the current user?\n\n" +
                 "Yes   Install and add a Start menu shortcut\nNo    Remove only this version\nCancel   Leave everything unchanged\n\n" +
-                "Close the tray and its apps before changing versions. Your app list is kept.",
+                "On first launch, VRAMShift checks your GPU before turning on sharing. If you turned sharing off, it stays off.\n" +
+                "Close the tray and its apps before changing versions. Your settings are kept.",
                 "VRAMShift Unified Memory development build", MessageBoxButtons.YesNoCancel);
 #endif
             if (choice == DialogResult.Cancel) return 0;
@@ -219,12 +227,12 @@ class Setup
             {
                 Install(folder);
                 PublishShortcut(folder, shortcut, Path.Combine(programs, "VRAMShift Preview.lnk"));
-                if (!silent) MessageBox.Show("Open VRAMShift Unified Memory Preview from Start.");
+                if (!silent) MessageBox.Show("Open VRAMShift Unified Memory Preview from Start to check your GPU.");
             }
             else if (Directory.Exists(folder))
             {
                 Remove(folder, shortcut);
-                if (!silent) MessageBox.Show("Removed this version. Your app list was kept.");
+                if (!silent) MessageBox.Show("Removed this version. Your settings were kept.");
             }
             return 0;
         }

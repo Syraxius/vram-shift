@@ -1,6 +1,6 @@
 /*
- * Windows lab only. The launcher passes anonymous pipes to explicitly selected new
- * processes. Application I/O is independent of the residency protocol.
+ * Explicit launches pass anonymous pipes. In automatic mode each process
+ * drives the same transitions using a local, crash-released file lease.
  * A managed group preserves CUDA ordinal order, original contexts and device placement.
  */
 #include <windows.h>
@@ -17,6 +17,14 @@
 
 #ifdef NVSB_APP
 #include "compact.h"
+#include <setjmp.h>
+#include "auto_native.h"
+static HANDLE wake;
+static jmp_buf setup_failure;
+static DWORD setup_thread;
+static int prepared_hooks;
+#else
+#define automatic 0
 #endif
 
 #ifdef NVSB_INFERENCE
@@ -89,6 +97,12 @@ static const CUmemAllocationProp prop = {
 };
 
 static void send_line(const char *s) {
+#ifdef NVSB_APP
+    if (automatic) {
+        if (!strcmp(s, "need\n")) SetEvent(wake);
+        return;
+    }
+#endif
     DWORD written;
     DWORD n = (DWORD)strlen(s);
     if (!WriteFile(output, s, n, &written, NULL) || written != n) _Exit(71);
@@ -96,6 +110,9 @@ static void send_line(const char *s) {
 
 /* Test processes only. No success message follows an uncertain driver result. */
 static _Noreturn void fault(const char *what, int code) {
+#ifdef NVSB_APP
+    if (automatic && setup_thread == GetCurrentThreadId()) longjmp(setup_failure, 1);
+#endif
 #ifdef NVSB_BENCH
     fprintf(stderr, "CUDA failure at %s: %d\n", what, code);
     fflush(stderr);
@@ -663,7 +680,12 @@ static CUresult allocate(CUdeviceptr *ptr, size_t n) {
 static CUresult CUDAAPI track_MemAlloc(CUdeviceptr *ptr, size_t n) {
     enter();
     AcquireSRWLockExclusive(&heap);
-    CUresult rc = allocate(ptr, n);
+    int native = automatic && incompatible;
+    CUresult rc = native ? real_MemAlloc(ptr, n) : allocate(ptr, n);
+    if (automatic && !native && rc == CUDA_ERROR_NOT_SUPPORTED) {
+        hold_residency("unsupported allocation");
+        rc = real_MemAlloc(ptr, n);
+    }
     ReleaseSRWLockExclusive(&heap);
     leave();
     return rc;
@@ -726,6 +748,14 @@ static CUresult CUDAAPI track_MemFree(CUdeviceptr ptr) {
 }
 
 static CUresult CUDAAPI track_MemGetInfo(size_t *available, size_t *total) {
+    /* Ask the driver after gaining the GPU. This includes non-scheduled
+       allocations and avoids reporting a hard-coded board capacity. */
+    if (automatic) {
+        begin_call(0);
+        CUresult actual = real_MemGetInfo(available, total);
+        leave();
+        return actual;
+    }
     START(query_time);
     CUresult rc = real_MemGetInfo(available, total);
     if (rc == CUDA_SUCCESS && available && total) {
@@ -752,6 +782,7 @@ static CUresult CUDAAPI track_MemGetInfo(size_t *available, size_t *total) {
  * until the broker has accepted the restoration. Each next stage requires
  * a matching command and a completed preceding stage. */
 static void report(const char *name) {
+    if (automatic) return;
     char line[256];
     /* Never wait for an allocator while holding the submission gate. A
        concurrent heap update makes the current reclaim estimate unknown. */
@@ -1100,12 +1131,12 @@ static void park(void) {
     }
 }
 
+enum Phase { PARKED, RETRY, RESTORED, ACTIVE, DRAINED, PARTIAL, COPIED };
 #ifdef NVSB_APP
 #include "duplex.h"
+#include "auto_windows.h"
 #endif
-static DWORD WINAPI control(void *arg) {
-    (void)arg;
-    enum { PARKED, RETRY, RESTORED, ACTIVE, DRAINED, PARTIAL, COPIED } phase = PARKED;
+static void explicit_setup(void) {
     fast_save = getenv("NVSB_LAB_SAVE") != NULL;
     incremental = getenv("NVSB_LAB_DELTA") != NULL;
     extended_reports = getenv("NVSB_REPORT_V2") != NULL;
@@ -1130,18 +1161,32 @@ static DWORD WINAPI control(void *arg) {
     }
 #endif
     send_line("ready\n");
+}
+
+static void pipe_command(char *line, size_t capacity_bytes) {
+    size_t len = 0;
+    for (;;) {
+        char ch;
+        DWORD got;
+        if (!ReadFile(input, &ch, 1, &got, NULL) || got != 1) _Exit(71);
+        if (ch == '\n') break;
+        if (len >= capacity_bytes-1) fault("length", -1);
+        line[len++] = ch;
+    }
+    line[len] = 0;
+}
+
+static DWORD WINAPI control(void *arg) {
+    (void)arg;
+    enum Phase phase = PARKED;
+    if (!automatic) explicit_setup();
     for (;;) {
         char line[80], op[16] = {0}, extra;
-        size_t len = 0;
-        for (;;) {
-            char ch;
-            DWORD got;
-            if (!ReadFile(input, &ch, 1, &got, NULL) || got != 1) _Exit(71);
-            if (ch == '\n') break;
-            if (len >= sizeof(line)-1) fault("length", -1);
-            line[len++] = ch;
-        }
-        line[len] = 0;
+#ifdef NVSB_APP
+        if (automatic) next_automatic(phase, line, sizeof line);
+        else
+#endif
+            pipe_command(line, sizeof line);
         U64 id = 0;
         unsigned keep_mib = 0;
         if (strchr(line, '-')) fault("protocol", -1);
@@ -1342,11 +1387,7 @@ static int allowed(void) {
     return ok;
 }
 
-__declspec(dllexport) int InitializeInjection(void) {
-    static LONG initialized;
-    const char *rd = getenv("NVSB_READ"), *wr = getenv("NVSB_WRITE");
-    if (!rd || !wr || !allowed()) return 0;
-    if (InterlockedExchange(&initialized, 1)) return 1;
+static int launcher_handles(const char *rd, const char *wr) {
 #ifdef NVSB_INFERENCE
     const char *budget = getenv("NVSB_CAP_MIB");
     if (budget) {
@@ -1377,12 +1418,44 @@ __declspec(dllexport) int InitializeInjection(void) {
     SetEnvironmentVariableW(L"NVSB_READ", NULL);
     SetEnvironmentVariableW(L"NVSB_WRITE", NULL);
 #endif
+    return 1;
+}
+
+__declspec(dllexport) int InitializeInjection(void) {
+    static LONG initialized;
+    const char *rd = getenv("NVSB_READ"), *wr = getenv("NVSB_WRITE");
+#ifdef NVSB_APP
+    if (!rd && !wr && !getenv("NVSB_APP_TARGET")) {
+        if (initialized) return 1;
+        if (!registration() || !(wake = CreateEventW(NULL, FALSE, FALSE, NULL))) {
+            detach_files();
+            return 1;
+        }
+        /* Before publishing any hooks, incompatible CUDA versions and
+           existing tools can opt us out without terminating the host. */
+        if (setjmp(setup_failure)) {
+            setup_thread = 0;
+            if (prepared_hooks) MH_Uninitialize();
+            CloseHandle(wake);
+            detach_files();
+            return 1;
+        }
+        setup_thread = GetCurrentThreadId();
+    } else
+#endif
+    if (!rd || !wr || !allowed()) return 0;
+    if (InterlockedExchange(&initialized, 1)) return 1;
+    if (!automatic && !launcher_handles(rd, wr)) return 0;
     query = (PFN_cuGetProcAddress)(void *)GetProcAddress(GetModuleHandleW(L"nvcuda.dll"), "cuGetProcAddress_v2");
     if (!query) fault("query", -1);
 #define LOAD(n,v) real_##n = (PFN_cu##n)entry("cu" #n, v);
     PLAIN(LOAD)
     record_context = (RecordContext)(void *)GetProcAddress(GetModuleHandleW(L"nvcuda.dll"), "cuCtxRecordEvent");
+    if (automatic && !record_context) fault("context-marker", -1);
     MH(MH_Initialize());
+#ifdef NVSB_APP
+    prepared_hooks = 1;
+#endif
 #define OBSERVE(n,v) MH(MH_CreateHook(entry("cu" #n, v), (void *)track_##n, (void **)&real_##n));
     TRACKED(OBSERVE)
 #ifdef NVSB_APP
@@ -1428,7 +1501,21 @@ __declspec(dllexport) int InitializeInjection(void) {
     THREAD_HOOK(MemAllocManaged,6000)
 #endif
     MH(MH_EnableHook(MH_ALL_HOOKS));
+#ifdef NVSB_APP
+    setup_thread = 0;
+#endif
     HANDLE thread = CreateThread(NULL, 0, control, NULL, 0, NULL);
+#ifdef NVSB_APP
+    if (!thread && automatic) {
+        hold_residency("no control thread");
+        AcquireSRWLockExclusive(&gate);
+        running = 1;
+        WakeAllConditionVariable(&changed);
+        ReleaseSRWLockExclusive(&gate);
+        detach_files();
+        return 1;
+    }
+#endif
     if (!thread) fault("control-thread", GetLastError());
     CloseHandle(thread);
     return 1;

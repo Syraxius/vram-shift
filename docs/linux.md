@@ -1,5 +1,52 @@
 # Linux desktop and hardware check
 
+## Automatic sharing
+
+**Source builds after alpha.4** can switch between already running CUDA applications. Use a trusted kit in a stable location on native x86-64 Linux. Leave the GPU idle for the first check. Open **VRAMShift** and wait for all five steps to pass, or follow the [headless setup](#ssh-and-boot-services). Automatic sharing turns on unless you previously opted out.
+
+1. For desktop apps, sign out and back in. Open your apps normally. Check **Applications** or run `./vramshiftctl auto status`. Set a higher priority by executable name before launching your LLM if you want longer turns.
+2. With one server idle, send a request to the other. A successful handoff shows **In system RAM** for the first server. Its next request should increase the GPU turn count without changing its PID.
+3. If the app never appears, check the launcher’s environment. VRAMShift installs a systemd `environment.d` file and a shell session file under your account. For LightDM with the default config location it also creates `~/.xprofile` if absent. Existing profile files are preserved. In a terminal that did not inherit the settings, run `. "${XDG_CONFIG_HOME:-$HOME/.config}/vramshift-auto/session.sh"` and open both apps from that terminal. The session file exists after persistent live sharing is enabled.
+4. Turn off **Automatic GPU sharing** before removing or moving the kit. Existing clients finish with their original settings. Sign out again to clear the inherited environment.
+
+### SSH and boot services
+
+A graphical login and an open tray are optional. Run `./install` from the unpacked kit as the user who owns the apps. With the GPU idle, run the following commands from the installed kit, normally `~/.local/share/vramshift/current`.
+
+```sh
+./vramshiftctl check-gpu
+./vramshiftctl auto enable
+systemctl --user daemon-reload
+./vramshiftctl auto status
+```
+
+| How the app starts | What to configure |
+| --- | --- |
+| User service (`systemctl --user`) | New services inherit the settings from `~/.config/environment.d/90-vramshift.conf`. To start enabled user units at boot before login, an administrator can run `loginctl enable-linger USER`. This also keeps the user manager running after logout. |
+| SSH using Bash | Run `./vramshiftctl auto ssh enable` once as that user, then open a new connection. It adds a labeled block at the start of your existing `~/.bashrc` so remote commands work even before the usual noninteractive return. It only runs for SSH. The default config folder is required. |
+| Other shells or custom login scripts | Source `~/.config/vramshift-auto/session.sh` before starting the app, or use `./vramshift-run PROGRAM ARG...`. |
+| System service (`systemctl`) | Run the workload as the enrolled account with `User=`. Prefix that service’s command with the absolute path to `vramshift-run` as shown below. System services have their own environment. |
+
+For a system unit running a CUDA server under a dedicated account, adapt this fragment to the account and existing command. Keep all service options and app arguments. The wrapper runs under the service user, preserves the command’s PID and arguments and refuses to launch as root.
+
+```ini
+[Service]
+User=alice
+ExecStart=/home/alice/.local/share/vramshift/current/vramshift-run /opt/llama/llama-server -m /models/qwen.gguf
+```
+
+Do not point a root service at files in a user’s home. Use the wrapper for a user service too if it sets its own `LD_LIBRARY_PATH`. The account settings preserve existing loader paths and profiler choices. The wrapper can prepend the CUDA directory to an app-specific search path. Processes started before enrollment keep their original environment.
+
+After launching your apps, run `./vramshiftctl auto status` and verify their PIDs and turns. To undo Bash enrollment, run `./vramshiftctl auto ssh disable`. Turning sharing off removes VRAMShift’s session file, leaving the optional Bash block inactive. Run `systemctl --user daemon-reload` to refresh future user services. If you enabled lingering solely for these workloads, `loginctl disable-linger USER` restores normal logout behavior.
+
+### How live switching works
+
+The login setting supplies `CUDA_INJECTION64_PATH` and prepends a directory containing only the kit’s `libcuda.so.1` to `LD_LIBRARY_PATH`. That library forwards public compute calls to the installed driver and preserves versioned and per-thread entry points. The [gate](../experiment/linux_gate.h) covers the public CUDA 13.2 compute ABI. An unfamiliar compute pointer returned by the driver prevents live switching. The scheduler blocks new calls before asking the driver to checkpoint the current process. It keeps the GPU lease until the driver confirms the save. A waiting call can proceed once the process reacquires its lease and the driver confirms that it is running again.
+
+Live switching needs one visible GPU, a checkpoint-capable NVIDIA driver and a supported driver library location under `/lib/x86_64-linux-gnu`, `/usr/lib64` or `/usr/lib`. The scheduler checks for available system RAM above the card’s capacity plus 2 GiB before a save. Allow more for other applications and any container limits. With an unrecognized driver location, the kit can still queue launches. During graph capture the app keeps its turn. Unsupported operations such as host callbacks, CUDA IPC or managed allocations can keep it resident until exit.
+
+Keep profilers, graphics interop, custom driver loaders, preloaded libraries, multi-GPU clients and privileged services outside this test. An application that bypasses the normal CUDA entry points may bypass scheduling. The [mid-render test](verification.md#linux-mid-render-test) explains what was verified on real hardware.
+
 ## Launch local servers
 
 From the same environment that will run the launcher, run the intended `llama-server --list-devices`. Confirm that it lists the expected CUDA device. A server can answer on CPU even when `nvidia-smi` works. If the list is empty or startup reports `CUDA GetState failed (3)`, check the CUDA backend library dependencies and the original launcher’s `LD_LIBRARY_PATH`. Restore only trusted library directories for that app. A desktop shortcut may have a different environment from your shell. Repeat the device check and verify an actual GPU handoff.
@@ -8,7 +55,7 @@ Use a native x86-64 Linux desktop with a working NVIDIA driver, GTK 3, WebKitGTK
 
 Run `./VRAMShift` in the extracted directory or `./install` to create a per-user Applications shortcut. Reopen the launcher to show the window on desktops without a tray indicator. Exit the launcher and stop the test apps before changing versions. Run `./install rollback` to return to the previous version or `./install unlink` to remove the menu entry. The version folders remain under ~/.local/share/vramshift by default. Catalog and diagnostics stay in ~/.config/vramshift.
 
-Click **Add app** for each server. Choose its actual executable and working folder. Use your own absolute paths and unused loopback ports. A minimal pair follows.
+For the released alpha.4 desktop, click **Add app** for each server. Choose its actual executable and working folder. Use your own absolute paths and unused loopback ports. A minimal pair follows.
 
 | Integration | Executable | Example arguments |
 | --- | --- | --- |

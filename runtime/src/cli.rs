@@ -3,6 +3,11 @@ use catalog::{binding, get, normalize, port, revision, validate, App};
 
 pub const HELP: &str = "vramshiftctl — VRAMShift Unified Memory local JSON controls
   status
+  auto status
+  auto enable [--session]
+  auto disable
+  auto ssh enable|disable (Linux, current user's Bash only)
+  auto rule PROGRAM exclude|high|normal|low|default
   get ID [--output NEW_FILE]
   add FILE --revision REV
   update ID FILE --revision REV
@@ -197,6 +202,7 @@ fn list(rows: &[App], state: &V, desktop: bool) -> Result<V> {
         }
     }
     if desktop {
+        v["automatic"] = automatic::status().unwrap_or_else(|e| json!({"error":e.to_string()}));
         v["events"] = V::Array(events);
         v["warning"] = json!(state["warning"].as_str().unwrap_or_default());
         if cfg!(windows) {
@@ -242,8 +248,39 @@ fn list(rows: &[App], state: &V, desktop: bool) -> Result<V> {
     }
     Ok(v)
 }
+// The tray only needs live processes. Never open, create or migrate the CLI
+// catalog while polling the dashboard or running first-launch diagnostics.
+fn dashboard() -> Result<V> {
+    let state = session::snapshot()?;
+    let mut pids = serde_json::Map::new();
+    if let Some(instances) = state["instances"].as_object() {
+        for instance in instances.values() {
+            if let (Some(row), Some(pid)) = (instance["row"].as_str(), instance["pid"].as_u64()) {
+                pids.insert(row.to_owned(), json!(pid));
+            }
+        }
+    }
+    let device = host::device().unwrap_or(json!({}));
+    let automatic = automatic::status().unwrap_or_else(|e| json!({"error":e.to_string()}));
+    let events = state["transfers"]
+        .as_array()
+        .map_or(&[][..], |s| &s[s.len().saturating_sub(32)..]);
+    Ok(json!({
+        "platform":host::OS, "device":device, "automatic":automatic,
+        "gpu_check":diagnostics::recent(&device), "lab":host::lab(), "active_pids":pids,
+        "events":events, "warning":state["warning"].as_str().unwrap_or_default(),
+        "recovery":state["recovery"]
+    }))
+}
+
 pub fn dispatch(q: V, desktop: bool) -> Result<V> {
     let op = q["op"].as_str().context("Missing operation.")?;
+    match op {
+        "dashboard" if desktop => return dashboard(),
+        "check_gpu" => return diagnostics::run(desktop && q["first_use"] == true),
+        "export" => return host::export(&session::snapshot()?),
+        _ => (),
+    }
     let id = q["id"].as_str().unwrap_or_default();
     let home = data()?;
     // Serialize catalog mutations with starts. Never wait for a supervisor
@@ -389,13 +426,6 @@ pub fn dispatch(q: V, desktop: bool) -> Result<V> {
                 )
             }
         }
-        "check_gpu" => {
-            ensure!(instances.is_empty(), "Finish the active session first.");
-            host::ensure_idle_lab()?;
-            drop(_guard);
-            diagnostics::run(desktop && q["first_use"] == true)
-        }
-        "export" => host::export(&state),
         "stop_trial" => host::stop_trial(&q),
         _ => bail!("Unsupported operation."),
     }

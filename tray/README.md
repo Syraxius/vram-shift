@@ -2,25 +2,42 @@
 
 Open **VRAMShift Unified Memory** from the installed shortcut, or run `VRAMShift.exe` on Windows or `VRAMShift` on Linux from the extracted kit. On Windows, click the tray icon to bring the window back. On Linux, use the indicator menu or start the launcher again. Closing the window hides it. **Quit launcher** exits the interface. A running session has its own controller.
 
-![Glimmer running in llama.cpp, two ComfyUI workers parked in RAM and a saved Basalt entry, each with its own controls](../docs/media/desktop.png)
+## Automatic GPU sharing
 
-This example uses per-app memory readings from the [three-worker trial](../docs/experiments/09-three-workers.md) and sample system totals. A clean installation starts empty. All rows use the same editor and actions.
+**Source builds after alpha.4.** On first launch, [Diagnostics](#check-gpu-sharing) runs a GPU check. Once it passes, automatic sharing turns on by default. Start your CUDA programs from your usual editor, terminal or shortcuts. Restart existing apps to include them. There’s no saved app list to set up. After a successful check, reopening the tray always takes you to **Applications**. Processes appear when they use CUDA and disappear when they exit. **Activity** keeps the last 32 changes observed while the tray is open. The desktop shows process names, PIDs, current GPU turns and Windows tracked memory. You can close or quit the tray. The switch and optional rules persist.
+
+![Automatic GPU sharing showing three CUDA processes and an optional priority rule](../docs/media/automatic.png)
+
+This example uses per-app memory readings from the [three-worker trial](../docs/experiments/09-three-workers.md). Process names, IDs, turns and system totals show a sample session.
+
+- **Windows** uses the current user’s CUDA tool setting. Restart open editors and terminals to pick up the new environment. Sign out and back in if necessary. When a second app needs the GPU, VRAMShift can park supported allocations in RAM and restore them at the same virtual addresses. Higher priorities get longer turns. If a process uses unsupported memory or a host callback, it can stay resident until it exits.
+- **Linux** supports [live switching](../docs/linux.md#automatic-sharing) on compatible x86-64 desktops. For desktop launches, sign out and back in once. [SSH and boot services](../docs/linux.md#ssh-and-boot-services) work without a graphical login. When another app needs the GPU, VRAMShift waits for a safe CUDA boundary, saves the current workload in RAM and restores it on its next CUDA call. **Stays resident** means a process cannot pause safely. Other apps may wait for it to close.
+- **Exclusions and priorities** apply to future processes by executable name. Choose **Exclude next time** beside a live process or enter a name under **Exclusions and priorities**. For Python, use the interpreter name shown in the table. Excluding it covers every script that uses that name. Excluded apps manage their own memory and can compete with scheduled apps.
+- **Turn off** to stop new registrations. VRAMShift remembers your choice across restarts and upgrades. Existing clients retain their state and finish under the original policy. Close them before running a GPU check or starting a separate catalog session. Disable before upgrading or removing this kit. Sign out to clear inherited settings in older launchers.
+
+Use a trusted kit in a stable location. This optional mode sets `CUDA_INJECTION64_PATH` for the current user. It applies at initialization of compatible 64-bit CUDA processes. Windows skips elevated processes and requires one visible GPU for swapping. Linux skips privileged processes and existing preload environments. Keep profilers, multi-GPU groups, services, isolated containers and applications with custom CUDA loaders in separate environments. The driver and unrelated allocations still consume memory. Leave physical RAM available for snapshots.
+
+[JSON commands for agents](../docs/cli.md) · [Live test and policy checks](../docs/verification.md#automatic-startup-checks)
 
 ## Check GPU sharing
 
-On a fresh profile, **Diagnostics** checks the installed files, Lean policy, driver and GPU headroom before you add apps. Leave the card idle with at least 1,500 MiB free. If another job is busy, wait for it to finish and click **Check GPU**. A successful check from your agent counts too.
+Leave the GPU idle with at least 1,500 MiB free. **Diagnostics** checks the installed files, Lean policy, driver and GPU headroom. The other tabs stay locked until all five steps pass. If a check fails or is interrupted, resolve the reported issue and choose **Retry check**. You can export a local report from Diagnostics. A successful `vramshiftctl check-gpu` from your agent counts too. Changing the build, GPU or driver requires a fresh check.
 
-![Diagnostics showing five passed steps and a summary of 11 switches and 72 MiB verified](../docs/media/diagnostics.png)
+![Diagnostics showing five passed steps and a summary of 11 switches and 72 MiB verified](../docs/media/automatic-check.png)
 
 Three workers use 8 MiB of test data each, plus CUDA context memory. On Windows each worker reads back its original random bytes, then verifies them again after each of three restores. On Linux the test runs a GPU kernel in a managed arena and compares the restored results with a CPU reference. The check verifies 72 MiB across nine restores. Run a separate [real app test](../docs/agents.md#verify-a-real-handoff) to check model compatibility.
 
 ## Check compatibility
 
-Open **Compatibility** to see the detected GPU, driver, free VRAM and available system RAM. The CUDA result is from Diagnostics. A pass verifies small worker transfers. Your models and plugins can have different requirements.
+Open **Diagnostics** for the GPU, driver, live utilization, free VRAM per card and available system RAM. These readings update independently of the last check. A pass verifies small worker transfers. Your models and plugins can have different requirements. In the alpha.4 downloads, the hardware readings appear on **Compatibility**.
 
-![Compatibility showing device memory, a hardware result and a handoff suggestion for two configured servers](../docs/media/compatibility.png)
+Applications shows CUDA processes as they join. If an app is missing, verify the executable name, exclusions and the launcher's environment. Confirm the engine is actually using CUDA. A CPU fallback will not register.
 
-This example uses a simulated catalog. The guidance follows the configured integrations, ports, priorities and Linux interruption setting. When a suitable pair exists, try your own small workflow and [verify the handoff](../docs/test-your-stack.md). The page never downloads weights or starts an app.
+## Published alpha.4 launcher
+
+The following instructions apply to the older desktop in the alpha.4 downloads. The newer dashboard above replaces the manual list. Existing entries are preserved for [CLI use](../docs/cli.md).
+
+![The alpha.4 launcher with three active workers and a saved entry](../docs/media/desktop.png)
 
 ## Add your first app
 

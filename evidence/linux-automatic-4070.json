@@ -1,0 +1,71 @@
+{
+  "date": "2026-12-24",
+  "type": "local development build",
+  "base": "0c88693da3b3d271a6929d04b3dba45c887689a7-dirty",
+  "manifest_sha256": "f128cccb7c81e8f139d84e56b5b419599029a63fd4eb91572a8f6f34a0560207",
+  "linux_gate_sha256": "b9bc9735981a0b65201f49f83ae0726e9eb70a874cd3672968b715533f5b1c3e",
+  "os": "Linux Mint 22.3 x86_64",
+  "gpu": "RTX 4070 Laptop GPU 8 GiB",
+  "driver": "595.112.07",
+  "admission": "automatic, per-user temporary settings, one visible GPU",
+  "diagnostics": {
+    "workers": 3,
+    "completed": 5,
+    "switches": 11,
+    "bytes": 75497472,
+    "status": "passed"
+  },
+  "buffer_test": {
+    "bytes_per_check": 16777216,
+    "alternating_checks": 4,
+    "contending_clients": 3,
+    "simultaneous_rounds": 8,
+    "checks_after_owner_exit": 2
+  },
+  "two_servers": {
+    "engine": "llama.cpp b13533",
+    "model": "Qwen3 4B",
+    "turns_per_pid": 2,
+    "tokens_per_reply": 16,
+    "matching_replies": 4
+  },
+  "mid_render": {
+    "script": "experiment/auto_render.py",
+    "comfyui": "d165b10",
+    "torch": "2.11.0+cu128",
+    "workflow": "workflows/wan.json",
+    "model": "Wan 2.1 T2V 1.3B FP16",
+    "launch_order": [
+      "llama.cpp b13533 Qwen3 4B",
+      "ComfyUI"
+    ],
+    "llm_priority": "high",
+    "comfy_priority": "normal",
+    "seed": 42,
+    "steps": 24,
+    "interrupted_at_step": 6,
+    "same_job_completed": true,
+    "same_pids": true,
+    "matching_replies": 4,
+    "final_turns": [
+      4,
+      3
+    ],
+    "frames": 9,
+    "width": 320,
+    "height": 192,
+    "digest_method": "SHA-256 of concatenated lowercase hex SHA-256 digests of decoded RGB frames in order",
+    "uninterrupted": "9d049945e95336c78c3ba48808d64142e5f33e3dfd7bd0429d71c04484c078c9",
+    "interrupted": "9d049945e95336c78c3ba48808d64142e5f33e3dfd7bd0429d71c04484c078c9"
+  },
+  "limits": [
+    "One pair of runs on this build",
+    "Native x86-64 with a single visible GPU",
+    "Launch files tested in a temporary profile without replacing the desktop login"
+  ],
+  "development_findings": [
+    "Checkpoint refused while CUPTI tracing was enabled",
+    "Late PyTorch cleanup blocked after CUDA shutdown until terminal status was handled",
+    "Earlier timer-only experiment failed in stream synchronization"
+  ]
+}

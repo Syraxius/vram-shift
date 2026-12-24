@@ -72,14 +72,15 @@ Paste this into a coding agent with access to your PC.
 Set up https://github.com/Syraxius/vramshift-unified-memory as the GPU
 memory manager for my local AI apps. Follow AGENTS.md, verify the
 portable release and check my GPU when idle. Find my installed engines
-and local models. Show me what you found and ask which apps to add.
+and models. Use automatic sharing if this version supports it. Ask
+which apps to test and whether any should be excluded.
 Keep my settings, ports and running jobs intact. If I have no apps yet,
 report the GPU check and stop. Otherwise, with my approval, plan memory
 budgets and test my usual workload. Compare output, response time,
 free VRAM and completion time against my current setup.
 ```
 
-The [setup skill](skills/vramshift-setup/SKILL.md) covers installation, verification and rollback. Use the [discovery skill](skills/vramshift-discover/SKILL.md) as you install more engines. Your agent can [add apps](skills/vramshift-add-app/SKILL.md) and [start, stop or edit them](skills/vramshift-operate/SKILL.md) with the tray closed. Models and agents stay under your control.
+The [setup skill](skills/vramshift-setup/SKILL.md) covers installation, verification and rollback. Use the [discovery skill](skills/vramshift-discover/SKILL.md) as you install more engines. Your agent can [monitor live processes and set rules](skills/vramshift-operate/SKILL.md) with the tray closed. For the alpha.4 launcher, it can [add apps](skills/vramshift-add-app/SKILL.md). Models and agents stay under your control.
 
 ## Quick start
 
@@ -91,8 +92,10 @@ The [setup skill](skills/vramshift-setup/SKILL.md) covers installation, verifica
 | [Linux x64](docs/install.md#linux) | [Debian / Ubuntu (.deb)](https://github.com/Syraxius/vramshift-unified-memory/releases/download/v0.1.0-alpha.4/vramshift-linux-amd64.deb) | [Linux tarball](https://github.com/Syraxius/vramshift-unified-memory/releases/download/v0.1.0-alpha.4/vramshift-linux-x64.tar.gz) |
 
 1. **Check your PC.** Open [**Diagnostics**](tray/README.md#check-gpu-sharing) in VRAMShift with the GPU idle. Three small workers verify 72 MiB across 11 switches. No model downloads required. The Windows desktop uses WebView2.
-2. **Add an engine.** Install your apps normally. Choose [**Add app**](tray/README.md#add-your-first-app) and select the executable that uses CUDA, its working folder and its arguments. For ComfyUI, choose its Python interpreter and include `main.py` in the arguments. Keep using your usual editor, chat client or browser.
+2. **Add an engine in alpha.4.** Install your apps normally. Choose [**Add app**](tray/README.md#add-your-first-app) and select the executable that uses CUDA, its working folder and its arguments. For ComfyUI, choose its Python interpreter and include `main.py` in the arguments. Keep using your usual editor, chat client or browser.
 3. **Set priorities.** Give the LLM higher priority if you want answers during renders. Start the saved rows when the original servers are stopped. On Linux, [enable interruption](docs/linux.md#experimental-render-interruption) on the ComfyUI row. Open [Compatibility](tray/README.md#check-compatibility) to plan a [test with your own apps](docs/test-your-stack.md).
+
+**Source builds after alpha.4** run a GPU check on first launch. Once it passes, [automatic sharing](tray/README.md#automatic-gpu-sharing) turns on by default. Open your apps as usual. Supported CUDA processes appear and disappear automatically, with no app list to maintain. Restart existing apps to include them. Windows and [native Linux](docs/linux.md#automatic-sharing) can pause a supported workload and restore it on demand while both apps stay open. On an 8 GiB RTX 4070 Laptop running Linux, Qwen3 4B answered mid-render and ComfyUI resumed the same Wan 2.1 job. [All nine frames matched the uninterrupted render.](docs/verification.md#linux-mid-render-test)
 
 ### Use the tools before loading a model
 
@@ -124,9 +127,9 @@ The result gives the number of GPU and host layers. Apply the split with your en
 
 [Install, upgrade or uninstall](docs/install.md) · [Compare launch modes](docs/test-your-stack.md#run-once) · [CLI for agents and scripts](docs/cli.md)
 
-![VRAMShift Unified Memory on Windows. Muse Glimmer is running in llama.cpp, two ComfyUI workers are parked in RAM and Basalt is ready to launch.](docs/media/desktop.png)
+![Automatic GPU sharing with a live list of CUDA processes, an exclusion button and a priority rule](docs/media/automatic.png)
 
-*Example configuration with [measured per-app memory](docs/experiments/09-three-workers.md). You choose the apps and their priorities.*
+*Source build after alpha.4. Example dashboard using [measured per-app memory](docs/experiments/09-three-workers.md).*
 
 [Desktop guide](tray/README.md) · [Troubleshooting](docs/troubleshooting.md)
 
@@ -225,7 +228,7 @@ In an earlier model test, [Glimmer used 2.48 GiB of RAM](docs/experiments/23-win
 
 ## Will it work on my GPU?
 
-Open [**Compatibility**](tray/README.md#check-compatibility) to see your GPU, driver, free VRAM and available RAM. If each model works alone but loading both triggers [CUDA out of memory](docs/choosing.md#can-this-help-with-cuda-out-of-memory), use priority scheduling. Each workload normally needs to fit on its turn, with room in system RAM for parked data.
+Open [**Diagnostics**](tray/README.md#check-compatibility) (**Compatibility** in alpha.4) to see your GPU, driver, free VRAM and available RAM. If each model works alone but loading both triggers [CUDA out of memory](docs/choosing.md#can-this-help-with-cuda-out-of-memory), use priority scheduling. Each workload normally needs to fit on its turn, with room in system RAM for parked data.
 
 | Platform | Sharing and interruption |
 | --- | --- |

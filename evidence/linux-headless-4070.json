@@ -1,0 +1,92 @@
+{
+  "date": "2026-12-24",
+  "type": "development build, one physical reboot",
+  "base": "0c88693da3b3d271a6929d04b3dba45c887689a7-dirty",
+  "manifest_sha256": "a6fe538fa807f590cf3ff3a42cc061ecd1c7e2f2731158e709ee8277323de908",
+  "os": "Linux Mint 22.3 x86_64",
+  "systemd": 255,
+  "driver": "595.112.07",
+  "gpu": "RTX 4070 Laptop 8 GiB",
+  "test": "experiment/auto_headless.py",
+  "diagnostics": {
+    "completed": 5,
+    "workers": 3,
+    "switches": 11,
+    "bytes": 75497472
+  },
+  "before_login": {
+    "boot_id_changed": true,
+    "linger": true,
+    "graphical_login": false,
+    "first_ssh_success_seconds": 29.926285,
+    "time_origin": "seconds since boot",
+    "services": [
+      {
+        "manager": "system",
+        "configuration": "non-root User= and vramshift-run",
+        "start": 13.994396,
+        "finish": 18.914296,
+        "exit": 0,
+        "verified_turns": [
+          2,
+          3,
+          4
+        ]
+      },
+      {
+        "manager": "user",
+        "configuration": "environment.d",
+        "start": 14.803597,
+        "finish": 19.164102,
+        "exit": 0,
+        "verified_turns": [
+          2,
+          3,
+          4
+        ]
+      }
+    ]
+  },
+  "after_login": {
+    "clients": [
+      {
+        "launcher": "ssh (Bash remote command)",
+        "verified_turns": [
+          2,
+          3,
+          4
+        ]
+      },
+      {
+        "launcher": "systemd --user",
+        "verified_turns": [
+          2,
+          3,
+          4
+        ]
+      }
+    ],
+    "llama_cpp": {
+      "build": 13533,
+      "model": "Qwen3 4B",
+      "test": "experiment/auto_servers.py --inherited",
+      "workers": 2,
+      "turns_per_process": 2,
+      "tokens_per_reply": 16,
+      "matching_replies": 4,
+      "content_sha256_prefix": "2eaa763cc5f4"
+    }
+  },
+  "buffer_bytes_per_check": 16777216,
+  "development_findings": [
+    "A temporary environment generator installed in the per-user folder was ignored by the Mint user manager. Its environment.d control was read.",
+    "The server build needs its runtime libraries on the search path alongside the inherited CUDA directory."
+  ],
+  "scope": [
+    "One laptop",
+    "One non-root account",
+    "Boot tests used small CUDA kernels",
+    "The model test ran over SSH after boot",
+    "System services require explicit configuration"
+  ]
+}

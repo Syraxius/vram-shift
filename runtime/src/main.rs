@@ -10,6 +10,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+mod automatic;
 mod catalog;
 mod cli;
 mod concurrent;
@@ -32,6 +33,8 @@ mod server;
 mod session;
 #[cfg(windows)]
 mod spawn;
+#[cfg(unix)]
+mod ssh_session;
 #[cfg(test)]
 mod tests;
 mod tuning;
@@ -154,6 +157,7 @@ fn main() {
     unsafe {
         libc::umask(0o077);
     }
+    let inherited = automatic::separate();
     let args = env::args().skip(1).collect::<Vec<_>>();
     let result = match args.first().map(String::as_str) {
         Some("--device-order") => groups::cuda_order(),
@@ -188,7 +192,26 @@ fn main() {
             return;
         }
         Some("--guardian") => session::serve().map(|_| V::Null),
-        Some("--desktop") => read_json(Path::new("-")).and_then(|v| cli::dispatch(v, true)),
+        Some("auto") => automatic::run(&args[1..], inherited.as_deref()),
+        Some("--desktop") => read_json(Path::new("-")).and_then(|v| {
+            if v["op"] == "complete_setup" {
+                return automatic::complete_setup(inherited.as_deref());
+            }
+            if v["op"] == "auto" {
+                let words: Vec<String> = serde_json::from_value(v["args"].clone())?;
+                ensure!(
+                    matches!(words.first().map(String::as_str), Some("rule" | "disable"))
+                        || words == ["enable"],
+                    "Unsupported desktop operation."
+                );
+                if words[0] == "rule" {
+                    diagnostics::require_pass()?;
+                }
+                automatic::run(&words, inherited.as_deref())
+            } else {
+                cli::dispatch(v, true)
+            }
+        }),
         Some("--worker") => kit::worker(&args[1..]),
         #[cfg(unix)]
         Some("install") => install::run(&args[1..]),

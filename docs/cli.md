@@ -1,6 +1,6 @@
 # Control VRAMShift Unified Memory without the tray
 
-`vramshiftctl` is a local command-line interface for agents and scripts. It uses the desktop's catalog and controller. Changes appear in the launcher and the launcher can stay closed. App requests still go to the apps themselves.
+`vramshiftctl` is a local command-line interface for agents and scripts. The desktop and CLI share the automatic switch and rules. Use `auto status` for the live CUDA list. The separate saved launch catalog remains available through `status` and the app commands. App requests still go to the apps themselves.
 
 ## Find the command
 
@@ -22,6 +22,12 @@ Run these after the executable above. Each operation returns one JSON object on 
 | Command | Effect |
 | --- | --- |
 | `status` | List IDs, names, priorities, configured ports, device readings, live instances and recent transfers. |
+| `auto status` | Read the [automatic CUDA session](../tray/README.md#automatic-gpu-sharing), active processes, switch and rules. `live_swapping` describes kit support. Check each process’s `state` and `turns` for actual handoffs. Source build after alpha.4. |
+| `auto enable` | Turn sharing back on for this account after a successful `check-gpu`. First desktop launch enables it by default after a pass. An explicit Off persists. |
+| `auto disable` | Stop enrolling new processes and remove VRAMShift’s own login setting. Running clients finish normally. |
+| `auto ssh enable` or `auto ssh disable` | Linux Bash only. Add or remove the SSH block in the current user's existing `~/.bashrc`. Requires persistent live sharing to enable. See [SSH and boot services](linux.md#ssh-and-boot-services). |
+| `auto rule PROGRAM exclude` | Exclude an executable name for future launches. Substitute `high`, `normal` or `low` for a priority or `default` to clear the rule. |
+| `auto enable --session` | Write only the local switch and return `result.library`. Pass that path as `CUDA_INJECTION64_PATH` to a clean child environment for a scoped trial. If `result.driver_dir` is present, also prepend it to the child's `LD_LIBRARY_PATH`. Leave out empty path components. |
 | `get ID` | Read one row and the current catalog revision. |
 | `get ID --output NEW_FILE` | Also save a complete reusable definition without its ID. This file can contain private paths, arguments and environment settings. Use a private directory. Existing files are never overwritten. |
 | `add FILE --revision REV` | Add one definition. Identical settings with the same name reuse that row. A name collision with different settings fails. |

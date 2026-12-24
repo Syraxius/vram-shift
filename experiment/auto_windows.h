@@ -1,0 +1,93 @@
+/* The same drain, copy, unmap, verified restore and open transitions as an
+ * explicit launch. Only the control thread acquires/releases the OS lease.
+ * No command stream, borrowed handles or transport timeout in automatic mode. */
+static int owns_lease;
+static U64 active_since;
+static int auto_supported(void) {
+    HMODULE lib = GetModuleHandleW(L"nvcuda.dll");
+    typedef CUresult (CUDAAPI *CountFn)(int *);
+    typedef CUresult (CUDAAPI *SizeFn)(size_t *, CUdevice);
+    CountFn devices = (CountFn)(void *)GetProcAddress(lib, "cuDeviceGetCount");
+    SizeFn total = (SizeFn)(void *)GetProcAddress(lib, "cuDeviceTotalMem_v2");
+    int n = 0;
+    size_t physical = 0;
+    if (!devices || !total || devices(&n) || n != 1 || total(&physical, 0) || !physical)
+        return 0;
+    capacity = physical;
+    return 1;
+}
+
+static void next_automatic(int phase, char *line, size_t cap) {
+    const char *op = NULL;
+    U64 id = epoch;
+    if (phase == PARKED || phase == RETRY) {
+        if (owns_lease) {
+            if (phase == PARKED && auto_release[owns_lease + 2 * (phase == PARKED)]) {
+                show_state("parked", bytes >> 20);
+                while (!release_file(lease)) Sleep(100);
+                owns_lease = 0;
+                Sleep(20);
+            } else {
+                /* No second grant during an incomplete restore. */
+                show_state("retrying", bytes >> 20);
+                Sleep(500);
+            }
+        }
+        if (!owns_lease) {
+            if (!turns) show_state("ready", 0);
+            WaitForSingleObject(wake, INFINITE);
+            show_state("waiting", bytes >> 20);
+            while (!(owns_lease = take_turn())) Sleep(100);
+            if (!turns && !auto_supported()) {
+                /* Device placement outside the scope of a single-card
+                   session. Keep native allocations and never unmap them. */
+                hold_residency("automatic mode needs one visible GPU");
+                show_state("bypassed", 0);
+                release_file(lease);
+                AcquireSRWLockExclusive(&gate);
+                running = 1;
+                WakeAllConditionVariable(&changed);
+                ReleaseSRWLockExclusive(&gate);
+                ExitThread(0);
+            }
+            show_state("restoring", bytes >> 20);
+        }
+        op = "restore";
+        id++;
+    } else if (phase == RESTORED && auto_open[owns_lease + 2 * (phase == RESTORED)]) {
+        ++turns;
+        active_since = GetTickCount64();
+        show_state("active", bytes >> 20);
+        op = "open";
+    } else if (phase == DRAINED) {
+        show_state("saving", bytes >> 20);
+        op = "copy";
+    } else if (phase == COPIED) op = "unmap";
+    else if (phase == ACTIVE) {
+        size_t reported = SIZE_MAX;
+        for (;;) {
+            Sleep(50);
+            if (incompatible) {
+                show_state("resident", 0);
+                /* Opaque allocations can still be in use. Hold the lease
+                   until process exit. Never guess when they become safe. */
+                ExitThread(0);
+            }
+            if (TryAcquireSRWLockShared(&heap)) {
+                size_t used = bytes >> 20;
+                ReleaseSRWLockShared(&heap);
+                if (reported != used) show_state("active", used);
+                reported = used;
+            }
+            if (!contended()) continue;
+            AcquireSRWLockShared(&gate);
+            U64 now = GetTickCount64();
+            int idle = !calls && now - last >= 150;
+            ReleaseSRWLockShared(&gate);
+            if (auto_due[1 + 2 * (now - active_since >= quantum) + 4 * idle]) break;
+        }
+        op = "pause";
+    }
+    if (!op) fault("automatic-phase", phase);
+    snprintf(line, cap, "%s %llu", op, id);
+}

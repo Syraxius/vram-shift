@@ -1,0 +1,174 @@
+/* Opt-in admission for ordinary Linux CUDA applications. A client without
+ * a guarded CUDA entry path keeps its turn until it exits. */
+#define _GNU_SOURCE
+#include <dlfcn.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <pthread.h>
+#include <sys/file.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#include "auto_native.h"
+
+#ifdef VRAMSHIFT_LIVE
+#include "linux_gate.h"
+
+enum { RUNNING, LOCKED, PARKED };
+typedef int (*operation)(int, void *);
+
+static int call(unsigned i, void *arg) {
+    operation fn = api[i].target;
+    return fn ? fn(getpid(), arg) : 801;
+}
+
+static int state(void) {
+    int value = -1;
+    int rc = call(I_cuCheckpointProcessGetState, &value);
+    return rc == DEINITIALIZED ? -DEINITIALIZED : rc ? -1 : value;
+}
+
+static int supported(void) {
+    int cards = 0;
+    int (*count)(int *) = api[I_cuDeviceGetCount].target;
+    int (*mem)(size_t *, int) = api[I_cuDeviceTotalMem_v2].target;
+    size_t total = 0;
+    return count && mem && !count(&cards) && cards == 1 && !mem(&total, 0) && total &&
+        api[I_cuCheckpointProcessLock].target && api[I_cuCheckpointProcessCheckpoint].target &&
+        api[I_cuCheckpointProcessRestore].target && api[I_cuCheckpointProcessUnlock].target &&
+        state() == RUNNING;
+}
+
+static int memory_available(void) {
+    int (*mem)(size_t *, int) = api[I_cuDeviceTotalMem_v2].target;
+    size_t total = 0, kib = 0;
+    if (!mem || mem(&total, 0) || !total) return 0;
+    FILE *f = fopen("/proc/meminfo", "re");
+    if (!f) return 0;
+    char buf[256];
+    while (fgets(buf, sizeof buf, f))
+        if (sscanf(buf, "MemAvailable: %zu kB", &kib) == 1) break;
+    fclose(f);
+    return kib > total / 1024 + (2u << 20);
+}
+
+static int waiting(void) {
+    if (!acquire(waiters, 1, 0)) return 1;
+    release_file(waiters);
+    return 0;
+}
+
+static void reopen(void) {
+    pthread_mutex_lock(&gate);
+    activity = now_ms();
+    closed = requested = 0;
+    pthread_cond_broadcast(&changed);
+    pthread_mutex_unlock(&gate);
+}
+
+static void *scheduler(void *unused) {
+    (void)unused;
+    depth = 1; /* Only this thread operates the driver's checkpoint API. */
+    int owns = 1;
+    uint64_t start = now_ms();
+    for (;;) {
+        usleep(20000);
+        int demand_now = waiting();
+        pthread_mutex_lock(&gate);
+        uint64_t now = now_ms();
+        requested = auto_due[demand_now + 2 * (now - start >= quantum) + 4 * (now - activity >= 180)];
+        if (pinned) {
+            pthread_mutex_unlock(&gate);
+            break;
+        }
+        close_if_safe();
+        if (!closed) {
+            pthread_mutex_unlock(&gate);
+            continue;
+        }
+        pthread_mutex_unlock(&gate);
+        if (!supported()) {
+            reopen();
+            break;
+        }
+        if (!memory_available() || !waiting()) {
+            reopen();
+            usleep(250000);
+            continue;
+        }
+        show_state("saving", 0);
+        struct { uint32_t ms, reserved; uint64_t padding[7]; } args = { .ms = 500 };
+        int rc = call(I_cuCheckpointProcessLock, &args);
+        int busy = rc == 600 || rc == 909; /* NOT_READY or TIMEOUT while draining */
+        int saved = !rc && state() == LOCKED &&
+            !call(I_cuCheckpointProcessCheckpoint, NULL) && state() == PARKED;
+        if (auto_release[owns + 2 * saved] && release_file(lease)) {
+            owns = 0;
+            show_state("parked", 0);
+            pthread_mutex_lock(&gate);
+            while (!pending) pthread_cond_wait(&changed, &gate);
+            pthread_mutex_unlock(&gate);
+            show_state("waiting", 0);
+            usleep(30000);
+            while (!(owns = take_turn())) usleep(250000);
+            show_state("restoring", 0);
+        }
+        /* Lock/checkpoint failures can also leave the driver locked.
+         * Recover under the lease. Never admit work on an unknown state. */
+        for (;;) {
+            int s = state();
+            if (s == PARKED && !call(I_cuCheckpointProcessRestore, NULL)) s = state();
+            if (s == LOCKED && !call(I_cuCheckpointProcessUnlock, NULL)) s = state();
+            if (s == -DEINITIALIZED) {
+                /* Runtime destructors can call us after CUDA has shut down.
+                 * Return its terminal error without touching old streams. */
+                pthread_mutex_lock(&gate);
+                ended = 1;
+                pthread_cond_broadcast(&changed);
+                pthread_mutex_unlock(&gate);
+                return NULL;
+            }
+            if (auto_open[owns + 2 * (s == RUNNING)]) break;
+            show_state("retrying", 0);
+            usleep(250000);
+        }
+        if (saved) ++turns;
+        start = now_ms();
+        reopen();
+        if (!saved && !busy) break;
+        show_state("active", 0);
+        if (busy) usleep(250000);
+    }
+    show_state("resident", 0);
+    return NULL;
+}
+#endif
+
+static void after_fork(void) {
+#ifdef VRAMSHIFT_LIVE
+    child = 1;
+#endif
+    detach_files();
+}
+
+__attribute__((visibility("default"))) int InitializeInjection(void) {
+    if (automatic) return 1;
+    if (getenv("NVSB_ACTIVITY_FD") || getenv("LD_PRELOAD") || !registration()) goto skip;
+    /* CUDA init may precede fork. A child must not prolong the parent's
+       lease. Keep the handler's own library mapped until process exit. */
+    if (!dlopen(getenv("CUDA_INJECTION64_PATH"), RTLD_LAZY | RTLD_NOLOAD | RTLD_NODELETE) ||
+        pthread_atfork(NULL, NULL, after_fork)) goto skip;
+    show_state("waiting", 0);
+    if (!take_turn()) goto skip;
+    ++turns;
+    show_state("active", 0);
+#ifdef VRAMSHIFT_LIVE
+    pthread_t worker;
+    if (depth && !pthread_create(&worker, NULL, scheduler, NULL)) pthread_detach(worker);
+    else show_state("resident", 0);
+#endif
+    return 1;
+skip:
+    automatic = 0;
+    detach_files();
+    return 1;
+}

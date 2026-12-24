@@ -1,0 +1,177 @@
+"""Native Linux handoff test using local Qwen3 4B and Wan 2.1 1.3B weights.
+
+Run with the ComfyUI virtual environment's Python on an idle test card.
+Both processes use their normal endpoints. No user login or catalog edits.
+"""
+import argparse
+import asyncio
+from contextlib import ExitStack
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import socket
+import subprocess
+import sys
+import tempfile
+import uuid
+
+import aiohttp
+from PIL import Image
+
+
+def free_port():
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+def stop(p):
+    if p.poll() is None:
+        p.terminate()
+        try:
+            p.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            p.kill()
+            p.wait()
+
+
+async def run(args, base, stack, http):
+    env = dict(os.environ, XDG_CONFIG_HOME=str(base), PYTHONDONTWRITEBYTECODE="1",
+               OMP_NUM_THREADS="3")
+    env.pop("CUDA_INJECTION64_PATH", None)
+
+    def ctl(*words):
+        out = subprocess.check_output([args.controller, "auto", *words], env=env, timeout=15)
+        return json.loads(out)["result"]
+
+    launch = ctl("enable", "--session")
+    if not launch.get("driver_dir"):
+        raise RuntimeError("The kit did not select a live CUDA driver gate")
+    ctl("rule", args.server.resolve().name, "high")
+    env["CUDA_INJECTION64_PATH"] = launch["library"]
+    env["LD_LIBRARY_PATH"] = os.pathsep.join(filter(None, (
+        launch["driver_dir"], env.get("LD_LIBRARY_PATH"))))
+    servers = []
+
+    def turns():
+        rows = {r["pid"]: r for r in ctl("status")["apps"]}
+        return tuple(rows[p.pid]["turns"] for p in servers)
+
+    async def request(url, data=None):
+        async with http.request("GET" if data is None else "POST", url, json=data) as reply:
+            reply.raise_for_status()
+            return await reply.json()
+
+    async def start(name, health, command):
+        port = free_port()
+        url = f"http://127.0.0.1:{port}"
+        stream = stack.enter_context((base/f"{name}.log").open("wb"))
+        p = subprocess.Popen([*command, "--port", str(port)], stdin=subprocess.DEVNULL,
+                             stdout=stream, stderr=stream, env=env)
+        stack.callback(stop, p)
+        servers.append(p)
+        for _ in range(480):
+            if p.poll() is not None:
+                raise RuntimeError(f"{name} exited with {p.returncode}")
+            try:
+                await request(url+health)
+                print(name, p.pid, "ready", flush=True)
+                return url
+            except aiohttp.ClientError:
+                await asyncio.sleep(.25)
+        raise TimeoutError(f"{name} did not start")
+
+    llm = await start("llama", "/health", [
+        args.server, "-m", args.model, "--host", "127.0.0.1", "-c", "2048",
+        "-ngl", "999", "-t", "3", "--parallel", "1", "--no-warmup"])
+
+    async def ask():
+        data = await request(llm+"/completion", {
+            "prompt": "Count from one to ten. One, two,", "n_predict": 16,
+            "cache_prompt": False, "seed": 17, "temperature": 0})
+        assert data["content"] and data["tokens_predicted"] == 16
+        return hashlib.sha256(data["content"].encode()).hexdigest()
+
+    answer = await ask()
+    comfy = await start("comfy", "/system_stats", [
+        sys.executable, args.comfy/"main.py", "--listen", "127.0.0.1",
+        "--base-directory", base/"comfy", "--extra-model-paths-config", args.paths,
+        "--disable-all-custom-nodes", "--preview-method", "none", "--cache-none",
+        "--disable-auto-launch"])
+    graph = json.loads(args.graph.read_bytes())
+    graph["1"]["inputs"]["unet_name"] = "wan2.1_t2v_1.3B_fp16.safetensors"
+    graph["9"]["inputs"].update(length=9, width=320, height=192)
+    graph["14"]["inputs"]["steps"] = 24
+
+    async def render(interrupt):
+        client = uuid.uuid4().hex
+        async with http.ws_connect(comfy+"/ws?clientId="+client) as ws:
+            job = (await request(comfy+"/prompt", {
+                "prompt": graph, "client_id": client}))["prompt_id"]
+            print("submitted", job, flush=True)
+            if interrupt:
+                while True:
+                    msg = await ws.receive(timeout=120)
+                    if msg.type == aiohttp.WSMsgType.BINARY:
+                        continue
+                    event = msg.json()
+                    data = event.get("data", {})
+                    if data.get("prompt_id") != job:
+                        continue
+                    if event["type"] in ("execution_success", "execution_error"):
+                        raise RuntimeError("No mid-sampler interruption")
+                    if event["type"] == "progress" and data["max"] == 24 and data["value"] >= 6:
+                        before = turns()
+                        assert await ask() == answer
+                        assert job not in await request(comfy+"/history/"+job)
+                        assert turns()[0] > before[0]
+                        print("LLM answered during job", job, "step", data["value"], flush=True)
+                        break
+            for _ in range(1200):
+                entry = (await request(comfy+"/history/"+job)).get(job)
+                if entry:
+                    break
+                await asyncio.sleep(.2)
+            else:
+                raise TimeoutError(job)
+            assert entry["status"]["status_str"] == "success"
+            if interrupt:
+                assert turns()[1] > before[1]
+            hashes = []
+            for node in entry["outputs"].values():
+                for image in node.get("images", []):
+                    params = {key: image[key] for key in ("filename", "subfolder", "type")}
+                    async with http.get(comfy+"/view", params=params) as r:
+                        r.raise_for_status()
+                        with Image.open(io.BytesIO(await r.read())) as frame:
+                            assert frame.size == (320, 192)
+                            hashes.append(hashlib.sha256(frame.convert("RGB").tobytes()).hexdigest())
+            assert len(hashes) == 9
+            print("completed", job, "turns", turns(), "RGB digest",
+                  hashlib.sha256("".join(hashes).encode()).hexdigest(), flush=True)
+            return hashes
+
+    reference = await render(False)
+    assert await ask() == answer
+    assert await render(True) == reference
+    assert await ask() == answer
+    print("PASS both PIDs retained, all nine frames and all replies matched", turns())
+
+
+async def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ("controller", "server", "model", "comfy", "paths"):
+        parser.add_argument("--"+name, required=True, type=Path)
+    parser.add_argument("--graph", type=Path, default=Path(__file__).resolve().parents[1]/"workflows/wan.json")
+    args = parser.parse_args()
+    if not __debug__ or sys.platform != "linux":
+        parser.error("Run on native Linux with Python assertions enabled")
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=90)) as http:
+        with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            await asyncio.wait_for(run(args, Path(tmp), stack, http), timeout=540)
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

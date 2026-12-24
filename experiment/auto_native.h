@@ -1,0 +1,226 @@
+/* CUDA loads us at initialization in an opted-in user session. No process
+ * discovery, commands from other processes or external shutdown dependency.
+ * The exclusive lease is held until parking completes, including on retries.
+ * A shared lock on demand advertises a waiter without a stale queue on exit. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdint.h>
+#include "automatic.h"
+
+static char program[1024], priority[8] = "normal";
+static unsigned quantum, turns;
+static int automatic;
+
+#ifdef _WIN32
+#include <shlobj.h>
+typedef HANDLE AutoFile;
+static wchar_t directory[1024];
+static AutoFile open_auto_file(const wchar_t *leaf, int mode) {
+    wchar_t path[1200];
+    if (swprintf(path, 1200, L"%ls\\vramshift-auto\\%ls", directory, leaf) < 0) return INVALID_HANDLE_VALUE;
+    return CreateFileW(path, mode ? GENERIC_READ | GENERIC_WRITE : GENERIC_READ,
+        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+        mode == 2 ? CREATE_NEW : mode ? OPEN_ALWAYS : OPEN_EXISTING,
+        mode == 2 ? FILE_FLAG_DELETE_ON_CLOSE : FILE_ATTRIBUTE_NORMAL, NULL);
+}
+#define FILE_OK(f) ((f) && (f) != INVALID_HANDLE_VALUE)
+#define AUTO_CLOSE CloseHandle
+#define AUTO_OPEN(s) open_auto_file(L##s, 1)
+static int acquire(AutoFile f, int exclusive, int wait) {
+    OVERLAPPED offset = {0};
+    return LockFileEx(f, (exclusive ? LOCKFILE_EXCLUSIVE_LOCK : 0) |
+        (wait ? 0 : LOCKFILE_FAIL_IMMEDIATELY), 0, 1, 0, &offset) != 0;
+}
+static int release_file(AutoFile f) {
+    OVERLAPPED offset = {0};
+    return UnlockFileEx(f, 0, 1, 0, &offset) != 0;
+}
+static int read_setting(const wchar_t *leaf, char *buf, DWORD cap) {
+    AutoFile f = open_auto_file(leaf, 0);
+    if (!FILE_OK(f)) return 0;
+    DWORD size = 0;
+    int ok = ReadFile(f, buf, cap, &size, NULL) && size < cap;
+    CloseHandle(f);
+    if (ok) buf[size] = 0;
+    return ok;
+}
+#define SETTING(leaf,buf) read_setting(L##leaf, buf, sizeof(buf))
+static int identity(char *library) {
+    wchar_t exe[1024], path[1024], inherited[1024];
+    HMODULE self;
+    DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", directory, 1024);
+    if (!n || n >= 1024 || IsUserAnAdmin() ||
+        !GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+            GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR)(void *)identity, &self)) return 0;
+    n = GetModuleFileNameW(self, path, 1024);
+    if (!n || n >= 1024 || GetEnvironmentVariableW(L"CUDA_INJECTION64_PATH", inherited, 1024) != n ||
+        _wcsicmp(inherited, path) ||
+        !WideCharToMultiByte(CP_UTF8, 0, inherited, -1, library, 4096, NULL, NULL)) return 0;
+    n = GetModuleFileNameW(NULL, exe, 1024);
+    if (!n || n >= 1024) return 0;
+    wchar_t *base = wcsrchr(exe, L'\\');
+    return base && WideCharToMultiByte(CP_UTF8, 0, base+1, -1, program, sizeof program, NULL, NULL);
+}
+#else
+typedef int AutoFile;
+static int directory_fd = -1;
+static AutoFile open_auto_file(const char *leaf, int mode) {
+    return openat(directory_fd, leaf, O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK |
+        (mode ? O_RDWR | O_CREAT : O_RDONLY), 0600);
+}
+#define FILE_OK(f) ((f) >= 0)
+#define AUTO_CLOSE close
+#define AUTO_OPEN(s) open_auto_file(s, 1)
+static int acquire(AutoFile f, int exclusive, int wait) {
+    int rc;
+    do rc = flock(f, (exclusive ? LOCK_EX : LOCK_SH) | (wait ? 0 : LOCK_NB));
+    while (rc && errno == EINTR);
+    return !rc;
+}
+static int release_file(AutoFile f) { return !flock(f, LOCK_UN); }
+static int read_setting(const char *leaf, char *buf, size_t cap) {
+    int fd = open_auto_file(leaf, 0);
+    if (fd < 0) return 0;
+    ssize_t n = read(fd, buf, cap);
+    close(fd);
+    if (n < 0 || (size_t)n >= cap) return 0;
+    buf[n] = 0;
+    return 1;
+}
+#define SETTING(leaf,buf) read_setting(leaf, buf, sizeof(buf))
+static int identity(char *library) {
+    const char *base = getenv("XDG_CONFIG_HOME"), *tail = "/vramshift-auto";
+    if (!base || !*base) { base = getenv("HOME"); tail = "/.config/vramshift-auto"; }
+    char path[4096];
+    Dl_info info;
+    const char *loader = getenv("CUDA_INJECTION64_PATH");
+    if (getuid() != geteuid() || !getuid() || getgid() != getegid() ||
+        !loader || !dladdr((void *)identity, &info) || strcmp(loader, info.dli_fname) ||
+        strlen(loader) >= 4096 || !base || base[0] != '/' ||
+        snprintf(path, sizeof path, "%s%s", base, tail) >= (int)sizeof path) return 0;
+    strcpy(library, loader);
+    struct stat st;
+    directory_fd = open(path, O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW | O_RDONLY);
+    if (directory_fd < 0 || fstat(directory_fd, &st) || st.st_uid != getuid() || (st.st_mode & 0077)) return 0;
+    ssize_t len = readlink("/proc/self/exe", path, sizeof path);
+    if (len <= 0 || (size_t)len >= sizeof path) return 0;
+    path[len] = 0;
+    char *name = strrchr(path, '/');
+    if (!name || strlen(++name) >= sizeof program) return 0;
+    strcpy(program, name);
+    return 1;
+}
+#endif
+
+#ifdef _WIN32
+static AutoFile lease, demand, row;
+#define MATCH _stricmp
+#else
+static AutoFile lease = -1, demand = -1, row = -1, waiters = -1;
+#define MATCH strcmp
+#endif
+
+static void detach_files(void) {
+    if (FILE_OK(lease)) AUTO_CLOSE(lease);
+    if (FILE_OK(demand)) AUTO_CLOSE(demand);
+    if (FILE_OK(row)) AUTO_CLOSE(row);
+#ifndef _WIN32
+    if (directory_fd >= 0) close(directory_fd);
+    if (FILE_OK(waiters)) close(waiters);
+    directory_fd = lease = demand = row = waiters = -1;
+#else
+    lease = demand = row = NULL;
+#endif
+}
+
+static void show_state(const char *state, size_t mib) {
+    char text[1280];
+    int size = snprintf(text, sizeof text, "%s\t%s\t%u\t%zu\t%s\n",
+        state, priority, turns, mib, program);
+    if (size < 1 || size >= (int)sizeof text) return;
+#ifdef _WIN32
+    DWORD n;
+    SetFilePointer(row, 0, NULL, FILE_BEGIN);
+    if (WriteFile(row, text, size, &n, NULL) && n == (DWORD)size) SetEndOfFile(row);
+#else
+    if (pwrite(row, text, size, 0) == size && ftruncate(row, size)) return;
+#endif
+}
+static int registration(void) {
+    char enabled[4096], path[4096], rules[16384];
+    if (!identity(path) || !SETTING("enabled", enabled) || strcmp(enabled, path) ||
+        !program[0] || strpbrk(program, "\r\n\t") || !SETTING("rules", rules)) return 0;
+    for (char *p = rules, *next; *p; p = next+1) {
+        next = strchr(p, '\n');
+        if (!next) return 0;
+        *next = 0;
+        char *name = strchr(p, '\t');
+        if (!name) return 0;
+        *name++ = 0;
+        if (!MATCH(name, program)) {
+            if (strcmp(p, "low") && strcmp(p, "normal") && strcmp(p, "high")) return 0;
+            strcpy(priority, p);
+            break;
+        }
+    }
+    quantum = auto_quantum[!strcmp(priority,"low") ? 0 : !strcmp(priority,"high") ? 2 : 1];
+    lease = AUTO_OPEN("lease");
+#ifdef _WIN32
+    demand = AUTO_OPEN("demand");
+    wchar_t file[64];
+    swprintf(file, 64, L"app-%lu", GetCurrentProcessId());
+    row = open_auto_file(file, 2);
+#else
+    demand = AUTO_OPEN("high-demand");
+    waiters = AUTO_OPEN("waiters");
+    if (!FILE_OK(waiters)) return 0;
+    char file[64];
+    snprintf(file, sizeof file, "app-%d", getpid());
+    row = open_auto_file(file, 1);
+    if (!FILE_OK(row) || !acquire(row, 1, 0)) return 0;
+#endif
+    if (!FILE_OK(lease) || !FILE_OK(demand) || !FILE_OK(row)) return 0;
+    automatic = 1;
+    return 1;
+}
+
+#ifdef _WIN32
+static int take_turn(void) {
+    if (!acquire(demand, 0, 1)) return 0;
+    int ok = acquire(lease, 1, 1);
+    release_file(demand);
+    return ok;
+}
+static int contended(void) {
+    if (!acquire(demand, 1, 0)) return 1;
+    release_file(demand);
+    return 0;
+}
+#else
+/* Prefer high-priority starters. Other waiters join the blocking OS queue
+ * after a bounded grace period to prevent indefinite priority deferral. */
+static int take_turn(void) {
+    int high = quantum == auto_quantum[2];
+    if (!acquire(waiters, 0, 1)) return 0;
+    if (high && !acquire(demand, 0, 1)) {
+        release_file(waiters);
+        return 0;
+    }
+    int owns = 0;
+    if (!high) {
+        for (unsigned waited = 0; waited < 8; ++waited) {
+            if (acquire(demand, 1, 0)) {
+                owns = acquire(lease, 1, 0);
+                release_file(demand);
+                break;
+            }
+            usleep(quantum == auto_quantum[0] ? 60000 : 30000);
+        }
+    }
+    if (!owns) owns = acquire(lease, 1, 1);
+    if (high) release_file(demand);
+    release_file(waiters);
+    return owns;
+}
+#endif

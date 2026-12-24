@@ -109,7 +109,7 @@ pub fn check(args: &[String]) -> Result<V> {
         "Choose a new report path."
     );
     let _gpu_guard = if gpu {
-        Some(lock("requests.lock")?)
+        Some((lock("requests.lock")?, automatic::exclusive()?))
     } else {
         None
     };

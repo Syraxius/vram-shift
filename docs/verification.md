@@ -97,3 +97,40 @@ The native action table is generated from Lean and checked by `check.sh`. The co
 ### Streaming transfers
 
 [TransferProofs.lean](../VRAMShift/TransferProofs.lean) checks that the modeled window acknowledgement matches its epoch and limit, that increasing the limit excludes a replay of an earlier reply, and that cumulative capacity stays bounded. It also proves index separation for live slots and batch ranges, preservation of bytes on cancellation, and the coverage condition for completing an operation. These are properties of the model. The C workers, Rust controller, CUDA driver, file integrity and actual event ordering remain outside the proof. See [Experiment 17](experiments/17-stream.md) for the integration tests and their limits.
+
+## Automatic startup checks
+
+[Automatic.lean](../VRAMShift/Automatic.lean) proves the switch timing bounds, encoding of the generated decision tables, exclusive admission given a unique OS lock owner, and the release and reopen rules for both platforms. The Linux close table covers all 32 combinations of demand timing, initialization, in-flight calls, graph capture and eligibility. A successful close requires a due handoff, an initialized eligible process, zero calls in flight and no open capture. The first-launch policy requires a matching, successful five-step check, 75,497,472 verified bytes, at least nine switches and no existing preference. [Setup cases](../tests/Setup.lean) exercise all 64 combinations of the six conditions against the Rust decision in `check.sh`. The hardware tests cover the implementation boundary. The proofs assume accurate driver completion reports and OS lock semantics. They do not verify native code or NVIDIA drivers.
+
+From the repository, supply the absolute controller path from a complete built kit. Use an idle test GPU. Each script creates a temporary profile and passes the CUDA tool path to its own children only. Neither edits login settings. Substitute the Windows executable paths as appropriate.
+
+```sh
+python3 -B experiment/auto_smoke.py --controller /path/to/vramshiftctl
+python3 -B experiment/auto_servers.py --controller /path/to/vramshiftctl --server /path/to/llama-server --model /path/to/model.gguf
+```
+
+For additional Linux contention coverage, add `--contend` to the first command. It runs three workers, verifies eight rounds of simultaneous requests, terminates the current test owner and checks that both waiting processes can finish another kernel. It never targets existing processes.
+
+The first test writes distinct 16 MiB buffers and verifies every byte after CUDA kernels. Live mode checks four resumptions with two processes. The controller test also exercises exclusions and turning sharing off. The second test starts two local servers on unused loopback ports with identical weights and deterministic completions. In live mode each original PID must get at least two turns. On Linux, `--library /path/to/build/vramshift-auto.so` in the first test exercises the queue fallback and abrupt exit. [Offline Linux tests](../tests/test_auto_linux.py) cover concurrent callers, stream capture, checkpoint refusal, a misleading success code, a busy driver, retry, unfamiliar compute entry points and driver shutdown.
+
+### Linux startup without a desktop
+
+During [one physical reboot on Linux Mint 22.3](../evidence/linux-headless-4070.json), a system service running under an unprivileged account and a service from that account’s user manager shared an 8 GiB RTX 4070 Laptop GPU. Both finished before the first SSH login. A fresh Bash SSH command then ran the same check alongside another user service. Each pair verified six 16 MiB buffers over three returns to each worker. Two llama.cpp servers launched over SSH also returned matching completions after switching.
+
+To reproduce, follow [SSH and boot services](linux.md#ssh-and-boot-services) on a dedicated machine. Run [auto_headless.py](../experiment/auto_headless.py) twice, in separate services, with the same private empty folder. Pass `user /path/to/folder` in the user service and `system /path/to/folder` through `vramshift-run` in the system service. Use absolute paths and the same non-root account. Start both at boot. The test writes per-role JSON records named for that boot. Confirm that both have `passed` set, each has three increasing GPU turns and both finished before the first login. Compare against the journal's monotonic timestamps. Remove the test units afterward.
+
+To check the actual SSH environment with existing llama.cpp weights, add `--inherited` to the two-server command above. It reads the active profile without changing the sharing settings. Preserve the inherited library search path when adding any libraries required by llama.cpp.
+
+### Linux mid-render test
+
+On Linux Mint 22.3 with an RTX 4070 Laptop GPU (8 GiB) and driver 595.112.07, the development kit ran llama.cpp build 13533 with Qwen3 4B alongside ComfyUI d165b10 with PyTorch 2.11.0+cu128 and Wan 2.1 1.3B. Both servers joined through inherited CUDA settings. The test used the original loopback APIs, no catalog entries and no custom nodes.
+
+The [test](../experiment/auto_render.py) first rendered nine 320 × 192 frames with a fixed seed. It then submitted the same workflow with caching disabled. A sampler progress event at step 6 of 24 triggered a request to the LLM on the [recorded build](../evidence/linux-automatic-4070.json). The reply arrived before the job finished. ComfyUI regained the GPU and completed that same prompt ID. Both PIDs survived. All four deterministic replies matched, and the hashes of the decoded RGB pixels matched frame by frame.
+
+To reproduce, use the Python from a local ComfyUI environment with aiohttp and Pillow. Supply a trusted extra model paths file containing the Wan diffusion model `wan2.1_t2v_1.3B_fp16.safetensors`, `umt5_xxl_fp8_e4m3fn_scaled.safetensors` and `wan_2.1_vae.safetensors`. Use an idle, native Linux test system with enough free RAM for checkpoints. The test uses temporary directories and only stops its own two servers.
+
+```sh
+/path/to/ComfyUI/.venv/bin/python -B experiment/auto_render.py \
+  --controller /path/to/vramshiftctl --server /path/to/llama-server \
+  --model /models/qwen3-4b.gguf --comfy /path/to/ComfyUI --paths /models/extra.yaml
+```

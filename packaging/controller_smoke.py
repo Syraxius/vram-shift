@@ -23,6 +23,15 @@ def main(kit, folder):
         return out.get("result")
 
     legacy = folder / ("NVSwitchboard" if win else "nvsb")
+    live = action("dashboard")
+    assert "rows" not in live and live["active_pids"] == {}
+    assert live["automatic"]["needs_setup"] and not live["automatic"]["enabled"]
+    # Neither client-supplied results nor a direct switch can bypass the check.
+    action("complete_setup", False, gpu_check={"status": "passed"})
+    action("auto", False, args=["enable"])
+    action("auto", False, args=["enable", "--session"])
+    action("auto", False, args=["rule", "python", "high"])
+    assert not (folder/"vramshift-auto"/"enabled").exists()
     assert action("list")["rows"] == [] and not legacy.exists()
     app = folder / ("VRAMShift" if win else "vramshift")
     config = ET.Element("ArrayOfPreset")
@@ -46,6 +55,7 @@ def main(kit, folder):
     row = action("list")["rows"][0]["instance"]
     try:
         assert row["gpu"] == "Standalone"
+        assert action("dashboard")["active_pids"] == {"demo": row["pid"]}
         action("start", False, id="demo", revision=revision)
         action("stop", False, id="demo", token="a"*32)
         assert action("list")["rows"][0]["instance"]["pid"] == row["pid"]
@@ -69,9 +79,13 @@ def main(kit, folder):
     previous = old / legacy.name
     previous.mkdir(parents=True)
     (previous / "apps.xml").write_bytes(old_xml)
+    assert "rows" not in action("dashboard") and not (previous / "apps.v1.json").exists()
     assert action("list")["rows"][0]["app"]["Id"] == "demo"
     assert (previous / "apps.v1.json").is_file() and not (old / app.name).exists()
-    print("PASS desktop catalog migration, revision, start, stop, privacy and benchmark guard")
+    (previous / "apps.v1.json").write_bytes(b"damaged legacy catalog")
+    assert action("dashboard")["active_pids"] == {} and Path(action("export")).is_file()
+    assert (previous / "apps.v1.json").read_bytes() == b"damaged legacy catalog"
+    print("PASS live dashboard, first-launch gates, legacy isolation, controller operations and privacy")
 
 
 if __name__ == "__main__":

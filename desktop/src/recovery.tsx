@@ -69,11 +69,10 @@ export function RecoveryLog({
     : [...(board.recovery?.events ?? [])].reverse();
   if (!entries.length) return null;
   function name(e: RecoveryEvent) {
-    if (e.scope.startsWith("app:"))
-      return (
-        board.rows.find((r) => r.app.Id === e.scope.slice(4))?.app.Name ??
-        "Closed app"
-      );
+    if (e.scope.startsWith("app:")) {
+      const pid = board.active_pids[e.scope.slice(4)];
+      return pid ? "PID " + pid : "Closed app";
+    }
     return e.scope === "scheduler" ? "Scheduler" : "Controller";
   }
   const current = entries[0];

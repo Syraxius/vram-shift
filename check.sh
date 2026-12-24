@@ -15,6 +15,7 @@ lake env lean -DwarningAsError=true tests/Audit.lean
 lake env lean -DwarningAsError=true tests/Policy.lean
 lake env lean -DwarningAsError=true --run tray/Generate.lean | diff -u tray/Policy.g.cs -
 lake env lean -DwarningAsError=true --run experiment/Eligibility.lean | diff -u experiment/eligible.h -
+lake env lean -DwarningAsError=true --run experiment/Automatic.lean | diff -u experiment/automatic.h -
 cargo fmt --manifest-path runtime/Cargo.toml --check
 VRAMSHIFT_TEST_LEAN=1 cargo test --locked --manifest-path runtime/Cargo.toml
 python3 -B tests/protocol.py

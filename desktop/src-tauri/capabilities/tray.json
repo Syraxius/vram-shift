@@ -1,0 +1,6 @@
+{
+  "identifier": "tray",
+  "description": "The dashboard listens for the user reopening the tray window.",
+  "windows": ["main"],
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+}

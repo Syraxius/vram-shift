@@ -9,11 +9,14 @@ use std::{
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    Manager, WindowEvent,
+    Emitter, Manager, WindowEvent,
 };
 
 fn show(app: &tauri::AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
+        // Only an explicit reopen resets navigation. Ordinary focus changes
+        // (including Alt+Tab while inspecting diagnostics) keep the current tab.
+        let _ = window.emit("tray-open", ());
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
@@ -61,32 +64,17 @@ fn bridge(request: Value) -> Result<Value, String> {
 
 #[tauri::command]
 async fn operation(request: Value) -> Result<Value, String> {
+    let op = request["op"].as_str().unwrap_or("");
+    if !matches!(
+        op,
+        "dashboard" | "check_gpu" | "complete_setup" | "auto" | "export"
+    ) || (flag("--check-ui") && op != "dashboard")
+    {
+        return Err("This action is unavailable.".into());
+    }
     tauri::async_runtime::spawn_blocking(move || bridge(request))
         .await
         .map_err(|e| e.to_string())?
-}
-
-#[tauri::command]
-fn browse(folder: bool) -> Option<String> {
-    let dialog = rfd::FileDialog::new();
-    let path = if folder {
-        dialog.pick_folder()
-    } else {
-        dialog.pick_file()
-    };
-    path.map(|p| p.to_string_lossy().into_owned())
-}
-
-#[tauri::command]
-fn visit(address: String) -> Result<(), String> {
-    let url = url::Url::parse(&address).map_err(|_| "Invalid URL")?;
-    if !matches!(url.scheme(), "http" | "https")
-        || !url.username().is_empty()
-        || url.password().is_some()
-    {
-        return Err("Choose an HTTP or HTTPS address without credentials.".into());
-    }
-    open::that_detached(url.as_str()).map_err(|e| e.to_string())
 }
 
 fn flag(name: &str) -> bool {
@@ -122,7 +110,7 @@ fn watch_upgrade(app: tauri::AppHandle) {
 
 fn main() {
     if flag("--check-controller") {
-        std::process::exit(if bridge(json!({"op":"list"})).is_ok() {
+        std::process::exit(if bridge(json!({"op":"dashboard"})).is_ok() {
             0
         } else {
             2
@@ -133,7 +121,7 @@ fn main() {
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)));
     }
     builder
-        .invoke_handler(tauri::generate_handler![operation, browse, visit, ready])
+        .invoke_handler(tauri::generate_handler![operation, ready])
         .setup(|app| {
             if flag("--check-ui") {
                 let handle = app.handle().clone();

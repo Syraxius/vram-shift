@@ -1,0 +1,13 @@
+#!/bin/sh
+# Service entry point for systemd units with User= set to the VRAMShift account.
+# Keep inherited loader paths. Preserve argv, signals, exit status and PID.
+set -e
+if [ "$(id -u)" = 0 ] || [ "$#" = 0 ]; then
+    echo 'Run vramshift-run PROGRAM [ARG...] as a regular user.' >&2
+    exit 2
+fi
+session="${XDG_CONFIG_HOME:-$HOME/.config}/vramshift-auto/session.sh"
+if [ -r "$session" ]; then
+    . "$session"
+fi
+exec "$@"

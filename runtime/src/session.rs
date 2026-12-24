@@ -113,6 +113,7 @@ pub fn request(cmd: &V) -> Result<V> {
     if state["session"].is_null() {
         can_restart(&state)?;
         ensure!(cmd["op"] == "start", "Session ended. Refresh status.");
+        drop(automatic::exclusive()?);
         let log = log(dir.join("runtime.log"))?;
         let mut launch = Command::new(env::current_exe()?);
         launch.current_dir(root()?);
@@ -442,6 +443,7 @@ pub fn serve() -> Result<()> {
         .create(true)
         .open(home.join("guardian.lock"))?;
     life.try_lock().context("Another supervisor is running.")?;
+    let _lease = automatic::exclusive()?;
     let previous = snapshot()?;
     ensure!(previous["session"].is_null(), "Active supervisor identity.");
     can_restart(&previous)?;

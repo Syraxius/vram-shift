@@ -1,0 +1,118 @@
+"""Exercise the packaged forwarding ABI and a hostile checkpoint driver offline."""
+import os
+from pathlib import Path
+import platform
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def client(case):
+    import ctypes as c
+    import fcntl
+    import threading
+
+    def until(predicate):
+        end = time.monotonic() + 6
+        while not predicate():
+            if time.monotonic() > end:
+                raise AssertionError("Linux gate timeout " + status())
+            time.sleep(.01)
+
+    def status():
+        return (folder / f"app-{os.getpid()}").read_text().split("\t")[0]
+
+    folder = Path(os.environ["XDG_CONFIG_HOME"]) / "vramshift-auto"
+    d = c.CDLL("libcuda.so.1")
+    assert d.cuInit(0) == 0
+    assert status() == "active"
+    ptr, query = c.c_void_p(), c.c_int(-1)
+    assert d.cuGetProcAddress_v2(b"cuStreamSynchronize", c.byref(ptr), 12080,
+                                 c.c_uint64(2), c.byref(query)) == 0
+    assert query.value == 0 and ptr.value == c.cast(d.cuStreamSynchronize_ptsz, c.c_void_p).value
+    sync = c.CFUNCTYPE(c.c_int, c.c_void_p)(ptr.value)
+    assert sync(17) == 17
+    if case == "FUTURE":
+        assert d.cuGetProcAddress_v2(b"cuFutureKernel", c.byref(ptr), 14000,
+                                     c.c_uint64(0), c.byref(query)) == 0
+        assert c.CFUNCTYPE(c.c_int)(ptr.value)() == 123
+        until(lambda: status() == "resident")
+        return
+    assert d.cuStreamBeginCapture_v2(None, 0) == 0
+    with (folder/"waiters").open("rb") as waiter, (folder/"lease").open("rb") as lease:
+        fcntl.flock(waiter, fcntl.LOCK_SH)
+        time.sleep(.28)
+        assert status() == "active"
+        d.test_hold(1)
+        thread = threading.Thread(target=sync, args=(0,))
+        thread.start()
+        until(d.test_syncing)
+        assert d.cuStreamEndCapture(None, None) == 0
+        time.sleep(.28)
+        assert status() == "active"
+        d.test_hold(0)
+        thread.join(1)
+        assert not thread.is_alive()
+        if case in ("DENIED", "FALSE_SUCCESS"):
+            until(lambda: status() == "resident")
+            try:
+                fcntl.flock(lease, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                assert sync(29) == 29
+                return
+            raise AssertionError("Lease released without a parked driver")
+        until(lambda: status() == "parked")
+        fcntl.flock(lease, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        fcntl.flock(waiter, fcntl.LOCK_UN)
+        output = []
+        calls = [threading.Thread(target=lambda: output.append(sync(31))) for _ in range(4)]
+        for call in calls:
+            call.start()
+        until(lambda: status() == "waiting")
+        assert not output
+        fcntl.flock(lease, fcntl.LOCK_UN)
+        if case != "ENDED":
+            until(lambda: status() == "retrying")
+            assert not output
+        for call in calls:
+            call.join(2)
+        assert output == ([4] * 4 if case == "ENDED" else [31] * 4)
+        if case != "ENDED":
+            assert d.test_attempts() == 2
+            until(lambda: status() == "active")
+
+
+@unittest.skipUnless(sys.platform == "linux" and platform.machine() == "x86_64"
+                     and os.getuid() != 0, "ordinary Linux x64 user required")
+class AutomaticLinux(unittest.TestCase):
+    def test_gate_with_fake_driver(self):
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            driver, gate = base/"fake.so", base/"gate"
+            subprocess.run(["cc", "-shared", "-fPIC", "-Wl,-Bsymbolic-functions",
+                            "-Wall", "-Wextra", "-Werror", "tests/auto_driver.c", "-ldl",
+                            "-o", driver], cwd=ROOT, check=True)
+            subprocess.run(["bash", "packaging/linux-gate.sh", gate, driver], cwd=ROOT, check=True)
+            for case in ["RETRY", "BUSY", "DENIED", "FALSE_SUCCESS", "ENDED", "FUTURE"]:
+                with self.subTest(case=case):
+                    config = base/case
+                    settings = config/"vramshift-auto"
+                    settings.mkdir(parents=True, mode=0o700)
+                    lib = str(gate/"libcuda.so.1")
+                    (settings/"enabled").write_text(lib)
+                    (settings/"rules").write_text("")
+                    env = dict(os.environ, XDG_CONFIG_HOME=str(config),
+                               CUDA_INJECTION64_PATH=lib, LD_LIBRARY_PATH=str(gate))
+                    env.pop("LD_PRELOAD", None)
+                    env.pop("NVSB_ACTIVITY_FD", None)
+                    env["TEST_"+case] = "1"
+                    subprocess.run([sys.executable, "-B", __file__, case],
+                                   timeout=14, env=env, check=True)
+
+
+if __name__ == "__main__":
+    client(sys.argv[1])

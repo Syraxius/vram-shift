@@ -1,7 +1,7 @@
 """Validate the no-delay CUDA pairing test against two direct runs per system."""
 from statistics import mean
 
-from tools.replay_automatic import records, require
+from tools.replay_automatic import records, require, verify_render
 from tools.replay_fanout import (LOCAL_SERVERS, QWEN, WORKERS, finish, guards, hashes,
                                  report, validate, verify_pressure)
 
@@ -60,7 +60,18 @@ def validate_controls(gpu):
                zip(hashes(controls[0])[2:], hashes(controls[-1])[2:])))
 
 
+def interrupted(rows):
+    times = verify_render(rows)
+    require([r["library"] for r in rows[:2]] == [ACTIVE[4070], WORKERS[4070]])
+    reference = records("render-4070")[0]
+    require(rows[0]["replies"][0]["digest"] == reference["replies"][0]["digest"])
+    require(rows[0]["renders"][0]["rgb"] == reference["renders"][0]["rgb"])
+    return times
+
+
 if __name__ == "__main__":
+    print("4070 interrupted video · reference, mid-render reply, interrupted render ms",
+          interrupted(records("arrival-render-4070")))
     print("Times in ms for direct, previous and updated. Each row lists first token, first "
           "answer, first wave, second wave, mean wave and startup through both waves.")
     for device in ACTIVE:

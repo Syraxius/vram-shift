@@ -2,7 +2,7 @@
 import unittest
 
 from tools.replay_automatic import records
-from tools.replay_arrival import ACTIVE, compare, validate_controls
+from tools.replay_arrival import ACTIVE, compare, interrupted, validate_controls
 
 
 class BusyPair(unittest.TestCase):
@@ -34,6 +34,19 @@ class BusyPair(unittest.TestCase):
         rows[2]["history"][2][0] = ["active", 3]
         with self.assertRaises(ValueError):
             compare(rows, 4070)
+
+    def test_render_preserves_frames_replies_and_live_grants(self):
+        rows = records("arrival-render-4070")
+        self.assertEqual(len(interrupted(rows)), 2)
+        for entry, key, wrong in ((rows[0]["renders"][1], "rgb", "0" * 64),
+                                  (rows[2]["replies"][2], "digest", "0" * 64),
+                                  (rows[4]["renders"][1], "turns", [2, 3]),
+                                  (rows[7]["renders"][1], "step", 0)):
+            original = entry[key]
+            entry[key] = wrong
+            with self.assertRaises(ValueError):
+                interrupted(rows)
+            entry[key] = original
 
     def test_matches_are_per_task_and_wave(self):
         rows = records("arrival-live-4090")

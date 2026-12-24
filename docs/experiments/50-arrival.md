@@ -45,6 +45,19 @@ With one process, four slots and **serial** requests, the busy-pair code is inac
 
 The [Windows](../../evidence/auto-arrival-guard-4090.jsonl) and [Linux](../../evidence/auto-arrival-guard-4070.jsonl) controls checked byte integrity through concurrent polling, a third process, memory growth, process exit, recovery, churn and scratch exhaustion. The [8 GiB laptop](../../evidence/auto-arrival-pressure-4070.jsonl) still took turns with two 4,352 MiB buffers and checked all 9,126,805,504 bytes. The [24 GiB desktop](../../evidence/auto-arrival-pressure-4090.jsonl) alternated Muse Glimmer 1.5 30B at 131,072 tokens and Qwen3 4B at 32,768. The replies matched their [separate reference histories](../../evidence/auto-join-pressure-4090.jsonl).
 
+## Interrupting a real video job on Linux
+
+The laptop ran Qwen3 4B alongside ComfyUI and Wan 2.1 1.3B for [eight independent trials](../../evidence/auto-arrival-render-4070.jsonl). At step 6 of 24 the client asked Qwen a question. On every run, the reply arrived while the same prompt ID was still in progress. Both original server processes survived. All 144 decoded frames matched their corresponding positions and all 32 replies matched in both generated text and token IDs, including the [earlier references](../../evidence/auto-render-4070.jsonl).
+
+| Four launches per worker | Uninterrupted first render | Mid-render reply | Second render including interruption |
+| --- | ---: | ---: | ---: |
+| Previous | 16.34 s | 2.94 s | 16.68 s |
+| Updated | 16.66 s | 2.91 s | 16.85 s |
+
+The main result here is continuity. The two servers still took turns under pressure. The first render includes cold work, so subtracting it from the second would give a misleading interruption cost.
+
+Use the [mixed workflow procedure](../verification.md#linux-mid-render-test) with isolated profiles. The controller and kit came from `c696e51`. For the earlier worker, we staged a separate test kit with the three CUDA library copies from `0cade07`, verified all other files against the new kit and generated its own development manifest. An initial staging attempt failed package validation before launching CUDA. We ran updated, previous, previous, updated, then reversed that order of workers for the last four runs. The replay checks both order and worker identities.
+
 ## Reproduce
 
 24 December 2026. Use the [hardware, server builds and Qwen file](45-polling.md#reproduce) and [private launch procedure](48-fanout.md#reproduce). Use the worker from `0cade07` for the previous version. Keep 2,048 context tokens per slot, three CPU threads per server, a 32-token warmup and four 128-token streamed completions per group. The harness sends a review, patch, test and documentation task with greedy sampling, seed 42 and no prompt cache. Run direct, previous, updated, updated, previous, direct. Substitute `--native` for `--library WORKER` for direct runs. Use `--single-slot` for the queued comparison. For the single-process control use `--servers 1 --serial` and omit `--delay-ms 0`.

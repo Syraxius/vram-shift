@@ -4,6 +4,7 @@ Start with the [current test report](../qualification.md) for package results. E
 
 | Report | Question |
 | --- | --- |
+| [52 · Coding while rendering](52-agent-render.md) | When does one local LLM serving four requests leave too little VRAM for ComfyUI? |
 | [51 · CUDA graph scheduling](51-pacing.md) | Can a brief pause between graph launches help two busy servers finish sooner? |
 | [50 · Immediate requests](50-arrival.md) | Can a returning server share VRAM with a peer that is already busy? |
 | [49 · Local agents](49-local-agents.md) | Should parallel tasks share one model server or use several processes? |

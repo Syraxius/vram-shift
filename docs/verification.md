@@ -144,6 +144,8 @@ To reproduce, use the Python from a local ComfyUI environment with aiohttp and P
   --model /models/qwen3-4b.gguf --comfy /path/to/ComfyUI --paths /models/extra.yaml
 ```
 
+The [four-request experiment](experiments/52-agent-render.md) adds a direct system-driver control, verifies the reported slot count and context, and checks each batch against per-task output hashes. Use `--agents parallel` or `--agents serial` with `--slot-context 2048` or `8192`. A failed direct render can write a failure record and still exits with an error.
+
 ### Linux admission with concurrent callers
 
 [Automatic.lean](../VRAMShift/Automatic.lean) models the packed 30-bit reader count, recent activity and fence flags. It checks bounds and count extraction, successful admission, return without borrowing from the flags and the race between an admission and a fence. Under a mutex that excludes reopening, a fenced stripe can only lose readers. A successful close requires zero ordinary and slow callers (`striped_close`). This assumes the C atomic operations are sequentially consistent and each admitted outer call returns once. [Stress tests](../tests/auto_readers_stub.c) exercise the C operations. [Driver tests](../tests/test_auto_linux.py) hold a call across a request to park, force a failed restore and verify waiting callers see the correct result or terminal driver error.

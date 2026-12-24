@@ -20,6 +20,21 @@ def check_reply(reply, tokens):
     require(re.fullmatch("[0-9a-f]{64}", reply["digest"]))
 
 
+def validate_group(burst, servers, serial, *, lengths=None, prompt_lengths=PROMPT_TOKENS, extra=0):
+    require(len(burst) == 4)
+    for i, reply in enumerate(burst):
+        check_reply(reply, prompt_lengths[i] + extra)
+        if lengths is not None:
+            require(reply["generated"] == lengths[i])
+        require(reply["task"] == i and reply["server"] == i % servers)
+        require(math.isfinite(reply["offset"]) and reply["offset"] >= 0)
+        if serial and i:
+            prior = burst[i-1]
+            require(reply["offset"] + .01 >= prior["total_ms"] + prior["offset"])
+        if not serial:
+            require(reply["offset"] < 50)
+
+
 def validate(row, worker, servers, slots, serial=False, delay=400, model=QWEN, *,
              lengths=None, prompt_lengths=PROMPT_TOKENS, primed=False):
     # Early Qwen3 runs checked the file in the launcher. The later runner
@@ -33,18 +48,7 @@ def validate(row, worker, servers, slots, serial=False, delay=400, model=QWEN, *
     for reply in row["warmups"]:
         check_reply(reply, 14 + extra)
     for burst in row["batches"]:
-        require(len(burst) == 4)
-        for i, reply in enumerate(burst):
-            check_reply(reply, prompt_lengths[i] + extra)
-            if lengths is not None:
-                require(reply["generated"] == lengths[i])
-            require(reply["task"] == i and reply["server"] == i % servers)
-            require(math.isfinite(reply["offset"]) and reply["offset"] >= 0)
-            if serial and i:
-                prior = burst[i-1]
-                require(reply["offset"] + .01 >= prior["total_ms"] + prior["offset"])
-            if not serial:
-                require(reply["offset"] < 50)
+        validate_group(burst, servers, serial, lengths=lengths, prompt_lengths=prompt_lengths, extra=extra)
     history = row["history"]
     if worker == "native":
         require(history == [[], [], []])

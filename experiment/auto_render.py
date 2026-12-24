@@ -10,6 +10,7 @@ import hashlib
 import io
 import json
 import os
+import re
 from pathlib import Path
 import socket
 import subprocess
@@ -47,19 +48,38 @@ async def run(args, base, stack, http):
         out = subprocess.check_output([args.controller, "auto", *words], env=env, timeout=15)
         return json.loads(out)["result"]
 
-    launch = ctl("enable", "--session")
-    if not launch.get("driver_dir"):
-        raise RuntimeError("The kit did not select a live CUDA driver gate")
-    ctl("rule", args.server.resolve().name, "high")
-    env["CUDA_INJECTION64_PATH"] = launch["library"]
-    env["LD_LIBRARY_PATH"] = os.pathsep.join(filter(None, (
-        launch["driver_dir"], env.get("LD_LIBRARY_PATH"))))
+    if args.native_driver:
+        # Keep the CUDA runtime dependencies, remove inherited driver overrides.
+        paths = env.get("LD_LIBRARY_PATH", "").split(os.pathsep)
+        env["LD_LIBRARY_PATH"] = os.pathsep.join(
+            p for p in paths if p and not (Path(p)/"libcuda.so.1").exists())
+        gate = "native"
+    else:
+        launch = ctl("enable", "--session")
+        if not launch.get("driver_dir"):
+            raise RuntimeError("The kit did not select a live CUDA driver gate")
+        ctl("rule", args.server.resolve().name, "high")
+        env["CUDA_INJECTION64_PATH"] = launch["library"]
+        env["LD_LIBRARY_PATH"] = os.pathsep.join(filter(None, (
+            launch["driver_dir"], env.get("LD_LIBRARY_PATH"))))
+        gate = hashlib.sha256(Path(launch["library"]).read_bytes()).hexdigest()
     servers = []
     timings = []
     replies = []
-    gate = hashlib.sha256(Path(launch["library"]).read_bytes()).hexdigest()
+
+    def verify_direct():
+        if not args.native_driver:
+            return
+        for p in servers:
+            paths = [line.split(maxsplit=5)[-1] for line in
+                     Path(f"/proc/{p.pid}/maps").read_text().splitlines()]
+            drivers = {Path(name).resolve() for name in paths if Path(name).name.startswith("libcuda.so")}
+            if drivers != {args.native_driver.resolve(strict=True)}:
+                raise RuntimeError("The direct control did not load just the expected NVIDIA driver")
 
     def turns():
+        if args.native_driver:
+            return ()
         rows = {r["pid"]: r for r in ctl("status")["apps"]}
         return tuple(rows[p.pid]["turns"] for p in servers)
 
@@ -87,9 +107,11 @@ async def run(args, base, stack, http):
                 await asyncio.sleep(.25)
         raise TimeoutError(f"{name} did not start")
 
+    slots = 4 if args.agents else 1
+    window = args.slot_context
     llm = await start("llama", "/health", [
-        args.server, "-m", args.model, "--host", "127.0.0.1", "-c", "2048",
-        "-ngl", "999", "-t", "3", "--parallel", "1", "--no-warmup"])
+        args.server, "-m", args.model, "--host", "127.0.0.1", "-c", str(slots * window),
+        "-ngl", "999", "-t", "3", "--parallel", str(slots), "--no-warmup"])
 
     async def ask():
         start = time.perf_counter()
@@ -103,6 +125,18 @@ async def run(args, base, stack, http):
         replies.append(dict(ms=elapsed, digest=digest, tokens=data["tokens_predicted"]))
         return digest
 
+    agents = {}
+    if args.agents:
+        from auto_fanout import burst, verify_context
+
+        verify_context(await request(llm+"/props"), slots, window)
+        port = int(llm.rsplit(":", 1)[1])
+
+        async def group():
+            return await asyncio.to_thread(burst, [port], 0, args.agents == "serial", slots)
+
+        agents.update(mode=args.agents, slots=slots, slot_context=window, reference=await group())
+
     answer = await ask()
     comfy = await start("comfy", "/system_stats", [
         sys.executable, args.comfy/"main.py", "--listen", "127.0.0.1",
@@ -113,6 +147,26 @@ async def run(args, base, stack, http):
     graph["1"]["inputs"]["unet_name"] = "wan2.1_t2v_1.3B_fp16.safetensors"
     graph["9"]["inputs"].update(length=9, width=320, height=192)
     graph["14"]["inputs"]["steps"] = 24
+
+    def workflow_failure(failure, interrupt):
+        # Keep an explicit failure record. Raw errors may include local model paths.
+        if args.native_driver and args.agents and args.result:
+            verify_direct()
+            message = str(failure.get("exception_message", "")).strip().lower()
+            growth = re.fullmatch(r"vram grow failed: ([0-9]{1,20}) bytes", message)
+            if growth:
+                reason = f"VRAM grow failed: {growth[1]} bytes"
+            else:
+                reason = next((s for s in ("cuda out of memory", "cuda error: out of memory",
+                                           "cublas_status_alloc_failed", "out of memory",
+                                           "allocation on device") if s in message), "unknown")
+            record = dict(library=gate, agents=agents, failed="live" if interrupt else "reference",
+                          node=failure.get("node_type"), error=failure.get("exception_type"),
+                          reason=reason)
+            with args.result.open("x", encoding="utf-8") as stream:
+                print(json.dumps(record), file=stream)
+        raise RuntimeError(f"Workflow failed in {failure.get('node_type')}: "
+                           f"{failure.get('exception_type')}")
 
     async def render(interrupt):
         client = uuid.uuid4().hex
@@ -136,10 +190,21 @@ async def run(args, base, stack, http):
                     if event["type"] == "progress" and data["max"] == 24 and data["value"] >= 6:
                         step = data["value"]
                         before = turns()
-                        assert await ask() == answer
-                        assert job not in await request(comfy+"/history/"+job)
-                        assert turns()[0] > before[0]
-                        print("LLM answered during job", job, "step", data["value"], flush=True)
+                        if args.agents:
+                            agents.update(before=before, start_ms=round(1000*(time.perf_counter()-start), 2))
+                            rows = await group()
+                            agents.update(replies=rows, after=turns(),
+                                          ms=round(max(r["offset"]+r["total_ms"] for r in rows), 2))
+                        else:
+                            assert await ask() == answer
+                        active = job not in await request(comfy+"/history/"+job)
+                        if args.native_driver and args.agents:
+                            agents.update(in_progress=active)
+                        else:
+                            assert active
+                        if args.controller:
+                            assert turns()[0] > before[0]
+                        print("LLM answered", job, "active", active, "step", step, flush=True)
                         break
             for _ in range(1200):
                 entry = (await request(comfy+"/history/"+job)).get(job)
@@ -148,8 +213,11 @@ async def run(args, base, stack, http):
                 await asyncio.sleep(.2)
             else:
                 raise TimeoutError(job)
-            assert entry["status"]["status_str"] == "success"
-            if interrupt:
+            if entry["status"]["status_str"] != "success":
+                failure = next((data for event, data in entry["status"].get("messages", [])
+                                if event == "execution_error"), {})
+                workflow_failure(failure, interrupt)
+            if interrupt and args.controller:
                 assert turns()[1] > before[1]
             elapsed = round(1000*(time.perf_counter() - start), 2)
             hashes = []
@@ -173,21 +241,33 @@ async def run(args, base, stack, http):
     assert await render(True) == reference
     assert await ask() == answer
     assert all(p.poll() is None for p in servers)
+    verify_direct()
     final = turns()
-    print("PASS both PIDs retained, all nine frames and all replies matched", final)
+    print("PASS both PIDs retained, all nine frames and control replies matched", final)
     if args.result:
         record = dict(library=gate, renders=timings, replies=replies, final=final)
+        if args.agents:
+            record["agents"] = agents
         with args.result.open("x", encoding="utf-8") as stream:
             print(json.dumps(record), file=stream)
 
 
 async def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("controller", "server", "model", "comfy", "paths"):
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--controller", type=Path)
+    mode.add_argument("--native-driver", type=Path,
+                      help="Run directly and verify this system libcuda in both processes.")
+    for name in ("server", "model", "comfy", "paths"):
         parser.add_argument("--"+name, required=True, type=Path)
     parser.add_argument("--graph", type=Path, default=Path(__file__).resolve().parents[1]/"workflows/wan.json")
-    parser.add_argument("--result", type=Path, help="Write timings and digests to a new JSON file after all checks pass.")
+    parser.add_argument("--result", type=Path, help="Write results or a direct workflow failure to a new JSON file.")
+    parser.add_argument("--agents", choices=("serial", "parallel"),
+                        help="Send four coding prompts at step six through a four-slot server.")
+    parser.add_argument("--slot-context", type=int, choices=(2048, 8192), default=2048)
     args = parser.parse_args()
+    if args.slot_context != 2048 and not args.agents:
+        parser.error("Long contexts require the four-request test")
     if args.result and args.result.exists():
         parser.error("Choose a new file for the result")
     if not __debug__ or sys.platform != "linux":

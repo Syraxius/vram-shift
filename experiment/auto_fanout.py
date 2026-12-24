@@ -174,7 +174,7 @@ def run(cfg, folder):
         start = time.perf_counter()
         for i in range(cfg.servers):
             serve(cfg, env, folder, clients, context=context, slots=slots, extra=extra)
-            if cfg.context_pool:
+            if cfg.context_pool or cfg.repeat_first:
                 verify_context(request(clients[-1][1] + "/props"), slots, window)
             port = int(clients[-1][1].rsplit(":", 1)[1])
             ports.append(port)
@@ -187,10 +187,13 @@ def run(cfg, folder):
         else:
             history = [states()]
             batches = []
-            for wave in range(2):
+            waves = [0] * cfg.repeat_first if cfg.repeat_first else range(2)
+            for wave in waves:
                 batches.append(burst(ports, wave, cfg.serial, slots, uneven=cfg.uneven))
                 history.append(states())
             result = dict(history=history, batches=batches)
+            if cfg.repeat_first:
+                result["repeated_wave"] = 0
         if any(p.poll() is not None for p, _, _ in clients):
             raise RuntimeError("A server exited during the burst")
         return dict(library=profile, model_sha256=model, server_sha256=binary, slots=slots,
@@ -227,9 +230,14 @@ if __name__ == "__main__":
                         help="Include a longer queue log with 64, 256, 96 and 160 token replies")
     parser.add_argument("--single-slot", action="store_true")
     parser.add_argument("--delay-ms", type=int, default=400, choices=(0, 400))
-    parser.add_argument("--crossover", choices=("ABBABAAB", "BAABABBA"),
+    sample = parser.add_mutually_exclusive_group()
+    sample.add_argument("--repeat-first", type=int, metavar="N",
+                        help="Repeat the same group N times to measure output variation")
+    sample.add_argument("--crossover", choices=("ABBABAAB", "BAABABBA"),
                         help="Alternate control A and graph pacing B, or repeat the inputs twice with --native")
     args = parser.parse_args()
+    if args.repeat_first is not None and not 1 <= args.repeat_first <= 64:
+        parser.error("The repetition count must be between 1 and 64")
     if args.crossover and (args.servers != 2 or args.serial):
         parser.error("Crossover requires two concurrent servers")
     with tempfile.TemporaryDirectory() as tmp:

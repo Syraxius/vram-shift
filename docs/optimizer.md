@@ -15,6 +15,10 @@ Updated 24 December 2026. Start with an oversized model, then measure the time t
 
 - [Experiment 37](experiments/37-lanes.md) compares the released scheduler and a source build on both GPUs. The most useful change was keeping one grant live while two servers switch. For eligible profiles the planner can also find settings that avoid a transfer altogether. The fastest manual settings beat the solo-time estimate’s choice on the 4090. Preserve those direct controls. [Replay and export studies](../tools/replay_lanes.py)
 
+### Single-model transfer research
+
+[Pricing request splits](experiments/41-routes.md) cut the command count from 75,204 to 44,274 across 18 Qwen3.5 35B replies compared with ranking pages by bytes alone. The resulting 43.54 s was within 1% of direct pinned copies at 43.91 s. The cache needs nearly 4 GiB and an immutable input. Keep direct transfers as the default.
+
 ### What changed in the design
 
 We followed the path from launch flags and CPU affinity through physical device selection, admission, CUDA locking, storage and restore. Three separate costs showed up. A third server could evict unrelated work, the host reserve assumed an entire card per checkpoint, and a sparse checkpoint could still transfer a dense tile. The new policy handles the first two separately from the storage change.

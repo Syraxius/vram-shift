@@ -491,4 +491,103 @@ theorem packed_segment (before after : List Tile) (t : Tile) (h : t.voted = fals
 
 end Sparse
 
+namespace Routes
+
+/-- A proof of byte identity, not just a matching source address. A
+    repeated range can use the device representation only while the owner
+    maintains this equality, including across the preload fence. -/
+theorem gather_exact (width : Nat) (positive : 0 < width)
+    (host : Nat → UInt8) (device : Nat → Nat → UInt8) (cached : Nat → Bool)
+    (resident : ∀ p, cached p = true → ∀ i < width, device p i = host (p*width+i))
+    (offset : Nat) :
+    (if cached (offset / width) then device (offset / width) (offset % width)
+     else host offset) = host offset := by
+  split
+  · rename_i h
+    rw [resident _ h _ (Nat.mod_lt _ positive), Nat.mul_comm, Nat.div_add_mod]
+  · rfl
+
+/-- A 16-byte read cannot cross a page boundary when its starting byte
+    is aligned. The 256 threads cover every vector of a full 4 KiB group. -/
+theorem vector_bound (i : Nat) :
+    (i * 16) % 1048576 + 16 ≤ 1048576 ∧
+    i / 256 * 256 + i % 256 = i ∧ i % 256 < 256 := by omega
+
+/-- For each equal-size candidate compare membership in the compiled plan
+    with membership in any alternative plan. The weight counts bytes
+    requested in the training trace, including partial intersections. -/
+structure Choice where
+  weight : Nat
+  selected : Bool
+  other : Bool
+
+def Ranked (p : Choice) (cut : Nat) :=
+  if p.selected then cut ≤ p.weight else p.weight ≤ cut
+
+def gain (s : Choice → Bool) (p : Choice) := if s p then p.weight else 0
+
+def score (s : Choice → Bool) (xs : List Choice) := (xs.map (gain s)).sum
+
+theorem weighted (cut : Nat) (xs : List Choice) (ordered : ∀ p ∈ xs, Ranked p cut) :
+    score Choice.other xs + (xs.filter Choice.selected).length * cut ≤
+      score Choice.selected xs + (xs.filter Choice.other).length * cut := by
+  induction xs with
+  | nil => simp [score]
+  | cons p xs ih =>
+    have h := ordered p (by simp)
+    specialize ih (fun a ha => ordered a (by simp [ha]))
+    rcases p with ⟨w,s,o⟩
+    unfold score at *
+    cases s <;> cases o <;> simp [Ranked, gain, Nat.add_mul] at h ⊢ <;> omega
+
+/-- Maximum covered bytes on this trace for an equal page budget.
+    There is no claim of optimal latency or prediction of a future trace. -/
+theorem optimal (cut : Nat) (xs : List Choice) (ordered : ∀ p ∈ xs, Ranked p cut)
+    (budget : (xs.filter Choice.other).length ≤ (xs.filter Choice.selected).length) :
+    score Choice.other xs ≤ score Choice.selected xs := by
+  have h := weighted cut xs ordered
+  have hb := Nat.mul_le_mul_right cut budget
+  omega
+
+/-- A column records the reward for placing this page on the GPU and
+    the cost of the requests crossing its left edge. Work backwards from
+    the requested final state. The initial phantom page has no cost. -/
+structure Edge where
+  reward : Int
+  split : Nat
+
+def cell (a : Edge) (prev cur : Bool) : Int :=
+  (if cur then a.reward else 0) - (if prev == cur then 0 else (a.split : Int))
+
+def best : List Edge → Bool → Int
+  | [], _ => 0
+  | a :: rest, cur =>
+      max (best rest false + cell a false cur) (best rest true + cell a true cur)
+
+def path : List Edge → (Nat → Bool) → Int
+  | [], _ => 0
+  | a :: rest, choose =>
+      path rest (fun i => choose (i+1)) + cell a (choose 1) (choose 0)
+
+theorem price_relaxation (xs : List Edge) (choose : Nat → Bool) :
+    path xs choose ≤ best xs (choose 0) := by
+  induction xs generalizing choose with
+  | nil => simp [path, best]
+  | cons a xs ih =>
+    have h := ih (fun i => choose (i+1))
+    simp only [path, best, Nat.zero_add] at h ⊢
+    cases e : choose 1 <;> rw [e] at h <;> omega
+
+/-- For a price per selected page, even an over-budget optimum bounds all
+    feasible plans. Each price can tighten this upper bound. -/
+theorem price_bound (optimum gain : Int) (price used limit : Nat)
+    (capacity : used ≤ limit)
+    (dominated : gain - (price : Int) * used ≤ optimum) :
+    gain ≤ optimum + (price : Int) * limit := by
+  have h : (price : Int) * used ≤ (price : Int) * limit := by
+    exact Int.mul_le_mul_of_nonneg_left (by omega) (by omega)
+  omega
+
+end Routes
+
 end VRAMShift.Transfer

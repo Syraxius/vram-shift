@@ -1,0 +1,33 @@
+// Lab only. Page table entries point to 16-byte aligned, immutable 1 MiB
+// pages in mapped host memory or a separate private GPU cache. The requested
+// interval and output must be disjoint and valid, aligned to 16 bytes, and
+// the vector index must fit in 32 bits. No graphs or concurrent writers.
+.version 7.0
+.target sm_70
+.address_size 64
+.visible .entry gather(.param .u64 table,.param .u64 start,.param .u64 dst,.param .u64 bytes) {
+    .reg .pred p;
+    .reg .b32 tid,bid,i,x,y,z,w;
+    .reg .b64 addr,tbl,byteOff,n,j,b,wptr,rptr;
+    ld.param.u64 tbl,[table];
+    ld.param.u64 b,[start];
+    ld.param.u64 wptr,[dst];
+    ld.param.u64 n,[bytes];
+    mov.u32 tid,%tid.x;
+    mov.u32 bid,%ctaid.x;
+    mad.lo.u32 i,bid,256,tid;
+    mul.wide.u32 byteOff,i,16;
+    setp.ge.u64 p,byteOff,n;
+    @p ret;
+    add.u64 b,b,byteOff;
+    shr.u64 j,b,20;
+    shl.b64 j,j,3;
+    add.u64 addr,tbl,j;
+    ld.global.u64 rptr,[addr];
+    and.b64 j,b,1048575;
+    add.u64 rptr,rptr,j;
+    add.u64 wptr,wptr,byteOff;
+    ld.global.cg.v4.u32 {x,y,z,w},[rptr];
+    st.global.v4.u32 [wptr],{x,y,z,w};
+    ret;
+}

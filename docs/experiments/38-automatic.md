@@ -138,3 +138,23 @@ This isolates a scheduling cost with small CUDA buffers. Native CUDA can hold bo
 Run the [harness](../../experiment/auto_performance.py) with `--mib 256 --pairs 3 --scenario recovery`. Use `--native`, then `--library WORKER` with the previous and new libraries, then reverse the three runs. The previous Windows build was `1f73829` and the previous Linux build was `fde3dea`. Repeat once with the new library and `--mib 64 --pairs 3 --scenario churn`. Run `python3 tools/replay_automatic.py` to check the grant sequences, timing coverage and byte counts.
 
 Both new workers also passed the simultaneous growth, third arrival and peer exit checks. A follow-up with the real models above matched the native tokens and text on all 16 two-server replies per machine, six single-server replies on Windows and twelve on Linux. Both pairs remained at three grants per process after priming. Those inference checks establish output agreement on these prompts. The percentage savings in the table apply only to the allocation test.
+
+## A local LLM answers during a ComfyUI video job
+
+We tested the original automatic worker and the new one on the same 8 GiB RTX 4070 Laptop. Each trial started two fresh processes. First, llama.cpp answered a short deterministic question. Then ComfyUI rendered a nine-frame reference clip. The LLM answered again. During a second render, **at step 6 of 24**, we sent the same question to the LLM. It returned all 16 tokens before the video finished. ComfyUI resumed the original prompt ID, then the LLM answered once more. We checked that both original processes were still running.
+
+Across eight trials, **all 32 replies matched in text and token IDs**. All 16 clips matched the nine reference frames after RGB decoding, including all eight interrupted renders. Both processes regained the GPU. This comparison tests interruption and restoration when sharing a small card. It does not measure simultaneous GPU execution.
+
+| Automatic worker | Reference render | Reply during render | Interrupted render including reply |
+| --- | ---: | ---: | ---: |
+| Earlier, `b9bc9735` | 16.70 s | 2.93 s | 16.54 s |
+| Updated, `7f453115` | 15.58 s | 2.96 s | 16.91 s |
+
+Each cell is the mean of four launches. We kept all observations, including the first 20.19 s reference render. The new worker averaged 28 ms longer to answer and 374 ms longer to finish the interrupted render. Reference times varied by several seconds. We count the matched results as a correctness check and make no speedup claim for this workload. The first render in each process includes model setup. Comparing the two render columns would confound interruption with warmup.
+
+### Reproduction and timing
+
+- Linux Mint 22.3 x86-64, NVIDIA driver 595.112.07, one visible GPU. The [original gate](../../evidence/linux-automatic-4070.json) shipped in the earlier local development kit. The candidate used the same controller and fresh Linux gates built on the laptop from `ddeedec`. [Results in run order](../../evidence/auto-render-4070.jsonl) identify both libraries by SHA-256.
+- llama.cpp b13533, Qwen3 4B Q4_K_M, high priority, 2K context, one slot, three CPU threads. ComfyUI d165b10, normal priority, PyTorch 2.11.0+cu128, Wan 2.1 1.3B FP16, 320 × 192 pixels, seed 42, no custom nodes or workflow caching. See [environment and commands](../verification.md#linux-mid-render-test).
+- Run [auto_render.py](../../experiment/auto_render.py) with `--result FILE.json` and a fresh output file per trial. Use earlier, updated, updated, earlier, then reverse the worker labels and repeat. The harness uses a temporary profile and removes its own servers and outputs. The result file contains timings, grant counts and digests.
+- Measure from submitting the prompt to successful history retrieval, polling every 200 ms. Frame download and decoding happen afterward. The reply timer covers the entire HTTP completion request and is part of the second render time. Run `python3 tools/replay_automatic.py` to check both orders, progress steps, grant histories, token counts and digests.

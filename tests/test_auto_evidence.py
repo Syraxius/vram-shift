@@ -1,7 +1,7 @@
 import unittest
 
 from tools.replay_automatic import (read, records, validate, verify_dispatch, verify_recovery,
-                                    verify_sampling, verify_solo, verify_transfer)
+                                    verify_render, verify_sampling, verify_solo, verify_transfer)
 
 
 class AutomaticEvidence(unittest.TestCase):
@@ -34,6 +34,27 @@ class AutomaticEvidence(unittest.TestCase):
             rows[2][field] = value
             with self.subTest(field=field), self.assertRaises(ValueError):
                 verify_transfer(rows)
+
+    def test_render_requires_the_interruption_and_matching_outputs(self):
+        rows = records("render-4070")
+        self.assertEqual(len(verify_render(rows)), 2)
+        for part, i, field, value in (
+                ("renders", 0, "frames", 8), ("renders", 1, "turns", [3, 2]),
+                ("renders", 1, "rgb", "00"*32), ("renders", 1, "step", 22),
+                ("replies", 0, "tokens", 0), ("replies", 2, "digest", "01"*32),
+                ("replies", 2, "ms", float("inf"))):
+            rows = records("render-4070")
+            rows[2][part][i][field] = value
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                verify_render(rows)
+        rows = records("render-4070")
+        rows[-1]["replies"].pop()
+        with self.assertRaises(ValueError):
+            verify_render(rows)
+        rows = records("render-4070")
+        rows[0], rows[1] = rows[1], rows[0]
+        with self.assertRaises(ValueError):
+            verify_render(rows)
 
     def test_dispatch_requires_all_samples_and_kernel_counts(self):
         rows = records("dispatch-4070")

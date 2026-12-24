@@ -145,6 +145,30 @@ def verify_sampling(active, bypass):
     return results, changes
 
 
+def verify_render(rows):
+    """Match the original servers' replies and all decoded frames across both orders."""
+    require(len(rows) == 8)
+    old, new = (r["library"] for r in rows[:2])
+    require(len(bytes.fromhex(old)) == len(bytes.fromhex(new)) == 32 and old != new)
+    require([r["library"] for r in rows] == [old, new, new, old, new, old, old, new])
+    require(all(len(r["renders"]) == 2 and len(r["replies"]) == 4 for r in rows))
+    answer = rows[0]["replies"][0]["digest"]
+    pixels = rows[0]["renders"][0]["rgb"]
+    require(len(bytes.fromhex(answer)) == len(bytes.fromhex(pixels)) == 32)
+    for r in rows:
+        reference, live = r["renders"]
+        require(reference["step"] is None and live["step"] == 6)
+        require(reference["turns"] == [1, 1] and live["turns"] == [3, 3] and r["final"] == [4, 3])
+        require(all(s["frames"] == 9 and s["rgb"] == pixels for s in r["renders"]))
+        require(all(s["tokens"] == 16 and s["digest"] == answer for s in r["replies"]))
+        require(all(math.isfinite(s["ms"]) and s["ms"] > 0 for s in r["replies"] + r["renders"]))
+        require(r["replies"][2]["ms"] < live["ms"])
+    return {key[:8]: [round(statistics.mean(r[field][index]["ms"] for r in rows
+                                            if r["library"] == key), 2)
+                      for field, index in (("renders", 0), ("replies", 2), ("renders", 1))]
+            for key in (old, new)}
+
+
 def verify_dispatch(rows):
     require(len(rows) == 6)
     old, new = (r["library"] for r in rows[1:3])
@@ -218,6 +242,7 @@ if __name__ == "__main__":
     print(4090, "registration and bypass ms, different native replies",
           verify_sampling(records("sample-4090"), records("bypass-4090")))
     print(4090, "expert cache, first-token and reply times ms", verify_solo(records("solo-fit-4090")))
+    print(4070, "reference render, mid-render reply, interrupted render ms", verify_render(records("render-4070")))
     print(4070, "single, four threads, launch ns", verify_dispatch(records("dispatch-4070")))
     print(4090, "mean four turns ms", verify_transfer(records("transfer-4090")))
     for gpu in (4090, 4070):

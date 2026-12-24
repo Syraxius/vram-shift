@@ -130,6 +130,8 @@ On Linux Mint 22.3 with an RTX 4070 Laptop GPU (8 GiB) and driver 595.112.07, th
 
 The [test](../experiment/auto_render.py) first rendered nine 320 × 192 frames with a fixed seed. It then submitted the same workflow with caching disabled. A sampler progress event at step 6 of 24 triggered a request to the LLM on the [recorded build](../evidence/linux-automatic-4070.json). The reply arrived before the job finished. ComfyUI regained the GPU and completed that same prompt ID. Both PIDs survived. All four deterministic replies matched, and the hashes of the decoded RGB pixels matched frame by frame.
 
+The [eight-trial follow-up](experiments/38-automatic.md#a-local-llm-answers-during-a-comfyui-video-job) also compares the text and generated token IDs across builds. Add `--result FILE.json` to record the results after successful verification.
+
 To reproduce, use the Python from a local ComfyUI environment with aiohttp and Pillow. Supply a trusted extra model paths file containing the Wan diffusion model `wan2.1_t2v_1.3B_fp16.safetensors`, `umt5_xxl_fp8_e4m3fn_scaled.safetensors` and `wan_2.1_vae.safetensors`. Use an idle, native Linux test system with enough free RAM for checkpoints. The test uses temporary directories and only stops its own two servers.
 
 ```sh

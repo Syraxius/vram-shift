@@ -15,6 +15,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import time
 import uuid
 
 import aiohttp
@@ -54,6 +55,9 @@ async def run(args, base, stack, http):
     env["LD_LIBRARY_PATH"] = os.pathsep.join(filter(None, (
         launch["driver_dir"], env.get("LD_LIBRARY_PATH"))))
     servers = []
+    timings = []
+    replies = []
+    gate = hashlib.sha256(Path(launch["library"]).read_bytes()).hexdigest()
 
     def turns():
         rows = {r["pid"]: r for r in ctl("status")["apps"]}
@@ -88,11 +92,16 @@ async def run(args, base, stack, http):
         "-ngl", "999", "-t", "3", "--parallel", "1", "--no-warmup"])
 
     async def ask():
+        start = time.perf_counter()
         data = await request(llm+"/completion", {
             "prompt": "Count from one to ten. One, two,", "n_predict": 16,
-            "cache_prompt": False, "seed": 17, "temperature": 0})
+            "cache_prompt": False, "seed": 17, "temperature": 0, "return_tokens": True})
         assert data["content"] and data["tokens_predicted"] == 16
-        return hashlib.sha256(data["content"].encode()).hexdigest()
+        elapsed = round(1000*(time.perf_counter() - start), 2)
+        assert len(data["tokens"]) == 16
+        digest = hashlib.sha256(json.dumps([data["content"], data["tokens"]]).encode()).hexdigest()
+        replies.append(dict(ms=elapsed, digest=digest, tokens=data["tokens_predicted"]))
+        return digest
 
     answer = await ask()
     comfy = await start("comfy", "/system_stats", [
@@ -108,6 +117,8 @@ async def run(args, base, stack, http):
     async def render(interrupt):
         client = uuid.uuid4().hex
         async with http.ws_connect(comfy+"/ws?clientId="+client) as ws:
+            step = None
+            start = time.perf_counter()
             job = (await request(comfy+"/prompt", {
                 "prompt": graph, "client_id": client}))["prompt_id"]
             print("submitted", job, flush=True)
@@ -123,6 +134,7 @@ async def run(args, base, stack, http):
                     if event["type"] in ("execution_success", "execution_error"):
                         raise RuntimeError("No mid-sampler interruption")
                     if event["type"] == "progress" and data["max"] == 24 and data["value"] >= 6:
+                        step = data["value"]
                         before = turns()
                         assert await ask() == answer
                         assert job not in await request(comfy+"/history/"+job)
@@ -139,6 +151,7 @@ async def run(args, base, stack, http):
             assert entry["status"]["status_str"] == "success"
             if interrupt:
                 assert turns()[1] > before[1]
+            elapsed = round(1000*(time.perf_counter() - start), 2)
             hashes = []
             for node in entry["outputs"].values():
                 for image in node.get("images", []):
@@ -149,15 +162,23 @@ async def run(args, base, stack, http):
                             assert frame.size == (320, 192)
                             hashes.append(hashlib.sha256(frame.convert("RGB").tobytes()).hexdigest())
             assert len(hashes) == 9
-            print("completed", job, "turns", turns(), "RGB digest",
-                  hashlib.sha256("".join(hashes).encode()).hexdigest(), flush=True)
+            digest = hashlib.sha256("".join(hashes).encode()).hexdigest()
+            grants = turns()
+            timings.append(dict(ms=elapsed, step=step, turns=grants, frames=len(hashes), rgb=digest))
+            print("completed", job, "turns", grants, "RGB digest", digest, flush=True)
             return hashes
 
     reference = await render(False)
     assert await ask() == answer
     assert await render(True) == reference
     assert await ask() == answer
-    print("PASS both PIDs retained, all nine frames and all replies matched", turns())
+    assert all(p.poll() is None for p in servers)
+    final = turns()
+    print("PASS both PIDs retained, all nine frames and all replies matched", final)
+    if args.result:
+        record = dict(library=gate, renders=timings, replies=replies, final=final)
+        with args.result.open("x", encoding="utf-8") as stream:
+            print(json.dumps(record), file=stream)
 
 
 async def main():
@@ -165,7 +186,10 @@ async def main():
     for name in ("controller", "server", "model", "comfy", "paths"):
         parser.add_argument("--"+name, required=True, type=Path)
     parser.add_argument("--graph", type=Path, default=Path(__file__).resolve().parents[1]/"workflows/wan.json")
+    parser.add_argument("--result", type=Path, help="Write timings and digests to a new JSON file after all checks pass.")
     args = parser.parse_args()
+    if args.result and args.result.exists():
+        parser.error("Choose a new file for the result")
     if not __debug__ or sys.platform != "linux":
         parser.error("Run on native Linux with Python assertions enabled")
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=90)) as http:

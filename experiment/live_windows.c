@@ -469,6 +469,9 @@ static void drop_snapshot(Block *b) {
 static CUresult make_snapshot(Block *b) {
     size_t n = b->request;
 #ifdef NVSB_APP
+    /* Automatic mode has no file, packed, pinned or remote allocations.
+       Keep GPU allocations independent of host commit until a real handoff. */
+    if (automatic) return CUDA_SUCCESS;
     if (remote_snapshot(b)) return CUDA_SUCCESS;
 #endif
     if (pin_limit && n <= pin_limit - pinned_bytes - cold_bytes) {
@@ -1312,6 +1315,18 @@ static DWORD WINAPI control(void *arg) {
                 split_backing();
 #ifdef NVSB_APP
                 retain_backing((size_t)keep_mib << 20);
+                if (automatic && !prepare_shadows(blocks, count)) {
+                    /* Nothing has been copied or unmapped. Restore the table
+                       and keep the lease. The application can free memory. */
+                    CUcontext popped;
+                    CUDA(real_CtxPopCurrent(&popped));
+                    join_backing();
+                    running = 1;
+                    WakeAllConditionVariable(&changed);
+                    ReleaseSRWLockExclusive(&gate);
+                    Sleep(500);
+                    continue;
+                }
 #endif
                 if (!count && gpu_count==1) {
                     CUcontext popped;

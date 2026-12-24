@@ -4,6 +4,7 @@ Start with the [current test report](../qualification.md) for package results. E
 
 | Report | Question |
 | --- | --- |
+| [38 · Automatic sharing](38-automatic.md) | What does a solo app pay for a future handoff? |
 | [37 · Scheduling and memory layouts](37-lanes.md) | Can one app stay resident while others swap, and when can engine settings avoid the swap entirely? |
 | [36 · Windows on an 8 GiB laptop](36-windows-laptop.md) | How quickly can Qwen3 answer while ComfyUI renders a Wan video with limited VRAM and 32 GB of RAM? |
 | [35 · Frameworks and VRAMShift](35-release.md) | How do engine offload, CPU placement and GPU sharing work together in the published alpha.4 kits? |

@@ -29,6 +29,51 @@ theorem close_encoding (d r q c s : Bool) :
     some (canClose d r q c s).toNat := by
   cases d <;> cases r <;> cases q <;> cases c <;> cases s <;> decide
 
+/-- An automatic snapshot is expendable only with a live, restored device.
+    Keep the host buffers across bursts to amortize page commitment. -/
+def cacheMs : Nat := 5000
+
+def trimShadow (live waiting expired : Bool) : Bool :=
+  live && !waiting && expired
+
+def trimTable : List Nat :=
+  (List.range 8).map fun i =>
+    (trimShadow (i.testBit 0) (!(i.testBit 1)) (i.testBit 2)).toNat
+
+theorem trim_encoding (l w e : Bool) :
+    trimTable[l.toNat + 2 * (!w).toNat + 4 * e.toNat]? =
+    some (trimShadow l w e).toNat := by
+  cases l <;> cases w <;> cases e <;> decide
+
+theorem trim_preserves_authority (live waiting : Bool) (age : Nat)
+    (h : trimShadow live waiting (age ≥ cacheMs) = true) :
+    live = true ∧ waiting = false ∧ age ≥ 5000 := by
+  simpa [trimShadow, cacheMs, and_assoc] using h
+
+/-- A reservation attempt describes whether each block already has space,
+    or the allocator grants its request. A partial prefix cannot authorize
+    even the first unmap. Driver copies must finish before releasing. -/
+def prepared : List (Bool × Bool) → Bool
+  | [] => true
+  | (cached, granted) :: rest => (cached || granted) && prepared rest
+
+theorem prepared_iff (xs : List (Bool × Bool)) :
+    prepared xs = true ↔ ∀ x ∈ xs, x.1 = true ∨ x.2 = true := by
+  induction xs with
+  | nil => simp [prepared]
+  | cons x xs ih =>
+    rcases x with ⟨c, a⟩
+    simp [prepared, ih]
+
+theorem no_release_on_shortfall (xs : List (Bool × Bool)) (owner finished : Bool)
+    (short : (false, false) ∈ xs) :
+    releaseOK owner (prepared xs && finished) = false := by
+  have missing : prepared xs ≠ true := by
+    intro h
+    have h' := (prepared_iff xs).mp h (false, false) short
+    simp at h'
+  simp [releaseOK, Bool.eq_false_iff.mpr missing]
+
 def gate (f : Bool → Bool → Bool) : List Nat :=
   (List.range 4).map fun i => (f (i.testBit 0) (i.testBit 1)).toNat
 

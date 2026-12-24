@@ -3,6 +3,7 @@
 Updated 24 December 2026. Start with an oversized model, then measure the time to finish two jobs on the same card. The target is shorter end-to-end time on the same GPU with the same precision, inputs, output lengths and verified results. A 1.5–2× improvement is a research goal. Use measured numbers below for any performance claims.
 
 ## Evidence for the README
+- [Experiment 38](experiments/38-automatic.md) measures private commit before the first Windows handoff. Deferred snapshots remove the up-front host allocation from the automatic path. Keep process commit separate from GPU capacity and physical RAM.
 
 - [Experiment 37](experiments/37-lanes.md) compares the released scheduler and a source build on both GPUs. The most useful change was keeping one grant live while two servers switch. For eligible profiles the planner can also find settings that avoid a transfer altogether. The fastest manual settings beat the solo-time estimate’s choice on the 4090. Preserve those direct controls. [Replay and export studies](../tools/replay_lanes.py)
 

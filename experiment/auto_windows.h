@@ -1,6 +1,8 @@
 /* The same drain, copy, unmap, verified restore and open transitions as an
  * explicit launch. Only the control thread acquires/releases the OS lease.
  * No command stream, borrowed handles or transport timeout in automatic mode. */
+#include "auto_shadow.h"
+
 static int owns_lease;
 static U64 active_since;
 static int auto_supported(void) {
@@ -65,6 +67,7 @@ static void next_automatic(int phase, char *line, size_t cap) {
     } else if (phase == COPIED) op = "unmap";
     else if (phase == ACTIVE) {
         size_t reported = SIZE_MAX;
+        int cached = turns > 1;
         for (;;) {
             Sleep(50);
             if (incompatible) {
@@ -79,7 +82,17 @@ static void next_automatic(int phase, char *line, size_t cap) {
                 if (reported != used) show_state("active", used);
                 reported = used;
             }
-            if (!contended()) continue;
+            int waiting = contended();
+            if (cached && auto_trim[(phase == ACTIVE) + 2 * !waiting +
+                    4 * (GetTickCount64() - active_since >= auto_cache_ms)] &&
+                TryAcquireSRWLockExclusive(&heap)) {
+                /* The control thread is the only phase writer. Keep the
+                   active app's heap stable while retiring idle copies. */
+                discard_shadows(blocks, count);
+                cached = 0;
+                ReleaseSRWLockExclusive(&heap);
+            }
+            if (!waiting) continue;
             AcquireSRWLockShared(&gate);
             U64 now = GetTickCount64();
             int idle = !calls && now - last >= 150;

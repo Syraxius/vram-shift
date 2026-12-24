@@ -44,6 +44,26 @@ def worker():
     check(d.cuDevicePrimaryCtxRelease_v2, 0)
 
 
+def read_status(root, p):
+    try:
+        path = root / f"app-{p.pid}"
+        if os.name == "nt":
+            # Share deletion with the worker's delete-on-close handle.
+            import ctypes as c
+            import msvcrt
+
+            open_shared = c.windll.kernel32.CreateFileW
+            open_shared.restype = c.c_void_p
+            handle = open_shared(str(path), 0x80000000, 7, None, 3, 0, None)
+            if handle == c.c_void_p(-1).value:
+                return []
+            with os.fdopen(msvcrt.open_osfhandle(handle, os.O_RDONLY), encoding="utf-8") as f:
+                return f.readline().strip().split("\t")
+        return path.read_text(encoding="utf-8").strip().split("\t")
+    except OSError:
+        return []
+
+
 def test(base, library, controller, contend=False):
     win = os.name == "nt"
     root = base / "vramshift-auto"
@@ -78,23 +98,7 @@ def test(base, library, controller, contend=False):
         return p
 
     def status(p):
-        try:
-            path = root / f"app-{p.pid}"
-            if win:
-                # Share deletion with the worker's delete-on-close handle.
-                import ctypes as c
-                import msvcrt
-
-                open_shared = c.windll.kernel32.CreateFileW
-                open_shared.restype = c.c_void_p
-                handle = open_shared(str(path), 0x80000000, 7, None, 3, 0, None)
-                if handle == c.c_void_p(-1).value:
-                    return []
-                with os.fdopen(msvcrt.open_osfhandle(handle, os.O_RDONLY), encoding="utf-8") as f:
-                    return f.readline().strip().split("\t")
-            return path.read_text(encoding="utf-8").strip().split("\t")
-        except OSError:
-            return []
+        return read_status(root, p)
 
     def wait_for(p, state, turn):
         deadline = time.monotonic() + 20

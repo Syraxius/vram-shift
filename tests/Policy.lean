@@ -199,6 +199,11 @@ example : (Balance.choose ⟨4000,8000,8⟩
 #guard !Automatic.pollPending 1 0 0
 #guard Automatic.pollPending 1 0 1
 #guard Automatic.pollPending 1 0 2
+#guard Automatic.shareHere true true true true
+#guard !Automatic.shareHere false true true true
+#guard !Automatic.shareHere true true false true
+#guard !Automatic.shareHere true true true false
+#guard !Automatic.shareHere true false true true
 #guard Automatic.initialProbe true true true true
 #guard !Automatic.initialProbe true false true true
 #guard !Automatic.initialProbe false true true true

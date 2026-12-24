@@ -8,7 +8,7 @@
 #include <string.h>
 
 enum { RUNNING, LOCKED, PARKED };
-static _Atomic int state, attempts, syncing, holds, failures, captured, locks;
+static _Atomic int saves, state, attempts, syncing, holds, failures, captured, locks;
 static int same_process(int pid) {
     if (pid != getpid()) abort();
     return 1;
@@ -66,6 +66,7 @@ int cuCheckpointProcessLock(int pid, void *arg) {
 int cuCheckpointProcessCheckpoint(int pid, void *arg) {
     same_process(pid);
     if (arg || state != LOCKED) abort();
+    ++saves;
     if (getenv("TEST_DENIED")) return 801;
     if (!getenv("TEST_FALSE_SUCCESS")) state = PARKED;
     return 0;
@@ -85,6 +86,7 @@ int cuCheckpointProcessUnlock(int pid, void *arg) {
 }
 void test_hold(int x) { holds = x; }
 int test_syncing(void) { return syncing; }
+int test_saves(void) { return saves; }
 int test_attempts(void) { return failures; }
 
 /* In the first hardware trial, initializing NVML while the driver was
@@ -112,7 +114,7 @@ int nvmlDeviceGetMemoryInfo(void *gpu, uint64_t *m) {
     m[0] = 8ull << 30;
     m[1] = 5ull << 30;
     m[2] = 3ull << 30;
-    if (getenv("TEST_IDLE_DRIFT") && readings > 1) {
+    if ((getenv("TEST_IDLE_DRIFT") || getenv("TEST_JOIN_DRIFT")) && readings > 1) {
         m[1] -= 1ull << 26;
         m[2] += 1ull << 26;
     }

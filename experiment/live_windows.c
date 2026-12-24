@@ -1387,6 +1387,21 @@ static DWORD WINAPI control(void *arg) {
                 }
                 /* Consume before any fallible host reservation. */
                 prior = idle_prior(&initial_idle, warm, first_writer(), submissions, GetTickCount64());
+                if (both && prior.peak && count && joining()) {
+                    size_t available = 0, total = 0;
+                    WarmSample candidate = prior;
+                    if (real_MemGetInfo(&available, &total) == CUDA_SUCCESS) {
+                        observe_warm(&candidate, total, available, charge);
+                        if (share_here(&candidate)) {
+                            reopen_idle_windows();
+                            ReleaseSRWLockExclusive(&gate);
+                            continue;
+                        }
+                    }
+                    /* Failed telemetry or a withdrawn invitation cannot
+                       be reused for this handoff. */
+                    prior = warm;
+                }
             }
             remote_drain();
 #endif

@@ -176,12 +176,18 @@ def test(base, library, controller, contend=False):
         if controller:
             assert len(cli("status")["apps"]) == 2
             cli("rule", status(b)[4], "exclude")
-        for turn in (2, 3):
+        for _ in range(2):
             for p in (a, b):
+                previous = status(p)
+                assert len(previous) == 5 and previous[0] in ("active", "parked")
+                needed = int(previous[2]) + (previous[0] == "parked")
                 p.stdin.write("step\n")
                 p.stdin.flush()
-                wait_for(p, "active", turn)
+                wait_for(p, "active", needed)
                 assert p.stdout.readline().strip() == "verified"
+        assert int(status(a)[2]) >= 2
+        if int(status(b)[2]) == 1:
+            assert status(a)[0] == status(b)[0] == "active"
         if controller:
             c = start()
             assert c.stdout.readline().startswith("allocated") and not status(c)

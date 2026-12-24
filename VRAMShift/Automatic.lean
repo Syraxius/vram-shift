@@ -284,6 +284,48 @@ theorem idle_capacity (t t' a b : Nat)
   simp [pairOK, room] at ok
   omega
 
+/-- A cold owner behind an active writer can reserve both resident
+    slots on the shared lease. Only a confirmed safe point with a bounded
+    footprint can return one of those slots to a waiting reader. -/
+def shareHere (both stable joining clear : Bool) : Bool :=
+  both && stable && joining && clear
+
+theorem share_here_requires_all (a b c d : Bool)
+    (ok : shareHere a b c d) : a = true ∧ b = true ∧ c = true ∧ d = true := by
+  simpa [shareHere, and_assoc] using ok
+
+def bothSlots (owner : Nat) : Admission := .readers (fun _ => some owner)
+def giveSecond (owner : Nat) (joining : Option Nat) : Admission :=
+  .readers fun i => if i then joining else some owner
+
+theorem both_slots_exclusive (o p : Nat) (live : (bothSlots o).admitted p) :
+    o = p ∧ (bothSlots o).mayGrow o := by
+  simp [bothSlots, Admission.admitted] at live
+  exact ⟨live, fun _ => rfl⟩
+
+theorem give_second_keeps_owner (o : Nat) (p : Option Nat) :
+    (giveSecond o p).admitted o := by
+  exact ⟨false, rfl⟩
+
+theorem give_second_no_growth (o p : Nat) (distinct : o ≠ p) :
+    (giveSecond o (some p)).admitted p ∧
+    ∀ q, ¬ (giveSecond o (some p)).mayGrow q := by
+  refine ⟨⟨true, rfl⟩, ?_⟩
+  intro q grow
+  have a : o = q := Option.some.inj (grow false)
+  have b : p = q := Option.some.inj (grow true)
+  exact distinct (a.trans b.symm)
+
+theorem give_second_safe (o p t a b x y : Nat) (clear stable joining : Bool)
+    (ok : shareHere true stable joining clear)
+    (ours : pairOK stable (room t a) true)
+    (theirs : pairOK joining (room t b) true)
+    (xa : x ≤ a) (yb : y ≤ b) :
+    (giveSecond o (some p)).admitted o ∧ (giveSecond o (some p)).admitted p ∧
+    clear = true ∧ x + y + pairMargin ≤ t := by
+  exact ⟨give_second_keeps_owner o _, ⟨true, rfl⟩, (share_here_requires_all _ _ _ _ ok).2.2.2,
+    (pair_room t a b x y stable joining true true ours theirs xa yb).2.2⟩
+
 /-- Every successful release commits at most one observation. Failed
     drain, reservation and lock attempts leave the previous history intact. -/
 def commitSample {α : Type} (prior next : α) (released : Bool) : α :=

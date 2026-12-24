@@ -53,7 +53,7 @@ static int memory_available(void) {
 }
 
 static int waiting(void) {
-    return demand_present(waiters);
+    return ordinary_waiter() || joining();
 }
 
 static void reopen(int preserve_idle) {
@@ -119,12 +119,14 @@ static void *scheduler(void *unused) {
                 continue;
             }
         }
-        show_state("saving", 0);
+        int invite = candidate.proven && joining() && !ordinary_waiter();
+        if (!invite) show_state("saving", 0);
         struct { uint32_t ms, reserved; uint64_t padding[7]; } args = { .ms = 500 };
         int rc = call(I_cuCheckpointProcessLock, &args);
         int busy = rc == 600 || rc == 909; /* NOT_READY or TIMEOUT while draining */
-        int saved = !rc && state() == LOCKED &&
-            !call(I_cuCheckpointProcessCheckpoint, NULL) && state() == PARKED;
+        int locked = !rc && state() == LOCKED;
+        int keep = invite && locked;
+        int saved = locked && !keep && !call(I_cuCheckpointProcessCheckpoint, NULL) && state() == PARKED;
         if (auto_release[owns + 2 * saved] && end_turn()) {
             owns = 0;
             warm = candidate;
@@ -159,6 +161,19 @@ static void *scheduler(void *unused) {
             if (s == PARKED) room_for_growth();
             show_state("retrying", 0);
             usleep(250000);
+        }
+        if (keep) {
+            /* The same confirmed lock/drain and verified unlock as a
+               checkpoint, with all mappings still resident. NVML may
+               only run after returning to RUNNING. */
+            WarmSample checked = candidate;
+            sample_linux(&checked);
+            if (checked.proven && checked.total == candidate.total &&
+                checked.peak == candidate.peak)
+                share_here(&candidate);
+            reopen(0);
+            show_state("active", 0);
+            continue;
         }
         recheck_after_unlock();
         finish_admission();

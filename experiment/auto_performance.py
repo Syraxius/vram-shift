@@ -203,7 +203,7 @@ def trial(library, mib, pairs, clients, folder, idle, scenario, sparse=False):
 
             if library:
                 warm = expect(["active", "active"])
-                if warm not in ([2, 2], [3, 3]):
+                if warm not in ([2, 1], [2, 2], [3, 3]):
                     raise RuntimeError(f"Expected two resident clients after qualification, got {warm}")
             if scenario == "observe":
                 observed = observe(root, children)
@@ -254,7 +254,7 @@ def trial(library, mib, pairs, clients, folder, idle, scenario, sparse=False):
             raise RuntimeError("No return to exclusive scheduling")
         if not scenario and turns:
             exclusive = [pairs + 2 if clients > 1 else 1] * clients
-            if turns not in (exclusive, [2, 2]) and (pairs < 2 or turns != [3, 3]):
+            if turns not in (exclusive, [2, 1], [2, 2]) and (pairs < 2 or turns != [3, 3]):
                 raise RuntimeError(f"Unexpected number of turns {turns}")
         for p, _ in reversed(children):
             p.stdin.close()

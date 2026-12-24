@@ -100,8 +100,10 @@ def run(config, folder):
             return
         assert outputs[0] == outputs[1]
         rows = report()
-        if not all(r["turns"] >= 2 for r in rows.values()) or len(rows) != 2:
-            raise RuntimeError("did not observe two live, resumed servers")
+        counts = [rows[p.pid]["turns"] for p, _, _ in servers]
+        resident = counts == [2, 1] and all(r["state"] == "active" for r in rows.values())
+        if len(rows) != 2 or not (resident or min(counts) >= 2):
+            raise RuntimeError("did not observe the first server resume and both servers return")
         print("PASS both original servers generated matching replies")
     except Exception:
         report()

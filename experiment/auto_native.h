@@ -148,21 +148,22 @@ static int demand_present(AutoFile file) {
 
 static WarmSample warm;
 static IdleProbe initial_idle;
-static int seat, solo;
+static int seat, solo, both;
 /* Once a shared working set grows, require two fresh writer grants
  * with no growth. Allocator churn must not oscillate into sharing. */
 static int after_growth, writer_grew;
 static int may_sample(void) {
-    return auto_sample[(seat == 0 && !solo) + 2 * after_growth + 4 * writer_grew];
+    return auto_sample[((seat == 0 || both) && !solo) + 2 * after_growth + 4 * writer_grew];
 }
 /* The two fresh writer grants after shared growth are never shortened. */
 static int first_writer(void) {
     return turns == 1 && !warm.peak && !after_growth && may_sample();
 }
 #ifdef _WIN32
-static AutoFile seats[2], pressure, restoring, capture_file;
+static AutoFile seats[2], pressure, restoring, capture_file, offer, join_signal;
 #else
 static AutoFile seats[2] = {-1, -1}, pressure = -1, restoring = -1, capture_file = -1;
+static AutoFile offer = -1, join_signal = -1;
 #endif
 static int capture_held;
 #ifdef _WIN32
@@ -174,20 +175,64 @@ static void finish_admission(void) {
     restoring = (AutoFile)-1;
 }
 
-static void reserve_seat(void) {
-    if (solo || !warm.proven) return;
+static int ordinary_waiter(void) {
+#ifdef _WIN32
+    return demand_present(demand);
+#else
+    return demand_present(waiters);
+#endif
+}
+
+/* An offer is only an invitation to try. It never authorizes a CUDA
+ * submission. The joiner must still obtain the lease and a free slot. */
+static int joining(void) {
+    return both && FILE_OK(join_signal) && probe_lock(join_signal, 0) == 1;
+}
+
+static void end_offer(void) {
+    both = 0;
+    if (FILE_OK(offer)) AUTO_CLOSE(offer);
+    if (FILE_OK(join_signal)) AUTO_CLOSE(join_signal);
+    offer = join_signal = (AutoFile)-1;
+}
+
+/* The caller holds the closed submission gate at a verified safe point.
+ * A failed unlock leaves the original owner responsible for both slots. */
+static int share_here(const WarmSample *sample) {
+    if (!both || !sample->proven) return 0;
+    int dual = seat == 3 && first_writer() && !capture_held;
+    if (!auto_share_here[dual + 2 * !!sample->proven + 4 * joining() + 8 * !ordinary_waiter()])
+        return 0;
+    if (!release_file(seats[1])) return 0;
+    seat = 1;
+    end_offer();
+    return 1;
+}
+
+static void reserve_seat(int cold) {
+    if (solo || (!cold && !warm.proven)) return;
     /* Only one warm restore can spend the current free-memory sample.
        A concurrent applicant falls back to the ordinary exclusive queue. */
     restoring = AUTO_OPEN("restoring");
     if (!FILE_OK(restoring) || !acquire(restoring, 1, 0)) return;
 #ifdef _WIN32
-    if (!restore_fits()) return;
+    if (!cold && !restore_fits()) return;
 #endif
     capture_file = AUTO_OPEN("capture");
     if (!FILE_OK(capture_file)) return;
     if (!FILE_OK(seats[0])) seats[0] = AUTO_OPEN("resident-a");
     if (!FILE_OK(seats[1])) seats[1] = AUTO_OPEN("resident-b");
     if (!FILE_OK(seats[0]) || !FILE_OK(seats[1])) return;
+    if (cold) {
+        if (!acquire(seats[0], 1, 0) || !acquire(seats[1], 1, 0)) return;
+        join_signal = AUTO_OPEN("joining");
+        offer = AUTO_OPEN("pair-offer");
+        if (!FILE_OK(join_signal) || !FILE_OK(offer) || !acquire(offer, 1, 0)) return;
+        both = 1;
+        seat = 3;
+        finish_admission();
+        return;
+    }
     for (int i = 0; i < 2; ++i) {
         if (FILE_OK(seats[i]) && acquire(seats[i], 1, 0)) {
             seat = i+1;
@@ -213,6 +258,7 @@ static void release_capture(void) {
 
 static void drop_seat(void) {
     finish_admission();
+    end_offer();
     if (FILE_OK(capture_file)) AUTO_CLOSE(capture_file);
     capture_file = (AutoFile)-1;
     capture_held = 0;
@@ -328,7 +374,7 @@ static int queued_turn(int exclusive) {
     return ok;
 }
 static int contended(void) {
-    return demand_present(demand);
+    return ordinary_waiter() || joining();
 }
 #else
 /* Prefer high-priority starters. Other waiters join the blocking OS queue
@@ -358,13 +404,48 @@ static int queued_turn(int exclusive) {
 }
 #endif
 
+#if defined(_WIN32) || defined(VRAMSHIFT_LIVE)
+/* We hold a shared lease but no slot, capture or restore lock. Bound
+ * the invitation, and abandon it immediately for a regular queue. */
+static void request_slot(void) {
+    AutoFile owner = AUTO_OPEN("pair-offer");
+    if (!FILE_OK(owner)) return;
+    if (probe_lock(owner, 0) == 1) {
+        AutoFile ask = AUTO_OPEN("joining");
+        if (FILE_OK(ask)) {
+            if (acquire(ask, 1, 0)) {
+                for (unsigned n = 0; n < 72; ++n) {
+                    if (probe_lock(owner, 0) != 1 || ordinary_waiter()) break;
+#ifdef _WIN32
+                    Sleep(5);
+#else
+                    usleep(5000);
+#endif
+                }
+            }
+            AUTO_CLOSE(ask);
+        }
+    }
+    AUTO_CLOSE(owner);
+}
+#endif
+
 static int take_turn(void) {
 #if defined(_WIN32) || defined(VRAMSHIFT_LIVE)
     /* Never wait for a lease while occupying a slot. A writer queued
        ahead of that reader might be waiting for the slot to drain. */
-    if (warm.proven && !solo) {
-        if (!acquire(lease, 0, 0) && !queued_turn(0)) return 0;
-        reserve_seat();
+    /* Only a cold start behind an existing writer can use this route.
+       The shared lease excludes writers and owning BOTH slots excludes
+       readers. No lock is converted while any mapping is live. */
+    int cold = !turns && !warm.proven && probe_lock(lease, 0) == 1;
+    if (cold || (warm.proven && !solo)) {
+        if (cold) {
+            if (!queued_turn(0)) return 0;
+        } else {
+            if (!acquire(lease, 0, 0) && !queued_turn(0)) return 0;
+            if (turns == 1) request_slot();
+        }
+        reserve_seat(cold);
         if (seat) return 1;
         drop_seat();
         if (!release_file(lease)) return 0;

@@ -10,6 +10,20 @@ from tools.replay_automatic import (ROOT, check_sparse_pressure, grid_transfers,
 
 
 class AutomaticEvidence(unittest.TestCase):
+    def test_join_requires_residency_and_an_actual_return(self):
+        for gpu in (4070, 4090):
+            def inputs():
+                return [records(f"join-{case}-{gpu}") for case in ("models", "gates", "pressure")]
+
+            self.assertEqual(len(verify_idle(*inputs(), gpu, True)[0]), 3)
+            for group, index, key, value in ((0, 2, "before", [1, 1]), (0, 3, "final", [2, 2]),
+                                             (0, 3, "resident", ["active", "parked"]), (1, 1, "turns", [3, 1]),
+                                             (1, 2, "warm", [2, 2]), (2, 0, "library", "unrecorded")):
+                data = inputs()
+                data[group][index][key] = value
+                with self.subTest(gpu=gpu, key=key), self.assertRaises(ValueError):
+                    verify_idle(*data, gpu, True)
+
     def test_idle_requires_distinct_grants_full_histories_and_pressure(self):
         for gpu in (4070, 4090):
             def inputs():

@@ -92,6 +92,40 @@ int main(void) {
     assert(take_turn() && !seat && !acquire(reader, 0, 0));
     assert(end_turn());
 
+    /* A cold owner with two slots excludes readers as well as writers.
+       A late queue, drift or a departed joiner must leave both locked. */
+    assert(acquire(lease, 0, 0));
+    assert(acquire(b, 1, 0));
+    reserve_seat(1);
+    assert(!seat && !both);
+    assert(end_turn() && acquire(a, 1, 0));
+    assert(release_file(a) && release_file(b));
+    assert(acquire(lease, 0, 0));
+    reserve_seat(1);
+    assert(both && seat == 3 && may_sample());
+    turns = 1;
+    assert(acquire(reader, 0, 0) && !acquire(writer, 1, 0));
+    assert(!acquire(a, 1, 0) && !acquire(b, 1, 0));
+    int ask = AUTO_OPEN("joining"), observer = AUTO_OPEN("pair-offer");
+    int competing = AUTO_OPEN("waiters");
+    WarmSample measured = {8ull << 30, 3ull << 30, 1};
+    assert(!acquire(observer, 0, 0) && !joining() && !share_here(&measured));
+    assert(acquire(ask, 1, 0) && joining() && waiting());
+    assert(!share_here(&warm) && !acquire(b, 1, 0));
+    assert(acquire(competing, 0, 0) && !share_here(&measured));
+    assert(release_file(competing) && release_file(ask) && !share_here(&measured));
+    assert(!acquire(a, 1, 0) && !acquire(b, 1, 0));
+    assert(acquire(ask, 1, 0) && share_here(&measured));
+    assert(seat == 1 && !both && !may_sample());
+    assert(acquire(observer, 0, 0) && !waiting());
+    assert(!acquire(a, 1, 0) && acquire(b, 1, 0));
+    assert(!acquire(writer, 1, 0));
+    assert(release_file(b) && release_file(reader) && end_turn());
+    close(competing);
+    close(ask);
+    close(observer);
+    turns = 0;
+
     /* A missing slot or simultaneous restore cannot admit another reader. */
     warm.proven = 1;
     assert(acquire(transition, 1, 0));

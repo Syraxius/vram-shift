@@ -37,6 +37,14 @@ static int restore_fits(void) {
     return popped == context && rc == CUDA_SUCCESS && warm_fits(&warm, total, available);
 }
 
+static void reopen_idle_windows(void) {
+    CUcontext popped;
+    CUDA(real_CtxPopCurrent(&popped));
+    if (popped != context) fault("idle-context", -1);
+    running = 1;
+    WakeAllConditionVariable(&changed);
+}
+
 /* Called immediately after try_pause with the admission gate closed.
  * No host reservation, copy or unmap is needed for the preflight. */
 static int probe_idle_windows(void) {
@@ -47,11 +55,7 @@ static int probe_idle_windows(void) {
     if (count && quiet && real_MemGetInfo(&available, &total) == CUDA_SUCCESS)
         observe_warm(&early, total, available, charge);
     if (!begin_idle_probe(&initial_idle, early, 1, quiet, submissions, GetTickCount64())) return 0;
-    CUcontext popped;
-    CUDA(real_CtxPopCurrent(&popped));
-    if (popped != context) fault("idle-context", -1);
-    running = 1;
-    WakeAllConditionVariable(&changed);
+    reopen_idle_windows();
     return 1;
 }
 

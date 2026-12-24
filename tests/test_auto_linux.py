@@ -28,7 +28,29 @@ def client(case):
 
     folder = Path(os.environ["XDG_CONFIG_HOME"]) / "vramshift-auto"
     d = c.CDLL("libcuda.so.1")
-    assert d.cuInit(0) == 0
+    if case.startswith("JOIN"):
+        # Model a second server that cannot enter until the first one
+        # has parked. Wait for actual demand, never a guessed delay.
+        with (folder/"lease").open("a+b") as writer, (folder/"waiters").open("a+b") as signal:
+            fcntl.flock(writer, fcntl.LOCK_EX)
+            result = []
+            thread = threading.Thread(target=lambda: result.append(d.cuInit(0)))
+            thread.start()
+
+            def queued():
+                try:
+                    fcntl.flock(signal, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    return True
+                fcntl.flock(signal, fcntl.LOCK_UN)
+                return False
+
+            until(queued)
+            fcntl.flock(writer, fcntl.LOCK_UN)
+            thread.join(2)
+            assert result == [0]
+    else:
+        assert d.cuInit(0) == 0
     assert status() == "active"
     ptr, query = c.c_void_p(), c.c_int(-1)
     assert d.cuGetProcAddress_v2(b"cuStreamSynchronize", c.byref(ptr), 12080,
@@ -36,6 +58,20 @@ def client(case):
     assert query.value == 0 and ptr.value == c.cast(d.cuStreamSynchronize_ptsz, c.c_void_p).value
     sync = c.CFUNCTYPE(c.c_int, c.c_void_p)(ptr.value)
     assert sync(17) == 17
+    if case.startswith("JOIN"):
+        with (folder/"joining").open("r+b") as ask, (folder/"resident-b").open("rb") as second:
+            fcntl.flock(ask, fcntl.LOCK_EX)
+            if case == "JOIN":
+                until(lambda: d.test_readings() >= 3)
+                until(lambda: status() == "active")
+                assert sync(21) == 21
+                fcntl.flock(second, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                assert d.test_saves() == d.test_attempts() == 0
+            else:
+                until(lambda: status() == "parked")
+                assert d.test_saves() == 1
+            fcntl.flock(ask, fcntl.LOCK_UN)
+            return
     if case.startswith("IDLE"):
         with (folder/"waiters").open("rb") as waiter, (folder/"lease").open("rb") as lease:
             fcntl.flock(waiter, fcntl.LOCK_SH)
@@ -158,7 +194,7 @@ class AutomaticLinux(unittest.TestCase):
             subprocess.run(["bash", "packaging/linux-gate.sh", gate, driver], cwd=ROOT, check=True)
             (gate/"libnvidia-ml.so.1").symlink_to(driver)
             for case in ["RETRY", "BUSY", "DENIED", "FALSE_SUCCESS", "ENDED", "FUTURE",
-                         "WARM", "NO_MONITOR", "IDLE", "IDLE_DRIFT", "IDLE_BUSY"]:
+                         "WARM", "NO_MONITOR", "IDLE", "IDLE_DRIFT", "IDLE_BUSY", "JOIN", "JOIN_DRIFT"]:
                 with self.subTest(case=case):
                     config = base/case
                     settings = config/"vramshift-auto"

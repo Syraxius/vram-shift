@@ -131,10 +131,10 @@ def run(cfg, folder):
             after = turns()
             if any(p.poll() is not None for p, _, _ in clients):
                 raise RuntimeError("A server exited")
-            if cfg.library and after == [2, 2] and initial == [1, 1]:
+            if cfg.library and after in ([2, 1], [2, 2]) and initial == [1, 1]:
                 states = [read_status(root, p)[0] for p, _, _ in clients]
                 if states != ["active", "active"]:
-                    raise RuntimeError(f"Missing second-grant residency {states}")
+                    raise RuntimeError(f"Missing simultaneous residency {states}")
                 details["resident"] = states
             elif cfg.library and (len(after) != 2 or any(b-a < min(2, cfg.pairs) for a, b in zip(initial, after))):
                 raise RuntimeError(f"Missing real handoffs {before} -> {after}")

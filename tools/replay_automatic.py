@@ -272,12 +272,14 @@ def check_sparse_runs(runs, different, totals, grants=(), *, linux=False):
                 require(r["before"] == [1, 1] and len(r["final"]) == 2 and min(r["final"]) >= 4)
             else:
                 count = next(expected_grants, None)
-                require(count is not None and count >= 2)
-                if count == 2:
+                if count == (2, 1):
+                    require(r["before"] == r["final"] == [2, 1] and r["resident"] == ["active", "active"])
+                elif count == 2:
                     require(r["before"] == [2, 2] and r["resident"] == ["active", "active"])
+                    require(r["final"] == [2, 2])
                 else:
-                    require(r["before"] == [3, 3])
-                require(r["final"] == [count, count])
+                    require(count is not None and count >= 3)
+                    require(r["before"] == [3, 3] and r["final"] == [count, count])
         values = totals.setdefault((different, key[:8]), [0., 0., 0., 0.])
         values[0] += r.get("parked_commit", 0) / (2 * 2**30)
         for i, row in enumerate(r["prime"]):
@@ -447,23 +449,30 @@ IDLE = {
 }
 
 
-def verify_idle_scenarios(rows, worker):
+JOIN = {
+    4090: "0bb3074cd28cd43a24a9826bdb39b2b4fa1b7a82dc68aab00f94b7ac9a419f5e",
+    4070: "86d19afba493b06ce3fb59b98ed14929986606dbadf42edb785c256d3b9e889c",
+}
+
+
+def verify_idle_scenarios(rows, worker, joined=False):
+    before = [2, 1 if joined else 2]
     require([r["scenario"] for r in rows] == ["observe", "third", "growth", "exit", "recovery", "churn"])
     for r, n in zip(rows, (2, 3, 2, 1, 2, 2)):
-        require(r["library"] == worker and r["warm"] == [2, 2] and r["sparse"] is True)
+        require(r["library"] == worker and r["warm"] == before and r["sparse"] is True)
         require(r["mib"] == 101 and len(r["allocations"]) == max(n, 2))
         require(r["verified_bytes"] == 101 * n * 2**20)
         require(len(r["step_ms"]) == 6 and all(math.isfinite(t) and t > 0 for t in r["step_ms"]))
-    require(rows[0]["during_poll"] == ["active", "active"] and rows[0]["turns"] == [2, 2])
-    require(rows[1]["turns"] == [3, 3] and rows[3]["turns"] == [2])
-    require(len(rows[2]["turns"]) == 2 and all(x in (3, 4) for x in rows[2]["turns"]))
+    require(rows[0]["during_poll"] == ["active", "active"] and rows[0]["turns"] == before)
+    require(rows[1]["turns"] == [x + 1 for x in before] and rows[3]["turns"] == [2])
+    require(len(rows[2]["turns"]) == 2 and all(b - a in (1, 2) for a, b in zip(before, rows[2]["turns"])))
     for r in rows[-2:]:
         steps = r["recovery"]
         require(len(steps) == 8 and all(math.isfinite(s["ms"]) and s["ms"] > 0 for s in steps))
         history = [s["turns"] for s in steps] + [r["turns"]]
         require(all(len(h) == 2 and all(type(n) is int for n in h) for h in history))
-        for series in zip(*history):
-            require(series[0] in (3, 4))
+        for start, series in zip(before, zip(*history)):
+            require(series[0] - start in (1, 2))
             diff = [b - a for a, b in zip(series, series[1:])]
             if r["scenario"] == "churn":
                 require(diff == [1] * 8)
@@ -472,19 +481,22 @@ def verify_idle_scenarios(rows, worker):
                 require(2 <= n <= 4 and diff == [1] * n + [0] * (8-n))
 
 
-def verify_idle(models, gates, pressure, gpu):
-    old, new = POLL[gpu][1], IDLE[gpu]
+def verify_idle(models, gates, pressure, gpu, joined=False):
+    old, new = (IDLE[gpu], JOIN[gpu]) if joined else (POLL[gpu][1], IDLE[gpu])
     order = [old, new, new, old]
     require([r["library"] for r in models] == ["native", *order, "native"])
     totals = {}
-    check_sparse_runs(models, False, totals, (3, 2, 2, 3), linux=gpu == 4070)
-    verify_idle_scenarios(gates, new)
+    counts = (2, (2, 1), (2, 1), 2) if joined else (3, 2, 2, 3)
+    check_sparse_runs(models, False, totals, counts, linux=gpu == 4070)
+    verify_idle_scenarios(gates, new, joined)
     if gpu == 4070:
         require([r["library"] for r in pressure] == order)
         require(all(not r.get("sparse") for r in pressure))
         old_ms, new_ms = verify_transfer(pressure, 4352)
     else:
         require([r["library"] for r in pressure] == ["native", *order])
+        expected = [6, 5, 6, 5] if joined else [5] * 4
+        require([r["final"] for r in pressure[1:]] == [[6, n] for n in expected])
         check_sparse_runs(pressure, True, totals)
         old_ms, new_ms = (sum(totals[True, lib[:8]][2:]) for lib in (old, new))
     return {lib[:8]: (round(totals[False, lib[:8]][1], 3), round(sum(totals[False, lib[:8]][2:]), 3))
@@ -498,6 +510,8 @@ def read(gpu, warm=False):
 
 if __name__ == "__main__":
     for gpu in (4070, 4090):
+        print(gpu, "one restore, first four replies, next twelve and pressure controls ms",
+              verify_idle(*(records(f"join-{case}-{gpu}") for case in ("models", "gates", "pressure")), gpu, True))
         print(gpu, "first four replies, next twelve and pressure controls ms",
               verify_idle(*(records(f"idle-{case}-{gpu}") for case in ("models", "gates", "pressure")), gpu))
         print(gpu, "matched replies after poll fix",

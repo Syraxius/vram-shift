@@ -1,6 +1,6 @@
 import unittest
 
-from tools.replay_automatic import read, records, validate, verify_dispatch, verify_transfer
+from tools.replay_automatic import read, records, validate, verify_dispatch, verify_solo, verify_transfer
 
 
 class AutomaticEvidence(unittest.TestCase):
@@ -24,6 +24,25 @@ class AutomaticEvidence(unittest.TestCase):
         rows[1]["samples"].pop()
         with self.assertRaises(ValueError):
             verify_dispatch(rows)
+
+    def test_solo_matched_settings_prompts_and_output(self):
+        for gpu in (4070, 4090):
+            self.assertIn("native", verify_solo(records(f"solo-{gpu}")))
+        for field, value in [("prompt", "ab"*32), ("prompt_tokens", 9), ("count", 32),
+                             ("ttft_ms", -1), ("digest", "00"*32)]:
+            rows = records("solo-4090")
+            rows[2]["samples"][3][field] = value
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                verify_solo(rows)
+        rows = records("solo-fit-4090")
+        self.assertIn("native", verify_solo(rows))
+        rows[2]["fit"] = False
+        with self.assertRaises(ValueError):
+            verify_solo(rows)
+        rows = records("solo-4070")
+        rows[1]["threads"] += 1
+        with self.assertRaises(ValueError):
+            verify_solo(rows)
 
     def test_both_devices(self):
         for gpu in (4090, 4070):

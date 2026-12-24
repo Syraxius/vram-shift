@@ -86,6 +86,35 @@ def records(name):
     return list(map(json.loads, (ROOT / f"auto-{name}.jsonl").read_text().splitlines()))
 
 
+def verify_solo(rows):
+    """Compare real model streams only within an identical experiment."""
+    require(len(rows) in (4, 6))
+    middle = [r["library"] for r in rows[1:len(rows)//2]]
+    require(len(set(middle)) == len(middle))
+    require(all(len(bytes.fromhex(k)) == 32 for k in middle))
+    order = ["native", *middle]
+    require([r["library"] for r in rows] == order + order[::-1])
+    controls = ("suite", "threads", "context", "cpu_experts")
+    targets = {"original": 6, "short": 12}
+    for row in rows:
+        require(all(row[k] == rows[0][k] for k in controls))
+        require(row.get("fit", False) == rows[0].get("fit", False))
+        require(len(row["samples"]) == targets.get(row["suite"]))
+        require(math.isfinite(row["ready_ms"]) and row["ready_ms"] > 0)
+        require(len({s["prompt"] for s in row["samples"]}) == len(row["samples"]))
+        for a, b in zip([row["warmup"], *row["samples"]],
+                        [rows[0]["warmup"], *rows[0]["samples"]]):
+            require(a["digest"] == b["digest"] and len(bytes.fromhex(b["digest"])) == 32)
+            require(a["prompt_tokens"] == b["prompt_tokens"] > 0)
+            require(math.isfinite(a["total_ms"]) and 0 < a["ttft_ms"] <= a["total_ms"])
+        for a, b in zip(row["samples"], rows[0]["samples"]):
+            require(a["count"] == b["count"] == 96 and a["prompt"] == b["prompt"])
+            require(len(bytes.fromhex(a["prompt"])) == 32)
+    return {k[:8]: [round(statistics.mean(sum(s[metric] for s in row["samples"])
+                                           for row in rows if row["library"] == k), 2)
+                    for metric in ("ttft_ms", "total_ms")] for k in order}
+
+
 def verify_dispatch(rows):
     require(len(rows) == 6)
     old, new = (r["library"] for r in rows[1:3])
@@ -121,9 +150,11 @@ def read(gpu, warm=False):
 
 
 if __name__ == "__main__":
+    print(4090, "expert cache, first-token and reply times ms", verify_solo(records("solo-fit-4090")))
     print(4070, "single, four threads, launch ns", verify_dispatch(records("dispatch-4070")))
     print(4090, "mean four turns ms", verify_transfer(records("transfer-4090")))
     for gpu in (4090, 4070):
+        print(gpu, "mean sum of first-token and reply times ms", verify_solo(records(f"solo-{gpu}")))
         for name, times, steps in validate(*read(gpu)):
             print(gpu, name, "mean set ms", times, "median step ms", steps)
         for name, times, _ in validate(*read(gpu, warm=True), warm=True):

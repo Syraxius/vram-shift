@@ -16,7 +16,7 @@ from auto_performance import environment, read_status
 from auto_servers import request
 
 
-def serve(cfg, env, folder, clients):
+def serve(cfg, env, folder, clients, *, threads=3, context=2048, extra=()):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
@@ -24,7 +24,8 @@ def serve(cfg, env, folder, clients):
     log = folder / f"{len(clients)}.log"
     with log.open("wb") as stream:
         proc = subprocess.Popen([cfg.server, "-m", cfg.model, "--host", "127.0.0.1", "--port", str(port),
-                                 "-c", "2048", "-ngl", "999", "-t", "3", "--parallel", "1", "--no-warmup", "-lv", "4"],
+                                 "-c", str(context), "-ngl", "999", "-t", str(threads), "--parallel", "1",
+                                 "--no-warmup", "-lv", "4", *extra],
                                 env=env, stdout=stream, stderr=stream, stdin=subprocess.DEVNULL)
     clients.append((proc, url, log))
     end = time.monotonic() + 100

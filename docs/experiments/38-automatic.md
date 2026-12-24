@@ -98,3 +98,26 @@ Each [trial](../../experiment/auto_dispatch.c) measures wall time divided by com
 The four-thread figure measures aggregate throughput. Direct CUDA remains the lowest overhead for context queries. Kernel timings overlapped and varied by run. We make no inference speed claim from this test. See the [samples and gate hashes](../../evidence/auto-dispatch-4070.jsonl). Reproduce with `python3 experiment/auto_dispatch.py BEFORE/libcuda.so.1 AFTER/libcuda.so.1` on an idle Linux GPU. Replay with `python3 tools/replay_automatic.py`.
 
 The new build matched all 16 native Qwen replies in a follow-up, including the four priming requests. It also passed the growth, third arrival, process exit and 8.5 GiB checks above, plus 26 full-buffer checks with three clients and an abrupt owner exit. A [CPU stress test](../../tests/auto_readers_stub.c) covers 33 threads sharing 16 counters, counter saturation, cancellation and 4,096 drain races.
+
+## One server, no competing work
+
+A fast driver call helps only when it changes request time. We tested stock llama.cpp with one server, one slot, four CPU threads, 4,096 tokens of context and an empty prompt cache. Each process warmed up with one 32-token reply. All measured requests used greedy decoding with 96 generated tokens. We compared the returned token IDs and text for each prompt within each configuration, including warmup. Startup and warmup have separate timings in the recordings.
+
+| Workload | Replies per run | Native CUDA | Automatic sharing | Sum of first-token times, native / automatic |
+| --- | ---: | ---: | ---: | ---: |
+| [Windows, Qwen3.5 35B A3B Q6_K, 26.87 GiB](../../evidence/auto-solo-4090.jsonl) | 6 | 16.397 s | 16.093 s | 5.541 / 5.383 s |
+| [Same configuration plus llama.cpp expert cache fitting](../../evidence/auto-solo-fit-4090.jsonl) | 6 | 5.686 s | 5.634 s | 1.805 / 1.797 s |
+| [Linux, Qwen3 4B Q4_K_M](../../evidence/auto-solo-4070.jsonl) | 12 | 14.640 s | 14.638 s | 0.699 / 0.685 s |
+
+Each row averages two runs per build in opposite orders. Native and automatic matched on all 120 measured replies across the three tests, including the previous Linux gate (14.640 s). The differences in total time are small. **The cache setting belongs to llama.cpp.** Changing that setting changed two of the six outputs even on native CUDA. Compare across columns within a row. The Windows model exceeded VRAM through llama.cpp's own CPU expert placement. The server reported full layer offload with expert tensors placed separately.
+
+Reproduce with the existing local model and server builds listed above. Run the [solo harness](../../experiment/auto_solo.py) once for each library. On Windows use the [35B GGUF](../oversize.md#llamacpp-expert-placement) and llama.cpp build 13468. Compare native, automatic, automatic, native. Repeat with an additional `--fit` on every invocation. On Linux use build 13533 and the same Qwen3 4B model as in the pair test. Use native, previous, current, current, previous, native. The [requests](../../experiment/oversize_probe.py) include Python, SQL, translation, structured data and log analysis.
+
+```sh
+python experiment/auto_solo.py --server SERVER --model GGUF --native --suite original --cpu-experts 19
+python experiment/auto_solo.py --server SERVER --model GGUF --library DLL --suite original --cpu-experts 19
+python3 experiment/auto_solo.py --server SERVER --model GGUF --native --suite short
+python3 experiment/auto_solo.py --server SERVER --model GGUF --library SO --suite short
+```
+
+The Windows worker here is the transfer build at `1f73829`. The Linux comparison covers that revision and `fde3dea`. Use `python3 tools/replay_automatic.py` to verify the run order, timing bounds, settings, prompt fingerprints, token counts and response digests. Every automatic process stayed on a single grant.

@@ -1,0 +1,81 @@
+/* Use the production Linux lock implementation with independent kernel
+ * file descriptions. No GPU, CUDA library or privileged operations. */
+#define VRAMSHIFT_LIVE
+#include "../experiment/auto_linux.c"
+#include <assert.h>
+
+static void sizes(void) {
+    WarmSample s = {0};
+    const uint64_t g = 1ull << 30;
+    for (uint64_t i = 0; i < 8; ++i) {
+        observe_warm(&s, 8*g, 8*g - i*g, 0);
+        assert(!s.proven);
+        observe_warm(&s, 8*g, 8*g - i*g, 0);
+        assert(s.proven == (i > 0 && i <= 3));
+    }
+    observe_warm(&s, 8*g, 5*g, 0);
+    observe_warm(&s, 8*g, 5*g, 0);
+    assert(warm_fits(&s, 8*g, 3*g + g/2));
+    assert(!warm_fits(&s, 8*g, 3*g + g/2 - 1));
+    assert(!warm_fits(&s, 7*g, 7*g) && !warm_fits(&s, 8*g, 9*g));
+    observe_warm(&s, 8*g, 5*g - auto_drift, 0);
+    assert(s.proven);
+    observe_warm(&s, 8*g, 5*g + 1, 0);
+    assert(!s.proven);
+    observe_warm(&s, 8*g, 5*g, 5*g);
+    observe_warm(&s, 8*g, 5*g, 5*g);
+    assert(!s.proven);
+    observe_warm(&s, 0, 0, 0);
+    assert(!s.proven && !s.peak);
+    observe_warm(&s, 8*g, 9*g, 0);
+    assert(!s.proven && !s.peak);
+    observe_warm(&s, UINT64_MAX, 0, 0);
+    observe_warm(&s, UINT64_MAX, 0, 0);
+    assert(!s.proven);
+}
+
+int main(void) {
+    sizes();
+    directory_fd = open(".", O_DIRECTORY | O_CLOEXEC | O_RDONLY);
+    assert(directory_fd >= 0);
+    lease = AUTO_OPEN("lease");
+    waiters = AUTO_OPEN("waiters");
+    demand = AUTO_OPEN("high-demand");
+    int reader = AUTO_OPEN("lease"), writer = AUTO_OPEN("lease");
+    int a = AUTO_OPEN("resident-a"), b = AUTO_OPEN("resident-b");
+    int transition = AUTO_OPEN("restoring"), guard = AUTO_OPEN("capture");
+    assert(take_turn() && !seat && !acquire(reader, 0, 0));
+    assert(end_turn());
+
+    /* A missing slot or simultaneous restore cannot admit another reader. */
+    warm.proven = 1;
+    assert(acquire(transition, 1, 0));
+    assert(take_turn() && !seat && !acquire(reader, 0, 0));
+    assert(end_turn() && release_file(transition));
+    assert(acquire(a, 1, 0) && acquire(b, 1, 0));
+    assert(take_turn() && !seat && !acquire(reader, 0, 0));
+    assert(end_turn() && release_file(a) && release_file(b));
+
+    assert(take_turn() && seat == 1 && acquire(reader, 0, 0));
+    assert(!acquire(writer, 1, 0) && !acquire(transition, 1, 0));
+    assert(!acquire(a, 1, 0) && acquire(b, 1, 0));
+    finish_admission();
+    assert(acquire(transition, 1, 0) && release_file(transition));
+    assert(can_capture() && can_capture() && !acquire(guard, 1, 0));
+    release_capture();
+    assert(acquire(guard, 1, 0) && !can_capture());
+    assert(release_file(guard) && can_capture());
+    release_capture();
+
+    /* A concurrent allocator either obtains both slots or waits. */
+    assert(!room_for_growth() && waiting() && solo);
+    assert(release_file(b) && release_file(reader));
+    assert(room_for_growth() && !waiting() && seat == 3);
+    assert(!acquire(a, 1, 0) && !acquire(b, 1, 0));
+    assert(end_turn() && acquire(writer, 1, 0) && release_file(writer));
+    assert(take_turn() && !seat && !acquire(reader, 0, 0));
+    assert(end_turn());
+    close(reader); close(writer); close(a); close(b); close(transition); close(guard);
+    detach_files();
+    return 0;
+}

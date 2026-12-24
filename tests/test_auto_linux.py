@@ -84,11 +84,35 @@ def client(case):
         if case != "ENDED":
             assert d.test_attempts() == 2
             until(lambda: status() == "active")
+        if case in ("WARM", "NO_MONITOR"):
+            fcntl.flock(waiter, fcntl.LOCK_SH)
+            until(lambda: status() == "parked")
+            fcntl.flock(waiter, fcntl.LOCK_UN)
+            assert sync(11) == 11
+            until(lambda: status() == "active")
+            if case == "WARM":
+                assert d.test_readings() == 3
+                fcntl.flock(lease, fcntl.LOCK_SH | fcntl.LOCK_NB)
+                fcntl.flock(lease, fcntl.LOCK_UN)
+            else:
+                assert d.test_readings() == 2
+                try:
+                    fcntl.flock(lease, fcntl.LOCK_SH | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    return
+                raise AssertionError("Missing telemetry must retain the exclusive grant")
 
 
 @unittest.skipUnless(sys.platform == "linux" and platform.machine() == "x86_64"
                      and os.getuid() != 0, "ordinary Linux x64 user required")
 class AutomaticLinux(unittest.TestCase):
+    def test_pair_reservations_and_growth(self):
+        with tempfile.TemporaryDirectory() as temp:
+            binary = Path(temp)/"pair"
+            subprocess.run(["cc", "-O2", "-Wall", "-Wextra", "-Werror", "tests/auto_pair_stub.c",
+                            "-ldl", "-pthread", "-o", binary], cwd=ROOT, check=True)
+            subprocess.run([binary], timeout=8, cwd=temp, check=True)
+
     def test_gate_with_fake_driver(self):
         with tempfile.TemporaryDirectory() as temp:
             base = Path(temp)
@@ -97,7 +121,9 @@ class AutomaticLinux(unittest.TestCase):
                             "-Wall", "-Wextra", "-Werror", "tests/auto_driver.c", "-ldl",
                             "-o", driver], cwd=ROOT, check=True)
             subprocess.run(["bash", "packaging/linux-gate.sh", gate, driver], cwd=ROOT, check=True)
-            for case in ["RETRY", "BUSY", "DENIED", "FALSE_SUCCESS", "ENDED", "FUTURE"]:
+            (gate/"libnvidia-ml.so.1").symlink_to(driver)
+            for case in ["RETRY", "BUSY", "DENIED", "FALSE_SUCCESS", "ENDED", "FUTURE",
+                         "WARM", "NO_MONITOR"]:
                 with self.subTest(case=case):
                     config = base/case
                     settings = config/"vramshift-auto"

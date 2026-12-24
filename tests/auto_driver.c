@@ -86,3 +86,32 @@ int cuCheckpointProcessUnlock(int pid, void *arg) {
 void test_hold(int x) { holds = x; }
 int test_syncing(void) { return syncing; }
 int test_attempts(void) { return failures; }
+
+/* In the first hardware trial, initializing NVML while the driver was
+ * checkpointed re-entered CUDA and hung. Make this a deterministic error. */
+static _Atomic int readings;
+int cuDeviceGetPCIBusId(char *id, int len, int device) {
+    if (state != RUNNING || device || len < 5) abort();
+    strcpy(id, "fake");
+    return 0;
+}
+int nvmlInit_v2(void) {
+    if (state != RUNNING) abort();
+    return 0;
+}
+int nvmlShutdown(void) { return 0; }
+int nvmlDeviceGetCount_v2(unsigned *n) { *n = 1; return 0; }
+int nvmlDeviceGetHandleByPciBusId_v2(const char *id, void **gpu) {
+    if (strcmp(id, "fake")) abort();
+    *gpu = (void *)&state;
+    return 0;
+}
+int nvmlDeviceGetMemoryInfo(void *gpu, uint64_t *m) {
+    if (state != RUNNING || gpu != (void *)&state) abort();
+    ++readings;
+    m[0] = 8ull << 30;
+    m[1] = 5ull << 30;
+    m[2] = 3ull << 30;
+    return getenv("TEST_NO_MONITOR") != NULL;
+}
+int test_readings(void) { return readings; }

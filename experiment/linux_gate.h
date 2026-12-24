@@ -32,8 +32,9 @@ static struct {
     const char *name;
     void *wrapper, *target;
     unsigned kind;
+    int growth;
 } api[FUNCTIONS] = {
-#define API(name, params, args) {#name, (void *)name, NULL, ORDINARY},
+#define API(fn, params, args) {.name=#fn, .wrapper=(void *)fn},
 #include "cuda_abi.inc"
     API(cuGetProcAddress, (), ())
     API(cuGetProcAddress_v2, (), ())
@@ -70,19 +71,34 @@ static void link_driver(void) {
         else if (PREFIX("cuInit") || PREFIX("cuDevicePrimaryCtxRetain") || PREFIX("cuCtxCreate") ||
                  PREFIX("cuMemAlloc") || PREFIX("cuMemCreate") || PREFIX("cuLaunchKernel"))
             api[i].kind = CONTEXT;
+        api[i].growth = api[i].kind == PIN ||
+            (PREFIX("cuMemAlloc") && !PREFIX("cuMemAllocHost")) || PREFIX("cuMemCreate") ||
+            PREFIX("cuArrayCreate") || PREFIX("cuArray3DCreate") || PREFIX("cuMipmappedArrayCreate") ||
+            PREFIX("cuCtxCreate") || PREFIX("cuMemPoolImport") || PREFIX("cuMemMapArray");
 #undef PREFIX
     }
 }
 
-static int enter_driver(void) {
+static int enter_driver(unsigned index) {
     pthread_once(&linked, link_driver);
     if (child || depth++) return 1;
     pthread_mutex_lock(&gate);
-    if (closed) {
-        ++pending;
-        pthread_cond_broadcast(&changed);
-        while (closed && !ended) pthread_cond_wait(&changed, &gate);
-        --pending;
+    while (!ended) {
+        if (closed) {
+            ++pending;
+            pthread_cond_broadcast(&changed);
+            while (closed && !ended) pthread_cond_wait(&changed, &gate);
+            --pending;
+            continue;
+        }
+        if ((api[index].kind == BEGIN_CAPTURE && !can_capture()) ||
+            (api[index].growth && !room_for_growth())) {
+            pthread_mutex_unlock(&gate);
+            usleep(5000);
+            pthread_mutex_lock(&gate);
+            continue;
+        }
+        break;
     }
     if (ended) {
         --depth;
@@ -114,6 +130,7 @@ static int leave_driver(unsigned i, int rc) {
     }
     activity = now_ms();
     --calls;
+    if (!calls && !captures && capture_held) release_capture();
     if (requested) close_if_safe();
     pthread_mutex_unlock(&gate);
     return rc;
@@ -121,7 +138,7 @@ static int leave_driver(unsigned i, int rc) {
 
 #define API(name, params, args) \
     int name params { \
-        if (!enter_driver()) return DEINITIALIZED; \
+        if (!enter_driver(I_##name)) return DEINITIALIZED; \
         void *fn = api[I_##name].target; \
         int rc = fn ? ((int (*)params)fn) args : 801; \
         return leave_driver(I_##name, rc); \
@@ -152,14 +169,14 @@ static int wrap_result(unsigned i, const char *name, int rc, void **result) {
 }
 
 int cuGetProcAddress(const char *name, void **out, int version, W flags) {
-    if (!enter_driver()) return DEINITIALIZED;
+    if (!enter_driver(I_cuGetProcAddress)) return DEINITIALIZED;
     int (*get)(const char *, void **, int, W) = api[I_cuGetProcAddress].target;
     int rc = get ? get(name, out, version, flags) : 801;
     return wrap_result(I_cuGetProcAddress, name, rc, out);
 }
 
 int cuGetProcAddress_v2(const char *name, void **out, int version, W flags, int *status) {
-    if (!enter_driver()) return DEINITIALIZED;
+    if (!enter_driver(I_cuGetProcAddress_v2)) return DEINITIALIZED;
     int (*get)(const char *, void **, int, W, int *) = api[I_cuGetProcAddress_v2].target;
     int rc = get ? get(name, out, version, flags, status) : 801;
     return wrap_result(I_cuGetProcAddress_v2, name, rc, out);

@@ -39,6 +39,7 @@ static int heap, incompatible, active, failure;
 static CUcontext context = &heap;
 static const CUmemAllocationProp prop = { .type = 1, .location = {1, 0} };
 static void enter(void) { CHECK(!active++); }
+static void grow(void) { enter(); }
 static void leave(void) { CHECK(!--active); }
 static void AcquireSRWLockExclusive(int *p) { CHECK(!(*p)++); }
 static void ReleaseSRWLockExclusive(int *p) { CHECK(!--*p); }

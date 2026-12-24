@@ -12,6 +12,7 @@
 
 #ifdef VRAMSHIFT_LIVE
 #include "linux_gate.h"
+#include "warm_linux.h"
 
 enum { RUNNING, LOCKED, PARKED };
 typedef int (*operation)(int, void *);
@@ -95,13 +96,15 @@ static void *scheduler(void *unused) {
             usleep(250000);
             continue;
         }
+        if (!seat && !solo) sample_linux();
+        else warm = (WarmSample){0};
         show_state("saving", 0);
         struct { uint32_t ms, reserved; uint64_t padding[7]; } args = { .ms = 500 };
         int rc = call(I_cuCheckpointProcessLock, &args);
         int busy = rc == 600 || rc == 909; /* NOT_READY or TIMEOUT while draining */
         int saved = !rc && state() == LOCKED &&
             !call(I_cuCheckpointProcessCheckpoint, NULL) && state() == PARKED;
-        if (auto_release[owns + 2 * saved] && release_file(lease)) {
+        if (auto_release[owns + 2 * saved] && end_turn()) {
             owns = 0;
             uint64_t parked_at = now_ms();
             show_state("parked", 0);
@@ -131,9 +134,12 @@ static void *scheduler(void *unused) {
                 return NULL;
             }
             if (auto_open[owns + 2 * (s == RUNNING)]) break;
+            if (s == PARKED) room_for_growth();
             show_state("retrying", 0);
             usleep(250000);
         }
+        recheck_after_unlock();
+        finish_admission();
         if (saved) ++turns;
         start = now_ms();
         reopen();

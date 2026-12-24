@@ -68,6 +68,10 @@ def run(cfg, folder):
             for i in range(2):
                 serve(cfg, env, folder, clients)
                 infer(i, 20+i)
+            initial = turns()
+            prime = []
+            for i in range(cfg.prime * 2):
+                prime.append(infer(i % 2, 10+i))
             before = turns()
             for scenario in ("alternating", "simultaneous"):
                 for pair in range(cfg.pairs):
@@ -83,9 +87,9 @@ def run(cfg, folder):
             after = turns()
             if any(p.poll() is not None for p, _, _ in clients):
                 raise RuntimeError("A server exited")
-            if cfg.library and (len(after) != 2 or any(b-a < cfg.pairs for a, b in zip(before, after))):
+            if cfg.library and (len(after) != 2 or any(b-a < min(2, cfg.pairs) for a, b in zip(initial, after))):
                 raise RuntimeError(f"Missing real handoffs {before} -> {after}")
-        return dict(library=profile, initial=before, final=after, samples=samples)
+        return dict(library=profile, initial=initial, prime=prime, before=before, final=after, samples=samples)
     except Exception:
         for _, _, log in clients:
             print([line[-130:] for line in log.read_text(errors="replace").splitlines() if "offload" in line][-4:], file=sys.stderr)
@@ -110,6 +114,7 @@ if __name__ == "__main__":
     parser.add_argument("--server", required=True, type=Path)
     parser.add_argument("--model", required=True, type=Path)
     parser.add_argument("--pairs", type=int, default=3)
+    parser.add_argument("--prime", type=int, choices=range(5), default=0)
     args = parser.parse_args()
     if args.pairs < 1:
         parser.error("Expected at least one pair")

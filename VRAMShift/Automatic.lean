@@ -109,6 +109,74 @@ theorem grace_elapsed (grace parked : Nat) :
   unfold remainingDelay
   omega
 
+/-- A pair of warm restores shares the OS reader lock and each reader
+    holds an additional, distinct one-of-two slot. Exclusive users still
+    require the writer lock. Byte bounds are conditional on the observed
+    working sets remaining valid, never on future unseen allocations. -/
+def pairMargin : Nat := 1024 * 1024 * 1024
+def sampleDrift : Nat := 32 * 1024 * 1024
+def pairOK (stable fits nonzero : Bool) := stable && fits && nonzero
+def pairTable : List Nat :=
+  (List.range 8).map fun i =>
+    (pairOK (i.testBit 0) (i.testBit 1) (i.testBit 2)).toNat
+
+theorem pair_encoding (s f n : Bool) :
+    pairTable[s.toNat + 2*f.toNat + 4*n.toNat]? = some (pairOK s f n).toNat := by
+  cases s <;> cases f <;> cases n <;> decide
+
+def room (total peak : Nat) : Bool :=
+  decide (pairMargin ≤ total ∧ peak ≤ (total - pairMargin) / 2)
+
+theorem pair_room (t a b x y : Nat) (sa sb na nb : Bool)
+    (pa : pairOK sa (room t a) na) (pb : pairOK sb (room t b) nb)
+    (xa : x ≤ a) (yb : y ≤ b) :
+    sa = true ∧ sb = true ∧ x + y + pairMargin ≤ t := by
+  simp [pairOK, room] at pa pb
+  exact ⟨pa.1.1, pb.1.1, by omega⟩
+
+theorem two_slots (slot : Bool → Option Nat) (a b c : Nat)
+    (ha : ∃ i, slot i = some a) (hb : ∃ j, slot j = some b)
+    (hc : ∃ k, slot k = some c) : a = b ∨ a = c ∨ b = c := by
+  obtain ⟨i, hi⟩ := ha
+  obtain ⟨j, hj⟩ := hb
+  obtain ⟨k, hk⟩ := hc
+  cases i <;> cases j <;> cases k <;> simp_all
+
+/-- Model the existing OS writer lock or a set of bounded readers.
+    A growth call by a reader requires both slots until full parking. -/
+inductive Admission where
+  | writer (pid : Nat)
+  | readers (slots : Bool → Option Nat)
+
+def Admission.admitted (state : Admission) (pid : Nat) : Prop :=
+  match state with
+  | .writer p => p = pid
+  | .readers slots => ∃ i, slots i = some pid
+
+def Admission.mayGrow (state : Admission) (pid : Nat) : Prop :=
+  match state with
+  | .writer p => p = pid
+  | .readers slots => ∀ i, slots i = some pid
+
+theorem growth_is_exclusive (state : Admission) (a b : Nat)
+    (growth : state.mayGrow a) (live : state.admitted b) : a = b := by
+  cases state with
+  | writer p => exact Eq.trans (Eq.symm growth) live
+  | readers slots =>
+    obtain ⟨i, hi⟩ := live
+    exact Option.some.inj ((growth i).symm.trans hi)
+
+theorem capture_exclusion (owner : Option Nat) (a b : Nat)
+    (ha : owner = some a) (hb : owner = some b) : a = b :=
+  Option.some.inj (ha.symm.trans hb)
+
+/-- Windows checks again with the original context pushed. Linux can
+    consult its monitor only outside of CUDA's locked state. -/
+theorem fresh_room (available peak : Nat)
+    (enough : available ≥ pairMargin / 2)
+    (check : peak ≤ available - pairMargin / 2) :
+    peak + pairMargin / 2 ≤ available := by omega
+
 def gate (f : Bool → Bool → Bool) : List Nat :=
   (List.range 4).map fun i => (f (i.testBit 0) (i.testBit 1)).toNat
 

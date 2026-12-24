@@ -20,6 +20,15 @@ static int auto_supported(void) {
     return 1;
 }
 
+static int restore_fits(void) {
+    size_t available = 0, total = 0;
+    CUcontext popped;
+    if (!context || real_CtxPushCurrent(context) != CUDA_SUCCESS) return 0;
+    CUresult rc = real_MemGetInfo(&available, &total);
+    CUDA(real_CtxPopCurrent(&popped));
+    return popped == context && rc == CUDA_SUCCESS && warm_fits(&warm, total, available);
+}
+
 static void next_automatic(int phase, char *line, size_t cap) {
     const char *op = NULL;
     U64 id = epoch, parked_at = 0;
@@ -27,11 +36,12 @@ static void next_automatic(int phase, char *line, size_t cap) {
         if (owns_lease) {
             if (phase == PARKED && auto_release[owns_lease + 2 * (phase == PARKED)]) {
                 show_state("parked", bytes >> 20);
-                while (!release_file(lease)) Sleep(100);
+                while (!end_turn()) Sleep(100);
                 owns_lease = 0;
                 parked_at = GetTickCount64();
             } else {
                 /* No second grant during an incomplete restore. */
+                room_for_growth();
                 show_state("retrying", bytes >> 20);
                 Sleep(500);
             }
@@ -51,7 +61,7 @@ static void next_automatic(int phase, char *line, size_t cap) {
                    session. Keep native allocations and never unmap them. */
                 hold_residency("automatic mode needs one visible GPU");
                 show_state("bypassed", 0);
-                release_file(lease);
+                end_turn();
                 AcquireSRWLockExclusive(&gate);
                 running = 1;
                 WakeAllConditionVariable(&changed);
@@ -63,6 +73,7 @@ static void next_automatic(int phase, char *line, size_t cap) {
         op = "restore";
         id++;
     } else if (phase == RESTORED && auto_open[owns_lease + 2 * (phase == RESTORED)]) {
+        finish_admission();
         ++turns;
         active_since = GetTickCount64();
         show_state("active", bytes >> 20);

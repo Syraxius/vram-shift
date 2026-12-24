@@ -195,3 +195,11 @@ example : (Balance.choose ⟨4000,8000,8⟩
 #guard !Automatic.canClose true true true false true
 #guard Automatic.remainingDelay 30 4 == 26
 #guard Automatic.remainingDelay 20 35 == 0
+#guard Automatic.pairTable == [0,0,0,0,0,0,0,1]
+#guard Automatic.room (8*1024^3) (3584*1024^2)
+#guard !Automatic.room (8*1024^3) (3584*1024^2+1)
+#guard !Automatic.room 0 0
+example : (Automatic.Admission.readers (fun i => if i then some 1 else some 2)).mayGrow 1 → False := by
+  intro h
+  have : (2 : Nat) = 1 := Option.some.inj (h false)
+  contradiction

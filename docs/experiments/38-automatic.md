@@ -40,3 +40,30 @@ The reduction across all six pairs was 12.1% on Windows and 7.2% on Linux relati
 - Linux Mint 22.3, driver 595.112.07, RTX 4070 Laptop 8 GiB, llama.cpp build 13533. [Inference samples](../../evidence/auto-inference-4070.jsonl) and [buffer samples](../../evidence/auto-turns-4070.jsonl). A separate three-client test verified 26 buffers including recovery after the owner exited.
 - Run [auto_inference.py](../../experiment/auto_inference.py) with `--server PATH --model PATH` and either `--native` or `--library PATH` in native, old, new, new, old, native order. Use the server's CUDA runtime library path. The harness rejects runs without confirmed GPU offload. The initial Windows setup without runtime libraries and attempts at default log verbosity were rejected before timing.
 - For isolated handoffs, use `auto_performance.py --pairs 5` with 16 and 512 MiB per process, old, new, new, old per size. Median 512 MiB step time fell from 310 to 187 ms on Windows and from 647 to 483 ms on Linux. At 16 MiB, Windows stayed around 187 ms and Linux fell from 440 to 297 ms. The timer includes the kernel and pipe round trip. Recheck both sets with `python3 tools/replay_automatic.py`.
+
+## Keeping a warm pair resident
+
+Two compatible processes can keep their CUDA contexts resident together after each has demonstrated a stable working set. This is automatic in source builds. Neither process names nor model metadata enter the decision.
+
+We repeated the Qwen3 setup above with [four extra alternating requests](../../experiment/auto_inference.py) before the twelve measured replies. Run with `--prime 2`. Compare native CUDA, the shorter-wait build at `9fe5279`, then the pair build, and reverse the order. The mean of the two rounds includes the same requests for each build. The sixteen-reply column includes the four extra requests. Neither column includes starting the servers or their initial warmup.
+
+| Platform | Mode | First four | Next twelve | All sixteen |
+| --- | --- | ---: | ---: | ---: |
+| [Windows RTX 4090](../../evidence/auto-pair-4090.jsonl) | Native CUDA | 0.33 s | 0.91 s | 1.24 s |
+| | Automatic, exclusive | 3.47 s | 7.13 s | 10.60 s |
+| | Automatic, warm pair | 3.15 s | 0.92 s | 4.08 s |
+| [Linux RTX 4070 Laptop](../../evidence/auto-pair-4070.jsonl) | Native CUDA | 0.82 s | 2.45 s | 3.28 s |
+| | Automatic, exclusive | 6.39 s | 14.65 s | 21.04 s |
+| | Automatic, warm pair | 5.57 s | 2.39 s | 7.96 s |
+
+All 192 replies, including the first four per run, matched their native text and token IDs on the same device. In both rounds the pair stayed at three grants per process during the last twelve replies. The exclusive control continued to eight and seven grants. Avoiding repeated transfers accounts for the improvement. Native CUDA finished the sixteen requests sooner on both machines. The first few switches are still expensive. Two rounds cannot resolve small differences in warm throughput.
+
+### Admission and pressure
+
+The first grant is exclusive. Two exclusive observations of a nonzero footprint must agree within 32 MiB on the same capacity. The larger sample must fit in half the device after reserving 1 GiB. Windows considers global usage and tracked allocation spans. Linux uses the [NVIDIA Management Library](https://docs.nvidia.com/deploy/nvml-api/group__nvmlDeviceQueries.html) on a single GPU, matched by PCI bus ID. Unavailable measurements keep the exclusive policy. This estimate includes unrelated usage and can reject pairs that would fit.
+
+Each reader needs a shared lease and its own OS-locked slot. A separate lock serializes admission. Windows rechecks free space before mapping. Linux rechecks after CUDA has unlocked. A failed restore retains its grant while retrying. An observed allocation that might increase the working set requires exclusive access, either by securing both slots or by parking and returning as a writer. The two clients serialize CUDA stream capture regions. External allocations, hidden driver use and CUDA entry points outside the interception surface are outside the memory bound. A process that cannot safely park can delay a waiting peer.
+
+[Windows pressure tests](../../evidence/auto-pressure-4090.jsonl) and [Linux pressure tests](../../evidence/auto-pressure-4070.jsonl) used `auto_performance.py --mib 64 --pairs 3` with each of `--scenario growth`, `--scenario exit` and `--scenario third`. We requested simultaneous growth, killed one reader before its peer grew and killed a cold third process after both warm clients parked. All surviving buffers matched. In a separate exclusive run with `--pairs 2`, two 12,544 MiB allocations on Windows and two 4,352 MiB allocations on Linux each received four grants. We verified 24.5 GiB and 8.5 GiB respectively after alternating. Those are sums across two processes.
+
+Two development failures informed the final design. Initializing NVML inside a checkpoint blocked the Linux worker in the CUDA driver. The [driver fixture](../../tests/auto_driver.c) now aborts on that ordering. Escalating every graph capture to exclusive access also reproduced the expensive original switching pattern. The final tests use a capture guard instead. Replay the recorded comparisons with `python3 tools/replay_automatic.py`.

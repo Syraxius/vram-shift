@@ -1,12 +1,15 @@
 /* CUDA loads us at initialization in an opted-in user session. No process
  * discovery, commands from other processes or external shutdown dependency.
- * The exclusive lease is held until parking completes, including on retries.
+ * Exclusive and bounded reader grants last until parking completes, even on retries.
  * A shared lock on demand advertises a waiter without a stale queue on exit. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
 #include "automatic.h"
+#if defined(_WIN32) || defined(VRAMSHIFT_LIVE)
+#include "auto_pair.h"
+#endif
 
 static char program[1024], priority[8] = "normal";
 static unsigned quantum, turns;
@@ -121,7 +124,103 @@ static AutoFile lease = -1, demand = -1, row = -1, waiters = -1;
 #define MATCH strcmp
 #endif
 
+#if defined(_WIN32) || defined(VRAMSHIFT_LIVE)
+static WarmSample warm;
+static int seat, solo;
+#ifdef _WIN32
+static AutoFile seats[2], pressure, restoring, capture_file;
+#else
+static AutoFile seats[2] = {-1, -1}, pressure = -1, restoring = -1, capture_file = -1;
+#endif
+static int capture_held;
+#ifdef _WIN32
+static int restore_fits(void);
+#endif
+
+static void finish_admission(void) {
+    if (FILE_OK(restoring)) AUTO_CLOSE(restoring);
+    restoring = (AutoFile)-1;
+}
+
+static void reserve_seat(void) {
+    if (solo || !warm.proven) return;
+    /* Only one warm restore can spend the current free-memory sample.
+       A concurrent applicant falls back to the ordinary exclusive queue. */
+    restoring = AUTO_OPEN("restoring");
+    if (!FILE_OK(restoring) || !acquire(restoring, 1, 0)) return;
+#ifdef _WIN32
+    if (!restore_fits()) return;
+#endif
+    capture_file = AUTO_OPEN("capture");
+    if (!FILE_OK(capture_file)) return;
+    if (!FILE_OK(seats[0])) seats[0] = AUTO_OPEN("resident-a");
+    if (!FILE_OK(seats[1])) seats[1] = AUTO_OPEN("resident-b");
+    if (!FILE_OK(seats[0]) || !FILE_OK(seats[1])) return;
+    for (int i = 0; i < 2; ++i) {
+        if (FILE_OK(seats[i]) && acquire(seats[i], 1, 0)) {
+            seat = i+1;
+            return;
+        }
+    }
+}
+static void clear_pressure(void) {
+    if (FILE_OK(pressure)) AUTO_CLOSE(pressure);
+    pressure = (AutoFile)-1;
+}
+/* Two simultaneous capture regions could both refuse to park when
+ * their allocators need room. Serialize only those regions. A waiter
+ * has not entered CUDA and can be parked by the ordinary controller. */
+static int can_capture(void) {
+    if (!seat || seat == 3 || capture_held) return 1;
+    capture_held = acquire(capture_file, 1, 0);
+    return capture_held;
+}
+static void release_capture(void) {
+    if (capture_held && release_file(capture_file)) capture_held = 0;
+}
+
+static void drop_seat(void) {
+    finish_admission();
+    if (FILE_OK(capture_file)) AUTO_CLOSE(capture_file);
+    capture_file = (AutoFile)-1;
+    capture_held = 0;
+    for (int i = 0; i < 2; ++i) {
+        if (FILE_OK(seats[i])) AUTO_CLOSE(seats[i]);
+        seats[i] = (AutoFile)-1;
+    }
+    clear_pressure();
+    seat = 0;
+}
+
+/* Called under the submission gate when active, or by its sole owner
+ * during a failed restore. No lock conversion. A grower must acquire BOTH
+ * slots or be parked and re-enter as a writer. A second requester can
+ * independently park, even if both applications ask at the same time. */
+static int room_for_growth(void) {
+    if (seat == 0 || seat == 3) return 1;
+    solo = 1;
+    AutoFile other = seats[2-seat];
+    if (FILE_OK(other) && acquire(other, 1, 0)) {
+        seat = 3;
+        clear_pressure();
+        return 1;
+    }
+    if (!FILE_OK(pressure)) {
+#ifdef _WIN32
+        pressure = AUTO_OPEN("demand");
+#else
+        pressure = AUTO_OPEN("waiters");
+#endif
+        if (FILE_OK(pressure) && !acquire(pressure, 0, 0)) clear_pressure();
+    }
+    return 0;
+}
+#endif
+
 static void detach_files(void) {
+#if defined(_WIN32) || defined(VRAMSHIFT_LIVE)
+    drop_seat();
+#endif
     if (FILE_OK(lease)) AUTO_CLOSE(lease);
     if (FILE_OK(demand)) AUTO_CLOSE(demand);
     if (FILE_OK(row)) AUTO_CLOSE(row);
@@ -186,9 +285,9 @@ static int registration(void) {
 }
 
 #ifdef _WIN32
-static int take_turn(void) {
+static int queued_turn(int exclusive) {
     if (!acquire(demand, 0, 1)) return 0;
-    int ok = acquire(lease, 1, 1);
+    int ok = acquire(lease, exclusive, 1);
     release_file(demand);
     return ok;
 }
@@ -200,7 +299,7 @@ static int contended(void) {
 #else
 /* Prefer high-priority starters. Other waiters join the blocking OS queue
  * after a bounded grace period to prevent indefinite priority deferral. */
-static int take_turn(void) {
+static int queued_turn(int exclusive) {
     int high = quantum == auto_quantum[2];
     if (!acquire(waiters, 0, 1)) return 0;
     if (high && !acquire(demand, 0, 1)) {
@@ -211,16 +310,39 @@ static int take_turn(void) {
     if (!high) {
         for (unsigned waited = 0; waited < 8; ++waited) {
             if (acquire(demand, 1, 0)) {
-                owns = acquire(lease, 1, 0);
+                owns = acquire(lease, exclusive, 0);
                 release_file(demand);
                 break;
             }
             usleep(quantum == auto_quantum[0] ? 60000 : 30000);
         }
     }
-    if (!owns) owns = acquire(lease, 1, 1);
+    if (!owns) owns = acquire(lease, exclusive, 1);
     if (high) release_file(demand);
     release_file(waiters);
     return owns;
 }
 #endif
+
+static int take_turn(void) {
+#if defined(_WIN32) || defined(VRAMSHIFT_LIVE)
+    /* Never wait for a lease while occupying a slot. A writer queued
+       ahead of that reader might be waiting for the slot to drain. */
+    if (warm.proven && !solo) {
+        if (!acquire(lease, 0, 0) && !queued_turn(0)) return 0;
+        reserve_seat();
+        if (seat) return 1;
+        drop_seat();
+        if (!release_file(lease)) return 0;
+    }
+#endif
+    return queued_turn(1);
+}
+
+static inline int end_turn(void) {
+    if (!release_file(lease)) return 0;
+#if defined(_WIN32) || defined(VRAMSHIFT_LIVE)
+    drop_seat();
+#endif
+    return 1;
+}

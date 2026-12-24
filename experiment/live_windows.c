@@ -216,7 +216,8 @@ static void admit_call(int may_write) {
     ReleaseSRWLockExclusive(&gate);
 }
 
-static void begin_observed(int may_write, int opaque) {
+enum CallType { CALL_RANGE, CALL_OPAQUE, CALL_GROW, CALL_CAPTURE };
+static void begin_observed(int may_write, enum CallType kind) {
     START(entry_time);
     AcquireSRWLockExclusive(&gate);
     END(entry_time, gate);
@@ -226,11 +227,22 @@ static void begin_observed(int may_write, int opaque) {
     if (running && probing)
         SleepConditionVariableSRW(&changed, &gate, PROBE_MS + 16, 0);
 #ifdef NVSB_APP
-    if (opaque && remote_mode) remote_opaque = 1;
+    if (kind != CALL_RANGE && remote_mode) remote_opaque = 1;
 #else
-    (void)opaque;
+    (void)kind;
 #endif
-    while (!running) {
+    for (;;) {
+        if (running) {
+#ifdef NVSB_APP
+            if ((kind == CALL_GROW && !room_for_growth()) || (kind == CALL_CAPTURE && !can_capture())) {
+                /* Leave admission open while requesting space. The control
+                   thread must be able to drain us and release our slot. */
+                SleepConditionVariableSRW(&changed, &gate, 10, 0);
+                continue;
+            }
+#endif
+            break;
+        }
         if (!requested) {
             requested = 1;
             send_line("need\n");
@@ -240,14 +252,18 @@ static void begin_observed(int may_write, int opaque) {
     admit_call(may_write);
 }
 
-static void begin_call(int may_write) { begin_observed(may_write, 0); }
-static void enter(void) { begin_observed(1, 1); }
+static void begin_call(int may_write) { begin_observed(may_write, CALL_RANGE); }
+static void enter(void) { begin_observed(1, CALL_OPAQUE); }
+static void grow(void) { begin_observed(1, CALL_GROW); }
 
 static void leave(void) {
     START(exit_time);
     AcquireSRWLockExclusive(&gate);
     last = GetTickCount64();
     --calls;
+#ifdef NVSB_APP
+    if (!calls && !captures && capture_held) release_capture();
+#endif
     ReleaseSRWLockExclusive(&gate);
     END(exit_time, gate);
 }
@@ -398,12 +414,12 @@ WRAP(Memcpy3DAsync,(const CUDA_MEMCPY3D *p,CUstream s),(p,s))
 #define HOLD(name, version, signature, args) \
     static PFN_cu##name thread_##name; \
     static CUresult CUDAAPI per_thread_##name signature { \
-        enter(); hold_residency("cu" #name); \
+        grow(); hold_residency("cu" #name); \
         CUresult rc = thread_##name args; leave(); return rc; \
     } \
     static PFN_cu##name original_##name; \
     static CUresult CUDAAPI hold_##name signature { \
-        enter(); hold_residency("cu" #name); \
+        grow(); hold_residency("cu" #name); \
         CUresult rc = original_##name args; leave(); return rc; \
     }
 HOLD(MemAllocAsync,11020,(CUdeviceptr *p,size_t n,CUstream s),(p,n,s))
@@ -419,7 +435,7 @@ HOLD(StreamAddCallback,5000,(CUstream s,CUstreamCallback f,void *p,unsigned flag
 #define BEGIN_CAPTURE(prefix, impl, name, signature, args) \
  static PFN_cu##name impl##name; \
  static CUresult CUDAAPI prefix##name signature { \
-    enter(); \
+    begin_observed(1, CALL_CAPTURE); \
     AcquireSRWLockShared(&capture_guard); \
     CUresult rc = impl##name args; \
     if (rc == CUDA_SUCCESS) InterlockedIncrement(&captures); \
@@ -681,7 +697,7 @@ static CUresult allocate(CUdeviceptr *ptr, size_t n) {
 }
 
 static CUresult CUDAAPI track_MemAlloc(CUdeviceptr *ptr, size_t n) {
-    enter();
+    grow();
     AcquireSRWLockExclusive(&heap);
     int native = automatic && incompatible;
     CUresult rc = native ? real_MemAlloc(ptr, n) : allocate(ptr, n);
@@ -1310,6 +1326,12 @@ static DWORD WINAPI control(void *arg) {
             }
 #ifdef NVSB_APP
             remote_drain();
+            if (automatic) {
+                size_t available = 0, total = 0;
+                if (seat || solo || !count || real_MemGetInfo(&available, &total) != CUDA_SUCCESS)
+                    warm = (WarmSample){0};
+                else observe_warm(&warm, total, available, charge);
+            }
 #endif
             if (count) {
                 split_backing();

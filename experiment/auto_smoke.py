@@ -157,7 +157,9 @@ def test(base, library, controller, contend=False):
                     assert p.stdout.readline().strip() == "verified"
             rows = [status(p) for p in children]
             assert min(int(row[2]) for row in rows) >= 3
-            owner, = [p for p in children if status(p)[0] == "active"]
+            owners = [p for p in children if status(p)[0] == "active"]
+            assert 1 <= len(owners) <= 2
+            owner = owners[0]
             owner.kill()
             owner.wait(timeout=10)
             for p in children:

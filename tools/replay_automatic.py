@@ -12,8 +12,8 @@ def require(condition):
         raise ValueError("Invalid automatic sharing comparison")
 
 
-def validate(runs, buffers):
-    require(len(runs) == 6 and len(buffers) == 8)
+def validate(runs, buffers, warm=False):
+    require(len(runs) == 6 and len(buffers) == (4 if warm else 8))
     old, new = (r["library"] for r in runs[1:3])
     require(len(bytes.fromhex(old)) == len(bytes.fromhex(new)) == 32 and new != old)
     require([r["library"] for r in runs] == ["native", old, new, new, old, "native"])
@@ -25,7 +25,23 @@ def validate(runs, buffers):
         if key == "native":
             require(r["initial"] == r["final"] == [])
         else:
-            require(r["initial"] == [1, 1] and len(r["final"]) == 2 and min(r["final"]) >= 4)
+            require(r["initial"] == [1, 1] and len(r["final"]) == 2)
+            if warm:
+                require(r["before"] == [3, 3])
+                if key == new:
+                    require(r["final"] == r["before"])
+                else:
+                    require(min(r["final"]) > 3)
+            else:
+                require(min(r["final"]) >= 4)
+        if warm:
+            require(len(r["prime"]) == 4)
+            for i, row in enumerate(r["prime"]):
+                require(row["client"] == i % 2 and row["prompt"] == 10+i)
+                require(math.isfinite(row["ms"]) and row["ms"] > 0)
+                require(len(bytes.fromhex(row["digest"])) == 32)
+                require(reference.setdefault(10+i, row["digest"]) == row["digest"])
+                totals[key, "prime"] = totals.get((key, "prime"), 0) + row["ms"] / 2
         for idx, sample in enumerate(r["samples"]):
             scenario = "alternating" if idx < 3 else "simultaneous"
             require(sample["scenario"] == scenario and len(sample["replies"]) == 2)
@@ -39,22 +55,42 @@ def validate(runs, buffers):
                 require(len(bytes.fromhex(digest)) == 32 and reference.setdefault(prompt, digest) == digest)
             totals[key, scenario] = totals.get((key, scenario), 0) + elapsed / 2
     for i, row in enumerate(buffers):
+        require(len(row["step_ms"]) > 0 and all(math.isfinite(t) and t > 0 for t in row["step_ms"]))
+        if warm:
+            require(row["library"] == new)
+            require(row["scenario"] == ("growth", "exit", "third", None)[i])
+            require(row["verified_bytes"] == row["mib"] * (2, 1, 3, 2)[i] * 2**20)
+            if i < 3:
+                require(row["mib"] == 64 and len(row["step_ms"]) == 6)
+                if i != 1:
+                    require(len(row["turns"]) == 2 and max(row["turns"]) >= 4)
+                else:
+                    require(row["turns"] == [3])
+            else:
+                require(row["mib"] in (12544, 4352) and row["turns"] == [4, 4] and len(row["step_ms"]) == 4)
+            continue
         mib = 16 if i < 4 else 512
         require(row["mib"] == mib and row["verified_bytes"] == 2 * mib * 2**20)
         require(row["turns"] == [7, 7] and row["library"] == [old, new, new, old][i % 4])
-        require(len(row["step_ms"]) == 10 and all(math.isfinite(t) and t > 0 for t in row["step_ms"]))
+        require(len(row["step_ms"]) == 10)
     for key in ("native", old, new):
+        if warm:
+            yield key[:8], [round(totals[key, s], 2) for s in ("prime", "alternating", "simultaneous")], []
+            continue
         yield key[:8], [round(totals[key, s], 2) for s in ("alternating", "simultaneous")], [
             round(statistics.median(t for r in buffers if r["mib"] == mib and r["library"] == key
                                     for t in r["step_ms"]), 2) for mib in (16, 512) if key != "native"]
 
 
-def read(gpu):
+def read(gpu, warm=False):
+    labels = ("pair", "pressure") if warm else ("inference", "turns")
     return [list(map(json.loads, (ROOT / f"auto-{label}-{gpu}.jsonl").read_text().splitlines()))
-            for label in ("inference", "turns")]
+            for label in labels]
 
 
 if __name__ == "__main__":
     for gpu in (4090, 4070):
         for name, times, steps in validate(*read(gpu)):
             print(gpu, name, "mean set ms", times, "median step ms", steps)
+        for name, times, _ in validate(*read(gpu, warm=True), warm=True):
+            print(gpu, name, "priming, alternating, simultaneous ms", times)

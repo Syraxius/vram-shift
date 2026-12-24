@@ -19,3 +19,15 @@ class AutomaticEvidence(unittest.TestCase):
                 buffers[1][label] -= 1
             with self.subTest(label=label), self.assertRaises(ValueError):
                 list(validate(runs, buffers))
+
+    def test_pair_rejects_new_transfers_or_a_divergent_priming_reply(self):
+        for gpu in (4090, 4070):
+            runs, pressure = read(gpu, warm=True)
+            self.assertEqual(len(list(validate(runs, pressure, warm=True))), 3)
+            runs[2]["final"][0] += 1
+            with self.assertRaises(ValueError):
+                list(validate(runs, pressure, warm=True))
+            runs[2]["final"][0] -= 1
+            runs[5]["prime"][1]["digest"] = "11" * 32
+            with self.assertRaises(ValueError):
+                list(validate(runs, pressure, warm=True))

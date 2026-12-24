@@ -161,7 +161,8 @@ static HostMapping *host_range(CUdeviceptr ptr, size_t n) {
 
 static CUresult CUDAAPI track_MemCreate(CUmemGenericAllocationHandle *handle, size_t n,
                                          const CUmemAllocationProp *p, U64 flags) {
-    vmm_enter();
+    grow();
+    AcquireSRWLockExclusive(&heap);
     CUcontext current = NULL;
     int local = p && !flags && !p->requestedHandleTypes && !p->win32HandleMetaData &&
         !p->allocFlags.compressionType && !p->allocFlags.gpuDirectRDMACapable && !p->allocFlags.usage &&

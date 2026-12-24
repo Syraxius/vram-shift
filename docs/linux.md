@@ -45,6 +45,8 @@ The login setting supplies `CUDA_INJECTION64_PATH` and prepends a directory cont
 
 Live switching needs one visible GPU, a checkpoint-capable NVIDIA driver and a supported driver library location under `/lib/x86_64-linux-gnu`, `/usr/lib64` or `/usr/lib`. The scheduler checks for available system RAM above the card’s capacity plus 2 GiB before a save. Allow more for other applications and any container limits. With an unrecognized driver location, the kit can still queue launches. During graph capture the app keeps its turn. Unsupported operations such as host callbacks, CUDA IPC or managed allocations can keep it resident until exit.
 
+Two stable clients can [remain resident together](experiments/38-automatic.md#keeping-a-warm-pair-resident) after two measured exclusive turns each. Missing NVIDIA management telemetry leaves ordinary exclusive switching in place. No model configuration is required.
+
 Keep profilers, graphics interop, custom driver loaders, preloaded libraries, multi-GPU clients and privileged services outside this test. An application that bypasses the normal CUDA entry points may bypass scheduling. The [mid-render test](verification.md#linux-mid-render-test) explains what was verified on real hardware.
 
 ## Launch local servers

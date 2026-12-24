@@ -63,7 +63,15 @@ def worker(mib, index):
         if line.strip() == "commit":
             print(private_bytes(), flush=True)
             continue
-        if line.strip() == "verify":
+        if line.strip() == "grow":
+            extra = c.c_uint64()
+            check(d.cuMemAlloc_v2, c.byref(extra), c.c_size_t(chunk))
+            check(d.cuMemsetD8_v2, extra, seed, c.c_size_t(chunk))
+            check(d.cuMemcpyDtoH_v2, output, extra, c.c_size_t(chunk))
+            if output.raw != bytes([seed])*chunk:
+                raise RuntimeError("Expanded allocation corrupted")
+            check(d.cuMemFree_v2, extra)
+        elif line.strip() == "verify":
             for i, offset in enumerate(range(0, n, chunk)):
                 size = min(n - offset, chunk)
                 check(d.cuMemcpyDtoH_v2, output, c.c_uint64(ptr.value + offset), c.c_size_t(size))
@@ -108,7 +116,7 @@ def environment(library, folder):
     return env, root
 
 
-def trial(library, mib, pairs, clients, folder, idle):
+def trial(library, mib, pairs, clients, folder, idle, scenario):
     env, root = environment(library, folder)
     children, alloc, samples = [], [], []
 
@@ -116,6 +124,17 @@ def trial(library, mib, pairs, clients, folder, idle):
         for line in p.stdout:
             out.put(line.strip())
         out.put(None)
+
+    def launch(i):
+        p = subprocess.Popen([sys.executable, "-B", __file__, "--worker", str(i), "--mib", str(mib)],
+                             env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        output = queue.Queue()
+        children.append((p, output))
+        threading.Thread(target=receive, args=(p, output), daemon=True).start()
+        alloc.append(json.loads(output.get(timeout=90)))
+        if library and not (root / f"app-{p.pid}").is_file():
+            raise RuntimeError("CUDA client did not enroll")
+        send(children[-1], "step")
 
     def send(child, op):
         p, lines = child
@@ -126,20 +145,43 @@ def trial(library, mib, pairs, clients, folder, idle):
 
     try:
         for i in range(clients):
-            p = subprocess.Popen([sys.executable, "-B", __file__, "--worker", str(i), "--mib", str(mib)],
-                                 env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
-            output = queue.Queue()
-            children.append((p, output))
-            threading.Thread(target=receive, args=(p, output), daemon=True).start()
-            alloc.append(json.loads(output.get(timeout=90)))
-            if library and not (root / f"app-{p.pid}").is_file():
-                raise RuntimeError("CUDA client did not enroll")
-            send(children[-1], "step")
+            launch(i)
         for _ in range(pairs):
             for child in children:
                 t = time.perf_counter_ns()
                 send(child, "step")
                 samples.append(round((time.perf_counter_ns() - t) / 1e6, 3))
+        if scenario:
+            def expect(states):
+                until = time.monotonic()+3
+                while time.monotonic() < until:
+                    rows = [read_status(root, p) for p, _ in children]
+                    if all(len(r) == 5 for r in rows) and [r[0] for r in rows] == states:
+                        return [int(r[2]) for r in rows]
+                    time.sleep(.01)
+                raise RuntimeError(f"Expected {states}, got {rows}")
+
+            if expect(["active", "active"]) != [3, 3]:
+                raise RuntimeError("Expected two measured grants followed by warm residency")
+            if scenario == "third":
+                launch(2)
+                expect(["parked", "parked", "active"])
+                send(children[-1], "verify")
+                owner, _ = children.pop()
+                owner.kill()
+                owner.wait(timeout=10)
+            elif scenario == "growth":
+                for p, _ in children:
+                    p.stdin.write("grow\n")
+                    p.stdin.flush()
+                for _, lines in children:
+                    if lines.get(timeout=30) != "ok":
+                        raise RuntimeError("Simultaneous growth failed")
+            elif scenario == "exit":
+                owner, _ = children.pop()
+                owner.kill()
+                owner.wait(timeout=10)
+                send(children[0], "grow")
         idle_commit = []
         if idle:
             for delay in (0, idle):
@@ -152,14 +194,18 @@ def trial(library, mib, pairs, clients, folder, idle):
         for child in children:
             send(child, "verify")
         turns = [int(read_status(root, p)[2]) for p, _ in children] if library else []
-        if turns and turns != [pairs + 2 if clients > 1 else 1] * clients:
-            raise RuntimeError(f"Unexpected number of turns {turns}")
+        if scenario in ("third", "growth") and max(turns) < 4:
+            raise RuntimeError("No return to exclusive scheduling")
+        if not scenario and turns:
+            exclusive = [pairs + 2 if clients > 1 else 1] * clients
+            if turns != exclusive and (pairs < 2 or turns != [3, 3]):
+                raise RuntimeError(f"Unexpected number of turns {turns}")
         for p, _ in reversed(children):
             p.stdin.close()
             if p.wait(timeout=90):
                 raise RuntimeError("CUDA cleanup failed")
-        return dict(library=hashlib.sha256(library.read_bytes()).hexdigest() if library else "native",
-                    mib=mib, turns=turns, idle_commit=idle_commit, allocations=alloc, step_ms=samples, verified_bytes=clients*mib*(1 << 20))
+        return dict(scenario=scenario, library=hashlib.sha256(library.read_bytes()).hexdigest() if library else "native",
+                    mib=mib, turns=turns, idle_commit=idle_commit, allocations=alloc, step_ms=samples, verified_bytes=(len(children) + (scenario == "third"))*mib*(1 << 20))
     finally:
         for p, _ in children:
             if p.poll() is None:
@@ -177,7 +223,10 @@ if __name__ == "__main__":
     parser.add_argument("--pairs", type=int, default=5)
     parser.add_argument("--idle", type=int, default=0, help="Measure Windows private commit again after N seconds")
     parser.add_argument("--clients", type=int, choices=(1, 2), default=2)
+    parser.add_argument("--scenario", choices=("warm", "growth", "third", "exit"))
     cfg = parser.parse_args()
+    if cfg.scenario and (cfg.clients != 2 or not cfg.library or cfg.pairs < 3):
+        parser.error("Warm-pair checks need two clients, a sharing library and at least three pairs")
     if cfg.idle and (cfg.idle < 1 or os.name != "nt"):
         parser.error("--idle requires Windows and a positive delay")
     if cfg.mib < 1 or cfg.mib > 16384 or cfg.pairs < 1:
@@ -186,4 +235,4 @@ if __name__ == "__main__":
         worker(cfg.mib, cfg.worker)
     else:
         with tempfile.TemporaryDirectory() as tmp:
-            print(json.dumps(trial(cfg.library, cfg.mib, cfg.pairs, cfg.clients, Path(tmp), cfg.idle)))
+            print(json.dumps(trial(cfg.library, cfg.mib, cfg.pairs, cfg.clients, Path(tmp), cfg.idle, cfg.scenario)))

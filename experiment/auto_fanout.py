@@ -10,6 +10,7 @@ import threading
 import time
 
 from auto_inference import serve
+from auto_servers import request
 from auto_performance import environment, read_status
 from oversize_probe import measure
 
@@ -75,10 +76,48 @@ def burst(ports, wave, serial, slots, request=measure):
     return rows
 
 
+def model_digest(path, expected):
+    # Fingerprint before timing. A launcher pointing at a different GGUF
+    # must fail before creating a single CUDA process.
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(4 << 20), b""):
+            digest.update(block)
+    sha = digest.hexdigest()
+    if expected and sha != expected.lower():
+        raise ValueError("Model file differs from the requested benchmark")
+    return sha
+
+
+def server_options(cfg, slots):
+    context = cfg.context_pool or 2048 * slots
+    extra = []
+    if cfg.shared_kv:
+        if not cfg.context_pool:
+            raise ValueError("Set an explicit total context pool for shared KV")
+        extra.extend(["--kv-unified", "--kv-unified-per-slot", str(context)])
+    if cfg.context_pool:
+        extra.extend(["-fa", "on", "--cache-ram", "0", "--no-ui"])
+    if cfg.mmproj:
+        extra.extend(["--mmproj", str(cfg.mmproj), "--image-max-tokens", "4096"])
+    if cfg.lora:
+        extra.extend(["--lora", str(cfg.lora)])
+    return context, extra
+
+
+def verify_context(props, slots, window):
+    if props["total_slots"] != slots or props["default_generation_settings"]["n_ctx"] != window:
+        raise RuntimeError("Server reported different slot or context limits")
+
+
 def run(cfg, folder):
+    model = model_digest(cfg.model, cfg.expect_model)
+    binary = model_digest(cfg.server, None)
     env, root = environment(cfg.library, folder)
     clients, ports, warmups = [], [], []
     slots = 1 if cfg.single_slot else len(TASKS) // cfg.servers
+    context, extra = server_options(cfg, slots)
+    window = context if cfg.shared_kv else context // slots
     profile = hashlib.sha256(cfg.library.read_bytes()).hexdigest() if cfg.library else "native"
 
     def states():
@@ -95,7 +134,9 @@ def run(cfg, folder):
     try:
         start = time.perf_counter()
         for i in range(cfg.servers):
-            serve(cfg, env, folder, clients, context=2048 * slots, slots=slots)
+            serve(cfg, env, folder, clients, context=context, slots=slots, extra=extra)
+            if cfg.context_pool:
+                verify_context(request(clients[-1][1] + "/props"), slots, window)
             port = int(clients[-1][1].rsplit(":", 1)[1])
             ports.append(port)
             warmups.append(measure(port, "Write one short Python function.\ndef clamp(x, lo, hi):\n", 32, slot=0))
@@ -109,7 +150,9 @@ def run(cfg, folder):
             history.append(states())
         if any(p.poll() is not None for p, _, _ in clients):
             raise RuntimeError("A server exited during the burst")
-        return dict(library=profile, slots=slots, servers=len(ports), serial=cfg.serial,
+        return dict(library=profile, model_sha256=model, server_sha256=binary, slots=slots,
+                    servers=len(ports), serial=cfg.serial, context_pool=context, slot_context=window,
+                    shared_kv=cfg.shared_kv, projector=bool(cfg.mmproj), adapter=bool(cfg.lora),
                     launch_ms=launch_ms, delay_ms=cfg.delay_ms, history=history,
                     warmups=warmups, batches=batches)
     finally:
@@ -130,7 +173,12 @@ if __name__ == "__main__":
     mode.add_argument("--library", type=lambda s: Path(s).resolve(strict=True))
     parser.add_argument("--server", type=Path, required=True)
     parser.add_argument("--model", type=Path, required=True)
+    parser.add_argument("--expect-model", help="Require this GGUF SHA-256 before starting the server")
     parser.add_argument("--servers", type=int, choices=(1, 2), required=True)
+    parser.add_argument("--context-pool", type=int, help="Explicit total context, flash attention, no CPU prompt cache")
+    parser.add_argument("--shared-kv", action="store_true", help="Allow each slot to use the full shared pool")
+    parser.add_argument("--mmproj", type=lambda s: Path(s).resolve(strict=True))
+    parser.add_argument("--lora", type=lambda s: Path(s).resolve(strict=True))
     parser.add_argument("--serial", action="store_true")
     parser.add_argument("--single-slot", action="store_true")
     parser.add_argument("--delay-ms", type=int, default=400, choices=(0, 400))

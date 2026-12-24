@@ -1,19 +1,32 @@
 import json
 from pathlib import Path
+from types import SimpleNamespace
 import sys
 from threading import Barrier
 import unittest
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from tools.replay_automatic import records
-from tools.replay_fanout import WORKERS, paired, guards, finish
+from tools.replay_fanout import (MUSE, WORKERS, finish, guards, immediate, paired,
+                                 pressure_checks, same_server, shared_pool)
 
 with patch.object(sys, "path", [str(Path(__file__).resolve().parents[1]/"experiment"), *sys.path]):
-    from auto_fanout import burst, prompt
+    from auto_fanout import burst, model_digest, prompt, server_options, verify_context
     from oversize_probe import measure
 
 
 class LocalFanout(unittest.TestCase):
+    def test_wrong_model_is_rejected(self):
+        with TemporaryDirectory() as temp:
+            file = Path(temp)/"model"
+            file.write_bytes(b"first")
+            first = model_digest(file, None)
+            self.assertEqual(model_digest(file, first.upper()), first)
+            file.write_bytes(b"second")
+            with self.assertRaises(ValueError):
+                model_digest(file, first)
+
     def test_tasks_share_input_but_use_distinct_slots(self):
         overlap = Barrier(4)
 
@@ -29,6 +42,23 @@ class LocalFanout(unittest.TestCase):
             self.assertEqual(reply["n"], 128)
         self.assertEqual(len({r["input"] for r in replies}), 4)
         self.assertNotEqual(prompt(0, 0), prompt(0, 1))
+
+    def test_context_pool_does_not_multiply_with_slots(self):
+        cfg = SimpleNamespace(shared_kv=True, context_pool=131072, mmproj=None, lora=None)
+        for slots in (1, 4):
+            n, extra = server_options(cfg, slots)
+            self.assertEqual(n, 131072)
+            self.assertIn("--kv-unified", extra)
+            self.assertEqual(extra[extra.index("--kv-unified-per-slot")+1], "131072")
+            props = dict(default_generation_settings=dict(n_ctx=n), total_slots=slots)
+            verify_context(props, slots, n)
+            with self.assertRaises(RuntimeError):
+                verify_context(props, slots+1, n)
+            with self.assertRaises(RuntimeError):
+                verify_context(props, slots, n // 2)
+        cfg.context_pool = None
+        with self.assertRaises(ValueError):
+            server_options(cfg, 4)
 
     def test_single_slot_and_serial_routing(self):
         replies = burst([8200, 8201], 0, True, 1,
@@ -62,6 +92,36 @@ class LocalFanout(unittest.TestCase):
         for gpu in WORKERS:
             paired(records(f"fanout-paired-{gpu}"), gpu)
             guards(records(f"fanout-guard-{gpu}"), gpu)
+
+    def test_batching_controls(self):
+        for gpu in WORKERS:
+            paired(records(f"fanout-single-{gpu}"), gpu, 1)
+            immediate(records(f"fanout-immediate-{gpu}"), gpu)
+            pressure_checks(gpu)
+            for category in ("shared", "queue"):
+                data = records(f"fanout-{category}-{gpu}")
+                results = same_server(data, gpu, category == "queue")
+                self.assertEqual([r[-1] for r in results], [16, 16])
+        glimmer = records("fanout-glimmer-4090")
+        results = same_server(glimmer, 4090, True, MUSE)
+        # Preserve the application-level variation and the unmatched digest.
+        self.assertEqual([r[-2:] for r in results], [(0, 16), (1, 15)])
+        glimmer[3]["model_sha256"] = "a"*64
+        with self.assertRaises(ValueError):
+            same_server(glimmer, 4090, True, MUSE)
+
+    def test_constant_pool_requires_the_same_total_and_slot_limits(self):
+        for gpu, expected in ((4090, (5, 24)), (4070, (6, 16))):
+            series = [records(f"fanout-pool{suffix}-{gpu}")
+                      for suffix in ("", "-variance", "-serial")]
+            self.assertEqual(shared_pool(*series, gpu)[1:], expected)
+            for field, value in (("context_pool", 1), ("slot_context", 1), ("shared_kv", False),
+                                 ("server_sha256", "b"*64)):
+                row = series[1][1]
+                original, row[field] = row[field], value
+                with self.assertRaises(ValueError, msg=field):
+                    shared_pool(*series, gpu)
+                row[field] = original
 
     def test_malformed_comparisons(self):
         for field, value in (("total_ms", float("inf")), ("offset", -1), ("task", 1),

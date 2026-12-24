@@ -65,4 +65,6 @@ If the installer artifact is missing or expired, try a verified portable kit or 
 
 ## First launch
 
-Leave the GPU idle for the [diagnostic test](../tray/README.md#check-gpu-sharing). Open [Compatibility](../tray/README.md#check-compatibility), then add existing apps yourself or use the [discovery skill](../skills/vramshift-discover/SKILL.md). It lists candidates locally and asks which to add. A handoff test uses only the selected apps and a workflow you approve. [Watch an existing run](media/handoff-4090.webm) if you have no suitable pair.
+Leave the GPU idle for the [five checks](../tray/README.md#check-gpu-sharing). After a pass, **Applications** shows an empty table until a new process uses CUDA. Start an app normally and send one request. Look for its GPU process in the table or run [`auto status`](cli.md#find-the-command). No saved entries or model downloads are required.
+
+[Verify an existing workflow](automatic.md#verify-your-apps) · [Check a missing process](troubleshooting.md#automatic-sharing) · [Watch a recorded handoff](media/handoff-4090.webm)

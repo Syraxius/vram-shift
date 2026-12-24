@@ -1,5 +1,19 @@
 # Troubleshooting
 
+## Automatic sharing
+
+Use **Applications** or run [`vramshiftctl auto status`](cli.md#find-the-command) from the installed kit.
+
+| What you see | What to do |
+| --- | --- |
+| Diagnostics stays open | Leave the GPU idle, check the reported step and use **Retry check**. [What the five checks cover](../tray/README.md#check-gpu-sharing) |
+| An empty table | Run a request that uses CUDA. Look for the GPU worker, which can be a different process from the app window. |
+| A missing app | Check `enabled`, `login`, `this_install` and exclusions. Relaunch the parent editor or terminal on Windows. For Linux, check the [desktop, SSH or service environment](linux.md#automatic-sharing). |
+| A process stays resident | Inspect `live_swapping`. Some driver or allocation paths need the first app to finish. Let its job complete before closing it. [Check a handoff](automatic.md#verify-your-apps) |
+| You want to undo setup | Turn off sharing in **Applications** or run `vramshiftctl auto disable`. Existing processes keep their settings. [Remove or roll back](install.md) |
+
+## Workloads and saved launch profiles
+
 | Symptom | First check | Safe next step |
 |---|---|---|
 | Port in use | Look at the configured `--port` in Arguments. Two recipes may share it. | Stop only the row owning the port when idle, or choose a free port and update the app URL. External processes cannot join an active lease. |

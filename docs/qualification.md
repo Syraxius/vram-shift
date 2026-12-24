@@ -1,6 +1,6 @@
 # Hardware results and GPU handoff checks
 
-[Release measurements](experiments/35-release.md) · [How to read the comparisons](benchmarks.md#how-to-read-the-results) · [Machine-readable compatibility](../compatibility.json) · [Test your own apps](test-your-stack.md)
+[Automatic sharing](experiments/52-agent-render.md) · [Alpha.4 measurements](experiments/35-release.md) · [How to read the comparisons](benchmarks.md#how-to-read-the-results) · [Machine-readable compatibility](../compatibility.json) · [Test your own apps](test-your-stack.md)
 
 ## Tested configurations
 
@@ -14,9 +14,9 @@ The [alpha.4 package tests](experiments/35-release.md#what-we-ran) used the publ
 
 ### Check a different configuration
 
-1. **Identify the resources.** Open [Compatibility](../tray/README.md#check-compatibility) or run [`vramshiftctl status`](cli.md#find-the-command). Check the driver, device, free VRAM and available system RAM. Include space for parked data and the engines’ CPU offload. A model file’s size alone cannot predict peak use.
+1. **Identify the resources.** Open [Diagnostics](../tray/README.md#check-compatibility) or run [`vramshiftctl status`](cli.md#find-the-command). Check the driver, device, free VRAM and available system RAM. Include space for parked data and the engines’ CPU offload. A model file’s size alone cannot predict peak use.
 2. **Verify the GPU.** Run [Diagnostics](../tray/README.md#check-gpu-sharing) on the idle card. The result covers the package and small CUDA workers. Validate your engine, allocator and plugins with an actual workload.
-3. **Use a known workload.** [Compare a handoff with an uninterrupted run](test-your-stack.md). Match context, resolution, batch size, seed, sampler and precision. Keep the original processes and job ID. Check decoded outputs, time to first token and time to both results. If both apps fit, include [ordinary simultaneous launches](test-your-stack.md#run-once).
+3. **Use a known workload.** [Compare a handoff with an uninterrupted run](automatic.md#verify-your-apps). Match context, resolution, batch size, seed, sampler and precision. Keep the original processes and job ID. Check decoded outputs, time to first token and time to both results. If both apps fit, include [ordinary simultaneous launches](test-your-stack.md#run-once).
 4. **Record the result.** Keep failures and settings together. The [local report tool](test-your-stack.md#contribute-another-gpu) summarizes a successful paired test. Review the summary before [sharing a result](https://github.com/Syraxius/vramshift-unified-memory/issues/new?template=hardware.yml). Nothing is uploaded automatically.
 
 ### Coverage by feature

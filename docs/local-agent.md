@@ -27,9 +27,9 @@ To check the event order, recording digest and matching image input offline, run
 
 ## Example setup for Codex and ComfyUI
 
-Use this example if you already have the models and a way for Codex to call ComfyUI. [VRAMShift manages the GPU apps](agents.md#which-apps-should-i-launch). You keep your usual Codex workspace and tools.
+Use this example if you already have the models and a way for Codex to call ComfyUI. [Enable automatic sharing](automatic.md). You keep your usual Codex workspace and tools.
 
-1. **Serve Muse Glimmer 1.5 with llama.cpp.** Use a vision-enabled launch profile. Start llama.cpp and ComfyUI through VRAMShift on separate ports. Give llama.cpp higher priority if you want it to answer during a supported render.
+1. **Serve Muse Glimmer 1.5 with llama.cpp.** Use a vision-enabled launch profile. Open llama.cpp and ComfyUI as usual on separate ports. Check that their CUDA workers appear under **Applications**. Give llama.cpp higher priority if you want it to answer during a supported render.
 2. **Connect Codex to the local LLM.** Point your [Codex model provider](https://developers.openai.com/codex/config-reference/) at the llama.cpp server’s local API. Check that your build handles a Responses API request, a tool call and an image input before starting a long job.
 3. **Generate the still with Qwen Image 2.1.** Give Codex access to a trusted local ComfyUI tool or client. Have it submit the [image workflow](../workflows/qwen.json) with your installed weights, track the returned job ID and send the finished PNG to Glimmer for review.
 4. **Animate the approved still with Wan 2.1.** Use a [Wan 2.1 image-to-video workflow](https://comfyanonymous.github.io/ComfyUI_examples/wan/) with matching I2V weights. Pass the reviewed PNG as the starting image. Have the agent track the video job and return the output path.

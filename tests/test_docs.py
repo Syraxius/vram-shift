@@ -32,6 +32,14 @@ class Documentation(unittest.TestCase):
     def test_agent_discovery(self):
         setup = json.loads((ROOT / "compatibility.json").read_bytes())["agent_setup"]
         cli = setup["cli"]
+        auto = setup["automatic"]
+        for name in ("guide", "scoped_check", "catalog_only_test"):
+            self.assertTrue((ROOT / auto[name]).is_file(), auto[name])
+        self.assertFalse(auto["catalog_required"])
+        instructions = (ROOT / auto["guide"]).read_text(encoding="utf-8")
+        for action in ("setup", "status", "disable"):
+            self.assertEqual(auto[action], ["auto", action])
+            self.assertIn(" ".join(auto[action]), instructions)
         for path in (setup["instructions"], setup["package_helper"], setup["prepare"], setup["local_workflow"],
                      cli["reference"], setup["discovery"], *setup["skills"]):
             self.assertTrue((ROOT / path).is_file(), path)

@@ -26,6 +26,16 @@
     "requires_fresh_launch": true,
     "prepare": "tools/prepare_kit.py",
     "stack_test": "tools/check_stack.py",
+    "automatic": {
+      "since": "v0.1.0-alpha.5", "guide": "docs/automatic.md",
+      "setup": ["auto","setup"], "status": ["auto","status"], "disable": ["auto","disable"],
+      "registration": "current user, new compatible CUDA processes",
+      "catalog_required": false, "priority_rules_required": false,
+      "passes": ["gpu_check.status=passed","automatic.enabled=true","automatic.this_install=true","automatic.login=true"],
+      "scoped_check": "experiment/auto_smoke.py",
+      "acceptance": "docs/automatic.md#verify-your-apps",
+      "catalog_only_test": "tools/check_stack.py"
+    },
     "releases": "https://github.com/Syraxius/vramshift-unified-memory/releases",
     "public_github_attestation_required": true,
     "private_preview_attested": false,
@@ -39,13 +49,13 @@
   },
   "design": {
     "windows_handoff": "safe point during supported CUDA workloads",
-    "linux_handoff": "idle by default, opt-in ComfyUI interruption on alpha.2 or later",
+    "linux_handoff": "automatic safe-boundary switching with driver checkpoint support. Legacy catalog defaults to idle",
     "proxy_required":false,
     "client_endpoints":"unchanged",
-    "resident_workers":"one active owner per physical GPU",
+    "resident_workers":"one exclusive worker or a measured compatible pair in automatic mode",
     "backing":"host RAM",
     "handoff":"demand-driven",
-    "restore_check":"full byte readback",
+    "restore_check":"Windows verified memory transfers or Linux driver checkpoint state",
     "max_tracked_mib_per_app":20480,
     "max_tracked_allocations_per_app":4096,
     "process_attach":false
@@ -58,10 +68,11 @@
       "limits": ["Active working set must fit", "Model and sampler settings can affect output"]
     },
     "linux": {
-      "app_sharing": "pilot", "mid_render": "tested_opt_in", "opt_in_field": "LinuxPreempt",
-      "handoff": "idle by default", "driver_interface": "CUDA process checkpoint",
+      "app_sharing": "pilot", "mid_render": "tested_selected_workloads", "catalog_opt_in_field": "LinuxPreempt",
+      "handoff": "automatic at supported CUDA boundaries. Check live_swapping", "driver_interface": "CUDA process checkpoint",
       "evidence": "docs/linux.md", "test": "sequential",
-      "limits": ["Native Linux only", "The alpha.1 candidate waits for idle", "Experimental interruption requires an opted-in ComfyUI owner and higher priority llama.cpp"]
+      "automatic_test": "docs/automatic.md#verify-your-apps",
+      "limits": ["Native Linux only", "Requires a compatible driver and host memory", "The separate launcher catalog uses idle by default and LinuxPreempt for selected ComfyUI jobs"]
     },
     "wsl2": {
       "app_sharing": "unverified", "mid_render": "unverified",
@@ -83,6 +94,10 @@
      "supports":["alpha.4","llama.cpp Qwen3 4B","ComfyUI Wan 2.1 1.3B","three verified interruptions in one job","measured concurrent execution"],
      "limits":["driver 621.40","32 GB RAM","CPU text encoding in low VRAM mode","nine frames at 320x192","short replies","normal VRAM profile hit an allocation failure"],
      "evidence":["docs/experiments/36-windows-laptop.md","evidence/windows-4070.json","workflows/wan-4070.json","tools/replay_release.py"]},
+    {"id":"linux-agent-render-8g","os":"linux","gpu":"RTX 4070 Laptop 8 GiB","status":"pilot",
+     "supports":["four Qwen3 4B replies during a Wan 2.1 video","same job resumed","8 of 8 matched direct LLM outputs with 8192 context per slot"],
+     "limits":["development worker","9 frames at 320x192","short inputs","concurrent output variation at 2048 tokens per slot"],
+     "evidence":["docs/experiments/52-agent-render.md","evidence/auto-agent-wide-4070.jsonl","evidence/auto-agent-direct-4070.jsonl","evidence/auto-agent-render-4070.jsonl","tools/replay_agent_render.py"]},
     {"id":"linux-automatic-sharing","os":"linux","gpu":"RTX 4070 Laptop 8 GiB","status":"pilot",
      "supports":["automatic CUDA registration","pre-login user service with lingering","non-root system service with vramshift-run","Bash SSH opt-in","live switching between two llama.cpp servers","Qwen3 4B reply during a ComfyUI Wan 2.1 1.3B render","same job resumed with nine matching frames"],
      "limits":["alpha.5 automatic sharing","Mint 22.3 x86-64 and driver 595.112.07","one visible GPU","supported public compute calls","9 frames at 320x192"],

@@ -13,6 +13,7 @@ from experiment.interrupt_evidence import validate
 from experiment.qualification import check_three_way, check_transfers, load_archive, replay
 from experiment.restore_metrics import records, summarize
 from tools.replay_release import load as release_results
+from tools.automatic_results import replay as automatic_results
 from tools.matrix_report import report as matrix_summary
 from tools.replay_unified import ARCHIVE as UNIFIED, replay as unified_stats
 
@@ -659,7 +660,7 @@ def verify():
     if set(support["platforms"]) != set(kits):
         raise ValueError("Missing platform guidance")
     return dict(windows_image_to_video=verify_agent_run(), windows_stack=stack_results(),
-                alpha4=release_results(),
+                alpha4=release_results(), automatic=automatic_results(),
                 windows_matrix_d433ab5=matrix_summary(ROOT / "evidence/matrix-d433ab5"),
                 platforms=support["platforms"], device_scope=support["device_scope"],
                 unsupported=support["unsupported"], design=support["design"],
@@ -694,6 +695,7 @@ def for_platform(report, platform):
     result["verified_fixture_switches"] = {platform:report["verified_fixture_switches"][platform]}
     if platform in ("windows", "linux"):
         result["alpha4"] = report["alpha4"][platform]
+        result["automatic"] = report["automatic"][platform]
         result["unified_memory"] = {
             k: v for k, v in report["unified_memory"].items()
             if k.startswith("windows_") == (platform == "windows")

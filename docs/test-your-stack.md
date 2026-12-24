@@ -1,5 +1,9 @@
 # Test llama.cpp and ComfyUI on your GPU
 
+**Automatic sharing (alpha.5)** · [Verify two ordinary app launches](automatic.md#verify-your-apps) with their normal endpoints. No saved entries, test graph or catalog tools are required for setup.
+
+## Separate catalog tests
+
 A tiny CUDA check can pass while the real workflow fails. The [stack checker](../tools/check_stack.py) runs one approved API graph through your own installed servers. It keeps the job ID, checks each saved PNG, compares short greedy replies and checks for new GPU transfers and surviving server instances. The optional benchmark uses the same checker.
 
 ## Preview

@@ -5,16 +5,16 @@ Paste the [README prompt](../README.md#setup-with-an-agent) into an agent that c
 | Task | Instructions |
 | --- | --- |
 | Install a portable kit and test the GPU | [vramshift-setup](../skills/vramshift-setup/SKILL.md) |
-| Find local GPU apps and choose which to add | [vramshift-discover](../skills/vramshift-discover/SKILL.md) |
-| Add another app or test a changed setup | [vramshift-add-app](../skills/vramshift-add-app/SKILL.md) |
+| Find existing apps for an optional test | [vramshift-discover](../skills/vramshift-discover/SKILL.md) |
+| Manage an older saved launcher profile | [vramshift-add-app](../skills/vramshift-add-app/SKILL.md) |
 | Manage priorities, saved rows and live workloads | [vramshift-operate](../skills/vramshift-operate/SKILL.md) · [CLI reference](cli.md) |
 | Use a local LLM to run ComfyUI tools and review their output | [vramshift-workflow](../skills/vramshift-workflow/SKILL.md) · [Example workflow](local-agent.md) |
 
-Agents can read the linked files directly. To reuse them in Codex, copy the desired skill directories under `$CODEX_HOME/skills` (normally `~/.codex/skills`) and start a new session. Keep the matching checkout for the linked guides. For example, ask **Use $vramshift-add-app to add my local ComfyUI using its existing environment. Keep the existing llama.cpp profile and test a round trip.** No global skill installation is required.
+Read the skill directly from the verified tag. No skill installation or global configuration is required. Use [automatic setup and verification](automatic.md) first. The separate catalog commands below support older profiles or explicit managed launches.
 
 ## Which apps should I launch?
 
-Add the **local processes that use CUDA** to VRAMShift. For example, launch llama-server and the Python process running ComfyUI. Open your usual editor or chat client normally. Keep the same server addresses, models and credentials. If your client normally starts its own model server, point it at the managed server to avoid launching a second copy.
+Open your CUDA apps as usual. The dashboard lists the actual server process, such as llama-server or the Python interpreter running ComfyUI. Your editor or chat client keeps using the same API. No saved rows are needed.
 
 | Tool | What stays connected |
 | --- | --- |

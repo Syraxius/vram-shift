@@ -1,8 +1,17 @@
 # GPU sharing benchmarks for local AI
 
-[Release measurements](experiments/35-release.md) · [Hardware and app versions](qualification.md#tested-configurations) · [Raw samples](../evidence/alpha4.json) · [Reproduce a handoff](test-your-stack.md)
+Choose the question your machine needs to answer. Each study identifies the hardware, build, control and output checks. Times describe those workloads. A failure to allocate memory has no completion time.
 
-[Source builds after alpha.4](experiments/37-lanes.md) add a three-server comparison, single-app profile selection, native Linux memory pressure and Windows allocation tests. Replay with `python3 tools/replay_lanes.py`. The Windows and Linux charts compare each system with its own baseline.
+| Decision | What to compare | Evidence |
+| --- | --- | --- |
+| Keep both apps loaded | Direct vs automatic at 2K and 8K context reservations | [Qwen + Wan, 8 GB Linux laptop](experiments/52-agent-render.md) |
+| Keep coding through a long video | Time to a first token, a complete answer and both outputs | [26K-token Rust prompt](experiments/25-coding.md) · [320-trial Windows study](qualification.md#december-23-study) |
+| Orchestrate a multi-step workflow | Time to the final image with three required replies | [Native sleep, llama-swap and two VRAMShift settings](#three-replies-and-one-image) |
+| Choose one inference server or several | Hold the context pool fixed, then compare concurrency and startup separately | [One-server batching](experiments/49-local-agents.md) · [Two-server residency](experiments/50-arrival.md) |
+| Leave sharing enabled | Compare direct and managed with no competing request | [Single-model controls](experiments/50-arrival.md#controls-and-output-checks) · [24 repeated batches](experiments/52-agent-render.md#what-matched) |
+| Reduce memory pressure | Inspect the parked process and check restored output | [Windows long contexts](experiments/40-sparse.md) · [Verified zero regions](experiments/44-fills.md) |
+
+[Hardware and app versions](qualification.md#tested-configurations) · [All experiments](experiments/README.md) · [Automatic setup](automatic.md) · [Verify a real workflow](automatic.md#verify-your-apps)
 
 ## How to read the results
 

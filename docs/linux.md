@@ -2,7 +2,7 @@
 
 ## Automatic sharing
 
-**Alpha.5** can switch between already running CUDA applications. Use a trusted kit in a stable location on native x86-64 Linux. Leave the GPU idle for the first check. Open **VRAMShift** and wait for all five steps to pass, or follow the [headless setup](#ssh-and-boot-services). Automatic sharing turns on unless you previously opted out.
+**Alpha.5** can switch between CUDA applications started after activation. Use a trusted kit in a stable location on native x86-64 Linux. Leave the GPU idle for the first check. Open **VRAMShift** and wait for all five steps to pass, or follow the [headless setup](#ssh-and-boot-services). Automatic sharing turns on unless you previously opted out.
 
 1. For desktop apps, sign out and back in. Open your apps normally. Check **Applications** or run `./vramshiftctl auto status`. Set a higher priority by executable name before launching your LLM if you want longer turns.
 2. With one server idle, send a request to the other. A successful handoff shows **In system RAM** for the first server. Its next request should increase the GPU turn count without changing its PID.

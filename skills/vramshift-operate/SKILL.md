@@ -1,11 +1,11 @@
 ---
 name: vramshift-operate
-description: Manage saved VRAMShift Unified Memory apps and workloads on Windows or Linux using the JSON CLI. Use for status, priority changes, starting or stopping a specific instance, editing or removing entries, and checking GPU ownership without opening the tray.
+description: Manage automatic GPU sharing, priorities, exclusions and optional saved VRAMShift workloads on Windows or Linux using the JSON CLI. Use for status, priority changes, starting or stopping a specific instance, editing or removing entries, and checking GPU ownership without opening the tray.
 ---
 
 # Operate VRAMShift Unified Memory
 
-Use the verified kit as the desktop user. Run `.\vramshiftctl.exe` on Windows or `./vramshiftctl` on Linux. If the kit path is unknown, check beside the target of the Windows Start menu shortcut or under `${XDG_DATA_HOME:-$HOME/.local/share}/nvsb/current` on Linux. See [the CLI reference](../../docs/cli.md) in the matching checkout. If the binary is missing, check the kit version. Do not edit catalog files directly.
+Use the verified kit as the desktop user. Run `.\vramshiftctl.exe` on Windows or `./vramshiftctl` on Linux. If the kit path is unknown, check beside the target of the Windows Start menu shortcut or under `${XDG_DATA_HOME:-$HOME/.local/share}/vramshift/current` on Linux. See [the CLI reference](../../docs/cli.md) in the matching checkout. If the binary is missing, check the kit version. Do not edit catalog files directly.
 
 For builds with `auto status` in `--help`, read that first when asked about automatic sharing. The live dashboard shows processes registered by CUDA. They can appear without an app definition. Use `auto rule PROGRAM exclude` or a priority such as `high` by exact executable name, and `default` to clear the rule. Explain when an interpreter rule affects multiple apps. Use `auto enable` or `auto disable` only when the user asks to change sharing for their account. Restarting a launcher can be necessary to inherit the login setting. Existing jobs keep their scheduler. For Linux automatic sharing check `result.live_swapping`, then verify `parked` and increasing `turns` on the original PIDs. A client marked `resident` may hold the GPU until exit. For scoped tests use both values from [auto enable --session](../../docs/cli.md) when supplied. Never stop an automatic process by guessing a catalog ID.
 

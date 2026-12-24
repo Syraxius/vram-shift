@@ -72,6 +72,13 @@ class StackTests(unittest.TestCase):
             self.assertEqual({r["os"] for r in view["profiles"]}, {os})
             self.assertEqual("linux_checkpoint" in view, os == "linux")
             self.assertEqual("windows_matrix_d433ab5" in view, os == "windows")
+            self.assertEqual("automatic" in view, os != "wsl2")
+            self.assertEqual("agent_video" in view.get("automatic", {}), os == "linux")
+            if os == "linux":
+                wide = view["automatic"]["agent_video"]["context_per_slot_8192"]
+                self.assertEqual(wide["automatic"]["matched_direct_solo_of_8"], 8)
+                self.assertEqual(wide["direct"]["status"], "failed_before_sampling")
+                self.assertNotIn("mean_both_jobs_ms", wide["direct"])
             self.assertEqual("images" in view.get("alpha4", {}), os == "windows")
             self.assertEqual("wan" in view.get("alpha4", {}), os == "linux")
             self.assertEqual("wan" in view, os == "windows")

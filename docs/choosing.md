@@ -2,9 +2,9 @@
 
 ## Can I keep llama.cpp and ComfyUI running together?
 
-Use VRAMShift when your chat client should keep talking to llama.cpp while ComfyUI keeps the same render job alive. Its Windows launcher intercepts supported CUDA work in both processes. You can keep existing HTTP clients, ports and API formats. Native Linux switches at idle by default and offers opt-in ComfyUI interruption. See the [Windows measurement](qualification.md) and [native Linux results](linux.md).
+Use [automatic sharing](automatic.md) when your LLM should keep answering while ComfyUI keeps the same render job alive. It runs below the app APIs. Existing clients, endpoints and workflows stay in place. On Windows it manages supported CUDA allocations. On native Linux it uses compatible driver checkpoints. The separate saved launcher catalog still uses its earlier opt-in Linux interruption setting.
 
-When both workloads already fit, try running them directly first. To keep priority scheduling available for larger inputs, [configure a pair](../tray/README.md#share-vram-or-take-turns) and watch the launcher footer.
+When memory is tight, [keep your model settings and test a handoff](experiments/52-agent-render.md). If your engines already fit together, time the same work directly and with sharing. For several assistants on one model, [use one multi-slot server](experiments/49-local-agents.md). VRAMShift handles contention with other processes, such as an image or video renderer.
 
 The most useful test is what happens **during** a long render. In one [Wan video run](../evidence/wan-4090), the first LLM token arrived after 7.42 seconds with interruption and 144.05 seconds with deferral. The render took 10.98 seconds longer with interruption. This comparison uses the same project's two scheduling modes. [Wan output can vary with memory pressure](experiments/10-wan-pixels.md).
 

@@ -41,6 +41,41 @@ def figure(title, description, height, elements):
     ])
 
 
+def automatic_video(_):
+    from tools.replay_agent_render import large_context
+    from tools.replay_automatic import records
+    rows = records("agent-wide-4070")
+    group, full, matched = large_context(rows)
+    if matched != 8:
+        raise ValueError("Only show the completed runs with all verified answers")
+    elements = [label(30, 79, "Linux  ·  RTX 4070 Laptop 8 GB  ·  Qwen3 4B, four 8K slots  ·  ComfyUI Wan 2.1", 18)]
+    for x, name, color in [(30, "Video starts", LAVENDER), (330, "Four replies", MINT),
+                           (570, "Same video resumes", BLUE)]:
+        elements += [bar(x, 105, 15, 15, color), label(x+23, 119, name, 17)]
+    left, scale = 124, 630/30000
+    for tick in range(0, 31, 5):
+        x = left + scale*tick*1000
+        elements.extend([f'<path d="M{x:.1f} 142V246" stroke="{GRID}"/>',
+                         label(x, 270, f"{tick} s", 16, anchor="middle")])
+    for i, row in enumerate([rows[0], rows[-1]]):
+        agents = row["agents"]
+        start, replies, total = agents["start_ms"], agents["ms"], row["renders"][1]["ms"]
+        y = 155 + 50*i
+        elements += [label(30, y+23, f"Run {i+1}", 19, WHITE, weight=600)]
+        for offset, duration, color in ((0, start, LAVENDER), (start, replies, MINT),
+                                       (start+replies, total-start-replies, BLUE)):
+            elements += [bar(left+offset*scale+1, y, duration*scale-2, 33, color)]
+        elements += [label(left+(start+replies/2)*scale, y+23, seconds(replies), 17,
+                           "#0d2032", "middle", 700),
+                     label(870, y+23, seconds(total), 20, WHITE, "end", 700)]
+    summary = f"Average time to four replies · {seconds(group)}     To all replies and video · {seconds(full)}"
+    elements += [label(30, 313, summary, 20, MINT, weight=700),
+                 label(30, 345, "Direct launch ran out of VRAM before sampling. Both runs above used VRAMShift.", 17)]
+    return figure("One video and four coding requests on an 8 GB GPU",
+                  summary + " Each run starts when the video is submitted. Direct controls failed before sampling.",
+                  368, elements)
+
+
 def video_reply(_):
     rows = load_archive(MEDIA.parents[1] / "evidence/matrix-d433ab5/wan-131072")
     rows = [r for r in rows if r["order"] == "llm-image"]
@@ -69,7 +104,7 @@ def video_reply(_):
     elements += [label(30, 285, f"First token {seconds(before-after)} sooner", 21, MINT, weight=700),
                  label(870, 285, f"Video render took {cost} longer", 19, anchor="end"),
                  label(30, 323, solo, 17)]
-    return figure("How long until the LLM starts replying during a video render?", desc, 347, elements)
+    return figure("How long do you wait for an answer while rendering?", desc, 347, elements)
 
 
 def nested(_):
@@ -532,7 +567,7 @@ if __name__ == "__main__":
     from tools.replay_release import load
     results = load()
     data = stack_results()
-    for name, draw in (("gpu-lanes", lanes), ("workflow-time", elapsed), ("first-token", latency),
+    for name, draw in (("automatic-video", automatic_video), ("gpu-lanes", lanes), ("workflow-time", elapsed), ("first-token", latency),
                        ("video-reply", video_reply), ("unified-memory", unified),
                        ("three-performance", nested), ("cpu-inference", inference),
                        ("concurrent-inference", concurrent), ("linux-planning", planning),

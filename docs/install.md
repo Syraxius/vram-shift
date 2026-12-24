@@ -24,6 +24,8 @@ Check that the command exits successfully and returns `github_attestation_verifi
 
 ## Automatic sharing
 
+[First launch, agent setup and how to switch off](automatic.md) · [Try it with two disposable CUDA workers](automatic.md#try-without-changing-login-settings)
+
 The installer leaves your account settings alone. Open the desktop from its permanent location with the GPU idle. [Diagnostics](../tray/README.md#check-gpu-sharing) runs first. Once all five steps pass, [automatic GPU sharing](../tray/README.md#automatic-gpu-sharing) turns on by default for this account. If the check fails, the other tabs stay locked until a successful retry. An explicit **Off** choice is preserved. Check for an existing profiler if sharing stays off after a pass.
 
 Restart existing CUDA apps and their launchers on Windows. On Linux, [sign out and back in](linux.md#automatic-sharing). Compatible Linux driver layouts use a per-user environment file and a private CUDA library directory. [SSH and boot services](linux.md#ssh-and-boot-services) can run without a graphical login. The login setting points to this specific kit. Turn sharing off and close automatic CUDA clients before moving or removing the kit. If you switch versions this way, use **Applications** to turn sharing back on after the new check passes.

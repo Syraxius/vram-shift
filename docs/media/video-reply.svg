@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 347" width="900" height="347" role="img">
-<title>How long until the LLM starts replying during a video render?</title>
+<title>How long do you wait for an answer while rendering?</title>
 <desc>Median wait for the first token. Waiting for Wan to finish took 154.03 s. Pausing Wan took 4.62 s. The render took 8.91 s longer. With no questions, managed Wan took 6.3% longer than Wan alone. Target below 5%.</desc>
 <rect width="900" height="347" rx="18" fill="#0e1e31"/>
 <g font-family="Segoe UI, Arial, Liberation Sans, sans-serif">
-<text x="30" y="46" font-size="25" fill="#f2f7ff" text-anchor="start" font-weight="700">How long until the LLM starts replying during a video render?</text>
+<text x="30" y="46" font-size="25" fill="#f2f7ff" text-anchor="start" font-weight="700">How long do you wait for an answer while rendering?</text>
 <text x="30" y="82" font-size="18" fill="#b3c7de" text-anchor="start" font-weight="400">Windows RTX 4090  ·  Wan + Glimmer 131K  ·  10 runs per mode  ·  Build d433ab5</text>
 <path d="M292.0 103V211" stroke="#2a4059"/>
 <text x="292.0" y="235" font-size="16" fill="#b3c7de" text-anchor="middle" font-weight="400">0 s</text>

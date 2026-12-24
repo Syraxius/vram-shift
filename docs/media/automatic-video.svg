@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 368" width="900" height="368" role="img">
+<title>One video and four coding requests on an 8 GB GPU</title>
+<desc>Average time to four replies · 5.85 s     To all replies and video · 26.23 s Each run starts when the video is submitted. Direct controls failed before sampling.</desc>
+<rect width="900" height="368" rx="18" fill="#0e1e31"/>
+<g font-family="Segoe UI, Arial, Liberation Sans, sans-serif">
+<text x="30" y="46" font-size="25" fill="#f2f7ff" text-anchor="start" font-weight="700">One video and four coding requests on an 8 GB GPU</text>
+<text x="30" y="79" font-size="18" fill="#b3c7de" text-anchor="start" font-weight="400">Linux  ·  RTX 4070 Laptop 8 GB  ·  Qwen3 4B, four 8K slots  ·  ComfyUI Wan 2.1</text>
+<rect x="30" y="105.00" width="15.00" height="15.00" rx="5" fill="#b3a6ff"/>
+<text x="53" y="119" font-size="17" fill="#b3c7de" text-anchor="start" font-weight="400">Video starts</text>
+<rect x="330" y="105.00" width="15.00" height="15.00" rx="5" fill="#58e6ca"/>
+<text x="353" y="119" font-size="17" fill="#b3c7de" text-anchor="start" font-weight="400">Four replies</text>
+<rect x="570" y="105.00" width="15.00" height="15.00" rx="5" fill="#79b0ff"/>
+<text x="593" y="119" font-size="17" fill="#b3c7de" text-anchor="start" font-weight="400">Same video resumes</text>
+<path d="M124.0 142V246" stroke="#2a4059"/>
+<text x="124.0" y="270" font-size="16" fill="#b3c7de" text-anchor="middle" font-weight="400">0 s</text>
+<path d="M229.0 142V246" stroke="#2a4059"/>
+<text x="229.0" y="270" font-size="16" fill="#b3c7de" text-anchor="middle" font-weight="400">5 s</text>
+<path d="M334.0 142V246" stroke="#2a4059"/>
+<text x="334.0" y="270" font-size="16" fill="#b3c7de" text-anchor="middle" font-weight="400">10 s</text>
+<path d="M439.0 142V246" stroke="#2a4059"/>
+<text x="439.0" y="270" font-size="16" fill="#b3c7de" text-anchor="middle" font-weight="400">15 s</text>
+<path d="M544.0 142V246" stroke="#2a4059"/>
+<text x="544.0" y="270" font-size="16" fill="#b3c7de" text-anchor="middle" font-weight="400">20 s</text>
+<path d="M649.0 142V246" stroke="#2a4059"/>
+<text x="649.0" y="270" font-size="16" fill="#b3c7de" text-anchor="middle" font-weight="400">25 s</text>
+<path d="M754.0 142V246" stroke="#2a4059"/>
+<text x="754.0" y="270" font-size="16" fill="#b3c7de" text-anchor="middle" font-weight="400">30 s</text>
+<text x="30" y="178" font-size="19" fill="#f2f7ff" text-anchor="start" font-weight="600">Run 1</text>
+<rect x="125.0" y="155.00" width="245.90" height="33.00" rx="5" fill="#b3a6ff"/>
+<rect x="372.90185" y="155.00" width="111.95" height="33.00" rx="5" fill="#58e6ca"/>
+<rect x="486.84827000000007" y="155.00" width="160.00" height="33.00" rx="5" fill="#79b0ff"/>
+<text x="428.87506" y="178" font-size="17" fill="#0d2032" text-anchor="middle" font-weight="700">5.43 s</text>
+<text x="870" y="178" font-size="20" fill="#f2f7ff" text-anchor="end" font-weight="700">24.94 s</text>
+<text x="30" y="228" font-size="19" fill="#f2f7ff" text-anchor="start" font-weight="600">Run 2</text>
+<rect x="125.0" y="205.00" width="278.25" height="33.00" rx="5" fill="#b3a6ff"/>
+<rect x="405.24521000000004" y="205.00" width="129.78" height="33.00" rx="5" fill="#58e6ca"/>
+<rect x="537.0242000000001" y="205.00" width="163.63" height="33.00" rx="5" fill="#79b0ff"/>
+<text x="470.134705" y="228" font-size="17" fill="#0d2032" text-anchor="middle" font-weight="700">6.28 s</text>
+<text x="870" y="228" font-size="20" fill="#f2f7ff" text-anchor="end" font-weight="700">27.51 s</text>
+<text x="30" y="313" font-size="20" fill="#58e6ca" text-anchor="start" font-weight="700">Average time to four replies · 5.85 s     To all replies and video · 26.23 s</text>
+<text x="30" y="345" font-size="17" fill="#b3c7de" text-anchor="start" font-weight="400">Direct launch ran out of VRAM before sampling. Both runs above used VRAMShift.</text>
+</g>
+</svg>

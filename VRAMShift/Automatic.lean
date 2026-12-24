@@ -1,3 +1,5 @@
+import VRAMShift.Pacing
+
 /- OS locks supply mutual exclusion. Both workers use the tables emitted from
    this module. The driver must attest to parking and restoration. -/
 namespace VRAMShift.Automatic

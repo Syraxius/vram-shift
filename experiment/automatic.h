@@ -9,6 +9,15 @@
 #define auto_scratch_cap 67108864ull
 #define auto_scratch_quantum 2097152ull
 #define auto_drift 33554432ull
+#ifdef VRAMSHIFT_GRAPH_PACING
+#define pace_tick 16u
+#define pace_window 64u
+#define pace_side 2305843009213693952ull
+#define pace_reference 192u
+#define pace_trial 512u
+#define pace_cool 2000u
+static const unsigned pace_candidate[] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
+#endif
 static const unsigned auto_active_request[] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0};
 static const unsigned auto_active_step[] = {0, 1, 0, 2, 0, 1, 0, 1, 0, 1, 0, 2, 0, 1, 0, 0};
 static const unsigned auto_active_accept[] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};

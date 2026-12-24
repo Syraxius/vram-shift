@@ -12,7 +12,7 @@ from tools.replay_fanout import (MUSE, WORKERS, finish, guards, immediate, paire
                                  pressure_checks, same_server, shared_pool)
 
 with patch.object(sys, "path", [str(Path(__file__).resolve().parents[1]/"experiment"), *sys.path]):
-    from auto_fanout import burst, model_digest, prompt, server_options, verify_context
+    from auto_fanout import burst, model_digest, parse_waits, prompt, server_options, verify_context
     from oversize_probe import measure
 
 
@@ -42,6 +42,24 @@ class LocalFanout(unittest.TestCase):
             self.assertEqual(reply["n"], 128)
         self.assertEqual(len({r["input"] for r in replies}), 4)
         self.assertNotEqual(prompt(0, 0), prompt(0, 1))
+
+    def test_crossover_requires_correct_starts_and_bounded_waits(self):
+        self.assertEqual(parse_waits(b"VSPACING 2B 0\nVSPACING 2B 64\n", "2B"), [64])
+        for text in (b"", b"VSPACING 1A 0", b"VSPACING 2B 1",
+                     b"VSPACING 2B 0\nVSPACING 2B 65", b"VSPACING 2B 0\nVSPACING 2B 0"):
+            with self.assertRaises(RuntimeError):
+                parse_waits(text, "2B")
+        with self.assertRaises(RuntimeError):
+            parse_waits(b"VSPACING 1A 0\nVSPACING 1A 1", "1A")
+
+    def test_uneven_work_is_not_padded_or_reassigned(self):
+        rows = burst([8200, 8201], 1, False, 1,
+                     lambda p, text, n, slot: dict(input=text, output=n, slot=slot), uneven=True)
+        self.assertEqual([r["generated"] for r in rows], [64, 256, 96, 160])
+        self.assertEqual([r["output"] for r in rows], [64, 256, 96, 160])
+        self.assertEqual([r["server"] for r in rows], [0, 1, 0, 1])
+        self.assertTrue(all(r["slot"] == 0 and r["input"].count("queue.submit") == 48 for r in rows))
+        self.assertNotEqual(rows[0]["input"], prompt(0, 0, True))
 
     def test_context_pool_does_not_multiply_with_slots(self):
         cfg = SimpleNamespace(shared_kv=True, context_pool=131072, mmproj=None, lora=None)

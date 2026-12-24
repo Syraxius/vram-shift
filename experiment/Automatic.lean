@@ -13,6 +13,16 @@ def main : IO Unit := do
   IO.println s!"#define auto_scratch_cap {scratchCap}ull"
   IO.println s!"#define auto_scratch_quantum {scratchQuantum}ull"
   IO.println s!"#define auto_drift {sampleDrift}ull"
+  IO.println "#ifdef VRAMSHIFT_GRAPH_PACING"
+  IO.println s!"#define pace_tick {VRAMShift.Pacing.tick}u"
+  IO.println s!"#define pace_window {VRAMShift.Pacing.window}u"
+  IO.println s!"#define pace_side {VRAMShift.Pacing.side}ull"
+  IO.println s!"#define pace_reference {VRAMShift.Pacing.reference}u"
+  IO.println s!"#define pace_trial {VRAMShift.Pacing.trial}u"
+  IO.println s!"#define pace_cool {VRAMShift.Pacing.cool}u"
+  IO.println ("static const unsigned pace_candidate[] = {" ++ String.intercalate ", "
+    ((fourFlags VRAMShift.Pacing.candidate).map toString) ++ "};")
+  IO.println "#endif"
   for (name, values) in [("active_request", fourFlags activeRequest), ("active_step", activeTable),
                          ("active_accept", fourFlags activeAccept), ("demand_due", fourFlags demandDue), ("standby", standbyTable),
                          ("share_here", fourFlags shareHere), ("initial_probe", fourFlags initialProbe),

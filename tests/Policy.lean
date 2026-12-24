@@ -226,6 +226,12 @@ example : (Balance.choose ⟨4000,8000,8⟩
 #guard Automatic.room (8*1024^3) (3584*1024^2)
 #guard !Automatic.room (8*1024^3) (3584*1024^2+1)
 #guard !Automatic.room 0 0
+#guard Pacing.delay true true true false 64 == 64
+#guard Pacing.delay true true true true 64 == 0
+#guard Pacing.delay true false true false 65 == 0
+#guard Pacing.delay true true false false 65 == 0
+#guard Pacing.faster 10 21 256 512
+#guard !Pacing.faster 10 20 256 512
 #guard Automatic.activeRequest false true true true
 #guard !Automatic.activeRequest false true true false
 #guard !Automatic.activeRequest true true true true

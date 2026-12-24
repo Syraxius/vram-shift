@@ -244,6 +244,14 @@ class AutomaticLinux(unittest.TestCase):
                             "-ldl", "-pthread", "-o", binary], cwd=ROOT, check=True)
             subprocess.run([binary], timeout=8, cwd=temp, check=True)
 
+    def test_graph_pacing(self):
+        with tempfile.TemporaryDirectory() as temp:
+            binary = Path(temp)/"pacing"
+            subprocess.run(["cc", "-std=gnu11", "-O2", "-Wall", "-Wextra", "-Werror",
+                            "tests/auto_pacing_stub.c", "-ldl", "-pthread", "-o", binary],
+                           cwd=ROOT, check=True)
+            subprocess.run([binary], timeout=8, cwd=temp, check=True)
+
     def test_gate_with_fake_driver(self):
         with tempfile.TemporaryDirectory() as temp:
             base = Path(temp)

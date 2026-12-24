@@ -217,7 +217,7 @@ static void admit_call(int may_write) {
     ReleaseSRWLockExclusive(&gate);
 }
 
-enum CallType { CALL_RANGE, CALL_OPAQUE, CALL_GROW, CALL_CAPTURE };
+enum CallType { CALL_RANGE, CALL_OPAQUE, CALL_GROW, CALL_CAPTURE, CALL_GRAPH };
 #ifdef NVSB_APP
 /* Snapshotted only at a drained single-device sample. */
 static size_t auto_gran;
@@ -226,6 +226,13 @@ static void begin_observed(int may_write, enum CallType kind, size_t allocation)
     START(entry_time);
     AcquireSRWLockExclusive(&gate);
     END(entry_time, gate);
+#ifdef VRAMSHIFT_GRAPH_PACING
+    if (kind == CALL_GRAPH && automatic && running && !incompatible && !probing &&
+        !captures && !capture_held && !calls && (seat == 1 || seat == 2)) {
+        DWORD delay = pace_delay(GetTickCount64());
+        if (delay) SleepConditionVariableSRW(&changed, &gate, delay, 0);
+    }
+#endif
     /* Give queued GPU work one short chance to drain. A timeout, a
        spurious wake or a racing retry MUST let this call through if still
        running. A graph may depend on precisely this host submission. */
@@ -299,9 +306,23 @@ WRAP(LaunchCooperativeKernel,(CUfunction f,unsigned x,unsigned y,unsigned z,unsi
 WRAP(LaunchKernel,(CUfunction f,unsigned x,unsigned y,unsigned z,unsigned a,unsigned b,unsigned c,
                   unsigned m,CUstream s,void **p,void **e),(f,x,y,z,a,b,c,m,s,p,e))
 WRAP(LaunchKernelEx,(const CUlaunchConfig *config,CUfunction f,void **p,void **e),(config,f,p,e))
+#ifdef VRAMSHIFT_GRAPH_PACING
+static PFN_cuGraphLaunch thread_GraphLaunch;
+static CUresult CUDAAPI per_thread_GraphLaunch(CUgraphExec g, CUstream s) {
+    begin_observed(1, CALL_GRAPH, 0);
+    CUresult result = thread_GraphLaunch(g, s);
+    leave();
+    return result;
+}
+#else
 THREAD_WRAP(GraphLaunch,(CUgraphExec g,CUstream s),(g,s))
+#endif
 static CUresult CUDAAPI track_GraphLaunch(CUgraphExec g, CUstream s) {
+#ifdef VRAMSHIFT_GRAPH_PACING
+    begin_observed(1, CALL_GRAPH, 0);
+#else
     enter();
+#endif
     CUresult rc = real_GraphLaunch(g, s);
     if (rc == CUDA_SUCCESS) InterlockedIncrement64(&graphs);
     leave();

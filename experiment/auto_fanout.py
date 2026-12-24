@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 import threading
@@ -46,13 +47,20 @@ TASKS = (
 )
 
 
-def prompt(index, wave):
+UNEVEN = (64, 256, 96, 160)
+
+
+def prompt(index, wave, uneven=False):
+    trace = ""
+    if uneven:
+        calls = [f'queue.submit("project_{i % 6}", {1 + (i * 13 + wave) % 37})' for i in range(48)]
+        trace = "\n".join(["\n# Example workload", "queue = WorkQueue()", *calls, "queue.start(12)\n"])
     return ("You are one of four engineers working on a local scheduler. "
             "Work independently on your assigned task. Return only your work product.\n"
-            f"File queue_{wave}.py\n{SOURCE}\nAssignment: {TASKS[index]}\nAnswer:\n")
+            f"File queue_{wave}.py\n{SOURCE}{trace}\nAssignment: {TASKS[index]}\nAnswer:\n")
 
 
-def burst(ports, wave, serial, slots, request=measure):
+def burst(ports, wave, serial, slots, request=measure, *, uneven=False):
     # Time from one common release instant to each streamed output and completion.
     zero = []
     jobs = len(TASKS)
@@ -60,11 +68,15 @@ def burst(ports, wave, serial, slots, request=measure):
 
     def task(index):
         who = index % len(ports)
-        text = prompt(index, wave)
+        text = prompt(index, wave, uneven)
+        count = UNEVEN[index] if uneven else 128
         if barrier:
             barrier.wait(timeout=10)
         offset = (time.perf_counter() - zero[0]) * 1000
-        reply = request(ports[who], text, 128, slot=(index // len(ports)) % slots)
+        reply = request(ports[who], text, count, slot=(index // len(ports)) % slots)
+        if uneven:
+            # measure() rejects streams missing even one token.
+            reply["generated"] = count
         return dict(server=who, task=index, offset=round(offset, 3), **reply)
 
     if serial:
@@ -110,6 +122,33 @@ def verify_context(props, slots, window):
         raise RuntimeError("Server reported different slot or context limits")
 
 
+def crossover(ports, root, clients, slots, uneven, order, states):
+    # Keep both servers alive, prime both, then alternate treatments.
+    # Each pair of consecutive bursts receives identical prompts.
+    prime = [measure(port, "Write a function to reverse an array.", 32, slot=0) for port in ports]
+    history = [states()]
+    direct = not history[0]
+    batches = []
+    waits = []
+    for wave, arm in enumerate(order, 1):
+        time.sleep(.25)
+        code = f"{wave}{arm}"
+        if not direct:
+            (root/"graph-trial").write_text(code, encoding="ascii")
+        batches.append(burst(ports, (wave-1)//2, False, slots, uneven=uneven))
+        history.append(states())
+        waits.append([] if direct else [parse_waits(log.read_bytes(), code) for _, _, log in clients])
+    return dict(order=order, prime=prime, history=history, batches=batches, waits=waits)
+
+
+def parse_waits(log, code):
+    marks = [int(n) for n in re.findall(b"VSPACING " + code.encode("ascii") + rb" (\d+)", log)]
+    if (not marks or marks[0] != 0 or any(not 1 <= n <= 64 for n in marks[1:])
+            or (code[1] == "A" and len(marks) != 1)):
+        raise RuntimeError("Missing phase acknowledgement or invalid wait")
+    return marks[1:]
+
+
 def run(cfg, folder):
     model = model_digest(cfg.model, cfg.expect_model)
     binary = model_digest(cfg.server, None)
@@ -143,18 +182,22 @@ def run(cfg, folder):
         launch_ms = round(1000 * (time.perf_counter() - start), 3)
         if cfg.delay_ms:
             time.sleep(cfg.delay_ms / 1000)
-        history = [states()]
-        batches = []
-        for wave in range(2):
-            batches.append(burst(ports, wave, cfg.serial, slots))
-            history.append(states())
+        if cfg.crossover:
+            result = crossover(ports, root, clients, slots, cfg.uneven, cfg.crossover, states)
+        else:
+            history = [states()]
+            batches = []
+            for wave in range(2):
+                batches.append(burst(ports, wave, cfg.serial, slots, uneven=cfg.uneven))
+                history.append(states())
+            result = dict(history=history, batches=batches)
         if any(p.poll() is not None for p, _, _ in clients):
             raise RuntimeError("A server exited during the burst")
         return dict(library=profile, model_sha256=model, server_sha256=binary, slots=slots,
                     servers=len(ports), serial=cfg.serial, context_pool=context, slot_context=window,
                     shared_kv=cfg.shared_kv, projector=bool(cfg.mmproj), adapter=bool(cfg.lora),
-                    launch_ms=launch_ms, delay_ms=cfg.delay_ms, history=history,
-                    warmups=warmups, batches=batches)
+                    launch_ms=launch_ms, delay_ms=cfg.delay_ms,
+                    warmups=warmups, **result)
     finally:
         for p, _, _ in reversed(clients):
             if p.poll() is None:
@@ -180,7 +223,14 @@ if __name__ == "__main__":
     parser.add_argument("--mmproj", type=lambda s: Path(s).resolve(strict=True))
     parser.add_argument("--lora", type=lambda s: Path(s).resolve(strict=True))
     parser.add_argument("--serial", action="store_true")
+    parser.add_argument("--uneven", action="store_true",
+                        help="Include a longer queue log with 64, 256, 96 and 160 token replies")
     parser.add_argument("--single-slot", action="store_true")
     parser.add_argument("--delay-ms", type=int, default=400, choices=(0, 400))
+    parser.add_argument("--crossover", choices=("ABBABAAB", "BAABABBA"),
+                        help="Alternate control A and graph pacing B, or repeat the inputs twice with --native")
+    args = parser.parse_args()
+    if args.crossover and (args.servers != 2 or args.serial):
+        parser.error("Crossover requires two concurrent servers")
     with tempfile.TemporaryDirectory() as tmp:
-        print(json.dumps(run(parser.parse_args(), Path(tmp))))
+        print(json.dumps(run(args, Path(tmp))))

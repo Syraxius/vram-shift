@@ -20,7 +20,8 @@ def check_reply(reply, tokens):
     require(re.fullmatch("[0-9a-f]{64}", reply["digest"]))
 
 
-def validate(row, worker, servers, slots, serial=False, delay=400, model=QWEN):
+def validate(row, worker, servers, slots, serial=False, delay=400, model=QWEN, *,
+             lengths=None, prompt_lengths=PROMPT_TOKENS, primed=False):
     # Early Qwen3 runs checked the file in the launcher. The later runner
     # records the model fingerprint too. Require it for the Glimmer trials.
     require(model in (QWEN, MUSE) and row.get("model_sha256", QWEN) == model)
@@ -34,7 +35,9 @@ def validate(row, worker, servers, slots, serial=False, delay=400, model=QWEN):
     for burst in row["batches"]:
         require(len(burst) == 4)
         for i, reply in enumerate(burst):
-            check_reply(reply, PROMPT_TOKENS[i] + extra)
+            check_reply(reply, prompt_lengths[i] + extra)
+            if lengths is not None:
+                require(reply["generated"] == lengths[i])
             require(reply["task"] == i and reply["server"] == i % servers)
             require(math.isfinite(reply["offset"]) and reply["offset"] >= 0)
             if serial and i:
@@ -48,7 +51,8 @@ def validate(row, worker, servers, slots, serial=False, delay=400, model=QWEN):
     elif servers == 1:
         require(history == [[["active", 1]]] * 3)
     else:
-        require(history[0] == [["parked", 1], ["active", 1]])
+        initial = ["active", 2] if primed else ["parked", 1]
+        require(history[0] == [initial, ["active", 1]])
         for before, after in zip(history, history[1:]):
             require(len(after) == servers and any(stage == "active" for stage, _ in after))
             for (_, a), (stage, b) in zip(before, after):

@@ -189,6 +189,10 @@ static int ordinary_waiter(void) {
 #endif
 }
 
+#ifdef VRAMSHIFT_GRAPH_PACING
+#include "auto_pacing.h"
+#endif
+
 /* An offer is only an invitation to try. It never authorizes a CUDA
  * submission. The joiner must still obtain the lease and a free slot. */
 static int joining(void) {
@@ -315,6 +319,9 @@ static void release_capture(void) {
 }
 
 static void drop_seat(void) {
+#ifdef VRAMSHIFT_GRAPH_PACING
+    pace_close();
+#endif
     scratch_left = 0;
     finish_admission();
     end_offer();
@@ -349,6 +356,9 @@ static int room_for_growth(void) {
         if (active_probe.sample.peak) active_probe.changed = 1;
         return 1;
     }
+#ifdef VRAMSHIFT_GRAPH_PACING
+    pace_close();
+#endif
     scratch_left = 0;
     solo = 1;
     AutoFile other = seats[2-seat];

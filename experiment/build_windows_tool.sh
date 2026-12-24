@@ -27,6 +27,16 @@ if [[ " $* " == *" --inference "* ]]; then
         -DNVSB_INFERENCE -I"$mh/include" -c experiment/live_windows.c -o build/inference.obj
     zig cc -target x86_64-windows-gnu -O2 -shared build/inference.obj \
         "$mh"/src/{buffer,hook,trampoline,hde/hde64}.c -lshell32 -o build/nvsb-inference.dll
+    if [[ " $* " == *" --graph-pacing "* || " $* " == *" --graph-crossover "* ]]; then
+        test_flags=(-DVRAMSHIFT_GRAPH_PACING)
+        if [[ " $* " == *" --graph-crossover "* ]]; then
+            test_flags+=(-DVRAMSHIFT_GRAPH_CROSSOVER)
+        fi
+        zig cc -target x86_64-windows-gnu -std=gnu11 -O2 -g0 -Wall -Wextra -Werror -I"$include" \
+            -DNVSB_INFERENCE -DNVSB_APP "${test_flags[@]}" -I"$mh/include" -c experiment/live_windows.c -o build/pacing.obj
+        zig cc -target x86_64-windows-gnu -O2 -shared build/pacing.obj \
+            "$mh"/src/{buffer,hook,trampoline,hde/hde64}.c -lshell32 -o build/nvsb-pacing.dll
+    fi
     if [[ " $* " == *" --trace-copies "* ]]; then
         zig cc -target x86_64-windows-gnu -std=gnu11 -O2 -g0 -Wall -Wextra -Werror -I"$include" \
             -DNVSB_INFERENCE -DNVSB_APP -DVRAMSHIFT_TRACE_COPIES -I"$mh/include" -c experiment/live_windows.c -o build/trace-copies.obj

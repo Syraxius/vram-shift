@@ -85,6 +85,16 @@ static void link_driver(void) {
 static int enter_driver(unsigned index, uint64_t allocation) {
     pthread_once(&linked, link_driver);
     if (child || depth++) return 1;
+#ifdef VRAMSHIFT_GRAPH_PACING
+    if (index == I_cuGraphLaunch || index == I_cuGraphLaunch_ptsz) {
+        pthread_mutex_lock(&gate);
+        unsigned delay = 0;
+        if (ready && !closed && !pinned && !ended && !captures && !capture_held && !calls && !requested)
+            delay = pace_delay(now_ms());
+        pthread_mutex_unlock(&gate);
+        if (delay) usleep(1000u * delay);
+    }
+#endif
     /* The first successful context operation opens the stripes. Capture,
        symbol resolution, growth and opaque lifetimes always take gate. */
     if (index < I_cuGetProcAddress && api[index].kind <= CONTEXT &&

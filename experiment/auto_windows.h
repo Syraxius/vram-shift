@@ -34,13 +34,18 @@ static int restore_fits(void) {
     if (!context || real_CtxPushCurrent(context) != CUDA_SUCCESS) return 0;
     CUresult rc = real_MemGetInfo(&available, &total);
     CUDA(real_CtxPopCurrent(&popped));
-    return popped == context && rc == CUDA_SUCCESS && warm_fits(&warm, total, available);
+    if (popped != context || rc != CUDA_SUCCESS || !warm_fits(&warm, total, available)) return 0;
+    uint64_t spare = available - warm.peak - auto_margin / 2;
+    if (scratch_left > spare) scratch_left = spare;
+    return 1;
 }
 
 static void reopen_idle_windows(void) {
-    CUcontext popped;
-    CUDA(real_CtxPopCurrent(&popped));
-    if (popped != context) fault("idle-context", -1);
+    if (count) {
+        CUcontext popped;
+        CUDA(real_CtxPopCurrent(&popped));
+        if (popped != context) fault("idle-context", -1);
+    }
     running = 1;
     WakeAllConditionVariable(&changed);
 }
@@ -66,6 +71,7 @@ static void next_automatic(int phase, char *line, size_t cap) {
         if (owns_lease) {
             if (phase == PARKED && auto_release[owns_lease + 2 * (phase == PARKED)]) {
                 show_state("parked", bytes >> 20);
+                signal_interest(&warm);
                 while (!end_turn()) Sleep(100);
                 owns_lease = 0;
                 parked_at = GetTickCount64();
@@ -132,7 +138,12 @@ static void next_automatic(int phase, char *line, size_t cap) {
                 if (reported != used) show_state("active", used);
                 reported = used;
             }
-            int waiting = contended();
+            /* During runtime initialization the GPU can be quiet while the
+               loader is still on the CPU. Do not spend a standby probe
+               until the heap has a measurable working set. */
+            int regular = ordinary_waiter();
+            int interest_now = reported != SIZE_MAX && reported && joining();
+            int waiting = regular || interest_now;
             if (cached && auto_trim[(phase == ACTIVE) + 2 * !waiting +
                     4 * (GetTickCount64() - active_since >= auto_cache_ms)] &&
                 TryAcquireSRWLockExclusive(&heap)) {
@@ -150,7 +161,7 @@ static void next_automatic(int phase, char *line, size_t cap) {
             U64 now = GetTickCount64();
             int idle = !calls && now - last >= auto_idle_ms[2 * rested];
             ReleaseSRWLockShared(&gate);
-            if (auto_due[1 + 2 * (now - active_since >= quantum) + 4 * idle]) break;
+            if (auto_demand_due[regular + 2 * interest_now + 4 * (now - active_since >= quantum) + 8 * idle]) break;
         }
         op = "pause";
     }

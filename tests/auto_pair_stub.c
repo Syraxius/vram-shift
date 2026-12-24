@@ -64,8 +64,48 @@ static void idle_samples(void) {
     assert(!s.proven);
 }
 
+static void scratch_bounds(void) {
+    const uint64_t g = 1ull << 30, q = auto_scratch_quantum;
+    WarmSample s = {8*g, 3*g, 0};
+    assert(!scratch_limit(&s));
+    s.proven = 1;
+    assert(scratch_limit(&s) == 64ull << 20);
+    s.peak = (s.total - auto_margin)/2;
+    assert(!scratch_limit(&s));
+    --s.peak;
+    assert(scratch_limit(&s) == 1);
+    s.total = auto_margin-1;
+    assert(!scratch_limit(&s));
+    uint64_t left = auto_scratch_cap;
+    assert(!debit_scratch(&left, 0, q) && !debit_scratch(&left, 1, 0));
+    assert(!debit_scratch(&left, UINT64_MAX, q) && !debit_scratch(&left, 1, UINT64_MAX));
+    assert(left == auto_scratch_cap);
+    for (uint64_t unit = 0; unit <= 17; ++unit)
+        for (uint64_t initial = 0; initial <= 65; ++initial)
+            for (uint64_t n = 0; n <= 67; ++n) {
+                left = initial;
+                uint64_t rounded = unit;
+                if (unit) while (rounded < n) rounded += unit;
+                int accepted = unit && n && rounded <= initial;
+                assert(debit_scratch(&left, n, unit) == accepted);
+                assert(left == (accepted ? initial - rounded : initial));
+            }
+    MemoryV2 v = {0, 8*g, g/2, 4*g, 4*g};
+    assert(usable_memory(v).total == 8*g - g/2);
+    v.used -= g/2;
+    assert(usable_memory(v).used == v.used && usable_memory(v).free == v.free);
+    ++v.used;
+    assert(!usable_memory(v).total);
+    v.reserved = UINT64_MAX;
+    assert(!usable_memory(v).total);
+    v.reserved = g/2;
+    v.free = 8*g;
+    assert(!usable_memory(v).total);
+}
+
 int main(void) {
     sizes();
+    scratch_bounds();
     idle_samples();
     directory_fd = open(".", O_DIRECTORY | O_CLOEXEC | O_RDONLY);
     assert(directory_fd >= 0);
@@ -110,17 +150,34 @@ int main(void) {
     int competing = AUTO_OPEN("waiters");
     WarmSample measured = {8ull << 30, 3ull << 30, 1};
     assert(!acquire(observer, 0, 0) && !joining() && !share_here(&measured));
+    assert(standby_action(1) == STAY);
+    signal_interest(&measured);
+    assert(!FILE_OK(interest)); /* A cold dual owner cannot invite itself. */
     assert(acquire(ask, 1, 0) && joining() && waiting());
+    assert(standby_action(0) == STAY && standby_action(1) == INVITE);
     assert(!share_here(&warm) && !acquire(b, 1, 0));
     assert(acquire(competing, 0, 0) && !share_here(&measured));
+    assert(standby_action(0) == PARK && standby_action(1) == PARK);
     assert(release_file(competing) && release_file(ask) && !share_here(&measured));
     assert(!acquire(a, 1, 0) && !acquire(b, 1, 0));
     assert(acquire(ask, 1, 0) && share_here(&measured));
     assert(seat == 1 && !both && !may_sample());
+    assert(scratch_left == auto_scratch_cap);
+    assert(can_capture() && !use_scratch(1, 1));
+    release_capture();
+    assert(use_scratch(1, 2) && scratch_left == auto_scratch_cap - 2);
+    assert(!use_scratch(auto_scratch_cap, 1));
     assert(acquire(observer, 0, 0) && !waiting());
     assert(!acquire(a, 1, 0) && acquire(b, 1, 0));
     assert(!acquire(writer, 1, 0));
     assert(release_file(b) && release_file(reader) && end_turn());
+    assert(release_file(ask));
+    signal_interest(&warm);
+    assert(!FILE_OK(interest));
+    signal_interest(&measured);
+    assert(FILE_OK(interest) && !acquire(ask, 0, 0) && !ordinary_waiter());
+    withdraw_interest();
+    assert(acquire(ask, 0, 0));
     close(competing);
     close(ask);
     close(observer);
@@ -148,6 +205,7 @@ int main(void) {
 
     /* A concurrent allocator either obtains both slots or waits. */
     assert(!room_for_growth() && waiting() && solo);
+    assert(!scratch_left && !use_scratch(1, 1));
     assert(release_file(b) && release_file(reader));
     assert(room_for_growth() && !waiting() && seat == 3);
     assert(!acquire(a, 1, 0) && !acquire(b, 1, 0));
@@ -166,7 +224,7 @@ int main(void) {
         assert(warm.proven == round);
         assert(end_turn() && take_turn());
     }
-    assert(seat && !may_sample() && !solo);
+    assert(seat && !may_sample() && !solo && !scratch_left);
     assert(end_turn());
     close(reader); close(writer); close(a); close(b); close(transition); close(guard);
     detach_files();

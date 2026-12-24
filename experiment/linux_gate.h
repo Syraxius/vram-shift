@@ -15,6 +15,8 @@ typedef void *P;
 typedef float F;
 typedef struct { char bytes[64]; } Block;
 
+#define VMM_API API
+#define SIZED_API API
 #define API(name, params, args) int name params;
 #include "cuda_abi.inc"
 #undef API
@@ -47,7 +49,7 @@ static pthread_mutex_t gate = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t changed = PTHREAD_COND_INITIALIZER;
 static _Thread_local unsigned depth;
 static unsigned calls, captures, pending;
-static int closed, ready, pinned, child, ended, requested;
+static int closed, ready, pinned, child, ended, requested, sized_allocation;
 enum { DEINITIALIZED = 4 };
 static uint64_t activity;
 
@@ -80,7 +82,7 @@ static void link_driver(void) {
     }
 }
 
-static int enter_driver(unsigned index) {
+static int enter_driver(unsigned index, uint64_t allocation) {
     pthread_once(&linked, link_driver);
     if (child || depth++) return 1;
     /* The first successful context operation opens the stripes. Capture,
@@ -97,7 +99,9 @@ static int enter_driver(unsigned index) {
             continue;
         }
         if ((api[index].kind == BEGIN_CAPTURE && !can_capture()) ||
-            (api[index].growth && !room_for_growth())) {
+            (api[index].growth &&
+             !(allocation && !captures && !pinned && use_scratch(allocation, auto_scratch_quantum)) &&
+             !room_for_growth())) {
             pthread_mutex_unlock(&gate);
             usleep(5000);
             pthread_mutex_lock(&gate);
@@ -142,7 +146,11 @@ static int leave_driver(unsigned i, int rc) {
     pthread_mutex_lock(&gate);
     if (!rc) {
         switch (api[i].kind) {
-        case CONTEXT: ready = 1; break;
+        case CONTEXT:
+            if (i == I_cuMemAlloc || i == I_cuMemAlloc_v2 || i == I_cuMemCreate)
+                sized_allocation = 1;
+            ready = 1;
+            break;
         case BEGIN_CAPTURE: ++captures; break;
         case END_CAPTURE: if (captures) --captures; break;
         case PIN: pinned = 1; break;
@@ -155,15 +163,25 @@ static int leave_driver(unsigned i, int rc) {
     return rc;
 }
 
-#define API(name, params, args) \
+#undef VMM_API
+#undef SIZED_API
+/* Charge even host-targeted handles as device memory. Do not inspect
+ * application-owned property pointers or assume a particular ABI layout. */
+#define VMM_API(name, params, args) DRIVER_CALL(name, params, args, a2 && !a3 ? a1 : 0)
+#define SIZED_API(name, params, args) DRIVER_CALL(name, params, args, a1)
+#define API(name, params, args) DRIVER_CALL(name, params, args, 0)
+#define DRIVER_CALL(name, params, args, allocation) \
     int name params { \
-        if (!enter_driver(I_##name)) return DEINITIALIZED; \
+        if (!enter_driver(I_##name, allocation)) return DEINITIALIZED; \
         void *fn = api[I_##name].target; \
         int rc = fn ? ((int (*)params)fn) args : 801; \
         return leave_driver(I_##name, rc); \
     }
 #include "cuda_abi.inc"
 #undef API
+#undef SIZED_API
+#undef VMM_API
+#undef DRIVER_CALL
 
 static int wrap_result(unsigned i, const char *name, int rc, void **result) {
     if (!rc && result && *result) {
@@ -188,14 +206,14 @@ static int wrap_result(unsigned i, const char *name, int rc, void **result) {
 }
 
 int cuGetProcAddress(const char *name, void **out, int version, W flags) {
-    if (!enter_driver(I_cuGetProcAddress)) return DEINITIALIZED;
+    if (!enter_driver(I_cuGetProcAddress, 0)) return DEINITIALIZED;
     int (*get)(const char *, void **, int, W) = api[I_cuGetProcAddress].target;
     int rc = get ? get(name, out, version, flags) : 801;
     return wrap_result(I_cuGetProcAddress, name, rc, out);
 }
 
 int cuGetProcAddress_v2(const char *name, void **out, int version, W flags, int *status) {
-    if (!enter_driver(I_cuGetProcAddress_v2)) return DEINITIALIZED;
+    if (!enter_driver(I_cuGetProcAddress_v2, 0)) return DEINITIALIZED;
     int (*get)(const char *, void **, int, W, int *) = api[I_cuGetProcAddress_v2].target;
     int rc = get ? get(name, out, version, flags, status) : 801;
     return wrap_result(I_cuGetProcAddress_v2, name, rc, out);

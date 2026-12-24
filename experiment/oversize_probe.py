@@ -48,11 +48,14 @@ def validation_prompts():
     ]
 
 
-def measure(port, prompt, count):
-    data = json.dumps(dict(prompt=prompt, n_predict=count, cache_prompt=False, seed=42,
-                           temperature=0, ignore_eos=True, return_tokens=True, stream=True))
+def measure(port, prompt, count, *, slot=None):
+    params = dict(prompt=prompt, n_predict=count, cache_prompt=False, seed=42,
+                  temperature=0, ignore_eos=True, return_tokens=True, stream=True)
+    if slot is not None:
+        params["id_slot"] = slot
+    data = json.dumps(params)
     headers = {"Content-Type": "application/json", "Connection": "close"}
-    if key := os.environ.get("LLAMA_API_KEY"):
+    if slot is None and (key := os.environ.get("LLAMA_API_KEY")):
         headers["Authorization"] = "Bearer " + key
     client = http.client.HTTPConnection("127.0.0.1", port, timeout=120)
     tokens = []
@@ -73,6 +76,8 @@ def measure(port, prompt, count):
                 tokens.extend(event.get("tokens", []))
                 text += event.get("content", "")
                 if event.get("timings"):
+                    if slot is not None and event.get("id_slot") != slot:
+                        raise RuntimeError("Server did not confirm the selected slot")
                     timings = event["timings"]
         end = time.perf_counter()
     finally:

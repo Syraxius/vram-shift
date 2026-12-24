@@ -6,7 +6,11 @@
 #define auto_cache_ms 5000u
 #define auto_quiet_ms 32u
 #define auto_margin 1073741824ull
+#define auto_scratch_cap 67108864ull
+#define auto_scratch_quantum 2097152ull
 #define auto_drift 33554432ull
+static const unsigned auto_demand_due[] = {0, 0, 0, 0, 0, 1, 0, 1, 0, 1, 1, 1, 0, 1, 1, 1};
+static const unsigned auto_standby[] = {0, 2, 0, 2, 0, 2, 1, 2};
 static const unsigned auto_share_here[] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
 static const unsigned auto_initial_probe[] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
 static const unsigned auto_idle_prior[] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};

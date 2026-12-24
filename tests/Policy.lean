@@ -199,6 +199,10 @@ example : (Balance.choose ⟨4000,8000,8⟩
 #guard !Automatic.pollPending 1 0 0
 #guard Automatic.pollPending 1 0 1
 #guard Automatic.pollPending 1 0 2
+#guard !Automatic.demandDue false true true false
+#guard Automatic.demandDue false true false true
+#guard Automatic.demandDue true false true false
+#guard Automatic.standbyTable == [0,2,0,2,0,2,1,2]
 #guard Automatic.shareHere true true true true
 #guard !Automatic.shareHere false true true true
 #guard !Automatic.shareHere true true false true
@@ -222,6 +226,15 @@ example : (Balance.choose ⟨4000,8000,8⟩
 #guard Automatic.room (8*1024^3) (3584*1024^2)
 #guard !Automatic.room (8*1024^3) (3584*1024^2+1)
 #guard !Automatic.room 0 0
+#guard Automatic.allowance (8*1024^3) (3584*1024^2) == 0
+#guard Automatic.allowance (8*1024^3) (3584*1024^2-1) == 1
+#guard Automatic.allowance (8*1024^3) (3*1024^3) == 64*1024^2
+#guard Automatic.debit 64 3 2 == some 60
+#guard Automatic.debit 64 64 2 == some 0
+#guard Automatic.debit 64 65 2 == none
+#guard Automatic.debit 1 1 2 == none
+#guard Automatic.debit 64 0 1 == none
+#guard Automatic.debit 64 1 0 == none
 example : (Automatic.Admission.readers (fun i => if i then some 1 else some 2)).mayGrow 1 → False := by
   intro h
   have : (2 : Nat) = 1 := Option.some.inj (h false)

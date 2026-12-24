@@ -4,8 +4,24 @@
 #pragma once
 static char warm_bus[64];
 
+typedef struct { uint64_t total, free, used; } Memory;
+typedef struct {
+    unsigned version;
+    uint64_t total, reserved, free, used;
+} MemoryV2;
+_Static_assert(sizeof(MemoryV2) == 40, "nvmlMemory_v2_t ABI");
+
+/* NVML can include the device reservation in used or report it
+ * separately. Only trust a coherent snapshot. Subtract it once from
+ * physical capacity, never from free, and keep all other usage. */
+static inline Memory usable_memory(MemoryV2 m) {
+    if (m.reserved >= m.total || m.free > m.total - m.reserved ||
+        (m.used != m.total - m.free && m.used != m.total - m.reserved - m.free))
+        return (Memory){0};
+    return (Memory){m.total - m.reserved, m.free, m.total - m.reserved - m.free};
+}
+
 static int linux_memory(uint64_t *total, uint64_t *available) {
-    typedef struct { uint64_t total, free, used; } Memory;
     Memory m = {0};
     void *lib = dlopen("libnvidia-ml.so.1", RTLD_NOW | RTLD_LOCAL);
     if (lib) {
@@ -14,12 +30,17 @@ static int linux_memory(uint64_t *total, uint64_t *available) {
         int (*handle)(const char *, void **) = dlsym(lib, "nvmlDeviceGetHandleByPciBusId_v2");
         int (*info)(void *, Memory *) = dlsym(lib, "nvmlDeviceGetMemoryInfo");
         int (*count)(unsigned *) = dlsym(lib, "nvmlDeviceGetCount_v2");
+        int (*info2)(void *, MemoryV2 *) = dlsym(lib, "nvmlDeviceGetMemoryInfo_v2");
         void *gpu = NULL;
         unsigned devices = 0;
         if (init && shutdown && handle && info && count &&
             warm_bus[0] && !init()) {
-            if (count(&devices) || devices != 1 || handle(warm_bus, &gpu) || info(gpu, &m))
-                m = (Memory){0};
+            if (!count(&devices) && devices == 1 && !handle(warm_bus, &gpu)) {
+                if (info2) {
+                    MemoryV2 snapshot = { .version = sizeof(MemoryV2) | (2u << 24) };
+                    if (!info2(gpu, &snapshot)) m = usable_memory(snapshot);
+                } else if (info(gpu, &m)) m = (Memory){0};
+            }
             shutdown();
         }
         dlclose(lib);
@@ -45,4 +66,6 @@ static void recheck_after_unlock(void) {
     uint64_t total, available;
     if (!linux_memory(&total, &available) || total != warm.total || available < auto_margin / 2)
         room_for_growth();
+    else if (scratch_left > available - auto_margin / 2)
+        scratch_left = available - auto_margin / 2;
 }

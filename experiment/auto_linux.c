@@ -72,14 +72,18 @@ static void *scheduler(void *unused) {
     uint64_t start = now_ms();
     for (;;) {
         usleep(20000);
-        int demand_now = waiting();
+        int regular = ordinary_waiter(), interest_now = joining();
         pthread_mutex_lock(&gate);
+        /* Do not qualify an empty CUDA context while the CPU is still
+           loading the client. Real queue demand is always honored. */
+        interest_now = interest_now && sized_allocation;
         int touched = reader_activity();
         uint64_t now = now_ms();
         if (touched) activity = now;
-        requested = auto_due[demand_now + 2 * (now - start >= quantum) + 4 * (now - activity >= auto_idle_ms[1 + 2 * rested])];
+        int idle = now - activity >= auto_idle_ms[1 + 2 * rested];
+        requested = auto_demand_due[regular + 2 * interest_now + 4 * (now - start >= quantum) + 8 * idle];
         if (initial_idle.sample.peak && now - initial_idle.at < auto_quiet_ms) requested = 0;
-        if (!demand_now) initial_idle.sample = (WarmSample){0};
+        if (!regular && !interest_now) initial_idle.sample = (WarmSample){0};
         if (pinned) {
             pthread_mutex_unlock(&gate);
             break;
@@ -119,7 +123,13 @@ static void *scheduler(void *unused) {
                 continue;
             }
         }
-        int invite = candidate.proven && joining() && !ordinary_waiter();
+        unsigned action = standby_action(candidate.proven);
+        if (action == STAY) {
+            decline_offer();
+            reopen(1);
+            continue;
+        }
+        int invite = action == INVITE;
         if (!invite) show_state("saving", 0);
         struct { uint32_t ms, reserved; uint64_t padding[7]; } args = { .ms = 500 };
         int rc = call(I_cuCheckpointProcessLock, &args);
@@ -127,6 +137,7 @@ static void *scheduler(void *unused) {
         int locked = !rc && state() == LOCKED;
         int keep = invite && locked;
         int saved = locked && !keep && !call(I_cuCheckpointProcessCheckpoint, NULL) && state() == PARKED;
+        if (auto_release[owns + 2 * saved]) signal_interest(&candidate);
         if (auto_release[owns + 2 * saved] && end_turn()) {
             owns = 0;
             warm = candidate;
@@ -141,6 +152,8 @@ static void *scheduler(void *unused) {
             if (elapsed < 30) usleep((30 - elapsed) * 1000);
             while (!(owns = take_turn())) usleep(250000);
             show_state("restoring", 0);
+        } else {
+            withdraw_interest();
         }
         /* Lock/checkpoint failures can also leave the driver locked.
          * Recover under the lease. Never admit work on an unknown state. */
@@ -168,9 +181,9 @@ static void *scheduler(void *unused) {
                only run after returning to RUNNING. */
             WarmSample checked = candidate;
             sample_linux(&checked);
-            if (checked.proven && checked.total == candidate.total &&
-                checked.peak == candidate.peak)
-                share_here(&candidate);
+            if (!checked.proven || checked.total != candidate.total ||
+                checked.peak != candidate.peak || !share_here(&candidate))
+                decline_offer();
             reopen(0);
             show_state("active", 0);
             continue;

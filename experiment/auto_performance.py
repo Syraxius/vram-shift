@@ -69,13 +69,16 @@ def worker(mib, index, sparse):
         if line.strip() == "commit":
             print(private_bytes(), flush=True)
             continue
-        if line.strip() == "grow":
+        if line.strip() in ("grow", "scratch"):
             extra = c.c_uint64()
-            check(d.cuMemAlloc_v2, c.byref(extra), c.c_size_t(chunk))
-            check(d.cuMemsetD8_v2, extra, seed, c.c_size_t(chunk))
-            check(d.cuMemcpyDtoH_v2, output, extra, c.c_size_t(chunk))
-            if output.raw != bytes([seed])*chunk:
-                raise RuntimeError("Expanded allocation corrupted")
+            amount = (4 if line.strip() == "scratch" else 68) << 20
+            check(d.cuMemAlloc_v2, c.byref(extra), c.c_size_t(amount))
+            check(d.cuMemsetD8_v2, extra, seed, c.c_size_t(amount))
+            for offset in range(0, amount, chunk):
+                size = min(amount - offset, chunk)
+                check(d.cuMemcpyDtoH_v2, output, c.c_uint64(extra.value + offset), c.c_size_t(size))
+                if output[:size] != bytes([seed])*size:
+                    raise RuntimeError("Expanded allocation corrupted")
             check(d.cuMemFree_v2, extra)
         elif line.strip() == "verify":
             for i, offset in enumerate(range(0, n, chunk)):
@@ -214,9 +217,16 @@ def trial(library, mib, pairs, clients, folder, idle, scenario, sparse=False):
                 owner, _ = children.pop()
                 owner.kill()
                 owner.wait(timeout=10)
-            elif scenario in ("growth", "recovery", "churn"):
+            elif scenario in ("growth", "recovery", "churn", "scratch"):
+                if scenario == "scratch":
+                    for _ in range(16):
+                        for child in children:
+                            send(child, "scratch")
+                    filled = expect(["active", "active"])
+                    if filled != warm:
+                        raise RuntimeError("In-budget scratch allocation caused a handoff")
                 for p, _ in children:
-                    p.stdin.write("grow\n")
+                    p.stdin.write("scratch\n" if scenario == "scratch" else "grow\n")
                     p.stdin.flush()
                 for _, lines in children:
                     if lines.get(timeout=30) != "ok":
@@ -250,7 +260,7 @@ def trial(library, mib, pairs, clients, folder, idle, scenario, sparse=False):
         for child in children:
             send(child, "verify")
         turns = [int(read_status(root, p)[2]) for p, _ in children] if library else []
-        if scenario in ("third", "growth") and max(turns) <= max(warm):
+        if scenario in ("third", "growth", "scratch") and max(turns) <= max(warm):
             raise RuntimeError("No return to exclusive scheduling")
         if not scenario and turns:
             exclusive = [pairs + 2 if clients > 1 else 1] * clients
@@ -264,6 +274,8 @@ def trial(library, mib, pairs, clients, folder, idle, scenario, sparse=False):
                     mib=mib, turns=turns, idle_commit=idle_commit, allocations=alloc, step_ms=samples, verified_bytes=(len(children) + (scenario == "third"))*mib*(1 << 20))
         if scenario and library:
             result["warm"] = warm
+        if scenario == "scratch":
+            result.update(filled=filled, scratch_mib=4, requests_per_client=17)
         if scenario == "observe":
             result["during_poll"] = observed
         if sparse:
@@ -289,7 +301,7 @@ if __name__ == "__main__":
     parser.add_argument("--pairs", type=int, default=5)
     parser.add_argument("--idle", type=int, default=0, help="Measure Windows private commit again after N seconds")
     parser.add_argument("--clients", type=int, choices=(1, 2), default=2)
-    parser.add_argument("--scenario", choices=("observe", "warm", "growth", "third", "exit", "recovery", "churn"))
+    parser.add_argument("--scenario", choices=("observe", "warm", "growth", "scratch", "third", "exit", "recovery", "churn"))
     cfg = parser.parse_args()
     if cfg.scenario and (cfg.clients != 2 or cfg.pairs < 3):
         parser.error("Warm-pair checks need two clients and at least three pairs")

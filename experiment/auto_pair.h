@@ -9,6 +9,25 @@ typedef struct {
     int proven;
 } WarmSample;
 
+/* This credit is part of a slot's half of usable memory. It never
+ * borrows from the other slot, or from the device-wide reserve. */
+static inline uint64_t scratch_limit(const WarmSample *s) {
+    if (!s->proven || !s->peak || s->total < auto_margin) return 0;
+    uint64_t half = (s->total - auto_margin) / 2;
+    if (s->peak >= half) return 0;
+    uint64_t spare = half - s->peak;
+    return spare < auto_scratch_cap ? spare : auto_scratch_cap;
+}
+
+static inline int debit_scratch(uint64_t *left, uint64_t n, uint64_t quantum) {
+    /* Bound both operands before rounding. No refunds on failure or free. */
+    if (!n || !quantum || n > *left || quantum > *left || *left > auto_scratch_cap) return 0;
+    uint64_t rounded = ((n + quantum - 1) / quantum) * quantum;
+    if (rounded > *left) return 0;
+    *left -= rounded;
+    return 1;
+}
+
 /* A preflight is local to the first exclusive grant. Reopen the gate
  * between readings. Only the next drain may consume this observation. */
 typedef struct {

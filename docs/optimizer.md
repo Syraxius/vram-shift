@@ -3,6 +3,7 @@
 Updated 24 December 2026. Start with an oversized model, then measure the time to finish two jobs on the same card. The target is shorter end-to-end time on the same GPU with the same precision, inputs, output lengths and verified results. A 1.5–2× improvement is a research goal. Use measured numbers below for any performance claims.
 
 ## Evidence for the README
+- [Four local coding requests](experiments/48-fanout.md) completed in 1.58 s on Windows and 3.45 s on Linux with two llama.cpp servers. A bounded allowance for temporary allocations saved 31% and 47% against the previous worker. Direct inference took 1.73 and 3.56 s.
 - [Joining a resident server](experiments/47-join.md) removed a second restore. Four early replies fell from 1.77 to 1.06 s on Windows and from 2.91 to 1.58 s on Linux against the idle check alone. The ordinary queue and growth checks remain in force.
 - [Checking two idle readings before the first save](experiments/46-quiet.md) removed one full save and restore per Qwen server. Four early replies dropped from 3.14 to 1.75 s on Windows and 5.60 to 2.90 s on Linux. Direct CUDA was still quicker when the pair fit. Oversized workloads kept their handoffs.
 - [Overlapping scheduler polls](experiments/45-polling.md) kept two resident clients active on Windows and Linux. A real third client still triggered a handoff. The paired llama.cpp tests matched all 108 native replies. Initial handoffs remain costly when both servers already fit.

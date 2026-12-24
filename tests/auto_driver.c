@@ -20,6 +20,10 @@ int cuInit(unsigned flags) {
     if (!entry || !entry()) abort();
     return 0;
 }
+int cuMemAlloc_v2(uint64_t *ptr, size_t bytes) { *ptr = bytes; return 0; }
+int cuMemCreate(uint64_t *h, size_t n, void *p, uint64_t flags) {
+    *h = n; return !p || flags;
+}
 int cuDeviceGetCount(int *cards) { *cards = 1; return 0; }
 int cuDeviceTotalMem_v2(size_t *bytes, int card) { *bytes = 1048576; return card; }
 int cuStreamBeginCapture_v2(void *s, unsigned mode) {

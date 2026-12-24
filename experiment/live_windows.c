@@ -218,7 +218,11 @@ static void admit_call(int may_write) {
 }
 
 enum CallType { CALL_RANGE, CALL_OPAQUE, CALL_GROW, CALL_CAPTURE };
-static void begin_observed(int may_write, enum CallType kind) {
+#ifdef NVSB_APP
+/* Snapshotted only at a drained single-device sample. */
+static size_t auto_gran;
+#endif
+static void begin_observed(int may_write, enum CallType kind, size_t allocation) {
     START(entry_time);
     AcquireSRWLockExclusive(&gate);
     END(entry_time, gate);
@@ -231,11 +235,15 @@ static void begin_observed(int may_write, enum CallType kind) {
     if (kind != CALL_RANGE && remote_mode) remote_opaque = 1;
 #else
     (void)kind;
+    (void)allocation;
 #endif
     for (;;) {
         if (running) {
 #ifdef NVSB_APP
-            if ((kind == CALL_GROW && !room_for_growth()) || (kind == CALL_CAPTURE && !can_capture())) {
+            if ((kind == CALL_GROW &&
+                 !(automatic && allocation && !incompatible && !captures &&
+                   use_scratch(allocation, auto_gran)) && !room_for_growth()) ||
+                (kind == CALL_CAPTURE && !can_capture())) {
                 /* Leave admission open while requesting space. The control
                    thread must be able to drain us and release our slot. */
                 SleepConditionVariableSRW(&changed, &gate, 10, 0);
@@ -253,9 +261,12 @@ static void begin_observed(int may_write, enum CallType kind) {
     admit_call(may_write);
 }
 
-static void begin_call(int may_write) { begin_observed(may_write, CALL_RANGE); }
-static void enter(void) { begin_observed(1, CALL_OPAQUE); }
-static void grow(void) { begin_observed(1, CALL_GROW); }
+static void begin_call(int may_write) { begin_observed(may_write, CALL_RANGE, 0); }
+static void enter(void) { begin_observed(1, CALL_OPAQUE, 0); }
+#ifdef NVSB_APP
+static void grow(void) { begin_observed(1, CALL_GROW, 0); }
+static void grow_vmm(size_t n) { begin_observed(1, CALL_GROW, n); }
+#endif
 
 static void leave(void) {
     START(exit_time);
@@ -442,7 +453,7 @@ HOLD(StreamAddCallback,5000,(CUstream s,CUstreamCallback f,void *p,unsigned flag
 #define BEGIN_CAPTURE(prefix, impl, name, signature, args) \
  static PFN_cu##name impl##name; \
  static CUresult CUDAAPI prefix##name signature { \
-    begin_observed(1, CALL_CAPTURE); \
+    begin_observed(1, CALL_CAPTURE, 0); \
     AcquireSRWLockShared(&capture_guard); \
     CUresult rc = impl##name args; \
     if (rc == CUDA_SUCCESS) InterlockedIncrement(&captures); \
@@ -705,7 +716,7 @@ static CUresult allocate(CUdeviceptr *ptr, size_t n) {
 }
 
 static CUresult CUDAAPI track_MemAlloc(CUdeviceptr *ptr, size_t n) {
-    grow();
+    begin_observed(1, CALL_GROW, n);
     AcquireSRWLockExclusive(&heap);
     int native = automatic && incompatible;
     CUresult rc = native ? real_MemAlloc(ptr, n) : allocate(ptr, n);
@@ -1387,20 +1398,21 @@ static DWORD WINAPI control(void *arg) {
                 }
                 /* Consume before any fallible host reservation. */
                 prior = idle_prior(&initial_idle, warm, first_writer(), submissions, GetTickCount64());
+                WarmSample candidate = {0};
                 if (both && prior.peak && count && joining()) {
                     size_t available = 0, total = 0;
-                    WarmSample candidate = prior;
-                    if (real_MemGetInfo(&available, &total) == CUDA_SUCCESS) {
+                    candidate = prior;
+                    if (real_MemGetInfo(&available, &total) == CUDA_SUCCESS)
                         observe_warm(&candidate, total, available, charge);
-                        if (share_here(&candidate)) {
-                            reopen_idle_windows();
-                            ReleaseSRWLockExclusive(&gate);
-                            continue;
-                        }
-                    }
-                    /* Failed telemetry or a withdrawn invitation cannot
-                       be reused for this handoff. */
-                    prior = warm;
+                    else prior = warm;
+                }
+                unsigned action = standby_action(candidate.proven);
+                if (action != PARK) {
+                    auto_gran = gran;
+                    if (action != INVITE || !share_here(&candidate)) decline_offer();
+                    reopen_idle_windows();
+                    ReleaseSRWLockExclusive(&gate);
+                    continue;
                 }
             }
             remote_drain();
@@ -1436,6 +1448,7 @@ static DWORD WINAPI control(void *arg) {
                     warm = (WarmSample){0};
                 else {
                     observe_warm(&prior, total, available, charge);
+                    auto_gran = gran;
                     warm = prior;
                 }
             }

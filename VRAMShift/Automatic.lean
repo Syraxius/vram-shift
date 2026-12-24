@@ -189,6 +189,95 @@ theorem pair_encoding (s f n : Bool) :
 def room (total peak : Nat) : Bool :=
   decide (pairMargin ≤ total ∧ peak ≤ (total - pairMargin) / 2)
 
+/-- Reserve only unused room in one half. Each reader gets one nonrenewable
+    allowance on the initial pairing, even if the allocator subsequently frees. -/
+def scratchCap : Nat := 64 * 1024 * 1024
+def scratchQuantum : Nat := 2 * 1024 * 1024
+def allowance (total peak : Nat) : Nat :=
+  min scratchCap ((total - pairMargin) / 2 - peak)
+
+def chargedBytes (n q : Nat) : Nat :=
+  if n % q = 0 then n else n + (q - n % q)
+
+def debit (left n q : Nat) : Option Nat :=
+  if 0 < n ∧ 0 < q ∧ q ≤ left ∧ chargedBytes n q ≤ left then
+    some (left - chargedBytes n q)
+  else none
+
+theorem debit_bounded (left n q rest : Nat) (cap : left ≤ scratchCap)
+    (ok : debit left n q = some rest) :
+    0 < n ∧ n ≤ chargedBytes n q ∧ rest + chargedBytes n q = left ∧
+    rest < left ∧ n + q < 2^64 := by
+  simp only [debit] at ok
+  split at ok
+  · have := Option.some.inj ok
+    unfold scratchCap at cap
+    have h : n ≤ chargedBytes n q := by unfold chargedBytes; split <;> omega
+    omega
+  · contradiction
+
+/-- A history of successful debits in one grant, in gate order. Free and
+    failure never refund a debit. A rejected request requires exclusivity. -/
+inductive ScratchHistory : Nat → Nat → Nat → Prop
+  | empty (initial : Nat) : ScratchHistory initial initial 0
+  | spend {initial left total n q rest : Nat}
+      (prior : ScratchHistory initial left total) (ok : debit left n q = some rest) :
+      ScratchHistory initial rest (total + n)
+
+theorem cumulative_bound {initial left total : Nat} (cap : initial ≤ scratchCap)
+    (history : ScratchHistory initial left total) : left + total ≤ initial := by
+  induction history with
+  | empty => omega
+  | spend prior ok ih =>
+    have h := debit_bounded _ _ _ _ (by omega) ok
+    omega
+
+theorem debit_rounds_up (n q : Nat) (pos : 0 < q) :
+    chargedBytes n q = ((n + q - 1) / q) * q := by
+  have small := Nat.mod_lt n pos
+  have eq := Nat.mod_add_div n q
+  unfold chargedBytes
+  split
+  · have div : (n + q - 1) / q = n / q := by
+      apply Nat.div_eq_of_lt_le
+      · rw [Nat.mul_comm]; omega
+      · rw [Nat.mul_comm, Nat.mul_add, Nat.mul_one]; omega
+    rw [div, Nat.mul_comm]; omega
+  · have div : (n + q - 1) / q = n / q + 1 := by
+      apply Nat.div_eq_of_lt_le
+      · rw [Nat.mul_comm, Nat.mul_add, Nat.mul_one]; omega
+      · rw [Nat.mul_comm, Nat.mul_add, Nat.mul_one, Nat.mul_add, Nat.mul_one]; omega
+    rw [div, Nat.mul_comm, Nat.mul_add, Nat.mul_one]; omega
+
+theorem reserve_survives_scratch (t a b x y : Nat) (ha : room t a) (hb : room t b)
+    (xa : x ≤ allowance t a) (yb : y ≤ allowance t b) :
+    (a + x) + (b + y) + pairMargin ≤ t := by
+  simp [room] at ha hb
+  unfold allowance at xa yb
+  omega
+
+/-- A physical driver reservation occupies space once across the pair.
+    Both readers have to qualify against usable device capacity. -/
+theorem reserve_on_device (t r a b x y : Nat) (hr : r ≤ t)
+    (ha : room (t-r) a) (hb : room (t-r) b)
+    (xa : x ≤ allowance (t-r) a) (yb : y ≤ allowance (t-r) b) :
+    r + (a+x) + (b+y) + pairMargin ≤ t := by
+  have := reserve_survives_scratch (t-r) a b x y ha hb xa yb
+  omega
+
+theorem concurrent_histories {t r a b x y l₁ l₂ s₁ s₂ : Nat}
+    (hr : r ≤ t) (ha : room (t-r) a) (hb : room (t-r) b)
+    (ia : s₁ ≤ allowance (t-r) a) (ib : s₂ ≤ allowance (t-r) b)
+    (xa : ScratchHistory s₁ l₁ x) (yb : ScratchHistory s₂ l₂ y) :
+    r + (a+x) + (b+y) + pairMargin ≤ t := by
+  have h₁ := cumulative_bound (Nat.le_trans ia (Nat.min_le_left _ _)) xa
+  have h₂ := cumulative_bound (Nat.le_trans ib (Nat.min_le_left _ _)) yb
+  exact reserve_on_device t r a b x y hr ha hb (by omega) (by omega)
+
+theorem scratch_monotone (free base reserved granted : Nat) (ok : base + reserved ≤ free) :
+    min granted (free - base - reserved) ≤ granted ∧
+    base + min granted (free - base - reserved) + reserved ≤ free := by omega
+
 theorem pair_room (t a b x y : Nat) (sa sb na nb : Bool)
     (pa : pairOK sa (room t a) na) (pb : pairOK sb (room t b) nb)
     (xa : x ≤ a) (yb : y ≤ b) :
@@ -205,7 +294,7 @@ theorem two_slots (slot : Bool → Option Nat) (a b c : Nat)
   cases i <;> cases j <;> cases k <;> simp_all
 
 /-- Model the existing OS writer lock or a set of bounded readers.
-    A growth call by a reader requires both slots until full parking. -/
+    Growth beyond reserved bytes requires both slots until full parking. -/
 inductive Admission where
   | writer (pid : Nat)
   | readers (slots : Bool → Option Nat)
@@ -325,6 +414,34 @@ theorem give_second_safe (o p t a b x y : Nat) (clear stable joining : Bool)
     clear = true ∧ x + y + pairMargin ≤ t := by
   exact ⟨give_second_keeps_owner o _, ⟨true, rfl⟩, (share_here_requires_all _ _ _ _ ok).2.2.2,
     (pair_room t a b x y stable joining true true ours theirs xa yb).2.2⟩
+
+/-- A parked peer may advertise readiness before its next request. Such
+    interest alone cannot consume a running quantum or request a save. -/
+def demandDue (regular interest elapsed idle : Bool) : Bool :=
+  yieldDue regular elapsed idle || (interest && idle)
+
+theorem standby_only_idle (hint expired idle : Bool) :
+    demandDue false hint expired idle = (hint && idle) := by
+  simp [demandDue, yieldDue]
+
+theorem queue_keeps_deadline (hint expired idle : Bool) :
+    demandDue true hint expired idle = yieldDue true expired idle := by
+  cases hint <;> cases expired <;> cases idle <;> decide
+
+def standbyAction (regular dual eligible : Bool) : Nat :=
+  if regular then 2 else if dual && eligible then 1 else 0
+
+def standbyTable : List Nat :=
+  (List.range 8).map fun i => standbyAction (i.testBit 0) (i.testBit 1) (i.testBit 2)
+
+theorem standby_encoding (r d e : Bool) :
+    standbyTable[r.toNat + 2*d.toNat + 4*e.toNat]? = some (standbyAction r d e) := by
+  cases r <;> cases d <;> cases e <;> rfl
+
+theorem standby_action_safe (r d e : Bool) :
+    (standbyAction r d e = 2 ↔ r = true) ∧
+    (standbyAction r d e = 1 ↔ r = false ∧ d = true ∧ e = true) := by
+  cases r <;> cases d <;> cases e <;> decide
 
 /-- Every successful release commits at most one observation. Failed
     drain, reservation and lock attempts leave the previous history intact. -/

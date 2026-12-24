@@ -61,15 +61,34 @@ def client(case):
     if case.startswith("JOIN"):
         with (folder/"joining").open("r+b") as ask, (folder/"resident-b").open("rb") as second:
             fcntl.flock(ask, fcntl.LOCK_EX)
+            time.sleep(.35)
+            assert d.test_readings() == 0  # Context only, before the first allocation.
+            slot = c.c_uint64()
+            assert d.cuMemAlloc_v2(c.byref(slot), c.c_size_t(1 << 27)) == 0
             if case == "JOIN":
                 until(lambda: d.test_readings() >= 3)
                 until(lambda: status() == "active")
                 assert sync(21) == 21
                 fcntl.flock(second, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                # Hold the other slot while spending the reservation via
+                # both public driver entry points. Check exact ABI forwarding.
+                assert d.cuMemAlloc_v2(c.byref(slot), c.c_size_t(100)) == 0 and slot.value == 100
+                assert d.cuMemCreate(c.byref(slot), c.c_size_t(62 << 20),
+                                     c.byref(query), c.c_uint64(0)) == 0
+                assert slot.value == 62 << 20
                 assert d.test_saves() == d.test_attempts() == 0
             else:
-                until(lambda: status() == "parked")
-                assert d.test_saves() == 1
+                until(lambda: d.test_readings() >= 2)
+                with (folder/"pair-offer").open("rb") as offer:
+                    # Wait for refusal, then confirm that an idle peer
+                    # alone never sends the owner through checkpoint.
+                    fcntl.flock(offer, fcntl.LOCK_SH)
+                    assert sync(27) == 27
+                    assert status() == "active" and d.test_saves() == 0
+                with (folder/"waiters").open("rb") as queued:
+                    fcntl.flock(queued, fcntl.LOCK_SH)
+                    until(lambda: status() == "parked")
+                    assert d.test_saves() == 1
             fcntl.flock(ask, fcntl.LOCK_UN)
             return
     if case.startswith("IDLE"):

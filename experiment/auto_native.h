@@ -149,6 +149,7 @@ static int demand_present(AutoFile file) {
 static WarmSample warm;
 static IdleProbe initial_idle;
 static int seat, solo, both;
+static uint64_t scratch_left;
 /* Once a shared working set grows, require two fresh writer grants
  * with no growth. Allocator churn must not oscillate into sharing. */
 static int after_growth, writer_grew;
@@ -165,6 +166,7 @@ static AutoFile seats[2], pressure, restoring, capture_file, offer, join_signal;
 static AutoFile seats[2] = {-1, -1}, pressure = -1, restoring = -1, capture_file = -1;
 static AutoFile offer = -1, join_signal = -1;
 #endif
+static AutoFile interest = (AutoFile)-1;
 static int capture_held;
 #ifdef _WIN32
 static int restore_fits(void);
@@ -189,11 +191,35 @@ static int joining(void) {
     return both && FILE_OK(join_signal) && probe_lock(join_signal, 0) == 1;
 }
 
-static void end_offer(void) {
-    both = 0;
+/* A measured, successfully parked writer can signal interest during
+ * its entire sleep. A stale signal cannot request a checkpoint. */
+static void withdraw_interest(void) {
+    if (FILE_OK(interest)) AUTO_CLOSE(interest);
+    interest = (AutoFile)-1;
+}
+
+static void signal_interest(const WarmSample *sample) {
+    if (FILE_OK(interest)) return;
+    if (sample->proven && turns == 1 && !seat && !solo && !after_growth) {
+        interest = AUTO_OPEN("joining");
+        if (FILE_OK(interest) && !acquire(interest, 1, 0)) withdraw_interest();
+    }
+}
+
+enum { STAY, INVITE, PARK };
+static unsigned standby_action(int eligible) {
+    return auto_standby[ordinary_waiter() + 2 * joining() + 4 * !!eligible];
+}
+
+static void decline_offer(void) {
     if (FILE_OK(offer)) AUTO_CLOSE(offer);
     if (FILE_OK(join_signal)) AUTO_CLOSE(join_signal);
     offer = join_signal = (AutoFile)-1;
+}
+
+static void end_offer(void) {
+    decline_offer();
+    both = 0;
 }
 
 /* The caller holds the closed submission gate at a verified safe point.
@@ -205,6 +231,7 @@ static int share_here(const WarmSample *sample) {
         return 0;
     if (!release_file(seats[1])) return 0;
     seat = 1;
+    scratch_left = scratch_limit(sample);
     end_offer();
     return 1;
 }
@@ -215,6 +242,7 @@ static void reserve_seat(int cold) {
        A concurrent applicant falls back to the ordinary exclusive queue. */
     restoring = AUTO_OPEN("restoring");
     if (!FILE_OK(restoring) || !acquire(restoring, 1, 0)) return;
+    if (!cold && turns == 1 && !after_growth) scratch_left = scratch_limit(&warm);
 #ifdef _WIN32
     if (!cold && !restore_fits()) return;
 #endif
@@ -257,6 +285,7 @@ static void release_capture(void) {
 }
 
 static void drop_seat(void) {
+    scratch_left = 0;
     finish_admission();
     end_offer();
     if (FILE_OK(capture_file)) AUTO_CLOSE(capture_file);
@@ -270,6 +299,13 @@ static void drop_seat(void) {
     seat = 0;
 }
 
+/* Only a known-size ordinary allocation can consume a reservation.
+ * Admission changes and debits are serialized by the submission gate. */
+static inline int use_scratch(uint64_t n, uint64_t quantum) {
+    return scratch_left && (seat == 1 || seat == 2) && !capture_held && !solo &&
+        debit_scratch(&scratch_left, n, quantum);
+}
+
 /* Called under the submission gate when active, or by its sole owner
  * during a failed restore. No lock conversion. A grower must acquire BOTH
  * slots or be parked and re-enter as a writer. A second requester can
@@ -280,6 +316,7 @@ static int room_for_growth(void) {
         return 1;
     }
     if (seat == 3) return 1;
+    scratch_left = 0;
     solo = 1;
     AutoFile other = seats[2-seat];
     if (FILE_OK(other) && acquire(other, 1, 0)) {
@@ -301,6 +338,7 @@ static int room_for_growth(void) {
 
 static void detach_files(void) {
 #if defined(_WIN32) || defined(VRAMSHIFT_LIVE)
+    withdraw_interest();
     drop_seat();
 #endif
     if (FILE_OK(lease)) AUTO_CLOSE(lease);
@@ -373,9 +411,6 @@ static int queued_turn(int exclusive) {
     release_file(demand);
     return ok;
 }
-static int contended(void) {
-    return ordinary_waiter() || joining();
-}
 #else
 /* Prefer high-priority starters. Other waiters join the blocking OS queue
  * after a bounded grace period to prevent indefinite priority deferral. */
@@ -411,19 +446,14 @@ static void request_slot(void) {
     AutoFile owner = AUTO_OPEN("pair-offer");
     if (!FILE_OK(owner)) return;
     if (probe_lock(owner, 0) == 1) {
-        AutoFile ask = AUTO_OPEN("joining");
-        if (FILE_OK(ask)) {
-            if (acquire(ask, 1, 0)) {
-                for (unsigned n = 0; n < 72; ++n) {
-                    if (probe_lock(owner, 0) != 1 || ordinary_waiter()) break;
+        signal_interest(&warm);
+        for (unsigned n = 0; FILE_OK(interest) && n < 72; ++n) {
+            if (probe_lock(owner, 0) != 1 || ordinary_waiter()) break;
 #ifdef _WIN32
-                    Sleep(5);
+            Sleep(5);
 #else
-                    usleep(5000);
+            usleep(5000);
 #endif
-                }
-            }
-            AUTO_CLOSE(ask);
         }
     }
     AUTO_CLOSE(owner);
@@ -443,7 +473,10 @@ static int take_turn(void) {
             if (!queued_turn(0)) return 0;
         } else {
             if (!acquire(lease, 0, 0) && !queued_turn(0)) return 0;
-            if (turns == 1) request_slot();
+            if (turns == 1) {
+                request_slot();
+                withdraw_interest();
+            }
         }
         reserve_seat(cold);
         if (seat) return 1;

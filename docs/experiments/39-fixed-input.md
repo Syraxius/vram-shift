@@ -54,3 +54,18 @@ python -B experiment/auto_solo.py @common --library .\build\fixed-input.dll --fi
 ```
 
 A full view must be no larger than 32 GiB and consume at most a third each of available physical memory and remaining commit. The worker checks the declared filename, length, page alignment, Windows mapping boundaries and protection, CUDA device support, context, capture state and driver results. It never registers a shorter prefix to meet the budget. An ineligible or unconfirmed run cannot contribute a timing. See [Lean scope](../verification.md#fixed-input-experiment) and [boundary tests](../../tests/auto_fixed_input_stub.c).
+
+## When the engine already pins host weights
+
+We repeated the 12 prompts with llama.cpp's `--moe-cache-fit` option. In this configuration the engine chose `-lm none` and a 5,880 MiB cache. The first attempt returned all replies but never confirmed a registration. We excluded that run. A follow-up trace showed 27.59 GB of host-to-device submissions after warmup but zero read-only candidates. The engine already handled the host weights.
+
+The lab worker now checks the first 64 qualifying uploads, then one per 128. This reduces host queries for long streams of unsuitable inputs. Sampling can delay or miss a candidate. Before registering, every detected candidate still has to pass the same whole-view checks. A separate bypass receipt requires successful queries with zero candidates. A failed query, failed registration or uncertain release cannot count as a bypass.
+
+| Engine expert cache | Native CUDA | Standard automatic | Lab worker | Worker action |
+| --- | ---: | ---: | ---: | --- |
+| [Off](../../evidence/auto-sample-4090.jsonl) | 31.37 s | 31.37 s | 26.64 s | Registered and released the whole view |
+| [On](../../evidence/auto-bypass-4090.jsonl) | 10.32 s | 10.34 s | 10.28 s | Bypassed registration |
+
+Each cell averages two runs of 12 replies in the same opposite orders as above. The standard worker used `ddeedec`. The lab variant added sampling to the same source. With the cache off, total reply time fell 15.1% and summed first-token time fell from 9.19 to 5.18 seconds. With it on, the worker made 369 queries over 39,218 candidate-size uploads in each run. All three builds finished within 1% of each other. There is no measurable additional speedup in that configuration.
+
+All 144 measured replies and the warmups matched their native counterparts within each row. Enabling the engine cache changed the native warmup and three measured outputs, on prompts 4, 5 and 9. The two rows describe separate experiments. To repeat the second row, add `--fit` to all three commands above and `--expect-bypass` only to the fixed-input command. Run `python3 tools/replay_automatic.py` to compare both receipts against the matching native controls.

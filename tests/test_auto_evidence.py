@@ -1,6 +1,7 @@
 import unittest
 
-from tools.replay_automatic import read, records, validate, verify_dispatch, verify_recovery, verify_solo, verify_transfer
+from tools.replay_automatic import (read, records, validate, verify_dispatch, verify_recovery,
+                                    verify_sampling, verify_solo, verify_transfer)
 
 
 class AutomaticEvidence(unittest.TestCase):
@@ -78,6 +79,40 @@ class AutomaticEvidence(unittest.TestCase):
         rows[0]["registration"] = rows[2]["registration"]
         with self.assertRaises(ValueError):
             verify_solo(rows, fixed=True)
+
+    def test_sampling_matches_profiles_across_engine_settings(self):
+        active = records("sample-4090")
+        bypass = records("bypass-4090")
+        self.assertEqual(verify_sampling(active, bypass)[1], [4, 5, 9])
+        for r in active:
+            r["samples"][0]["prompt"] = "ab"*32
+        with self.assertRaises(ValueError):
+            verify_sampling(active, bypass)
+        active = records("sample-4090")
+        for i in (1, 4):
+            active[i]["library"] = "ab"*32
+        with self.assertRaises(ValueError):
+            verify_sampling(active, bypass)
+
+    def test_bypass_is_not_a_successful_registration(self):
+        rows = records("bypass-4090")
+        self.assertEqual(len(verify_solo(rows, bypass=True)), 3)
+        with self.assertRaises(ValueError):
+            verify_solo(rows, fixed=True)
+        with self.assertRaises(ValueError):
+            verify_solo(records("fixed-4090"), bypass=True)
+        for index in (2, 3):
+            for field, bad in (("queries", 1), ("observed", 0), ("bypassed", False),
+                               ("released", True), ("bytes", 28852861568)):
+                rows = records("bypass-4090")
+                rows[index]["registration"][field] = bad
+                with self.subTest(index=index, field=field), self.assertRaises(ValueError):
+                    verify_solo(rows, bypass=True)
+        rows = records("bypass-4090")
+        for r in rows:
+            r["fit"] = False
+        with self.assertRaises(ValueError):
+            verify_solo(rows, bypass=True)
 
     def test_both_devices(self):
         for gpu in (4090, 4070):

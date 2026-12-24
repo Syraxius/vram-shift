@@ -86,7 +86,7 @@ def records(name):
     return list(map(json.loads, (ROOT / f"auto-{name}.jsonl").read_text().splitlines()))
 
 
-def verify_solo(rows, fixed=False):
+def verify_solo(rows, fixed=False, bypass=False):
     """Compare real model streams only within an identical experiment."""
     require(len(rows) in (4, 6))
     middle = [r["library"] for r in rows[1:len(rows)//2]]
@@ -96,12 +96,20 @@ def verify_solo(rows, fixed=False):
     require([r["library"] for r in rows] == order + order[::-1])
     controls = ("suite", "threads", "context", "cpu_experts")
     targets = {"original": 6, "short": 12}
-    if fixed:
-        require(len(rows) == 6)
+    if fixed or bypass:
+        require(fixed != bypass and len(rows) == 6)
+        require(rows[0]["suite"] == "short" and rows[0]["fit"] is bypass)
+        require((rows[0]["context"], rows[0]["cpu_experts"], rows[0]["threads"]) == (4096, 19, 4))
     for row in rows:
         receipt = row.get("registration")
-        if fixed and row["library"] == middle[-1]:
-            require(receipt is not None and receipt["released"] is True)
+        if bypass and row["library"] == middle[-1]:
+            require(isinstance(receipt, dict) and receipt.get("bypassed") is True)
+            n = receipt.get("observed")
+            require(type(n) is int and 64 < n < 2**64)
+            require(receipt == {"bypassed": True, "observed": n, "queries": 64 + (n - 64)//128})
+        elif fixed and row["library"] == middle[-1]:
+            require(isinstance(receipt, dict) and receipt.get("released") is True)
+            require(set(receipt) == {"released", "bytes", "extent"})
             require(receipt["bytes"] == 28852861568)
             require(receipt["extent"] == (receipt["bytes"] + 4095)//4096 * 4096)
         else:
@@ -122,6 +130,19 @@ def verify_solo(rows, fixed=False):
     return {k[:8]: [round(statistics.mean(sum(s[metric] for s in row["samples"])
                                            for row in rows if row["library"] == k), 2)
                     for metric in ("ttft_ms", "total_ms")] for k in order}
+
+
+def verify_sampling(active, bypass):
+    """Match the two engine settings without confusing their different outputs."""
+    results = verify_solo(active, fixed=True), verify_solo(bypass, bypass=True)
+    require([r["library"] for r in active] == [r["library"] for r in bypass])
+    pairs = zip(active[0]["samples"], bypass[0]["samples"])
+    changes = []
+    for index, (a, b) in enumerate(pairs, 1):
+        require(a["prompt"] == b["prompt"] and a["prompt_tokens"] == b["prompt_tokens"])
+        if a["digest"] != b["digest"]:
+            changes.append(index)
+    return results, changes
 
 
 def verify_dispatch(rows):
@@ -194,6 +215,8 @@ def read(gpu, warm=False):
 
 if __name__ == "__main__":
     print(4090, "fixed input, first-token and reply times ms", verify_solo(records("fixed-4090"), fixed=True))
+    print(4090, "registration and bypass ms, different native replies",
+          verify_sampling(records("sample-4090"), records("bypass-4090")))
     print(4090, "expert cache, first-token and reply times ms", verify_solo(records("solo-fit-4090")))
     print(4070, "single, four threads, launch ns", verify_dispatch(records("dispatch-4070")))
     print(4090, "mean four turns ms", verify_transfer(records("transfer-4090")))

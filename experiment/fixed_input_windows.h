@@ -11,7 +11,7 @@ typedef CUresult (CUDAAPI *InputAttr)(int *, CUdevice_attribute, CUdevice);
 static struct {
     int checked, finished;
     unsigned probes;
-    uint64_t bytes;
+    uint64_t bytes, observed, queries;
     CUcontext owner;
     void *view;
     InputUnpin unpin;
@@ -40,10 +40,12 @@ static int fixed_load(void) {
  * an active call. QueryWorkingSetEx is a cheap filter, never authority. */
 static void fixed_probe(const void *p, size_t length) {
     if (fixed.finished || fixed.view || captures || incompatible || !fixed_load()) return;
+    if (fixed.observed == UINT64_MAX || !fixed_inspect(++fixed.observed)) return;
     PSAPI_WORKING_SET_EX_INFORMATION page = {0};
     page.VirtualAddress = (void *)p;
-    if (!QueryWorkingSetEx(GetCurrentProcess(), &page, sizeof(page)) ||
-        !page.VirtualAttributes.Valid || !page.VirtualAttributes.Shared ||
+    if (!QueryWorkingSetEx(GetCurrentProcess(), &page, sizeof(page))) return;
+    ++fixed.queries;
+    if (!page.VirtualAttributes.Valid || !page.VirtualAttributes.Shared ||
         page.VirtualAttributes.Win32Protection != PAGE_READONLY) return;
     if (++fixed.probes >= 16) fixed.finished = 1;
     wchar_t name[2048];
@@ -89,10 +91,19 @@ static void fixed_upload(const void *p, size_t length) {
  * may arrive. Keep the view registered on a drain or push failure. */
 static void fixed_release(void) {
     if (!TryAcquireSRWLockExclusive(&gate)) return;
-    if (!calls && !captures && running && fixed.view) {
+    if (!calls && !captures && running) {
+        /* A negative control needs successful inspections and no candidate.
+         * Never confuse a rejected registration or a failed release with it. */
+        int bypass = !fixed.view && !fixed.finished && !fixed.probes &&
+            fixed.observed && fixed.queries == fixed_queries(fixed.observed);
         char finish[8];
-        if (SETTING("fixed-end", finish) && !strcmp(finish, "done") &&
-            real_CtxPushCurrent(fixed.owner) == CUDA_SUCCESS) {
+        int done = (bypass || fixed.view) && SETTING("fixed-end", finish) && !strcmp(finish, "done");
+        if (done && bypass) {
+            fixed.finished = 1;
+            fprintf(stderr, "VRAMSHIFT_FIXED bypass %llu %llu\n",
+                    (unsigned long long)fixed.observed, (unsigned long long)fixed.queries);
+            fflush(stderr);
+        } else if (done && fixed.view && real_CtxPushCurrent(fixed.owner) == CUDA_SUCCESS) {
             CUcontext pop = NULL;
             int ok = real_CtxSynchronize() == CUDA_SUCCESS &&
                 fixed.unpin(fixed.view) == CUDA_SUCCESS;

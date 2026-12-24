@@ -3,6 +3,16 @@
 #pragma once
 #include <stdint.h>
 
+/* One-based upload index under capture_guard. Sampling can only defer
+ * detection. All positive results must still pass the entire view check. */
+static int fixed_inspect(uint64_t index) {
+    return index && (index <= 64 || (index - 64) % 128 == 0);
+}
+
+static uint64_t fixed_queries(uint64_t count) {
+    return count <= 64 ? count : 64 + (count - 64) / 128;
+}
+
 static int fixed_interval(uint64_t bytes, uint64_t extent, uint64_t start,
                           uint64_t base, uint64_t address, uint64_t length,
                           uint64_t physical, uint64_t commit) {

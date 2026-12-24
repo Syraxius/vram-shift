@@ -2,6 +2,13 @@
 #include "../experiment/fixed_input.h"
 
 int main(void) {
+    uint64_t queries = 0;
+    for (uint64_t i = 0; i < 1000000; ++i) {
+        queries += fixed_inspect(i);
+        assert(queries == fixed_queries(i));
+    }
+    assert(!fixed_inspect(UINT64_MAX) && fixed_inspect(UINT64_MAX - 63));
+    assert(fixed_queries(UINT64_MAX) == fixed_queries(UINT64_MAX - 63));
     const uint64_t base = 0x100000;
     for (uint64_t n = 1; n <= 8193; ++n) {
         uint64_t size = (n + 4095) & ~(uint64_t)4095;

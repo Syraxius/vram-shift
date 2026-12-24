@@ -30,17 +30,23 @@ def fixed_owner(model, root):
     return size
 
 
-def release_input(root, log, size):
+def release_input(root, log, size, expect_bypass):
     (root/"fixed-end").write_text("done", encoding="ascii")
+    messages = []
     until = time.monotonic()+5
     extent = (size + 4095)//4096 * 4096
     while time.monotonic() < until:
         messages = [s for s in log.read_text(errors="replace").splitlines()
                     if s.startswith("VRAMSHIFT_FIXED ")]
-        if messages == [f"VRAMSHIFT_FIXED registered {extent}", "VRAMSHIFT_FIXED released"]:
+        if expect_bypass and len(messages) == 1 and messages[0].startswith("VRAMSHIFT_FIXED bypass "):
+            _, _, count, queries = messages[0].split()
+            n = int(count)
+            if n > 0 and int(queries) == min(n, 64) + max(0, n-64)//128:
+                return {"observed": n, "queries": int(queries), "bypassed": True}
+        if not expect_bypass and messages == [f"VRAMSHIFT_FIXED registered {extent}", "VRAMSHIFT_FIXED released"]:
             return {"bytes": size, "extent": extent, "released": True}
         time.sleep(.05)
-    raise RuntimeError("Missing whole-view registration or release receipt")
+    raise RuntimeError(f"Expected {'bypass' if expect_bypass else 'whole-view registration and release'}, got {messages}")
 
 
 def run(cfg, folder):
@@ -71,7 +77,9 @@ def run(cfg, folder):
                 if len(status) != 5 or status[0] != "active" or int(status[2]) != 1:
                     raise RuntimeError(f"Expected one active grant, got {status[:4]}")
             samples.append(dict(sample, count=count, prompt=hashlib.sha256(prompt.encode()).hexdigest()))
-        receipt = release_input(root, log, expected) if expected is not None else None
+        receipt = None
+        if expected is not None:
+            receipt = release_input(root, log, expected, cfg.expect_bypass)
         return dict(library=library, registration=receipt, fit=cfg.fit, suite=cfg.suite, threads=cfg.threads, context=cfg.context,
                     cpu_experts=cfg.cpu_experts, ready_ms=ready, warmup=warmup, samples=samples)
     except Exception:
@@ -103,7 +111,11 @@ if __name__ == "__main__":
     parser.add_argument("--suite", choices=["original", "validation", "short", "mixed"], default="short")
     parser.add_argument("--fixed-input", action="store_true",
                         help="Lab DLL only. Keep the model mapped, immutable and single-client through release.")
+    parser.add_argument("--expect-bypass", action="store_true",
+                        help="Require successful sampling with no candidate and no registration.")
     args = parser.parse_args()
+    if args.expect_bypass and not args.fixed_input:
+        parser.error("--expect-bypass requires --fixed-input")
     if args.fixed_input and (os.name != "nt" or not args.library):
         parser.error("--fixed-input requires the Windows lab DLL")
     with tempfile.TemporaryDirectory() as temp:

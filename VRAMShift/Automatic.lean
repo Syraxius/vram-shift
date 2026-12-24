@@ -388,4 +388,37 @@ theorem release_input_iff (d c s u p : Bool) (calls : Nat) :
     d = true ∧ c = true ∧ s = true ∧ u = true ∧ p = true ∧ calls = 0 := by
   simp [releaseInput, and_assoc]
 
+/-- Sample dense startup activity and one transfer per subsequent block.
+    Delaying a probe cannot waive any of the full registration checks. -/
+def inspectInput (i : Nat) : Bool :=
+  decide (0 < i ∧ (i ≤ 64 ∨ (i - 64) % 128 = 0))
+
+def inputQueries (n : Nat) : Nat :=
+  if n ≤ 64 then n else 64 + (n - 64) / 128
+
+theorem input_query_step (n : Nat) :
+    inputQueries (n+1) = inputQueries n + (inspectInput (n+1)).toNat := by
+  by_cases h : inspectInput (n+1) = true
+  · rw [h]
+    simp [inputQueries, inspectInput] at *
+    split <;> split <;> omega
+  · rw [Bool.eq_false_iff.mpr h]
+    simp [inputQueries, inspectInput] at *
+    split <;> split <;> omega
+
+theorem input_query_budget (n : Nat) :
+    inputQueries n ≤ n ∧ inputQueries n ≤ 64 + n / 128 := by
+  unfold inputQueries
+  split <;> omega
+
+def inputBypass (observed queried candidates : Nat) (owns done : Bool) : Prop :=
+  0 < observed ∧ queried = inputQueries observed ∧ candidates = 0 ∧
+    owns = false ∧ done = false
+
+theorem bypass_never_owns {n q c : Nat} {owns done : Bool}
+    (h : inputBypass n q c owns done) :
+    owns = false ∧ done = false ∧ c = 0 ∧ 0 < q := by
+  unfold inputBypass inputQueries at h
+  split at h <;> simp_all <;> omega
+
 end VRAMShift.Automatic

@@ -51,6 +51,7 @@ typedef struct {
     int direct, released, accessible;
     CUdeviceptr allocation;
     PackedPage *page;
+    size_t *sparse;
     void *tags;
     unsigned char *actions;
     U64 *disk;
@@ -469,6 +470,7 @@ CAPTURE_HOOKS(per_thread_, thread_)
 static void drop_snapshot(Block *b) {
 #ifdef NVSB_APP
     forget_tiles(b);
+    free(b->sparse);
     if (b->page) {
         /* Snapshot capacity is fixed even when the live prefix shrinks. */
         b->request = b->span;
@@ -892,8 +894,22 @@ static void save_serial(void) {
     first = saving_first;
     end = saving_end;
 #endif
-    for (size_t i = first; i < end; i++)
-        if (!blocks[i].skip) CUDA(real_MemcpyDtoH(blocks[i].snapshot, blocks[i].ptr, blocks[i].request));
+    for (size_t i = first; i < end; i++) {
+        Block *b = blocks + i;
+        if (b->skip) continue;
+#ifdef NVSB_APP
+        if (b->sparse) {
+            for (size_t off = 0; off < b->request; off += TILE_BYTES) {
+                if (shadow_zero(b, off)) continue;
+                size_t n = b->request - off;
+                if (n > TILE_BYTES) n = TILE_BYTES;
+                CUDA(real_MemcpyDtoH(shadow_at(b, off), b->ptr + off, n));
+            }
+            continue;
+        }
+#endif
+        CUDA(real_MemcpyDtoH(b->snapshot, b->ptr, b->request));
+    }
 }
 
 static int map_range(size_t first, size_t end) {
@@ -931,7 +947,16 @@ static void upload_serial(void) {
 #endif
     for (size_t i = first; i < count; i++) {
 #ifdef NVSB_APP
-        if (blocks[i].remote) continue;
+        Block *b = blocks + i;
+        if (b->remote) continue;
+        if (b->sparse) {
+            for (size_t off = 0; off < b->request; off += TILE_BYTES) {
+                size_t n = b->request - off;
+                if (n > TILE_BYTES) n = TILE_BYTES;
+                CUDA(real_MemcpyHtoD(b->ptr + off, shadow_at(b, off), n));
+            }
+            continue;
+        }
 #endif
         CUDA(real_MemcpyHtoD(blocks[i].ptr, blocks[i].snapshot, blocks[i].request));
     }
@@ -987,7 +1012,11 @@ static void save_range(size_t first, size_t end) {
 #endif
     }
 #ifdef NVSB_APP
-    for (size_t i = first; i < end;) {
+    if (automatic) {
+        /* The save plan was built before reserving host space. */
+        for (size_t i = first; i < end; ++i)
+            if (!blocks[i].skip) copied_bytes += shadow_bytes(blocks+i);
+    } else for (size_t i = first; i < end;) {
         size_t used, cursor = 0;
         size_t stop = scan_batch(i, end, MAX_TAGS, &used);
         for (; i < stop; i++) {

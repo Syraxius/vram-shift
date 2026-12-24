@@ -432,4 +432,63 @@ theorem covered (cache : Nat → Nat) (leaders rest : List Nat) (n : Nat)
 
 end CachePlacement
 
+namespace Sparse
+
+/-- Address calculation of the Windows zero scan. Each of the 256 lanes
+    reads a vector of 16 bytes per round. A full tile has 512 rounds. -/
+theorem coverage (i : Nat) (h : i < 2097152) :
+    i / 4096 < 512 ∧ i % 4096 / 16 < 256 ∧ i % 16 < 16 ∧
+    4096 * (i / 4096) + 16 * (i % 4096 / 16) + i % 16 = i := by
+  omega
+
+theorem vector_in_bounds (r lane : Nat) (hr : r < 512) (hl : lane < 256) :
+    4096 * r + 16 * lane + 16 ≤ 2097152 := by omega
+
+/-- A flag can be missing. A positive vote requires all lanes to find
+    zero bytes throughout their assigned vectors. A nonzero lane may stop
+    early. The final partial tile never receives a vote. -/
+structure Tile where
+  bytes : List UInt8
+  voted : Bool
+  full : voted = true → bytes.length = 2097152
+  sound : voted = true → nonzero bytes = false
+
+def kept (t : Tile) : List UInt8 := if t.voted then [] else t.bytes
+
+def expand (t : Tile) : List UInt8 :=
+  if t.voted then List.replicate t.bytes.length 0 else kept t
+
+theorem exact (t : Tile) : expand t = t.bytes := by
+  by_cases h : t.voted = true
+  · simpa [expand, h] using (zero_fill_exact t.bytes).mp (t.sound h)
+  · simp [expand, kept, h]
+
+theorem packed_round_trip (ts : List Tile) :
+    ts.flatMap expand = ts.flatMap Tile.bytes := by simp [show expand = Tile.bytes from funext exact]
+
+theorem packed_budget (ts : List Tile) :
+    (ts.flatMap kept).length + (ts.filter Tile.voted).length * 2097152 =
+      (ts.flatMap Tile.bytes).length := by
+  induction ts with
+  | nil => simp
+  | cons t ts ih =>
+    simp only [List.flatMap_cons, List.length_append, List.filter_cons]
+    split
+    · rename_i h
+      rw [show kept t = [] by simp [kept, h], List.length_nil, List.length_cons, t.full h]
+      omega
+    · rename_i h
+      rw [show kept t = t.bytes by simp [kept, h]]
+      omega
+
+/-- A nonempty tile occupies exactly the next segment of the stored
+    payload. Even two directories with identical totals can have different
+    offsets, so the worker rebuilds them on every handoff. -/
+theorem packed_segment (before after : List Tile) (t : Tile) (h : t.voted = false) :
+    ((before ++ t :: after).flatMap kept).drop (before.flatMap kept).length =
+      t.bytes ++ after.flatMap kept := by
+  simp [kept, h]
+
+end Sparse
+
 end VRAMShift.Transfer

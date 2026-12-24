@@ -1,11 +1,13 @@
 /* In automatic Windows sessions snapshots are ordinary, private malloc buffers.
- * No file maps, pinned ranges, packing, remote aliases or generation reuse.
+ * No file maps, pinned ranges, packed allocations, aliases or generation reuse.
  * A live mapping stays authoritative until the entire save has completed.
  * Never call these helpers while a block is parked or being restored. */
 #pragma once
 
 static void discard_shadows(Block *items, size_t n) {
     for (size_t i = 0; i < n; ++i) {
+        free(items[i].sparse);
+        items[i].sparse = NULL;
         free(items[i].snapshot);
         items[i].snapshot = NULL;
         items[i].valid = 0;
@@ -18,9 +20,18 @@ static void discard_shadows(Block *items, size_t n) {
 static int prepare_shadows(Block *items, size_t n) {
     for (size_t i = 0; i < n; ++i) {
         Block *b = &items[i];
-        if (b->snapshot) continue;
+        size_t old = shadow_bytes(b);
+        size_t *layout = measure_layout(b);
+        if (layout || b->sparse) b->valid = 0;
+        free(b->sparse);
+        b->sparse = layout;
+        size_t need = shadow_bytes(b);
+        if (b->snapshot && need == old) continue;
+        free(b->snapshot);
+        b->snapshot = NULL;
         b->valid = 0;
-        b->snapshot = malloc(b->request);
+        if (!need) continue;
+        b->snapshot = malloc(need);
         if (!b->snapshot) {
             discard_shadows(items, n);
             return 0;

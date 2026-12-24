@@ -7,6 +7,7 @@ typedef struct {
     unsigned char *snapshot;
     size_t request;
     int valid;
+    size_t *sparse;
 } Block;
 
 static size_t allocations, fail_at, live;
@@ -17,13 +18,15 @@ static unsigned char *take(size_t bytes) {
     ++live;
     return p;
 }
-static void retire(unsigned char *p) {
+static void retire(void *p) {
     if (p) {
         assert(live);
         --live;
         free(p);
     }
 }
+static size_t *measure_layout(const Block *b) { (void)b; return NULL; }
+static size_t shadow_bytes(const Block *b) { return b->request; }
 #define malloc take
 #define free retire
 #include "../experiment/auto_shadow.h"
@@ -47,7 +50,7 @@ int main(void) {
                 } else ++missing;
             }
             unsigned char held = 42;
-            b[N] = (Block){&held, 1, 1};
+            b[N] = (Block){&held, 1, 1, NULL};
             allocations = 0;
             fail_at = miss;
             int ok = prepare_shadows(b, N);

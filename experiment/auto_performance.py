@@ -20,7 +20,7 @@ from auto_smoke import read_status
 from driver_client import PTX, check
 
 
-def private_bytes():
+def private_bytes(handle=-1):
     if os.name != "nt":
         return None
     # PROCESS_MEMORY_COUNTERS_EX.PrivateUsage is private committed memory.
@@ -29,12 +29,12 @@ def private_bytes():
 
     mem = Counters()
     mem.cb = c.sizeof(mem)
-    if not c.windll.psapi.GetProcessMemoryInfo(c.c_void_p(-1), c.byref(mem), mem.cb):
+    if not c.windll.psapi.GetProcessMemoryInfo(c.c_void_p(handle), c.byref(mem), mem.cb):
         raise c.WinError()
     return mem.sizes[-1]
 
 
-def worker(mib, index):
+def worker(mib, index, sparse):
     d = c.WinDLL("nvcuda.dll") if os.name == "nt" else c.CDLL("libcuda.so.1")
     ctx, module, kernel, ptr = c.c_void_p(), c.c_void_p(), c.c_void_p(), c.c_uint64()
     n = mib << 20
@@ -53,8 +53,14 @@ def worker(mib, index):
     chunk = min(n, 4 << 20)
     output = c.create_string_buffer(chunk)
     seed = 31 + 59 * index
+
+    def initial(i):
+        # The inversion kernel exchanges the holes and the data each turn.
+        # Identical payload sizes must never imply identical offsets.
+        return (255 if i % 2 else 0) if sparse and i else (seed + i) % 256
+
     for i, offset in enumerate(range(0, n, chunk)):
-        check(d.cuMemsetD8_v2, c.c_uint64(ptr.value + offset), (seed + i) % 256,
+        check(d.cuMemsetD8_v2, c.c_uint64(ptr.value + offset), initial(i),
               c.c_size_t(min(n-offset, chunk)))
     check(d.cuCtxSynchronize)
     print(json.dumps(dict(alloc_us=alloc_us, commit=None if before is None else after-before)), flush=True)
@@ -75,7 +81,7 @@ def worker(mib, index):
             for i, offset in enumerate(range(0, n, chunk)):
                 size = min(n - offset, chunk)
                 check(d.cuMemcpyDtoH_v2, output, c.c_uint64(ptr.value + offset), c.c_size_t(size))
-                value = (seed + i) % 256 ^ (255 if inverted else 0)
+                value = initial(i) ^ (255 if inverted else 0)
                 expected = bytes([value]) * size
                 if not offset:
                     expected = bytes([marker]) + expected[1:]
@@ -116,7 +122,7 @@ def environment(library, folder):
     return env, root
 
 
-def trial(library, mib, pairs, clients, folder, idle, scenario):
+def trial(library, mib, pairs, clients, folder, idle, scenario, sparse=False):
     env, root = environment(library, folder)
     children, alloc, samples = [], [], []
 
@@ -126,7 +132,10 @@ def trial(library, mib, pairs, clients, folder, idle, scenario):
         out.put(None)
 
     def launch(i):
-        p = subprocess.Popen([sys.executable, "-B", __file__, "--worker", str(i), "--mib", str(mib)],
+        args = [sys.executable, "-B", __file__, "--worker", str(i), "--mib", str(mib)]
+        if sparse:
+            args.append("--sparse")
+        p = subprocess.Popen(args,
                              env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
         output = queue.Queue()
         children.append((p, output))
@@ -219,6 +228,8 @@ def trial(library, mib, pairs, clients, folder, idle, scenario):
                 raise RuntimeError("CUDA cleanup failed")
         result = dict(scenario=scenario, library=hashlib.sha256(library.read_bytes()).hexdigest() if library else "native",
                     mib=mib, turns=turns, idle_commit=idle_commit, allocations=alloc, step_ms=samples, verified_bytes=(len(children) + (scenario == "third"))*mib*(1 << 20))
+        if sparse:
+            result["sparse"] = True
         if recovery:
             result["recovery"] = recovery
         return result
@@ -236,6 +247,7 @@ if __name__ == "__main__":
     group.add_argument("--library", type=lambda x: Path(x).resolve(strict=True))
     group.add_argument("--native", action="store_true")
     parser.add_argument("--mib", type=int, default=16)
+    parser.add_argument("--sparse", action="store_true", help="Invert alternating zero and nonzero regions")
     parser.add_argument("--pairs", type=int, default=5)
     parser.add_argument("--idle", type=int, default=0, help="Measure Windows private commit again after N seconds")
     parser.add_argument("--clients", type=int, choices=(1, 2), default=2)
@@ -250,7 +262,7 @@ if __name__ == "__main__":
     if cfg.mib < 1 or cfg.mib > 16384 or cfg.pairs < 1:
         parser.error("Expected 1 to 16384 MiB and positive pair count")
     if cfg.worker is not None:
-        worker(cfg.mib, cfg.worker)
+        worker(cfg.mib, cfg.worker, cfg.sparse)
     else:
         with tempfile.TemporaryDirectory() as tmp:
-            print(json.dumps(trial(cfg.library, cfg.mib, cfg.pairs, cfg.clients, Path(tmp), cfg.idle, cfg.scenario)))
+            print(json.dumps(trial(cfg.library, cfg.mib, cfg.pairs, cfg.clients, Path(tmp), cfg.idle, cfg.scenario, cfg.sparse)))

@@ -1,6 +1,7 @@
 /* The same drain, copy, unmap, verified restore and open transitions as an
  * explicit launch. Only the control thread acquires/releases the OS lease.
  * No command stream, borrowed handles or transport timeout in automatic mode. */
+#include "auto_zero.h"
 #include "auto_shadow.h"
 
 static int owns_lease;

@@ -39,6 +39,10 @@ static int pool_init(void);
 static volatile LONG repaired;
 static void repair_block(const Block *b);
 #include "tiles.h"
+#include "auto_sparse.h"
+#define SNAPSHOT_AT(b, off) shadow_at(b, off)
+#else
+#define SNAPSHOT_AT(b, off) ((b)->snapshot + (off))
 #endif
 
 static int equal_bytes(const unsigned char *a, const unsigned char *b, size_t n) {
@@ -177,12 +181,12 @@ static inline size_t prepare_uploads(void) {
             TransferSlot *slot = &pool.slots[lane++];
             if (b->pinned) continue;
 #ifdef NVSB_APP
-            if (zero_fill(b, off) || disk_source(b, off)) continue;
+            if (shadow_zero(b, off) || zero_fill(b, off) || disk_source(b, off)) continue;
 #endif
             size_t n = b->request - off;
             if (n > pool.chunk) n = pool.chunk;
-            memcpy(slot->upload, b->snapshot + off, n);
-            slot->prepared = b->snapshot + off;
+            slot->prepared = SNAPSHOT_AT(b, off);
+            memcpy(slot->upload, slot->prepared, n);
             slot->prepared_size = n;
             staged += n;
         }
@@ -254,7 +258,7 @@ static void save_lane(size_t lane) {
             n = b->request - off;
             if (n > pool.chunk) n = pool.chunk;
 #ifdef NVSB_APP
-            if (b->actions && b->actions[off / TILE_BYTES]) continue;
+            if (shadow_zero(b, off) || (b->actions && b->actions[off / TILE_BYTES])) continue;
             n = direct_run(b, off, pool.chunk, 0);
 #endif
             size_t index = ordinal++ % pool.width;
@@ -267,7 +271,7 @@ static void save_lane(size_t lane) {
             if (inspect_tiles) direct = 0;
 #endif
             pinned[index] = direct;
-            s->host = b->snapshot + off;
+            s->host = SNAPSHOT_AT(b, off);
             s->size = n;
             CUDA(real_MemcpyDtoHAsync(direct ? s->host : s->readback, b->ptr + off, n, s->stream));
         }
@@ -298,12 +302,12 @@ static void pipeline_range(size_t lane, size_t first, size_t end) {
                 TransferSlot *slot = &pool.slots[index];
                 complete(slot);
                 slot->destination = b->ptr + off;
-                slot->host = b->snapshot + off;
+                slot->host = SNAPSHOT_AT(b, off);
                 slot->size = n;
                 const void *src = slot->host;
                 int fill = 0;
 #ifdef NVSB_APP
-                fill = zero_fill(b, off);
+                fill = shadow_zero(b, off) || zero_fill(b, off);
 #endif
 #ifdef NVSB_APP
                 U64 source = disk_source(b, off);
@@ -376,11 +380,12 @@ static void verify_serial(int vectorize) {
             size_t n = b->request - off;
             if (n > chunk) n = chunk;
             CUDA(real_MemcpyDtoH(scratch, b->ptr + off, n));
-            if (vectorize ? !equal_bytes(scratch, b->snapshot + off, n) :
-                            memcmp(scratch, b->snapshot + off, n) != 0) {
-                CUDA(real_MemcpyHtoD(b->ptr + off, b->snapshot + off, n));
+            const unsigned char *expected = SNAPSHOT_AT(b, off);
+            if (vectorize ? !equal_bytes(scratch, expected, n) :
+                            memcmp(scratch, expected, n) != 0) {
+                CUDA(real_MemcpyHtoD(b->ptr + off, expected, n));
                 CUDA(real_MemcpyDtoH(scratch, b->ptr + off, n));
-                if (!equal_bytes(scratch, b->snapshot + off, n)) fault("restore-compare", -1);
+                if (!equal_bytes(scratch, expected, n)) fault("restore-compare", -1);
 #ifdef NVSB_APP
                 InterlockedExchange(&repaired, 1);
 #endif

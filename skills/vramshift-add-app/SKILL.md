@@ -1,9 +1,11 @@
 ---
 name: vramshift-add-app
-description: Add, inspect or test local llama.cpp, ComfyUI, Basalt and other app profiles in an existing VRAMShift Unified Memory launcher. Use for new apps, port conflicts or a repeatable handoff test.
+description: Create or test explicitly requested saved VRAMShift CLI launch profiles, including older launcher catalogs.
 ---
 
-# Add an app safely
+# Add a saved CLI profile
+
+For normal use, enable [automatic sharing](../../docs/automatic.md) once and open the app as usual. Diagnose a missing process with [discovery](../vramshift-discover/SKILL.md). Continue below only for a saved profile.
 
 Run commands from the verified kit. Use `.\vramshiftctl.exe` on Windows or `./vramshiftctl` on Linux for the commands below. Use the [operations skill](../vramshift-operate/SKILL.md) for changes to an existing row. Use an ordinary local account. A kit missing this helper needs a newer build. Read `docs/agents.md` from the matching VRAMShift checkout for examples.
 

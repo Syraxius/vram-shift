@@ -9,6 +9,7 @@
 | Goal | Guide |
 | --- | --- |
 | Let a local LLM orchestrate image and video generation on one GPU | [Local agent workflow](local-agent.md) |
+| Check automatic sharing on a real workload | [Windows alpha.5 with Glimmer and Wan](experiments/54-alpha5.md) · [Qwen and Wan on an 8 GB Linux laptop](experiments/52-agent-render.md) |
 | Explore automatic sharing experiments | [One server, two servers and a video interrupted by an LLM](experiments/38-automatic.md) · [Fixed-input experiment on Windows](experiments/39-fixed-input.md) |
 | Reproduce alpha.4 inference, concurrent jobs and memory results | [Published package tests](experiments/35-release.md) · [8 GiB Windows laptop](experiments/36-windows-laptop.md) · [Offline replay](../tools/replay_release.py) |
 | Run a local LLM while ComfyUI renders | [Quick start](../README.md#quick-start) and [desktop controls](../tray/README.md) |

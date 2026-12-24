@@ -4,13 +4,13 @@ Paste the [README prompt](../README.md#setup-with-an-agent) into an agent that c
 
 | Task | Instructions |
 | --- | --- |
-| Install a portable kit and test the GPU | [vramshift-setup](../skills/vramshift-setup/SKILL.md) |
+| Install the release and test the GPU | [vramshift-setup](../skills/vramshift-setup/SKILL.md) |
 | Find existing apps for an optional test | [vramshift-discover](../skills/vramshift-discover/SKILL.md) |
 | Manage an older saved launcher profile | [vramshift-add-app](../skills/vramshift-add-app/SKILL.md) |
 | Manage priorities, saved rows and live workloads | [vramshift-operate](../skills/vramshift-operate/SKILL.md) · [CLI reference](cli.md) |
 | Use a local LLM to run ComfyUI tools and review their output | [vramshift-workflow](../skills/vramshift-workflow/SKILL.md) · [Example workflow](local-agent.md) |
 
-Read the skill directly from the verified tag. No skill installation or global configuration is required. Use [automatic setup and verification](automatic.md) first. The separate catalog commands below support older profiles or explicit managed launches.
+Read the [setup skill](../skills/vramshift-setup/SKILL.md) at the verified release tag. Other skills in this guide describe how to operate that version. No skill installation is required. Start with [automatic setup and verification](automatic.md). The catalog commands below support older profiles or explicit managed launches.
 
 ## Which apps should I launch?
 
@@ -66,15 +66,17 @@ If the build is pending, wait for it. If a package has expired after seven days,
 
 ## Choose local apps
 
-Use the [discovery skill](../skills/vramshift-discover/SKILL.md) before onboarding an unspecified set of apps. For a local, read-only inventory run the following from a trusted checkout.
+For automatic sharing, check the live processes with `vramshiftctl auto status`. If the user wants help finding existing tools for a test, follow the [discovery skill](../skills/vramshift-discover/SKILL.md). Run the optional read-only inventory from a trusted checkout.
 
 ~~~sh
 python skills/vramshift-discover/scripts/discover.py
 ~~~
 
-With `--root PATH`, the scan stays within the specified app folder. Repeat for more folders. Results describe launch candidates and integration hints. They do not confirm CUDA support. Ask which ones to add, including the option to add all ready apps. Keep the list local. Verify each selected launch recipe and preview the batch before writing. Use only existing models and approved workflows for any requested test.
+With `--root PATH`, the scan stays within the specified app folder. Repeat for more folders. Results describe launch candidates and integration hints. They do not confirm CUDA support. Keep the list local. Use existing models and approved workflows for a requested test. If the user wants a real handoff, [verify it with the apps they already open](automatic.md#verify-your-apps).
 
 ## Add apps from a file
+
+Only use this section when the user explicitly wants saved CLI launch profiles. Automatic sharing needs no file.
 
 Run the helper from the extracted kit. Use the same [CLI](cli.md) as the operations skill. The helper never sends the catalog to a remote service. It reports app names, IDs, ports and status. Keep its output local. Opening a catalog through `status` migrates any legacy XML once and preserves the original. The preview can create the catalog directory and lock file. It leaves saved rows untouched.
 
@@ -116,9 +118,11 @@ Create a private JSON file outside the checkout. This example assumes two **exis
 
 Each entry is an ordinary editable row. The helper adds or reuses entries in one atomic catalog write. Preview binds the proposed fields and existing catalog revision. If a row name already has different settings, use `update ID FILE --revision REV` for an intended edit or choose a different name. Rows sharing a port are alternatives. Check for outside listeners before starting. For keys use an existing restricted file, for example `"Variables":"LLAMA_API_KEY=@file:C:/private/local.key"`. Never put secrets in the example, process arguments or reports.
 
-Windows Basalt currently needs the matching local RTX40 integration, its Python dependencies and an existing local_basalt.py host configuration. Point its interpreter at the kit's `experiment/basalt_host.py` with `--loopback --port 8090 --model ALIAS` and the engine working folder. Keep the server's configured cache intact. See [native Linux Basalt](linux.md#native-basalt-pilot) for the separate Linux command. Unsupported app layouts must be reported as untested.
+For a saved Windows launcher profile, the Basalt helper needs the matching local RTX40 integration, its Python dependencies and an existing local_basalt.py host configuration. Point its interpreter at the kit's `experiment/basalt_host.py` with `--loopback --port 8090 --model ALIAS` and the engine working folder. Keep the server's configured cache intact. See [native Linux Basalt](linux.md#native-basalt-pilot) for the separate Linux command. Unsupported app layouts must be reported as untested.
 
 ## Verify a real handoff
+
+For automatic sharing, [check the original PIDs, turns and job ID](automatic.md#verify-your-apps) after submitting a single workflow through the normal endpoint. The steps below only apply to saved launch profiles.
 
 For existing llama.cpp and ComfyUI rows, [preview and run the stack checker](test-your-stack.md). It can compare the user's own workflow with an uninterrupted control. For other integrations or manual verification follow these steps.
 

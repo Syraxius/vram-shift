@@ -105,6 +105,80 @@ def windows_followup_chart(_):
                   " ".join(desc + [first]), 380, elements)
 
 
+def tracked_memory(_):
+    from tools.replay_agent_render import capture_480p
+    from tools.replay_automatic import records
+
+    run = records("alpha5-full-4090")[0]
+    samples = capture_480p(records("alpha5-memory-4090"), run)
+
+    def gib(mib):
+        value = (Decimal(mib) / 1024).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+        return f"{value} GiB"
+
+    capacity = gib(samples[0]["llm"][2] + samples[0]["video"][2])
+    title = f"{capacity} tracked across two apps on a 24 GB GPU"
+    subtitle = "Windows · RTX 4090 · VRAMShift alpha.5 · Muse Glimmer 1.5 30B + Wan 2.1 14B"
+    elements = [label(30, 80, subtitle, 18),
+                label(30, 129, "Task", 19, WHITE, weight=600),
+                label(440, 129, "Active in VRAM", 19, WHITE, "middle", 600),
+                label(731, 129, "Backed by RAM", 19, WHITE, "middle", 600),
+                f'<path d="M30 145H870 M30 376H870" stroke="{GRID}"/>']
+    desc = [subtitle + "."]
+    for i, (phase, sample) in enumerate(zip(("Render video", "Review code", "Resume video"), samples)):
+        y = 190 + 70 * i
+        elements += [f'<circle cx="50" cy="{y}" r="17" fill="#213752"/>',
+                     label(50, y+6, str(i+1), 17, WHITE, "middle", 700),
+                     label(84, y+7, phase, 20, WHITE, weight=600)]
+        for key, display, color in [("llm", "Glimmer", MINT), ("video", "Wan", LAVENDER)]:
+            state, _, amount = sample[key]
+            active = state == "active"
+            x = 440 if active else 731
+            fill = color if active else {"llm": "#143d40", "video": "#302e53"}[key]
+            text = f"{display}  ·  {gib(amount)}"
+            elements += [bar(x-137, y-26, 274, 52, fill),
+                         label(x, y+7, text, 20, "#0b1c31" if active else color, "middle", 700)]
+            desc.append(f"{phase}. {display} in {'VRAM' if active else 'RAM'}, {gib(amount)}.")
+    note = "Same processes · 7,223 input tokens · 33 frames at 832 × 480"
+    elements += [label(30, 412, note, 20, MINT, weight=700),
+                 label(30, 444, "Three samples from one run. The total includes both active and parked allocations.", 17)]
+    return figure(title, " ".join([*desc, note]), 470, elements)
+
+
+def release_code_review(_):
+    from tools.replay_agent_render import repeated_reviews
+
+    results = repeated_reviews()
+    subtitle = "RTX 4090 · Windows · Muse Glimmer 1.5 30B + Wan 2.1 14B · Lower is faster"
+    elements = [label(30, 80, subtitle, 18)]
+    panels = [(217, "128-token answer", "answer_ms"), (560, "Video and answer", "both_ms")]
+    for x, title, key in panels:
+        elements.append(label(x, 127, title, 21, WHITE, weight=700))
+    desc = []
+    for i, (name, task) in enumerate([("source", "Three files"), ("queue", "One function")]):
+        row = results[name]
+        median_ms = row["median"]
+        y = 164 + 137 * i
+        caption = f"{task}  ·  {row['input_tokens']:,} input tokens"
+        desc.append(caption)
+        elements += [label(30, y, caption, 18, LAVENDER, weight=600)]
+        for dy, mode, method, color in [(35, "direct", "Direct", BLUE),
+                                         (75, "automatic", "VRAMShift", MINT)]:
+            elements.append(label(30, y+dy+6, method, 19, WHITE, weight=600))
+            for x, title, key in panels:
+                value = median_ms[mode][key]
+                scale = max(results[n]["median"][m][key] for n in ("source", "queue")
+                            for m in ("direct", "automatic"))
+                elements += [bar(x, y+dy-13, value/scale*208, 26, color),
+                             label(x+310, y+dy+7, seconds(value), 20, color, "end", 700)]
+                desc.append(f"{method}, {title}, {seconds(value)}.")
+    elements += [f'<path d="M30 268H870 M30 403H870" stroke="{GRID}"/>',
+                 label(30, 435, "Medians of three launches per bar · Asked at step 6 of 24 · Nine frames at 320 × 192", 17),
+                 label(30, 465, "Answer timed from the question · Both outputs timed from video submission", 17)]
+    return figure("Code review during a Wan video render on alpha.5",
+                  " ".join([subtitle, *desc]), 488, elements)
+
+
 def video_reply(_):
     rows = load_archive(MEDIA.parents[1] / "evidence/matrix-d433ab5/wan-131072")
     rows = [r for r in rows if r["order"] == "llm-image"]
@@ -596,7 +670,8 @@ if __name__ == "__main__":
     from tools.replay_release import load
     results = load()
     data = stack_results()
-    for name, draw in (("windows-followup", windows_followup_chart),
+    for name, draw in (("alpha5-memory", tracked_memory), ("alpha5-review", release_code_review),
+                       ("windows-followup", windows_followup_chart),
                        ("automatic-video", automatic_video), ("gpu-lanes", lanes), ("workflow-time", elapsed), ("first-token", latency),
                        ("video-reply", video_reply), ("unified-memory", unified),
                        ("three-performance", nested), ("cpu-inference", inference),

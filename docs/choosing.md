@@ -6,7 +6,7 @@ Use [automatic sharing](automatic.md) when your LLM should keep answering while 
 
 When memory is tight, [keep your model settings and test a handoff](experiments/52-agent-render.md). If your engines already fit together, time the same work directly and with sharing. For several assistants on one model, [use one multi-slot server](experiments/49-local-agents.md). VRAMShift handles contention with other processes, such as an image or video renderer.
 
-The most useful test is what happens **during** a long render. In one [Wan video run](../evidence/wan-4090), the first LLM token arrived after 7.42 seconds with interruption and 144.05 seconds with deferral. The render took 10.98 seconds longer with interruption. This comparison uses the same project's two scheduling modes. [Wan output can vary with memory pressure](experiments/10-wan-pixels.md).
+For [a test without login changes](automatic.md#try-without-changing-login-settings), start with the portable kit. Check two outcomes separately. Can the agent respond while the same job is running? Does the whole workflow finish sooner? The [Windows alpha.5 tests](experiments/54-alpha5.md) measure the wait for the first token, the complete reply and both finished outputs against the same two apps launched directly.
 
 For a real workflow, [watch Codex CLI and Glimmer inspect a generated still and animate it](local-agent.md#watch-a-real-codex-session). For a longer answer, [compare a 26K-token coding session](experiments/25-coding.md) with the same question queued.
 

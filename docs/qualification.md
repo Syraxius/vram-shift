@@ -1,8 +1,10 @@
 # Hardware results and GPU handoff checks
 
-[Automatic sharing](experiments/52-agent-render.md) · [Alpha.4 measurements](experiments/35-release.md) · [How to read the comparisons](benchmarks.md#how-to-read-the-results) · [Machine-readable compatibility](../compatibility.json) · [Test your own apps](test-your-stack.md)
+[Alpha.5 on Windows](experiments/54-alpha5.md) · [Automatic sharing on Linux](experiments/52-agent-render.md) · [Alpha.4 measurements](experiments/35-release.md) · [How to read the comparisons](benchmarks.md#how-to-read-the-results) · [Machine-readable compatibility](../compatibility.json) · [Test your own apps](test-your-stack.md)
 
 ## Tested configurations
+
+The [alpha.5 installation checks](experiments/54-alpha5.md#installation-and-recovery) cover the public Windows and Linux downloads. On the RTX 4090 we verified the installed worker with two normally launched llama.cpp servers and compared code reviews during a Wan render against direct CUDA.
 
 The [alpha.4 package tests](experiments/35-release.md#what-we-ran) used the published Windows and native Linux builds. Each link below gives the settings, comparison and outputs for a particular workload.
 
@@ -113,6 +115,8 @@ All 80 matched sets produced identical pixels across solo, managed, deferred and
 Replay the checks offline with `python tools/matrix_report.py evidence/matrix-9486f4e`. For machine-readable comparisons use `python tools/evaluate.py --os windows` and read `windows_repeated`. The timings compare scheduling modes on this host. They do not measure other projects.
 
 ## Why pixel equality is still a gate
+
+In the [alpha.5 480p trial](experiments/54-alpha5.md#why-the-reference-frames-differed), all 33 frames matched after a handoff within VRAMShift. Between launch methods ComfyUI selected different guidance batches, even for uninterrupted videos. We used the 480p result for memory capacity and continuity only.
 
 We stopped the earlier comparison after 84 of 320 observations with two failed groups. [Experiment 10](experiments/10-wan-pixels.md) reproduces the 131K failure. In the [16K renderer-first failure](../evidence/windows-wan-16k-replay.json), splitting the two guidance predictions at step 18 alone reproduced the standalone output, including all 33 frames. A separate 768 MiB pressure test split steps 9 through 18 and produced a third digest. With an 8.5 GiB reserve, the same temporary allocation at step 18 preserved paired predictions and the managed digest. We did not measure which outside allocation caused the original free-memory change.
 

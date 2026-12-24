@@ -1,5 +1,7 @@
 # Experiment 53 · A code review during a Windows video render
 
+**Development build.** The [published alpha.5 repeat](54-alpha5.md) included extra handoffs on two of three managed launches with this prompt. Its median was slower than direct execution. Use the new study for the downloadable build.
+
 We ran the same local llama.cpp and ComfyUI servers with and without automatic GPU sharing. After warmup we asked Muse Glimmer to review a Python work queue while Wan was sampling. VRAMShift gave the LLM a turn and restored the renderer. Both methods kept their original processes alive.
 
 ![Comparison of full answer and video times](../media/windows-followup.svg)

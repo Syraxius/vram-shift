@@ -1,5 +1,7 @@
 # Reproduce the recorded GPU checks
 
+[Experiment 54](../docs/experiments/54-alpha5.md) compares the released Windows worker with the direct driver on two repeated Wan workloads. The larger 480p run measures capacity and continuity only. Replay [short code reviews](auto-alpha5-queue-4090.jsonl), [multi-file reviews](auto-alpha5-source-4090.jsonl) and [the full video workflow](auto-alpha5-full-4090.jsonl) with `python3 tools/evaluate.py --os windows`. Read `automatic.alpha5` for the timings and the three states selected from the [memory trace](auto-alpha5-memory-4090.jsonl). The [natural sampler traces](auto-alpha5-sampler-4090.jsonl) and [split control](auto-alpha5-split-4090.jsonl) explain the 480p pixel difference. Run `python3 tools/benchmark_charts.py --check` to verify the figures.
+
 [Experiment 37](../docs/experiments/37-lanes.md) covers three-server scheduling and measured profile selection. Run `python3 tools/replay_lanes.py` to check [the samples](lanes.json), or use `--study windows-trio` to generate a `tune balance` input.
 
 [Experiment 36](../docs/experiments/36-windows-laptop.md) compares Qwen3 and Wan on an 8 GiB Windows laptop. Run `python3 tools/replay_release.py` to check the [saved results](windows-4070.json). The replay keeps initial setup failures separate from timed rounds and checks both the outputs and GPU handoffs.

@@ -81,7 +81,7 @@ This used a local Windows GNU development kit and one image. The alarm tests the
 - A way to run a known local ComfyUI workflow, for example a tool in your existing project or a client for the ComfyUI API. VRAMShift handles GPU access. Your agent chooses when to call each tool.
 - One supported NVIDIA GPU. Test each workload on its own. Their combined VRAM demand can exceed the card’s capacity if each fits in turn and the computer has enough free RAM for the others.
 
-[Set up the two apps](agents.md) through VRAMShift on different ports. Make sure the LLM and the renderer both point to this computer. A managed local ComfyUI instance cannot redirect a tool that still targets a remote server.
+[Enable automatic sharing](automatic.md), then open the two servers as usual on different ports. Make sure the LLM and the renderer both point to this computer. A managed local ComfyUI instance cannot redirect a tool that still targets a remote server.
 
 ## Follow one request
 
@@ -92,11 +92,19 @@ This used a local Windows GNU development kit and one image. The alarm tests the
 | Inspect | Wait for that prompt to finish and pass its actual image to the vision model. | ComfyUI gives up the GPU and the LLM resumes. |
 | Continue | Ask for a revision or send the selected image to an installed image-to-video workflow. | The next worker gets a turn. Existing processes stay open. |
 
-Use [the workflow skill](../skills/vramshift-workflow/SKILL.md) to run the loop with your own tools. A higher-priority LLM can also answer during supported sampling jobs on Windows and [opted-in Linux builds](linux.md#experimental-render-interruption). With the default Linux configuration, let each stage finish before requesting the next. Avoid keeping an inference request open while it waits for another app to use the GPU.
+Use [the workflow skill](../skills/vramshift-workflow/SKILL.md) to run the loop with your own tools. A higher-priority LLM can also answer during supported sampling jobs with [automatic sharing](automatic.md#verify-your-apps) on Windows and native Linux. Check that live swapping is available and that the original job advances after the answer. Avoid keeping an inference request open while it waits for another app to use the GPU.
 
 ## Wait for a job or an alarm
 
 A parked LLM cannot wake itself. The **agent host** is the program that runs tools and starts the next model turn. Let it wait on the CPU while ComfyUI has the GPU. The host can subscribe to other alarms at the same time.
+
+### Automatic sharing
+
+Submit the approved graph once and retain the local server identity, process start time and returned `prompt_id`. Let the host watch ComfyUI progress events or check `/history/{prompt_id}` at a bounded interval. Match that exact ID and verify the output on success. If the deadline expires, check the existing job in the queue and report its state. Never resubmit solely because a timer expired. Use `vramshiftctl auto status` to [verify the workers](automatic.md#verify-your-apps) separately. This works without a saved profile.
+
+### Saved CLI profiles
+
+For a server started from a saved profile, the CLI can also watch a specific instance.
 
 1. Save the ComfyUI row ID and its current `instance_id` from `vramshiftctl status`. Submit the approved graph **once** through the usual ComfyUI endpoint. Persist the returned `prompt_id` alongside the two IDs and the next step.
 2. End the planning turn. Have the host run this command as a background tool and use its return as a wake-up event. The example sets a ten-minute alarm. On Windows use `vramshiftctl.exe`.

@@ -82,6 +82,11 @@
     }
   },
   "profiles": [
+    {"id":"windows-alpha5-reviews","os":"windows","gpu":"RTX 4090 24 GiB","status":"pilot",
+     "release":"v0.1.0-alpha.5","revision":"bdeb68329cd216e210d3202536525e3ad7505d67",
+     "supports":["per-user upgrade and five checks","two ordinary Qwen3 4B server launches","Muse Glimmer 1.5 30B code review during Wan 2.1 14B sampling"],
+     "limits":["Windows build 26300, driver 621.47, 128 GiB host RAM","isolated automatic session for video","high LLM priority","ComfyUI native allocator and static memory settings","prompt length and GPU turns affect latency","480p direct trial timed out before step 6 and reference pixels differed across launch modes"],
+     "evidence":["docs/experiments/54-alpha5.md","evidence/auto-alpha5-queue-4090.jsonl","evidence/auto-alpha5-source-4090.jsonl","evidence/auto-alpha5-full-4090.jsonl","evidence/auto-alpha5-memory-4090.jsonl","evidence/auto-alpha5-sampler-4090.jsonl","evidence/auto-alpha5-split-4090.jsonl","experiment/auto_render.py","tools/replay_agent_render.py"]},
     {"id":"windows-agent-video","os":"windows","gpu":"RTX 4090","status":"pilot",
      "supports":["Glimmer 131K","Qwen Image 2.1","PNG-conditioned Wan 2.2 TI2V 5B","two alarms","last-frame review"],
      "limits":["one 33-frame clip","two server processes","one device and driver"],

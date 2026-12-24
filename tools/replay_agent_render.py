@@ -1,4 +1,4 @@
-"""Recheck live Qwen and Wan responses at the same batching shape on the 4070."""
+"""Replay the Linux and Windows code review and video trials."""
 from statistics import mean
 
 from tools.replay_arrival import ACTIVE
@@ -121,17 +121,30 @@ def compare(rows, worker, refs):
     return results, (same, matches([g["replies"] for g in live], refs))
 
 
-def windows_followup(rows):
-    """Check the whole six-launch comparison before aggregating either side."""
+ALPHA5_WINDOWS = "c38fe27d6228f54bca5505a47a716ec7c65df72b0cc3b68916ff837eb8c419d8"
+SOURCE_DIGEST = "6395ace849ed6d52ebb023a4f850223335b758263697e9b355f123b09643532f"
+
+
+def windows_followup(rows, *, release=False, sources=False, full_size=False):
+    """Check every launch in a fixed sequence before comparing timings."""
     from statistics import median
 
-    worker = ACTIVE[4090]
+    worker = ALPHA5_WINDOWS if release else ACTIVE[4090]
     order = (worker, "native", "native", worker, worker, "native")
+    if full_size:
+        require(release and sources)
+        order = (worker,)  # Direct run hit the progress timeout. No paired speed comparison.
+    elif sources:
+        require(release)
+        order = order[::-1]
     require(len(rows) == len(order))
-    direct = rows[1]
-    rgb = direct["renders"][0]["rgb"]
-    control = direct["replies"][0]["digest"]
-    output = direct["agents"]["reference"][0]["digest"]
+    baseline = rows[0] if full_size else rows[order.index("native")]
+    rgb = baseline["renders"][0]["rgb"]
+    control = baseline["replies"][0]["digest"]
+    output = baseline["agents"]["reference"][0]["digest"]
+    tokens = baseline["agents"]["reference"][0]["prompt_tokens"]
+    require(tokens == (7223 if sources else 197))
+    frames = 33 if full_size else 9
     for digest in (rgb, control, output):
         require(len(digest) == 64 and bytes.fromhex(digest).hex() == digest)
     groups = {"direct": [], "automatic": []}
@@ -142,15 +155,23 @@ def windows_followup(rows):
         require(len(r["renders"]) == 2 and len(r["replies"]) == 3)
         ref, job = r["renders"]
         require(ref["step"] is None and job["step"] == 6)
-        require(all(t["frames"] == 9 and t["rgb"] == rgb for t in r["renders"]))
+        if full_size:
+            require(r["video"] == {"width": 832, "height": 480, "length": frames, "steps": 20})
+        else:
+            require("video" not in r)
+        require(all(t["frames"] == frames and t["rgb"] == rgb for t in r["renders"]))
         require(all(t["tokens"] == 16 and t["digest"] == control for t in r["replies"]))
-        require(all(0 < t["ms"] < 540000 for t in r["renders"] + r["replies"]))
+        require(all(0 < t["ms"] < (1500000 if full_size else 540000) for t in r["renders"] + r["replies"]))
         task = r["agents"]
+        if sources:
+            require(task.get("input_sha256") == SOURCE_DIGEST)
+        else:
+            require("input_sha256" not in task)
         require(task["mode"] == "single" and task["slots"] == 1 and task["slot_context"] == 131072)
         for key in ("reference", "replies"):
             require(len(task[key]) == 1)
             answer = task[key][0]
-            check_reply(answer, 197)
+            check_reply(answer, tokens)
             require(answer["task"] == answer["server"] == answer["offset"] == 0)
             require(answer["digest"] == output)
         live = task["replies"][0]
@@ -164,12 +185,141 @@ def windows_followup(rows):
             require(llm > 2 and video >= 2 and job["turns"][1] > 2)
             require(job["turns"][0] >= llm and job["turns"][1] >= video)
             require(r["final"][0] > job["turns"][0] and r["final"][1] == job["turns"][1])
-        groups["direct" if native else "automatic"].append((live["ttft_ms"], task["ms"], job["ms"]))
-    metrics = ("first_token_ms", "answer_ms", "both_ms")
-    return {"launches_per_method": len(rows) // 2,
-            "method": "docs/experiments/53-windows-followup.md",
-            "scope": "Development worker, Muse Glimmer 1.5 30B, 131072 context, Wan 2.1 14B, 9 frames",
+        values = live["ttft_ms"], task["ms"], job["ms"], task["reference"][0]["total_ms"]
+        groups["direct" if native else "automatic"].append(values)
+    metrics = ("first_token_ms", "answer_ms", "both_ms", "solo_ms")
+    if full_size:
+        return {"observations": 1, "worker_sha256": worker, "input_tokens": tokens,
+                "scope": "480p capacity and continuity only. Direct run timed out.",
+                "rgb_sha256": rgb, "method": "docs/experiments/54-alpha5.md",
+                "timing_ms": dict(zip(metrics, groups["automatic"][0]))}
+    build = "v0.1.0-alpha.5" if release else "Development worker"
+    return {"launches_per_method": len(rows) // 2, "worker_sha256": worker,
+            "input_tokens": tokens,
+            "method": ("docs/experiments/54-alpha5.md" if release
+                       else "docs/experiments/53-windows-followup.md"),
+            "scope": f"{build}, Muse Glimmer 1.5 30B, 131072 context, Wan 2.1 14B, {frames} frames",
             "median": {name: dict(zip(metrics, map(median, zip(*times)))) for name, times in groups.items()}}
+
+
+def repeated_reviews():
+    """Compare the two repeated trials and their shared video fixture."""
+    short, long = (records("alpha5-" + kind + "-4090") for kind in ("queue", "source"))
+    result = {"queue": windows_followup(short, release=True),
+              "source": windows_followup(long, release=True, sources=True)}
+    require(short[0]["renders"][0]["rgb"] == long[0]["renders"][0]["rgb"])
+    require(short[0]["replies"][0]["digest"] == long[0]["replies"][0]["digest"])
+    require(short[0]["agents"]["reference"][0]["digest"] != long[0]["agents"]["reference"][0]["digest"])
+    return result
+
+
+def capture_480p(samples, trial):
+    """Pick a renderer, reviewer and resumed renderer from one process pair."""
+    task = trial["agents"]
+    require(trial["library"] == ALPHA5_WINDOWS and trial["video"] == {
+        "width": 832, "height": 480, "length": 33, "steps": 20})
+    require(task.get("input_sha256") == SOURCE_DIGEST and task["in_progress"] is True)
+    active_llm, active_video = task["after"]
+    last_video = trial["renders"][1]["turns"][1]
+    require(active_llm > 2 and last_video > active_video >= 2)
+    previous = [-1, 0, 0]
+    phases = []
+    for row in samples:
+        require(set(row) == {"elapsed_ms", "llm", "video"})
+        llm, video = row["llm"], row["video"]
+        ms = row["elapsed_ms"]
+        require(type(ms) is int and ms > previous[0])
+        for current, old, bound in zip((llm, video), previous[1:], trial["final"]):
+            state, count, size = current
+            require(state in {"active", "saving", "parked", "waiting", "restoring"})
+            require(type(count) is int and old <= count <= bound)
+            require(type(size) is int and 0 < size <= 24564)
+        previous = [ms, llm[1], video[1]]
+        if llm[0] == "parked" and video[0] == "active":
+            if len(phases) <= 1 and [llm[1], video[1]] == task["before"]:
+                phases = [row]
+            elif len(phases) == 2 and llm[1] == active_llm and video[1] == last_video:
+                phases.append(row)
+        elif len(phases) == 1 and llm[0] == "active" and video[0] in {"waiting", "parked"}:
+            if 2 < llm[1] <= active_llm and 2 <= video[1] <= active_video:
+                phases.append(row)
+    require(len(phases) == 3)
+    require(all(len({r[role][2] for r in phases}) == 1 for role in ("llm", "video")))
+    return phases
+
+
+def sampler_diagnostics(probes):
+    """Read natural ComfyUI choices. Diagnostic launches are never timed samples."""
+    from itertools import groupby
+
+    require(len(probes) == 2)
+    steps = list(range(1, 21))
+    reports, inputs = {}, []
+    for trace, worker, name in zip(probes, (ALPHA5_WINDOWS, "native"), ("automatic", "direct")):
+        require(trace["library"] == worker and trace["frames"] == 33)
+        require(not trace.get("split_steps"))
+        rgb = trace["rgb"]
+        require(len(rgb) == 64 and bytes.fromhex(rgb).hex() == rgb)
+        split, latents, thresholds = [], {}, set()
+        for step, entries in groupby(trace["batches"], key=lambda sample: sample["step"]):
+            rows = list(entries)
+            first = rows[0]
+            require(step not in latents)
+            require([sample["chunks"] for sample in rows] in ([2], [1, 1]))
+            require(all(s["held_mib"] == 0 and s["natural"] == s["chunks"]
+                        and s["latent"] == first["latent"] for s in rows))
+            require(0 < first["threshold"] and first["free"] >= 0)
+            require((first["free"] > first["threshold"]) == (len(rows) == 1))
+            if len(rows) == 2:
+                split.append(step)
+            thresholds.add(first["threshold"])
+            digest = first["latent"]
+            require(len(digest) == 64 and bytes.fromhex(digest).hex() == digest)
+            latents[step] = digest
+        require(list(latents) == steps and len(thresholds) == 1)
+        inputs.append(latents)
+        reports[name] = {"rgb_sha256": rgb, "split_steps": split, "pair_threshold": thresholds.pop()}
+    require(reports["automatic"]["pair_threshold"] == reports["direct"]["pair_threshold"])
+    require(inputs[0][1] == inputs[1][1])
+    reports["first_different_input"] = next((i for i in steps if inputs[0][i] != inputs[1][i]), None)
+    return reports
+
+
+def compare_split_control(probe, direct):
+    """Compare observed direct inputs with an explicit split in the managed diagnostic."""
+    require(probe["library"] == ALPHA5_WINDOWS and probe["frames"] == 33)
+    require(direct["library"] == "native" and not direct.get("split_steps"))
+    forced, observed = probe["batches"], direct["batches"]
+    split_steps = sorted({s["step"] for s in observed if s["chunks"] == 1})
+    require(split_steps and probe["split_steps"] == split_steps)
+    require(len(forced) == len(observed) == 20 + len(split_steps))
+    for sample, control in zip(forced, observed):
+        require(sample["step"] == control["step"])
+        require(sample["held_mib"] == 0 and sample["chunks"] == control["chunks"])
+        require(sample["chunks"] <= sample["natural"] <= 2)
+        require(sample["threshold"] == control["threshold"] and sample["latent"] == control["latent"])
+    require(any(s["natural"] > s["chunks"] for s in forced))
+    require(probe["rgb"] == direct["rgb"])
+    return {"matching_inputs": len(forced), "matching_frames": probe["frames"]}
+
+
+def release_reviews():
+    """Keep the single 480p handoff out of the repeated comparison."""
+    result = repeated_reviews()
+    full, long = records("alpha5-full-4090"), records("alpha5-source-4090")
+    result["full_size"] = windows_followup(full, release=True, sources=True, full_size=True)
+    require(full[0]["agents"]["reference"][0]["digest"] == long[0]["agents"]["reference"][0]["digest"])
+    require(full[0]["replies"][0]["digest"] == long[0]["replies"][0]["digest"])
+    samples = capture_480p(records("alpha5-memory-4090"), full[0])
+    probes = records("alpha5-sampler-4090")
+    diagnostics = sampler_diagnostics(probes)
+    split, = records("alpha5-split-4090")
+    diagnostics["split_control"] = compare_split_control(split, probes[1])
+    require(diagnostics["automatic"]["rgb_sha256"] == result["full_size"]["rgb_sha256"])
+    result["full_size"]["diagnostics"] = diagnostics
+    result["full_size"]["handoff_samples"] = samples
+    result["full_size"]["tracked_mib_before"] = samples[0]["llm"][2] + samples[0]["video"][2]
+    return result
 
 
 if __name__ == "__main__":

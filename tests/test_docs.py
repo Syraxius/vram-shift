@@ -29,6 +29,19 @@ class Documentation(unittest.TestCase):
                         anchors = {re.sub(r"[^\w -]", "", h.lower()).replace(" ", "-") for h in headings}
                         self.assertIn(unquote(href.fragment), anchors)
 
+    def test_normal_workflows_use_automatic_sharing(self):
+        skills = ROOT / "skills"
+        for name in ("discover", "operate", "workflow"):
+            with self.subTest(skill=name):
+                instructions = (skills / f"vramshift-{name}" / "SKILL.md").read_text(encoding="utf-8")
+                self.assertIn("auto status", instructions)
+                self.assertIn("PID", instructions)
+                self.assertIn("turns", instructions)
+        workflow = (skills / "vramshift-workflow" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertNotIn("vramshift-add-app", workflow)
+        self.assertIn("prompt ID", workflow)
+        self.assertIn("windows-comfyui", workflow)
+
     def test_agent_discovery(self):
         setup = json.loads((ROOT / "compatibility.json").read_bytes())["agent_setup"]
         cli = setup["cli"]

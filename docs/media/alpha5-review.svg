@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 488" width="900" height="488" role="img">
+<title>Code review during a Wan video render on alpha.5</title>
+<desc>RTX 4090 · Windows · Muse Glimmer 1.5 30B + Wan 2.1 14B · Lower is faster Three files  ·  7,223 input tokens Direct, 128-token answer, 25.58 s. Direct, Video and answer, 46.02 s. VRAMShift, 128-token answer, 25.36 s. VRAMShift, Video and answer, 44.66 s. One function  ·  197 input tokens Direct, 128-token answer, 12.10 s. Direct, Video and answer, 33.15 s. VRAMShift, 128-token answer, 15.11 s. VRAMShift, Video and answer, 37.10 s.</desc>
+<rect width="900" height="488" rx="18" fill="#0e1e31"/>
+<g font-family="Segoe UI, Arial, Liberation Sans, sans-serif">
+<text x="30" y="46" font-size="25" fill="#f2f7ff" text-anchor="start" font-weight="700">Code review during a Wan video render on alpha.5</text>
+<text x="30" y="80" font-size="18" fill="#b3c7de" text-anchor="start" font-weight="400">RTX 4090 · Windows · Muse Glimmer 1.5 30B + Wan 2.1 14B · Lower is faster</text>
+<text x="217" y="127" font-size="21" fill="#f2f7ff" text-anchor="start" font-weight="700">128-token answer</text>
+<text x="560" y="127" font-size="21" fill="#f2f7ff" text-anchor="start" font-weight="700">Video and answer</text>
+<text x="30" y="164" font-size="18" fill="#b3a6ff" text-anchor="start" font-weight="600">Three files  ·  7,223 input tokens</text>
+<text x="30" y="205" font-size="19" fill="#f2f7ff" text-anchor="start" font-weight="600">Direct</text>
+<rect x="217" y="186.00" width="208.00" height="26.00" rx="5" fill="#79b0ff"/>
+<text x="527" y="206" font-size="20" fill="#79b0ff" text-anchor="end" font-weight="700">25.58 s</text>
+<rect x="560" y="186.00" width="208.00" height="26.00" rx="5" fill="#79b0ff"/>
+<text x="870" y="206" font-size="20" fill="#79b0ff" text-anchor="end" font-weight="700">46.02 s</text>
+<text x="30" y="245" font-size="19" fill="#f2f7ff" text-anchor="start" font-weight="600">VRAMShift</text>
+<rect x="217" y="226.00" width="206.22" height="26.00" rx="5" fill="#58e6ca"/>
+<text x="527" y="246" font-size="20" fill="#58e6ca" text-anchor="end" font-weight="700">25.36 s</text>
+<rect x="560" y="226.00" width="201.88" height="26.00" rx="5" fill="#58e6ca"/>
+<text x="870" y="246" font-size="20" fill="#58e6ca" text-anchor="end" font-weight="700">44.66 s</text>
+<text x="30" y="301" font-size="18" fill="#b3a6ff" text-anchor="start" font-weight="600">One function  ·  197 input tokens</text>
+<text x="30" y="342" font-size="19" fill="#f2f7ff" text-anchor="start" font-weight="600">Direct</text>
+<rect x="217" y="323.00" width="98.42" height="26.00" rx="5" fill="#79b0ff"/>
+<text x="527" y="343" font-size="20" fill="#79b0ff" text-anchor="end" font-weight="700">12.10 s</text>
+<rect x="560" y="323.00" width="149.84" height="26.00" rx="5" fill="#79b0ff"/>
+<text x="870" y="343" font-size="20" fill="#79b0ff" text-anchor="end" font-weight="700">33.15 s</text>
+<text x="30" y="382" font-size="19" fill="#f2f7ff" text-anchor="start" font-weight="600">VRAMShift</text>
+<rect x="217" y="363.00" width="122.90" height="26.00" rx="5" fill="#58e6ca"/>
+<text x="527" y="383" font-size="20" fill="#58e6ca" text-anchor="end" font-weight="700">15.11 s</text>
+<rect x="560" y="363.00" width="167.69" height="26.00" rx="5" fill="#58e6ca"/>
+<text x="870" y="383" font-size="20" fill="#58e6ca" text-anchor="end" font-weight="700">37.10 s</text>
+<path d="M30 268H870 M30 403H870" stroke="#2a4059"/>
+<text x="30" y="435" font-size="17" fill="#b3c7de" text-anchor="start" font-weight="400">Medians of three launches per bar · Asked at step 6 of 24 · Nine frames at 320 × 192</text>
+<text x="30" y="465" font-size="17" fill="#b3c7de" text-anchor="start" font-weight="400">Answer timed from the question · Both outputs timed from video submission</text>
+</g>
+</svg>

@@ -4,8 +4,9 @@ Choose the question your machine needs to answer. Each study identifies the hard
 
 | Decision | What to compare | Evidence |
 | --- | --- | --- |
+| See how RAM extends capacity | Follow tracked memory before, during and after a request on the same 24 GB GPU | [34.2 GiB across two processes on Windows](experiments/54-alpha5.md#the-full-wan-workflow) |
 | Keep both apps loaded | Direct vs automatic at 2K and 8K context reservations | [Qwen + Wan, 8 GB Linux laptop](experiments/52-agent-render.md) |
-| Finish a reply and a video sooner | Compare first token, full reply and both jobs with the same settings | [Glimmer 30B and Wan 14B on Windows](experiments/53-windows-followup.md) |
+| Decide when to enable sharing | Time the same request alone and during a video. Check both jobs and matching outputs | [Windows alpha.5 with 197 and 7,223 input tokens](experiments/54-alpha5.md) · [Earlier development build](experiments/53-windows-followup.md) |
 | Keep coding through a long video | Time to a first token, a complete answer and both outputs | [26K-token Rust prompt](experiments/25-coding.md) · [320-trial Windows study](qualification.md#december-23-study) |
 | Orchestrate a multi-step workflow | Time to the final image with three required replies | [Native sleep, llama-swap and two VRAMShift settings](#three-replies-and-one-image) |
 | Choose one inference server or several | Hold the context pool fixed, then compare concurrency and startup separately | [One-server batching](experiments/49-local-agents.md) · [Two-server residency](experiments/50-arrival.md) |
@@ -30,7 +31,7 @@ Choose the comparison that answers your question. Use the same model, context, G
 
 ### Replay without a GPU
 
-From a trusted checkout, run `python3 tools/replay_release.py` to validate the alpha.4 samples. For the platform report, run `python3 tools/evaluate.py --os linux` or `python tools/evaluate.py --os windows`. The `alpha4` section includes the release comparisons. On Windows, look for `headroom` and `first_run`. The separate `windows_matrix_d433ab5` study distinguishes completion and output checks from timing targets. [Evidence index](../evidence/README.md)
+From a trusted checkout, run `python3 tools/replay_release.py` to validate the alpha.4 samples. For the platform report, run `python3 tools/evaluate.py --os linux` or `python tools/evaluate.py --os windows`. The Windows `automatic.alpha5` section covers code reviews before and during video generation. The `alpha4` section includes the earlier release comparisons. On Windows, look for `headroom` and `first_run`. The separate `windows_matrix_d433ab5` study distinguishes completion and output checks from timing targets. [Evidence index](../evidence/README.md)
 
 To measure another machine, [compare your own launch modes](test-your-stack.md#run-once) and [prepare a local summary](test-your-stack.md#contribute-another-gpu). Include your RAM capacity and free VRAM, app versions, model settings and GPU driver. Keep unsuccessful runs with the settings that produced them.
 

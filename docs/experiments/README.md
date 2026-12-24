@@ -4,6 +4,7 @@ Start with the [current test report](../qualification.md) for package results. E
 
 | Report | Question |
 | --- | --- |
+| [54 · Windows alpha.5](54-alpha5.md) | Can a local LLM review three source files while ComfyUI renders a 480p video on one GPU? |
 | [53 · A Windows code review](53-windows-followup.md) | How quickly can a 30B model answer while a 14B video model is sampling? |
 | [52 · Coding while rendering](52-agent-render.md) | When does one local LLM serving four requests leave too little VRAM for ComfyUI? |
 | [51 · CUDA graph scheduling](51-pacing.md) | Can a brief pause between graph launches help two busy servers finish sooner? |

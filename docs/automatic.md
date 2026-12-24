@@ -44,13 +44,28 @@ If your local LLM keeps waiting and **Applications** shows ComfyUI as **Stays re
 
 ## Try without changing login settings
 
-For an isolated test on an idle GPU, use the [verified portable archive](agents.md#check-a-package) with the matching source checkout. With assertions enabled, run the following from the checkout using Python 3.10+ and the controller in the verified kit. Substitute the Windows path to `vramshiftctl.exe` on Windows.
+**Ask your agent for a test run** if you want to check the GPU before you install. This uses the portable kit, temporary CUDA processes and no models.
+
+```text
+Test VRAMShift v0.1.0-alpha.5 on this machine without installing it or changing sign-in. Use the matching tag from https://github.com/Syraxius/vramshift-unified-memory and verify the portable kit with tools/prepare_kit.py and GitHub attestations. When the GPU is idle run experiment/auto_smoke.py with that kit’s controller and Python assertions on. Leave my apps, models and settings alone. Report what passed and whether the kit supports live swapping.
+```
+
+For the same check by hand, use the [verified portable archive](agents.md#check-a-package) with the matching source checkout. With assertions enabled, run the following from the checkout using Python 3.10+ and the controller in the verified kit. Substitute the Windows path to `vramshiftctl.exe` on Windows.
 
 ```sh
 python3 -B experiment/auto_smoke.py --controller /absolute/path/to/vramshiftctl
 ```
 
-This launches disposable CUDA processes in a temporary configuration. It does not edit your login environment, require a model, or prove a specific framework can pause. Check [what the test covers](verification.md#automatic-startup-checks).
+A full pass reports two CUDA clients and four full-buffer checks. The test uses a private temporary configuration. A scheduling-only check proves less than a live switch. [What the test covers](verification.md#automatic-startup-checks)
+
+### Test your own apps for one session
+
+For a real trial on a fresh account without login registration, leave the tray closed. Use a verified portable kit on the target OS and the same user as both apps.
+
+1. Check `auto status` for existing apps or registration. Leave active sessions, profilers and other CUDA tools alone. Start with an idle GPU and run `check-gpu`. Require a passing result. This step alone does not enroll a fresh account.
+2. Run `auto enable --session`. This writes a local switch without installing a login setting. Confirm `result.login` is false and read `result.library`. Pass that path as `CUDA_INJECTION64_PATH` **only to the two child processes**. On Linux also prepend `result.driver_dir`, when present, to those processes’ `LD_LIBRARY_PATH`, omitting empty path components. Keep the same local app settings and model paths.
+3. [Check your actual workflow](#verify-your-apps). In the original terminal, use `auto status` to inspect both workers. A trial of one pair applies only to the tested configurations.
+4. After the trial jobs finish, close the trial apps and run `auto disable`. Confirm `enabled` and `login` are false. This saves an Off preference. If you decide to keep it, install at a permanent path and explicitly turn sharing on after the check.
 
 ## Disable or exclude an app
 

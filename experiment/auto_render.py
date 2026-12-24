@@ -143,8 +143,14 @@ async def run(args, base, stack, http):
         port = free_port()
         url = f"http://127.0.0.1:{port}"
         stream = stack.enter_context((base/f"{name}.log").open("wb"))
+        cwd = None
+        if args.probe_wan and name == "comfy":
+            # Observe only the uninterrupted control in a disposable process.
+            cwd = args.comfy.resolve()
+            command = [command[0], Path(__file__).resolve().with_name("batch_trace.py"),
+                       base/"batches.jsonl", args.probe_mode, *command[2:]]
         p = subprocess.Popen([*command, "--port", str(port)], stdin=subprocess.DEVNULL,
-                             stdout=stream, stderr=stream, env=env)
+                             stdout=stream, stderr=stream, env=env, cwd=cwd)
         stack.callback(stop, p)
         servers.append(p)
         for _ in range(480):
@@ -184,9 +190,17 @@ async def run(args, base, stack, http):
         verify_context(await request(llm+"/props"), slots, window)
         port = int(llm.rsplit(":", 1)[1])
 
+        if args.review_sources:
+            from source_review import source_prompt
+
+            question = source_prompt()
+            agents["input_sha256"] = hashlib.sha256(question.encode()).hexdigest()
+        elif args.agents == "single":
+            question = prompt(0, 0)
+
         async def group():
             if args.agents == "single":
-                reply = await asyncio.to_thread(measure, port, prompt(0, 0), 128, slot=0)
+                reply = await asyncio.to_thread(measure, port, question, 128, slot=0)
                 return [dict(server=0, task=0, offset=0, **reply)]
             return await asyncio.to_thread(burst, [port], 0, args.agents == "serial", slots)
 
@@ -200,14 +214,15 @@ async def run(args, base, stack, http):
         env["PYTORCH_CUDA_ALLOC_CONF"] = "backend:native"
     comfy = await start("comfy", "/system_stats", [
         sys.executable, args.comfy/"main.py", "--listen", "127.0.0.1",
-        "--base-directory", base/"comfy", "--extra-model-paths-config", args.paths,
+        "--base-directory", base/"comfy", "--extra-model-paths-config", args.paths.resolve(),
         "--disable-all-custom-nodes", "--preview-method", "none", "--cache-none",
         "--disable-auto-launch", *extra])
     graph = json.loads(args.graph.read_bytes())
     if not win:
         graph["1"]["inputs"]["unet_name"] = "wan2.1_t2v_1.3B_fp16.safetensors"
-    graph["9"]["inputs"].update(length=9, width=320, height=192)
-    graph["14"]["inputs"]["steps"] = 24
+    width, height, length, steps = (832, 480, 33, 20) if args.wan_480p else (320, 192, 9, 24)
+    graph["9"]["inputs"].update(length=length, width=width, height=height)
+    graph["14"]["inputs"]["steps"] = steps
 
     def workflow_failure(failure, interrupt):
         # Keep an explicit failure record. Raw errors may include local model paths.
@@ -239,7 +254,17 @@ async def run(args, base, stack, http):
             print("submitted", job, flush=True)
             if interrupt:
                 while True:
-                    msg = await ws.receive(timeout=120)
+                    try:
+                        msg = await ws.receive(timeout=120)
+                    except asyncio.TimeoutError:
+                        # Preserve the completed control for diagnosis. Never assign a
+                        # time to the unobserved render or report it as an allocation error.
+                        if args.result:
+                            verify_direct()
+                            with args.result.open("x", encoding="utf-8") as stream:
+                                print(json.dumps(dict(library=gate, failed="live", renders=timings,
+                                                      reason="progress_timeout", timeout_s=120)), file=stream)
+                        raise
                     if msg.type == aiohttp.WSMsgType.BINARY:
                         continue
                     event = msg.json()
@@ -248,7 +273,7 @@ async def run(args, base, stack, http):
                         continue
                     if event["type"] in ("execution_success", "execution_error"):
                         raise RuntimeError("No mid-sampler interruption")
-                    if event["type"] == "progress" and data["max"] == 24 and data["value"] >= 6:
+                    if event["type"] == "progress" and data["max"] == steps and data["value"] >= 6:
                         step = data["value"]
                         before = turns()
                         if args.agents:
@@ -267,7 +292,7 @@ async def run(args, base, stack, http):
                             assert turns()[0] > before[0]
                         print("LLM answered", job, "active", active, "step", step, flush=True)
                         break
-            for _ in range(1200):
+            for _ in range(3600 if args.wan_480p else 1200):
                 entry = (await request(comfy+"/history/"+job)).get(job)
                 if entry:
                     break
@@ -288,9 +313,9 @@ async def run(args, base, stack, http):
                     async with http.get(comfy+"/view", params=params) as r:
                         r.raise_for_status()
                         with Image.open(io.BytesIO(await r.read())) as frame:
-                            assert frame.size == (320, 192)
+                            assert frame.size == (width, height)
                             hashes.append(hashlib.sha256(frame.convert("RGB").tobytes()).hexdigest())
-            assert len(hashes) == 9
+            assert len(hashes) == length
             digest = hashlib.sha256("".join(hashes).encode()).hexdigest()
             grants = turns()
             timings.append(dict(ms=elapsed, step=step, turns=grants, frames=len(hashes), rgb=digest))
@@ -299,6 +324,16 @@ async def run(args, base, stack, http):
 
     reference = await render(False)
     assert await ask() == answer
+    if args.probe_wan:
+        verify_direct()
+        batches = [json.loads(line) for line in (base/"batches.jsonl").read_bytes().splitlines()]
+        assert {item["step"] for item in batches} == set(range(1, steps + 1))
+        assert all(not item["held_mib"] and item["chunks"] == (1 if item["step"] in args.split_steps else item["natural"])
+                   for item in batches)
+        with args.result.open("x", encoding="utf-8") as stream:
+            print(json.dumps(dict(library=gate, frames=len(reference), rgb=timings[0]["rgb"],
+                                  batches=batches, split_steps=args.split_steps)), file=stream)
+        return
     assert await render(True) == reference
     assert await ask() == answer
     assert all(p.poll() is None for p in servers)
@@ -306,9 +341,11 @@ async def run(args, base, stack, http):
         assert agents["reference"][0]["digest"] == agents["replies"][0]["digest"]
     verify_direct()
     final = turns()
-    print("PASS both PIDs retained, all nine frames and control replies matched", final)
+    print(f"PASS both PIDs retained, all {length} frames and control replies matched", final)
     if args.result:
         record = dict(library=gate, renders=timings, replies=replies, final=final)
+        if args.wan_480p:
+            record["video"] = dict(width=width, height=height, length=length, steps=steps)
         if win:
             record.update(windows_static=args.windows_static,
                           priority="direct" if args.native_driver else "normal" if args.equal_priority else "high")
@@ -331,10 +368,40 @@ async def main():
     parser.add_argument("--result", type=Path, help="Write results or a direct workflow failure to a new JSON file.")
     parser.add_argument("--agents", choices=("single", "serial", "parallel"),
                         help="Send one or four coding requests at step six.")
+    parser.add_argument("--review-sources", action="store_true",
+                        help="Review three complete public benchmark sources in one coding request.")
     parser.add_argument("--slot-context", type=int, choices=(2048, 8192, 131072), default=2048)
+    parser.add_argument("--wan-480p", action="store_true",
+                        help="Run the full 832x480, 33-frame, 20-step Wan workflow instead of the small test.")
     parser.add_argument("--windows-static", action="store_true",
                         help="Test both launch modes with ComfyUI dynamic VRAM, async offload and host pinning off.")
+    parser.add_argument("--probe-wan", action="store_true",
+                        help="Record natural sampler batches for one uninterrupted 480p diagnostic, then stop.")
+    parser.add_argument("--probe-split", type=Path, metavar="DIRECT_TRACE",
+                        help="Diagnostic only. Split guidance batches on steps observed in a direct probe.")
     args = parser.parse_args()
+    args.split_steps = []
+    args.probe_mode = "0"
+    if args.probe_split:
+        if not (args.probe_wan and args.controller):
+            parser.error("--probe-split requires --probe-wan and --controller")
+        trace = json.loads(args.probe_split.read_bytes())
+        if trace["library"] != "native" or trace["frames"] != 33 or trace.get("split_steps"):
+            parser.error("Supply an unmodified direct 480p diagnostic")
+        for step in range(1, 21):
+            group = [b for b in trace["batches"] if b["step"] == step]
+            if [b["natural"] for b in group] not in ([2], [1, 1]) or any(
+                    b["held_mib"] or b["chunks"] != b["natural"] for b in group):
+                parser.error("Unexpected sampler trace")
+            if len(group) == 2:
+                args.split_steps.append(step)
+        if not args.split_steps:
+            parser.error("The direct diagnostic never split a batch")
+        args.probe_mode = "split:" + ",".join(map(str, args.split_steps))
+    if args.probe_wan and not (args.result and args.windows_static and args.wan_480p and args.review_sources):
+        parser.error("Use --probe-wan with --result, --windows-static, --wan-480p and --review-sources")
+    if args.review_sources and (args.agents != "single" or args.slot_context != 131072):
+        parser.error("Source review requires --agents single --slot-context 131072")
     if args.windows_static and os.name != "nt":
         parser.error("Static ComfyUI comparison requires Windows")
     if args.slot_context != 2048 and not args.agents:
@@ -349,7 +416,7 @@ async def main():
         parser.error("Use native Linux or Windows with Python assertions enabled")
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=90)) as http:
         with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
-            await asyncio.wait_for(run(args, Path(tmp), stack, http), timeout=540)
+            await asyncio.wait_for(run(args, Path(tmp), stack, http), timeout=1500 if args.wan_480p else 540)
 
 
 if __name__ == "__main__":

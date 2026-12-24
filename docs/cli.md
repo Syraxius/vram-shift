@@ -8,12 +8,14 @@ Use a [verified kit](agents.md#check-a-package) as the same user who runs your A
 
 | Platform | In the extracted kit | After per-user installation |
 | --- | --- | --- |
-| Windows | `.\vramshiftctl.exe status` | In the folder that contains `VRAMShift.exe` |
-| Linux | `./vramshiftctl status` | `${XDG_DATA_HOME:-$HOME/.local/share}/vramshift/current/vramshiftctl` |
+| Windows | `.\vramshiftctl.exe auto status` | Beside the Start shortcut target `VRAMShift.exe` |
+| Linux | `./vramshiftctl auto status` | `${XDG_DATA_HOME:-$HOME/.local/share}/vramshift/current/vramshiftctl` |
+
+For the Debian package use `vramshiftctl auto status`. The [package](../packaging/deb.sh) links `/usr/bin/vramshiftctl` to `/opt/vramshift/vramshiftctl`.
 
 The [Rust controller](../runtime) runs without a Python installation. Each app still needs its own dependencies. For catalog development, run `cargo run --locked --manifest-path runtime/Cargo.toml -- status`. Use the complete kit for launches. Check `--help` for available commands.
 
-Upgrades from older Linux packages can use the original nvsb directory. The tray and CLI share one check result per profile. Inspect the `gpu_check` object in status. A null result means no matching record for this package, GPU and driver. While running, wait for completion. On failure or interruption, resolve the cause before retrying. Run a new check for fresh measurements.
+Upgrades from older Linux packages can use the original nvsb directory. The tray and CLI share one check result per profile. Inspect the `gpu_check` object in `status` for the hardware result. A null result means no matching record for this package, GPU and driver. While running, wait for completion. On failure or interruption, resolve the cause before retrying. Run a new check for fresh measurements.
 
 ## Commands
 

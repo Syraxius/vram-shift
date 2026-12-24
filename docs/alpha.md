@@ -4,6 +4,8 @@
 
 ## Validation status
 
+[Alpha.5 checks](experiments/54-alpha5.md#installation-and-recovery) cover the published downloads, per-user Windows installation, GPU sharing and recovery tests.
+
 The packaged [Rust controller](../runtime) passed [local GPU and agent event tests](qualification.md#agent-wake-up-tests-with-rust) on both platforms. Earlier results cover the versions named in each report. Use the [release checklist](release.md) with the exact candidate archive and keep simulated handoffs separate from CUDA results.
 
 The [earlier comparison](qualification.md) covers local Windows and Linux kits built from **9486f4e**. The original private workflow also completed. Its separately built artifacts passed checksum, inventory, controller and WebView startup checks. The local hardware runs identify their own manifests. Keep these separate when reproducing results.

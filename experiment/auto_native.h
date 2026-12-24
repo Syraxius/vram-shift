@@ -127,6 +127,12 @@ static AutoFile lease = -1, demand = -1, row = -1, waiters = -1;
 #if defined(_WIN32) || defined(VRAMSHIFT_LIVE)
 static WarmSample warm;
 static int seat, solo;
+/* Once a shared working set grows, require two fresh writer grants
+ * with no growth. Allocator churn must not oscillate into sharing. */
+static int after_growth, writer_grew;
+static int may_sample(void) {
+    return auto_sample[(seat == 0 && !solo) + 2 * after_growth + 4 * writer_grew];
+}
 #ifdef _WIN32
 static AutoFile seats[2], pressure, restoring, capture_file;
 #else
@@ -197,7 +203,11 @@ static void drop_seat(void) {
  * slots or be parked and re-enter as a writer. A second requester can
  * independently park, even if both applications ask at the same time. */
 static int room_for_growth(void) {
-    if (seat == 0 || seat == 3) return 1;
+    if (!seat) {
+        if (after_growth) writer_grew = 1;
+        return 1;
+    }
+    if (seat == 3) return 1;
     solo = 1;
     AutoFile other = seats[2-seat];
     if (FILE_OK(other) && acquire(other, 1, 0)) {
@@ -336,7 +346,18 @@ static int take_turn(void) {
         if (!release_file(lease)) return 0;
     }
 #endif
-    return queued_turn(1);
+    if (!queued_turn(1)) return 0;
+#if defined(_WIN32) || defined(VRAMSHIFT_LIVE)
+    if (solo) {
+        /* Discard both historical observations only after reacquiring
+           the writer lock. Every later growth restarts qualification. */
+        warm = (WarmSample){0};
+        after_growth = 1;
+        solo = 0;
+    }
+    writer_grew = 0;
+#endif
+    return 1;
 }
 
 static inline int end_turn(void) {

@@ -102,7 +102,7 @@ static void *scheduler(void *unused) {
         /* NVML must run before the lock, but a busy driver can retry
            several times on one lease. Commit just the released sample. */
         WarmSample candidate = {0};
-        if (!seat && !solo) {
+        if (may_sample()) {
             candidate = warm;
             sample_linux(&candidate);
         }

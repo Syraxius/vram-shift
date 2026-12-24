@@ -265,6 +265,31 @@ theorem staging_lanes (i : Nat) :
   intro j hj h
   omega
 
+/-- Startup has to allocate. A client returning from a shared growth
+    event must demonstrate stability on turns without new allocations.
+    Invalid observations retire the previous sample as well. -/
+def maySample (writer probation grew : Bool) : Bool :=
+  writer && !(probation && grew)
+
+def sampleTable : List Nat :=
+  (List.range 8).map fun i =>
+    (maySample (i.testBit 0) (i.testBit 1) (i.testBit 2)).toNat
+
+theorem sample_encoding (w p g : Bool) :
+    sampleTable[w.toNat + 2*p.toNat + 4*g.toNat]? = some (maySample w p g).toNat := by
+  cases w <;> cases p <;> cases g <;> decide
+
+def stableAfterGrowth (writer grew valid : Bool) : Bool :=
+  maySample writer true grew && valid
+
+theorem reentry_needs_two_fresh_samples (w g v w' g' v' : Bool) :
+    (stableAfterGrowth w g v && stableAfterGrowth w' g' v') = true ↔
+    w = true ∧ g = false ∧ v = true ∧ w' = true ∧ g' = false ∧ v' = true := by
+  simp [stableAfterGrowth, maySample, and_assoc]
+
+theorem continued_growth_exclusive (w v : Bool) :
+    stableAfterGrowth w true v = false := by simp [stableAfterGrowth, maySample]
+
 def gate (f : Bool → Bool → Bool) : List Nat :=
   (List.range 4).map fun i => (f (i.testBit 0) (i.testBit 1)).toNat
 

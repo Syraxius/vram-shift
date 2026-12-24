@@ -140,6 +140,40 @@ def verify_dispatch(rows):
             for lib in ("native", old, new)}
 
 
+def verify_recovery(rows):
+    """Include the cost of rebuilding confidence after a transient allocation."""
+    require(len(rows) == 7)
+    old, new = (r["library"] for r in rows[1:3])
+    require(len(bytes.fromhex(old)) == len(bytes.fromhex(new)) == 32 and old != new)
+    order = ["native", old, new]
+    require([r["library"] for r in rows] == order + order[::-1] + [new])
+    for index, row in enumerate(rows):
+        churn = index == 6
+        require(row["scenario"] == ("churn" if churn else "recovery"))
+        require(row["mib"] == (64 if churn else 256) and len(row["allocations"]) == 2)
+        require(row["verified_bytes"] == 2 * row["mib"] * 2**20)
+        steps = row["recovery"]
+        require(len(row["step_ms"]) == 6 and len(steps) == 8)
+        require(all(math.isfinite(t) and t > 0 for t in row["step_ms"] + [s["ms"] for s in steps]))
+        history = [s["turns"] for s in steps] + [row["turns"]]
+        if row["library"] == "native":
+            require(all(h == [] for h in history))
+            continue
+        require(all(len(h) == 2 and all(type(n) is int and n > 3 for n in h) for h in history))
+        for counters in zip(*history):
+            changes = [b - a for a, b in zip(counters, counters[1:])]
+            if churn or row["library"] == old:
+                # Exclusive clients must restore for every pair including readback.
+                require(changes == [1] * 8)
+            else:
+                # At least two new grants, then no more transfers through readback.
+                n = sum(changes)
+                require(2 <= n <= 5 and changes == [1] * n + [0] * (8 - n))
+    return {lib[:8]: round(statistics.mean(sum(s["ms"] for s in r["recovery"])
+                                           for r in rows[:-1] if r["library"] == lib), 2)
+            for lib in order}
+
+
 def verify_transfer(rows):
     require(len(rows) == 4)
     old, new = (r["library"] for r in rows[:2])
@@ -164,6 +198,7 @@ if __name__ == "__main__":
     print(4070, "single, four threads, launch ns", verify_dispatch(records("dispatch-4070")))
     print(4090, "mean four turns ms", verify_transfer(records("transfer-4090")))
     for gpu in (4090, 4070):
+        print(gpu, "eight pairs after growth ms", verify_recovery(records(f"recovery-{gpu}")))
         print(gpu, "mean sum of first-token and reply times ms", verify_solo(records(f"solo-{gpu}")))
         for name, times, steps in validate(*read(gpu)):
             print(gpu, name, "mean set ms", times, "median step ms", steps)

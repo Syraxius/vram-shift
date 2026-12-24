@@ -121,3 +121,20 @@ python3 experiment/auto_solo.py --server SERVER --model GGUF --library SO --suit
 ```
 
 The Windows worker here is the transfer build at `1f73829`. The Linux comparison covers that revision and `fde3dea`. Use `python3 tools/replay_automatic.py` to verify the run order, timing bounds, settings, prompt fingerprints, token counts and response digests. Every automatic process stayed on a single grant.
+
+## Returning to shared residency after growth
+
+One temporary allocation used to force a warm client into exclusive turns for the rest of its life. Both workers now discard the old measurement on the next exclusive grant. After growth, each fresh measurement requires an exclusive grant with no further observed growth. Two consecutive eligible measurements can restore shared residency, subject to the same capacity, admission and restore checks as before. Observed growth, unavailable measurements or an invalid sample break the streak. A client cannot use the old measurements to rejoin.
+
+Two clients each kept a 256 MiB buffer. After warming up, both requested an extra 4 MiB, wrote and checked it, then freed it. We timed eight alternating pairs of kernel calls, including all handoffs needed to qualify again. Each step checks a changing marker. Full readback follows timing. Values are the mean sum of the eight pairs in two opposite run orders.
+
+| GPU | Native CUDA | Previous worker | Requalifying worker | Less time vs previous |
+| --- | ---: | ---: | ---: | ---: |
+| [Windows RTX 4090](../../evidence/auto-recovery-4090.jsonl) | 11.52 ms | 2,345.49 ms | 837.02 ms | 64.3% |
+| [Linux RTX 4070 Laptop](../../evidence/auto-recovery-4070.jsonl) | 45.52 ms | 6,312.29 ms | 2,385.78 ms | 62.2% |
+
+This isolates a scheduling cost with small CUDA buffers. Native CUDA can hold both buffers from the start. Neither initial qualification nor the simultaneous growth itself is in the timed interval. Keeping the clients resident avoided all further transfers by the fourth pair on both platforms. In a negative control with 64 MiB buffers and a new allocation on **every** turn, both clients continued to alternate exclusively through the final readback.
+
+Run the [harness](../../experiment/auto_performance.py) with `--mib 256 --pairs 3 --scenario recovery`. Use `--native`, then `--library WORKER` with the previous and new libraries, then reverse the three runs. The previous Windows build was `1f73829` and the previous Linux build was `fde3dea`. Repeat once with the new library and `--mib 64 --pairs 3 --scenario churn`. Run `python3 tools/replay_automatic.py` to check the grant sequences, timing coverage and byte counts.
+
+Both new workers also passed the simultaneous growth, third arrival and peer exit checks. A follow-up with the real models above matched the native tokens and text on all 16 two-server replies per machine, six single-server replies on Windows and twelve on Linux. Both pairs remained at three grants per process after priming. Those inference checks establish output agreement on these prompts. The percentage savings in the table apply only to the allocation test.

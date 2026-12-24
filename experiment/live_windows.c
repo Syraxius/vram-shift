@@ -1360,7 +1360,7 @@ static DWORD WINAPI control(void *arg) {
                the final sample, with a fully backed, drained working set. */
             if (automatic) {
                 size_t available = 0, total = 0;
-                if (seat || solo || !count || real_MemGetInfo(&available, &total) != CUDA_SUCCESS)
+                if (!may_sample() || !count || real_MemGetInfo(&available, &total) != CUDA_SUCCESS)
                     warm = (WarmSample){0};
                 else observe_warm(&warm, total, available, charge);
             }

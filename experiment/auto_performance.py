@@ -151,6 +151,7 @@ def trial(library, mib, pairs, clients, folder, idle, scenario):
                 t = time.perf_counter_ns()
                 send(child, "step")
                 samples.append(round((time.perf_counter_ns() - t) / 1e6, 3))
+        recovery = []
         if scenario:
             def expect(states):
                 until = time.monotonic()+3
@@ -161,7 +162,7 @@ def trial(library, mib, pairs, clients, folder, idle, scenario):
                     time.sleep(.01)
                 raise RuntimeError(f"Expected {states}, got {rows}")
 
-            if expect(["active", "active"]) != [3, 3]:
+            if library and expect(["active", "active"]) != [3, 3]:
                 raise RuntimeError("Expected two measured grants followed by warm residency")
             if scenario == "third":
                 launch(2)
@@ -170,13 +171,25 @@ def trial(library, mib, pairs, clients, folder, idle, scenario):
                 owner, _ = children.pop()
                 owner.kill()
                 owner.wait(timeout=10)
-            elif scenario == "growth":
+            elif scenario in ("growth", "recovery", "churn"):
                 for p, _ in children:
                     p.stdin.write("grow\n")
                     p.stdin.flush()
                 for _, lines in children:
                     if lines.get(timeout=30) != "ok":
                         raise RuntimeError("Simultaneous growth failed")
+                # Exclude the allocation race. Include every subsequent
+                # handoff needed to re-establish the working sets.
+                if scenario in ("recovery", "churn"):
+                    for _ in range(8):
+                        t = time.perf_counter_ns()
+                        for child in children:
+                            if scenario == "churn":
+                                send(child, "grow")
+                            send(child, "step")
+                        elapsed = (time.perf_counter_ns() - t) / 1e6
+                        counters = [int(read_status(root, p)[2]) for p, _ in children] if library else []
+                        recovery.append(dict(ms=round(elapsed, 3), turns=counters))
             elif scenario == "exit":
                 owner, _ = children.pop()
                 owner.kill()
@@ -204,8 +217,11 @@ def trial(library, mib, pairs, clients, folder, idle, scenario):
             p.stdin.close()
             if p.wait(timeout=90):
                 raise RuntimeError("CUDA cleanup failed")
-        return dict(scenario=scenario, library=hashlib.sha256(library.read_bytes()).hexdigest() if library else "native",
+        result = dict(scenario=scenario, library=hashlib.sha256(library.read_bytes()).hexdigest() if library else "native",
                     mib=mib, turns=turns, idle_commit=idle_commit, allocations=alloc, step_ms=samples, verified_bytes=(len(children) + (scenario == "third"))*mib*(1 << 20))
+        if recovery:
+            result["recovery"] = recovery
+        return result
     finally:
         for p, _ in children:
             if p.poll() is None:
@@ -223,10 +239,12 @@ if __name__ == "__main__":
     parser.add_argument("--pairs", type=int, default=5)
     parser.add_argument("--idle", type=int, default=0, help="Measure Windows private commit again after N seconds")
     parser.add_argument("--clients", type=int, choices=(1, 2), default=2)
-    parser.add_argument("--scenario", choices=("warm", "growth", "third", "exit"))
+    parser.add_argument("--scenario", choices=("warm", "growth", "third", "exit", "recovery", "churn"))
     cfg = parser.parse_args()
-    if cfg.scenario and (cfg.clients != 2 or not cfg.library or cfg.pairs < 3):
-        parser.error("Warm-pair checks need two clients, a sharing library and at least three pairs")
+    if cfg.scenario and (cfg.clients != 2 or cfg.pairs < 3):
+        parser.error("Warm-pair checks need two clients and at least three pairs")
+    if cfg.scenario and not cfg.library and cfg.scenario not in ("recovery", "churn"):
+        parser.error("This scenario requires a sharing library")
     if cfg.idle and (cfg.idle < 1 or os.name != "nt"):
         parser.error("--idle requires Windows and a positive delay")
     if cfg.mib < 1 or cfg.mib > 16384 or cfg.pairs < 1:

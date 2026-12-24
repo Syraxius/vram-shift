@@ -74,6 +74,20 @@ int main(void) {
     assert(!acquire(a, 1, 0) && !acquire(b, 1, 0));
     assert(end_turn() && acquire(writer, 1, 0) && release_file(writer));
     assert(take_turn() && !seat && !acquire(reader, 0, 0));
+    assert(after_growth && !solo && !warm.proven && !warm.peak);
+    for (unsigned round = 0; round < 5; ++round) {
+        assert(may_sample());
+        assert(room_for_growth() && !may_sample());
+        assert(end_turn() && take_turn() && !seat);
+    }
+    const uint64_t g = 1ull << 30;
+    for (int round = 0; round < 2; ++round) {
+        assert(!seat && may_sample());
+        observe_warm(&warm, 8*g, 5*g, 0);
+        assert(warm.proven == round);
+        assert(end_turn() && take_turn());
+    }
+    assert(seat && !may_sample() && !solo);
     assert(end_turn());
     close(reader); close(writer); close(a); close(b); close(transition); close(guard);
     detach_files();

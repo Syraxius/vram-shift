@@ -11,7 +11,7 @@ def main : IO Unit := do
   IO.println s!"#define auto_quiet_ms {quietMs}u"
   IO.println s!"#define auto_margin {pairMargin}ull"
   IO.println s!"#define auto_drift {sampleDrift}ull"
-  for (name, values) in [("pair_ok", pairTable), ("idle_ms", idleTable), ("trim", trimTable), ("quantum", (List.range 3).map quantum), ("due", dueTable), ("close", closeTable),
+  for (name, values) in [("sample", sampleTable), ("pair_ok", pairTable), ("idle_ms", idleTable), ("trim", trimTable), ("quantum", (List.range 3).map quantum), ("due", dueTable), ("close", closeTable),
                          ("release", gate releaseOK), ("open", gate openOK)] do
     IO.println ("static const unsigned auto_" ++ name ++ "[] = {" ++
       String.intercalate ", " (values.map toString) ++ "};")

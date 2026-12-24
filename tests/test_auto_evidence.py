@@ -1,9 +1,30 @@
 import unittest
 
-from tools.replay_automatic import read, records, validate, verify_dispatch, verify_solo, verify_transfer
+from tools.replay_automatic import read, records, validate, verify_dispatch, verify_recovery, verify_solo, verify_transfer
 
 
 class AutomaticEvidence(unittest.TestCase):
+    def test_recovery_requires_exclusive_growth_and_stable_reentry(self):
+        for gpu in (4090, 4070):
+            self.assertEqual(len(verify_recovery(records(f"recovery-{gpu}"))), 3)
+        for index, field, value in ((0, "library", "00"*32), (1, "verified_bytes", 0),
+                                    (2, "turns", [8, 9]), (3, "step_ms", [1]*5),
+                                    (6, "scenario", "recovery")):
+            rows = records("recovery-4090")
+            rows[index][field] = value
+            with self.subTest(index=index, field=field), self.assertRaises(ValueError):
+                verify_recovery(rows)
+        for i, field, value in ((0, "turns", [4, 4]), (2, "ms", float("nan")),
+                                (3, "turns", [6, 4]), (6, "turns", [11, 11])):
+            rows = records("recovery-4070")
+            rows[i]["recovery"][4][field] = value
+            with self.subTest(index=i, field=field), self.assertRaises(ValueError):
+                verify_recovery(rows)
+        rows = records("recovery-4070")
+        rows[1]["recovery"].pop()
+        with self.assertRaises(ValueError):
+            verify_recovery(rows)
+
     def test_transfer_checks_order_samples_and_coverage(self):
         self.assertEqual(len(verify_transfer(records("transfer-4090"))), 2)
         for field, value in (("library", "native"), ("turns", [3, 4]), ("verified_bytes", 0),

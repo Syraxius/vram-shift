@@ -30,12 +30,12 @@ static int linux_memory(uint64_t *total, uint64_t *available) {
     return 1;
 }
 
-static void sample_linux(void) {
+static void sample_linux(WarmSample *sample) {
     int (*bus)(char *, int, int) = api[I_cuDeviceGetPCIBusId].target;
     uint64_t total, available;
     if (!bus || bus(warm_bus, sizeof warm_bus, 0) || !linux_memory(&total, &available))
-        warm = (WarmSample){0};
-    else observe_warm(&warm, total, available, 0);
+        *sample = (WarmSample){0};
+    else observe_warm(sample, total, available, 0);
 }
 
 static void recheck_after_unlock(void) {

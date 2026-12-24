@@ -1326,12 +1326,6 @@ static DWORD WINAPI control(void *arg) {
             }
 #ifdef NVSB_APP
             remote_drain();
-            if (automatic) {
-                size_t available = 0, total = 0;
-                if (seat || solo || !count || real_MemGetInfo(&available, &total) != CUDA_SUCCESS)
-                    warm = (WarmSample){0};
-                else observe_warm(&warm, total, available, charge);
-            }
 #endif
             if (count) {
                 split_backing();
@@ -1355,6 +1349,16 @@ static DWORD WINAPI control(void *arg) {
                     CUDA(real_CtxPopCurrent(&popped));
                 }
             }
+#ifdef NVSB_APP
+            /* A failed reservation retries this same lease. Count only
+               the final sample, with a fully backed, drained working set. */
+            if (automatic) {
+                size_t available = 0, total = 0;
+                if (seat || solo || !count || real_MemGetInfo(&available, &total) != CUDA_SUCCESS)
+                    warm = (WarmSample){0};
+                else observe_warm(&warm, total, available, charge);
+            }
+#endif
             copied_bytes = 0;
 #ifdef NVSB_APP
             stats = (TileStats){0};

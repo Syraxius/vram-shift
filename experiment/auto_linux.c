@@ -96,8 +96,13 @@ static void *scheduler(void *unused) {
             usleep(250000);
             continue;
         }
-        if (!seat && !solo) sample_linux();
-        else warm = (WarmSample){0};
+        /* NVML must run before the lock, but a busy driver can retry
+           several times on one lease. Commit just the released sample. */
+        WarmSample candidate = {0};
+        if (!seat && !solo) {
+            candidate = warm;
+            sample_linux(&candidate);
+        }
         show_state("saving", 0);
         struct { uint32_t ms, reserved; uint64_t padding[7]; } args = { .ms = 500 };
         int rc = call(I_cuCheckpointProcessLock, &args);
@@ -106,6 +111,7 @@ static void *scheduler(void *unused) {
             !call(I_cuCheckpointProcessCheckpoint, NULL) && state() == PARKED;
         if (auto_release[owns + 2 * saved] && end_turn()) {
             owns = 0;
+            warm = candidate;
             uint64_t parked_at = now_ms();
             show_state("parked", 0);
             pthread_mutex_lock(&gate);

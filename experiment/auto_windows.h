@@ -17,6 +17,13 @@ static int auto_supported(void) {
     if (!devices || !total || devices(&n) || n != 1 || total(&physical, 0) || !physical)
         return 0;
     capacity = physical;
+    /* Use four copy workers with two slots each. Exact verification stays
+       enabled and the upload + readback pool still fits in 32 MiB. */
+    _Static_assert(TRANSFER_SLOTS == 4 && MAX_SLOTS == 8, "automatic copy lanes");
+    _Static_assert(2 * MAX_SLOTS * TILE_BYTES == auto_pool_bytes, "automatic transfer budget");
+    fast_save = 1;
+    prefetch_banks = 1;
+    chunk_bytes = TILE_BYTES;
     return 1;
 }
 

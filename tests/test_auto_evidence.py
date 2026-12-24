@@ -1,9 +1,18 @@
 import unittest
 
-from tools.replay_automatic import read, validate
+from tools.replay_automatic import read, records, validate, verify_transfer
 
 
 class AutomaticEvidence(unittest.TestCase):
+    def test_transfer_checks_order_samples_and_coverage(self):
+        self.assertEqual(len(verify_transfer(records("transfer-4090"))), 2)
+        for field, value in (("library", "native"), ("turns", [3, 4]), ("verified_bytes", 0),
+                             ("step_ms", [1, 2, 3, float("nan")])):
+            rows = records("transfer-4090")
+            rows[2][field] = value
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                verify_transfer(rows)
+
     def test_both_devices(self):
         for gpu in (4090, 4070):
             self.assertEqual(len(list(validate(*read(gpu)))), 3)

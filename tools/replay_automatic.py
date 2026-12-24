@@ -82,13 +82,30 @@ def validate(runs, buffers, warm=False):
                                     for t in r["step_ms"]), 2) for mib in (16, 512) if key != "native"]
 
 
+def records(name):
+    return list(map(json.loads, (ROOT / f"auto-{name}.jsonl").read_text().splitlines()))
+
+
+def verify_transfer(rows):
+    require(len(rows) == 4)
+    old, new = (r["library"] for r in rows[:2])
+    require(len(bytes.fromhex(old)) == len(bytes.fromhex(new)) == 32 and old != new)
+    require([r["library"] for r in rows] == [old, new, new, old])
+    for row in rows:
+        require(row["scenario"] is None and row["mib"] == 12544 and row["turns"] == [4, 4])
+        require(row["verified_bytes"] == 2 * row["mib"] * 2**20)
+        require(len(row["step_ms"]) == 4 and all(math.isfinite(t) and t > 0 for t in row["step_ms"]))
+    return [statistics.mean(sum(r["step_ms"]) for r in rows if r["library"] == key)
+            for key in (old, new)]
+
+
 def read(gpu, warm=False):
     labels = ("pair", "pressure") if warm else ("inference", "turns")
-    return [list(map(json.loads, (ROOT / f"auto-{label}-{gpu}.jsonl").read_text().splitlines()))
-            for label in labels]
+    return [records(f"{label}-{gpu}") for label in labels]
 
 
 if __name__ == "__main__":
+    print(4090, "mean four turns ms", verify_transfer(records("transfer-4090")))
     for gpu in (4090, 4070):
         for name, times, steps in validate(*read(gpu)):
             print(gpu, name, "mean set ms", times, "median step ms", steps)

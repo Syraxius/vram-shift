@@ -67,3 +67,18 @@ Each reader needs a shared lease and its own OS-locked slot. A separate lock ser
 [Windows pressure tests](../../evidence/auto-pressure-4090.jsonl) and [Linux pressure tests](../../evidence/auto-pressure-4070.jsonl) used `auto_performance.py --mib 64 --pairs 3` with each of `--scenario growth`, `--scenario exit` and `--scenario third`. We requested simultaneous growth, killed one reader before its peer grew and killed a cold third process after both warm clients parked. All surviving buffers matched. In a separate exclusive run with `--pairs 2`, two 12,544 MiB allocations on Windows and two 4,352 MiB allocations on Linux each received four grants. We verified 24.5 GiB and 8.5 GiB respectively after alternating. Those are sums across two processes.
 
 Two development failures informed the final design. Initializing NVML inside a checkpoint blocked the Linux worker in the CUDA driver. The [driver fixture](../../tests/auto_driver.c) now aborts on that ordering. Escalating every graph capture to exclusive access also reproduced the expensive original switching pattern. The final tests use a capture guard instead. Replay the recorded comparisons with `python3 tools/replay_automatic.py`.
+
+## Faster handoffs under memory pressure
+
+On the same Windows RTX 4090, two ordinary CUDA processes each allocated 12,544 MiB. Together they required 24.5 GiB on a 24 GiB card. Both versions kept exclusive turns. We changed the save and restore pipeline, leaving the kernel and verification rules alone.
+
+| Automatic worker | Four alternating turns, round 1 | Round 2 | Mean |
+| --- | ---: | ---: | ---: |
+| Serial save at `98dfa81` | 13.54 s | 13.77 s | 13.66 s |
+| Four save workers, two slots each | 11.40 s | 11.41 s | 11.41 s |
+
+The new path took **16.5% less time** across the two rounds. Each worker can overlap a CUDA transfer in one slot with host work on the other. Eight pairs of 2 MiB upload and readback buffers use the previous 32 MiB staging budget. Serial fallback remains available if pinned storage runs out. The automatic worker continues to compare the restored bytes before admitting calls.
+
+Reproduce with `python experiment/auto_performance.py --library PATH --mib 12544 --clients 2 --pairs 2` on an idle card with enough host memory. Run the previous and current DLLs in both orders. Each timed turn includes the handoff, a kernel that inverts the allocation, synchronization, a marker check and the command round trip. Initialization, the first untimed step per client and a final independent check of every byte are outside that timer. Both processes received four grants in every run. See the [four samples and DLL hashes](../../evidence/auto-transfer-4090.jsonl) or run `python3 tools/replay_automatic.py`. The percentage applies to switches between two large buffers.
+
+A related correctness change on both platforms counts a memory observation once per successful handoff. On Linux a busy driver can return to the same lease several times before parking. On Windows a failed host allocation can do the same. The Linux fixture forces a retry and confirms that the client still holds an exclusive grant.

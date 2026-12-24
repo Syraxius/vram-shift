@@ -177,6 +177,32 @@ theorem fresh_room (available peak : Nat)
     (check : peak ≤ available - pairMargin / 2) :
     peak + pairMargin / 2 ≤ available := by omega
 
+/-- Every successful release commits at most one observation. Failed
+    drain, reservation and lock attempts leave the previous history intact. -/
+def commitSample {α : Type} (prior next : α) (released : Bool) : α :=
+  if released then next else prior
+
+theorem retries_preserve_sample {α : Type} (prior : α) (xs : List α) :
+    xs.foldl (fun s x => commitSample s x false) prior = prior := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih => exact ih
+
+/-- Eight independent upload and readback pairs replace four pairs
+    at twice the chunk size. Slot selection preserves the lane even
+    when workers finish in a different order. -/
+def poolBytes : Nat := 2 * 8 * (2 * 1024 * 1024)
+
+theorem staging_budget : poolBytes = 2 * 4 * (4 * 1024 * 1024) ∧
+    poolBytes = 33554432 := by decide
+
+theorem staging_lanes (i : Nat) :
+    i % 8 % 4 = i % 4 ∧ (i + 8) % 8 = i % 8 ∧
+    ∀ j, i < j → j < i + 8 → j % 8 ≠ i % 8 := by
+  refine ⟨by omega, by omega, ?_⟩
+  intro j hj h
+  omega
+
 def gate (f : Bool → Bool → Bool) : List Nat :=
   (List.range 4).map fun i => (f (i.testBit 0) (i.testBit 1)).toNat
 

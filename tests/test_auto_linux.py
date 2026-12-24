@@ -84,6 +84,13 @@ def client(case):
         if case != "ENDED":
             assert d.test_attempts() == 2
             until(lambda: status() == "active")
+        if case == "BUSY":
+            assert d.test_readings() == 2
+            try:
+                fcntl.flock(lease, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return
+            raise AssertionError("A retry on one lease cannot establish two observations")
         if case in ("WARM", "NO_MONITOR"):
             fcntl.flock(waiter, fcntl.LOCK_SH)
             until(lambda: status() == "parked")

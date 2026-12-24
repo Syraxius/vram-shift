@@ -444,6 +444,118 @@ theorem coverage (i : Nat) (h : i < 2097152) :
 theorem vector_in_bounds (r lane : Nat) (hr : r < 512) (hl : lane < 256) :
     4096 * r + 16 * lane + 16 ≤ 2097152 := by omega
 
+/-- Grid y splits a tile only for small scans. The vote buffer holds
+    524288 words. The largest split scan needs only 256 of them. -/
+def slices (tiles : Nat) : Nat :=
+  if 8 ≤ tiles ∧ tiles < 128 then 256 / tiles else 1
+
+theorem slice_budget (tiles : Nat) (cap : tiles ≤ 524288) :
+    0 < slices tiles ∧ slices tiles ≤ 32 ∧ tiles * slices tiles ≤ 524288 ∧
+    (slices tiles ≠ 1 → tiles * slices tiles ≤ 256) := by
+  unfold slices
+  split
+  · rename_i h
+    have := Nat.div_le_div_left (a := 256) h.1 (by decide)
+    have := Nat.mul_div_le 256 tiles
+    have := Nat.div_pos (a := 256) (b := tiles) (by omega) (by omega)
+    omega
+  · simp [cap]
+
+/-- The GPU visits row part + k * width. Each row belongs to exactly
+    the slice selected by its remainder, even if width does not divide 512. -/
+theorem slice_coverage (row width : Nat) (hw : width > 0) :
+    row % width < width ∧ row % width + width * (row / width) = row ∧
+    ∀ part k, part < width → part + width * k = row → part = row % width := by
+  refine ⟨Nat.mod_lt _ hw, Nat.mod_add_div _ _, ?_⟩
+  intro part k bound eq
+  rw [← eq, Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt bound]
+
+theorem slice_index (tiles tile part : Nat) (cap : tiles ≤ 524288)
+    (ht : tile < tiles) (hp : part < slices tiles) :
+    tile * slices tiles + part + 1 ≤ 524288 ∧
+    tile * slices tiles + part + 1 ≠ 0 := by
+  have n := (slice_budget tiles cap).2.2.1
+  have h := Nat.mul_le_mul_right (slices tiles) (show tile + 1 ≤ tiles from ht)
+  rw [Nat.add_mul, Nat.one_mul] at h
+  omega
+
+def unanimous (tags : Nat → Nat) (tile width : Nat) : Bool :=
+  (List.range width).all fun part =>
+    tags (tile * width + part) == tile * width + part + 1
+
+/-- A positive tag certifies only its own rows. Missing, stale or
+    misnumbered tags cannot substitute for the matching slice. -/
+theorem slices_exact (xs : List UInt8) (tile width : Nat) (tags : Nat → Nat)
+    (hw : width > 0) (full : xs.length = 2097152)
+    (sound : ∀ part, part < width →
+      tags (tile * width + part) = tile * width + part + 1 →
+      ∀ i (hi : i < xs.length), i / 4096 % width = part → xs[i] = 0)
+    (ok : unanimous tags tile width = true) : nonzero xs = false := by
+  simp [unanimous] at ok
+  apply (zero_fill_exact xs).mpr
+  apply List.ext_getElem (by simp)
+  intro i h₁ h₂
+  have hi := (coverage i (by omega)).1
+  have part := (slice_coverage (i / 4096) width hw).1
+  rw [List.getElem_replicate]
+  exact (sound _ part (ok _ part) i h₂ rfl).symm
+
+#guard slices 8 == 32
+#guard slices 93 == 2
+#guard slices 128 == 1
+#guard unanimous (fun i => i + 1) 4 7
+#guard !unanimous (fun i => if i == 34 then 0 else i + 1) 4 7
+
+/-- The independent restore pass visits a contiguous 64 KiB segment
+    with 256 lanes and 16 rounds. No partial segment receives a tag. -/
+theorem fill_coverage (i : Nat) (h : i < 65536) :
+    i / 4096 < 16 ∧ i % 4096 / 16 < 256 ∧ i % 16 < 16 ∧
+    4096 * (i / 4096) + 16 * (i % 4096 / 16) + i % 16 = i := by
+  omega
+
+theorem or_exact (words : List UInt32) (acc : UInt32) :
+    words.foldl (· ||| ·) acc = 0 ↔ acc = 0 ∧ ∀ w ∈ words, w = 0 := by
+  induction words generalizing acc with
+  | nil => simp
+  | cons w ws ih => simp [ih, UInt32.or_eq_zero_iff, and_assoc]
+
+/-- Each disjoint run owns the next interval of the staging buffer. -/
+theorem run_bounds (cursor expected tiles j : Nat)
+    (limit : expected ≤ 524288) (fits : tiles * 32 ≤ expected - cursor)
+    (inRun : j < tiles * 32) :
+    cursor ≤ cursor + j ∧ cursor + j < expected ∧
+    cursor + j + 1 ≤ 524288 ∧ cursor + j + 1 ≠ 0 ∧
+    (cursor + j) * 4 + 4 ≤ 2097152 := by omega
+
+def fillsValid (expected returned : Nat) (tags : Nat → Nat) : Bool :=
+  returned == expected && unanimous tags 0 expected
+
+theorem fill_exact (bytes : List UInt8) (expected returned : Nat) (tags : Nat → Nat)
+    (size : bytes.length = expected * 65536)
+    (sound : ∀ j, j < returned → tags j = j + 1 →
+      ∀ i (hi : i < bytes.length), i / 65536 = j → bytes[i] = 0)
+    (ok : fillsValid expected returned tags = true) :
+    bytes = List.replicate bytes.length 0 := by
+  simp [fillsValid, unanimous] at ok
+  apply List.ext_getElem (by simp)
+  intro i hi _
+  rw [List.getElem_replicate]
+  exact sound (i / 65536) (by omega) (ok.2 _ (by omega)) i hi rfl
+
+theorem missing_falls_back (expected returned j : Nat) (tags : Nat → Nat)
+    (missing : returned ≠ expected ∨ (j < expected ∧ tags j ≠ j + 1)) :
+    fillsValid expected returned tags = false := by
+  apply Bool.eq_false_iff.mpr
+  intro h
+  simp [fillsValid, unanimous] at h
+  rcases missing with hne | ⟨lt, hne⟩
+  · exact hne h.1
+  · exact hne (h.2 j lt)
+
+#guard fillsValid 32 32 (fun i => i+1)
+#guard !fillsValid 32 31 (fun i => i+1)
+#guard !fillsValid 32 32 (fun i => if i == 31 then 0 else i+1)
+
 /-- A flag can be missing. A positive vote requires all lanes to find
     zero bytes throughout their assigned vectors. A nonzero lane may stop
     early. The final partial tile never receives a vote. -/

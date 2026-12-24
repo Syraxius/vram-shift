@@ -1112,6 +1112,9 @@ static void protect_range(size_t first, size_t end) {
 #include "layer_restore.h"
 #endif
 
+#ifdef NVSB_APP
+static int prefill_zeros(size_t first, size_t end);
+#endif
 static int restore(void) {
     if (!count) return 1;
     if (gpu_count > 1) return restore_group();
@@ -1154,8 +1157,14 @@ static int restore(void) {
             !backing.threshold && !restoring_first) staged = 0;
 #endif
         if (staged && pool_init()) {
+#ifdef NVSB_APP
+            verified_fills = automatic && prefill_zeros(restoring_first, restoring_end);
+#endif
             if (transfer_mode == PARALLEL && bytes >= pool.chunk * TRANSFER_SLOTS) parallel_copy(0);
             else pipeline(TRANSFER_SLOTS);
+#ifdef NVSB_APP
+            verified_fills = 0;
+#endif
             CUDA(real_CtxSynchronize());
         } else {
             upload_serial();

@@ -1,12 +1,54 @@
+import json
 import unittest
 
-from tools.replay_automatic import (check_sparse_pressure, read, records, sparse_controls, validate,
-                                    verify_dispatch,
+from tools.replay_automatic import (ROOT, check_sparse_pressure, grid_transfers, read, records,
+                                    sparse_controls, validate,
+                                    verify_dispatch, verify_grid, verify_votes,
                                     verify_recovery, verify_render, verify_sampling, verify_solo,
                                     verify_sparse, verify_transfer)
 
 
 class AutomaticEvidence(unittest.TestCase):
+    def test_sparse_transfer_receipts_and_detected_corruptions(self):
+        sparse, dense = records("grid-sparse-4090"), records("grid-dense-4090")
+        fault = json.loads((ROOT / "auto-grid-damage-4090.json").read_text())
+        self.assertEqual(len(grid_transfers(sparse, dense, fault)), 2)
+        with self.assertRaises(ValueError):
+            grid_transfers(dense, sparse, fault)
+        with self.assertRaises(ValueError):
+            grid_transfers(sparse, dense, {**fault, "verified_bytes": 0})
+        fault["detected"].pop()
+        with self.assertRaises(ValueError):
+            grid_transfers(sparse, dense, fault)
+
+    def test_sliced_scans_and_contiguous_fill_probes(self):
+        for gpu in (4070, 4090):
+            record = json.loads((ROOT / f"auto-grid-scan-{gpu}.json").read_text())
+            self.assertEqual(len(verify_votes(record, gpu)), 10)
+            for field in ("scans", "fill_votes", "corrupted_offsets"):
+                with self.assertRaises(ValueError):
+                    verify_votes({**record, field: 0}, gpu)
+            record["timings"][1]["after"].pop()
+            with self.assertRaises(ValueError):
+                verify_votes(record, gpu)
+
+    def test_restores_keep_all_grants_and_mixed_native_references(self):
+        def inputs():
+            return [records(f"grid-{name}-4090") for name in ("pilot", "pair", "mixed", "pressure")]
+
+        self.assertEqual(len(verify_grid(*inputs())), 8)
+        for trial, row, field, value in ((0, 3, "final", [3, 3]), (1, 1, "final", [3, 3]),
+                                         (2, 2, "contexts", [32768, 32768]),
+                                         (3, 5, "verified_bytes", 0)):
+            data = inputs()
+            data[trial][row][field] = value
+            with self.assertRaises(ValueError):
+                verify_grid(*data)
+        data = inputs()
+        data[2][0]["independent"][-1]["digest"] = "00" * 32
+        with self.assertRaises(ValueError):
+            verify_grid(*data)
+
     def test_recovery_requires_exclusive_growth_and_stable_reentry(self):
         for gpu in (4090, 4070):
             self.assertEqual(len(verify_recovery(records(f"recovery-{gpu}"))), 3)

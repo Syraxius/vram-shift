@@ -9,6 +9,9 @@ class AutomaticSnapshots(unittest.TestCase):
     def test_fixed_input_rejects_partial_view_or_partial_budget(self):
         self.exercise("auto_fixed_input_stub.c")
 
+    def test_fills_require_every_fenced_vote_for_every_run(self):
+        self.exercise("auto_fill_stub.c")
+
     def test_sparse_layout_tail_replacement_and_fallback(self):
         self.exercise("auto_sparse_stub.c")
 

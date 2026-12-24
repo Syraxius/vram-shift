@@ -37,6 +37,8 @@ static size_t chunk_bytes = DEFAULT_CHUNK;
 #ifdef NVSB_APP
 static int pool_init(void);
 static volatile LONG repaired;
+/* Written only by the control thread outside the lifetime of copy lanes. */
+static int verified_fills;
 static void repair_block(const Block *b);
 #include "tiles.h"
 #include "auto_sparse.h"
@@ -292,6 +294,10 @@ static void pipeline_range(size_t lane, size_t first, size_t end) {
         for (size_t off = 0; off < b->request;) {
 #ifdef NVSB_APP
             size_t n = direct_run(b, off, pool.chunk, 1);
+            if (verified_fills && n == TILE_BYTES && shadow_zero(b, off)) {
+                off += n;
+                continue;
+            }
 #else
             size_t n = b->request - off;
             if (n > pool.chunk) n = pool.chunk;

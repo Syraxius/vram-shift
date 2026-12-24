@@ -26,14 +26,35 @@ static void retire(void *p) {
 #include "../experiment/auto_sparse.h"
 static unsigned vote[8];
 static size_t *measure_layout(const Block *b) {
-    return sparse_layout(b->request, vote);
+    return sparse_layout(b->request, vote, 1);
 }
 #include "../experiment/auto_shadow.h"
 #undef malloc
 #undef free
 
 int main(void) {
-    assert(!sparse_layout(0, vote) && !sparse_layout(512, NULL));
+    assert(!sparse_layout(0, vote, 1) && !sparse_layout(512, NULL, 1));
+    assert(!sparse_layout(512, vote, 0) && !sparse_layout(512, vote, 33));
+    assert(!sparse_layout(SIZE_MAX, vote, 2));
+    assert(scan_slices(0) == 1 && scan_slices(8) == 32 && scan_slices(128) == 1);
+    for (unsigned n = 8; n < 128; ++n) {
+        unsigned k = scan_slices(n);
+        assert(k >= 2 && k <= 32 && n * k <= 256);
+        unsigned tags[256];
+        for (unsigned j = 0; j < n*k; ++j) tags[j] = j + 1;
+        for (unsigned j = 0; j < n*k; ++j) {
+            /* A missing, stale or misplaced slice must keep its full tile.
+               No vote was allocated for the final byte. */
+            tags[j] = j % 2 ? 0 : j + 2;
+            size_t *map = sparse_layout(n * TILE_BYTES + 1, tags, k);
+            assert(map && map[0] == TILE_BYTES + 1 && map[1 + n] == TILE_BYTES);
+            for (unsigned t = 0; t < n; ++t)
+                assert(map[1+t] == (t == j/k ? 0 : SIZE_MAX));
+            retire(map);
+            tags[j] = j + 1;
+        }
+    }
+    assert(!live);
     for (size_t tail = 0; tail < TILE_BYTES; ++tail) {
         Block b = {.request = 8 * TILE_BYTES + tail};
         unsigned char source[9 * TILE_BYTES];

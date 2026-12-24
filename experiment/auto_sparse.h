@@ -4,8 +4,22 @@
  * All streams finish before the gate can retire or replace a directory. */
 #pragma once
 
-static size_t *sparse_layout(size_t bytes, const unsigned *scan) {
-    if (!bytes || !scan) return NULL;
+/* Spread small scans over more SMs. At most 256 votes for a split grid.
+ * Large mappings already expose enough independent tiles. */
+static inline unsigned scan_slices(size_t tiles) {
+    return tiles >= 8 && tiles < 128 ? (unsigned)(256 / tiles) : 1;
+}
+
+static inline int unanimous(const unsigned *scan, size_t i, unsigned slices) {
+    size_t first = i * slices;
+    for (unsigned j = 0; j < slices; ++j)
+        if (scan[first + j] != first + j + 1) return 0;
+    return 1;
+}
+
+static size_t *sparse_layout(size_t bytes, const unsigned *scan, unsigned slices) {
+    if (!bytes || !scan || !slices || slices > 32 || bytes / TILE_BYTES > UINT32_MAX / slices)
+        return NULL;
     size_t tiles = 1 + (bytes - 1) / TILE_BYTES;
     if (tiles >= SIZE_MAX / sizeof(size_t)) return NULL;
     size_t *map = malloc((tiles + 1) * sizeof(*map));
@@ -13,7 +27,7 @@ static size_t *sparse_layout(size_t bytes, const unsigned *scan) {
     size_t dense = 0;
     for (size_t i = 0; i < tiles; ++i) {
         size_t left = bytes - i * TILE_BYTES;
-        if (left >= TILE_BYTES && scan[i] == i + 1) {
+        if (left >= TILE_BYTES && unanimous(scan, i, slices)) {
             map[i + 1] = SIZE_MAX;
         } else {
             map[i + 1] = dense;

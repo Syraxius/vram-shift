@@ -227,54 +227,63 @@ def verify_sparse(pair, mixed, pressure):
     require([r["library"] for r in pair] == ["native", old, new, new, old, "native"])
     require([r["library"] for r in mixed] == ["native", old, new, new, old])
     totals = {}
-    for different, runs in ((False, pair), (True, mixed)):
-        expected = {}
-
-        def reply(row, client, prompt):
-            require(row["client"] == client and row["prompt"] == prompt)
-            require(math.isfinite(row["ms"]) and 0 < row["ms"])
-            require(len(bytes.fromhex(row["digest"])) == 32)
-            require(expected.setdefault(prompt, row["digest"]) == row["digest"])
-
-        for r in runs:
-            key = r["library"]
-            require(r["contexts"] == [32768, 131072 if different else 32768])
-            require(r["mixed"] is different and len(r["warmups"]) == 2)
-            for i, row in enumerate(r["warmups"]):
-                reply(row, i, 20+i)
-            if different and key == "native":
-                require(len(r["independent"]) == 12 and "samples" not in r)
-                for i, row in enumerate(r["independent"]):
-                    client, n = divmod(i, 6)
-                    reply(row, client, (31 if n < 3 else 51) + 2*(n % 3) + client)
-                continue
-            require(len(r["prime"]) == (0 if different else 4) and len(r["samples"]) == 6)
-            if key == "native":
-                require(r["initial"] == r["before"] == r["final"] == [])
-            else:
-                require(r["initial"] == [1, 1] and type(r["parked_commit"]) is int and r["parked_commit"] > 0)
-                if different:
-                    require(r["before"] == [1, 1] and len(r["final"]) == 2 and min(r["final"]) >= 4)
-                else:
-                    require(r["before"] == r["final"] == [3, 3])
-            values = totals.setdefault((different, key[:8]), [0., 0., 0., 0.])
-            values[0] += r.get("parked_commit", 0) / (2 * 2**30)
-            for i, row in enumerate(r["prime"]):
-                reply(row, i % 2, 10+i)
-                values[1] += row["ms"] / 2
-            for i, sample in enumerate(r["samples"]):
-                require(sample["scenario"] == ("alternating" if i < 3 else "simultaneous"))
-                elapsed = sample["elapsed_ms"]
-                require(math.isfinite(elapsed) and elapsed > 0 and len(sample["replies"]) == 2)
-                for j, row in enumerate(sample["replies"]):
-                    reply(row, j, (31 if i < 3 else 51) + 2*(i % 3) + j)
-                    require(row["ms"] <= elapsed + .001)
-                values[2 + i//3] += elapsed / 2
-        require(len(expected) == (14 if different else 18))
+    check_sparse_runs(pair, False, totals, (3, 3, 3, 3))
+    check_sparse_runs(mixed, True, totals)
     check_sparse_pressure(pressure, new)
     return {(mixed, label): [None if label == "native" else round(v[0], 3),
                              None if mixed else round(v[1], 3), round(v[2], 3), round(v[3], 3)]
             for (mixed, label), v in totals.items()}
+
+
+def check_sparse_runs(runs, different, totals, grants=()):
+    """Require each reported grant count. Preserve re-parks in pressure recordings."""
+    expected_grants = iter(grants)
+    expected = {}
+
+    def reply(row, client, prompt):
+        require(row["client"] == client and row["prompt"] == prompt)
+        require(math.isfinite(row["ms"]) and 0 < row["ms"])
+        require(len(bytes.fromhex(row["digest"])) == 32)
+        require(expected.setdefault(prompt, row["digest"]) == row["digest"])
+
+    for r in runs:
+        key = r["library"]
+        require(r["contexts"] == [32768, 131072 if different else 32768])
+        require(r["mixed"] is different and len(r["warmups"]) == 2)
+        for i, row in enumerate(r["warmups"]):
+            reply(row, i, 20+i)
+        if different and key == "native":
+            require(len(r["independent"]) == 12 and "samples" not in r)
+            for i, row in enumerate(r["independent"]):
+                client, n = divmod(i, 6)
+                reply(row, client, (31 if n < 3 else 51) + 2*(n % 3) + client)
+            continue
+        require(len(r["prime"]) == (0 if different else 4) and len(r["samples"]) == 6)
+        if key == "native":
+            require(r["initial"] == r["before"] == r["final"] == [])
+        else:
+            require(r["initial"] == [1, 1] and type(r["parked_commit"]) is int and r["parked_commit"] > 0)
+            if different:
+                require(r["before"] == [1, 1] and len(r["final"]) == 2 and min(r["final"]) >= 4)
+            else:
+                count = next(expected_grants, None)
+                require(count is not None and count >= 3)
+                require(r["before"] == [3, 3] and r["final"] == [count, count])
+        values = totals.setdefault((different, key[:8]), [0., 0., 0., 0.])
+        values[0] += r.get("parked_commit", 0) / (2 * 2**30)
+        for i, row in enumerate(r["prime"]):
+            reply(row, i % 2, 10+i)
+            values[1] += row["ms"] / 2
+        for i, sample in enumerate(r["samples"]):
+            require(sample["scenario"] == ("alternating" if i < 3 else "simultaneous"))
+            elapsed = sample["elapsed_ms"]
+            require(math.isfinite(elapsed) and elapsed > 0 and len(sample["replies"]) == 2)
+            for j, row in enumerate(sample["replies"]):
+                reply(row, j, (31 if i < 3 else 51) + 2*(i % 3) + j)
+                require(row["ms"] <= elapsed + .001)
+            values[2 + i//3] += elapsed / 2
+    require(len(expected) == (14 if different else 18))
+    require(next(expected_grants, None) is None)
 
 
 def check_sparse_pressure(pressure, library):
@@ -291,6 +300,47 @@ def check_sparse_pressure(pressure, library):
             require(min(r["turns"]) >= 10)
 
 
+def verify_grid(pilot, pair, mixed, pressure):
+    """Retain each extra grant in the two independent ABBA runs."""
+    old = "049de2677bf03a899abb902e785e65e8d5fe30120ec90902a4daee2fb7e52319"
+    scan = "2cbe24c6d0a323fd9814eded4686ca7a693acabd3768328a4b5dfe25f3ca908e"
+    new = "e906a9ef2a3d6fc251123206c14ef98bd70ecc96f03ea7b79c8c63c9eddb74b6"
+    require(len(pressure) == 6)
+    check_sparse_pressure(pressure, new)
+    totals = {}
+    for name, runs, build, counts in [("scan", pilot, scan, (3, 3, 6, 3)),
+                                      ("pair", pair, new, (5, 3, 3, 3))]:
+        require([r["library"] for r in runs] == ["native", old, build, build, old, "native"])
+        values = {}
+        check_sparse_runs(runs, False, values, counts)
+        totals.update({(name, lib): v for (_, lib), v in values.items()})
+    require([r["library"] for r in mixed] == ["native", old, new, new, old])
+    values = {}
+    check_sparse_runs(mixed, True, values)
+    totals.update({("mixed", lib): v for (_, lib), v in values.items()})
+    return {key: [round(x, 3) for x in row] for key, row in totals.items()}
+
+
+def verify_votes(record, gpu):
+    require(record["platform"] == {4070: "posix", 4090: "nt"}[gpu])
+    require(record["kernel"] == "1b8e275d27ce402f69565472cdcb274c8c785c6f42540d70972f59815ee236a5")
+    require(record["previous"] == "19d4e0fa2cca383a8a0a9b09ebf05f508a123713cc4f0479130accad2b729043")
+    require((record["scans"], record["single_bit_tiles"], record["votes"],
+             record["fill_votes"], record["corrupted_offsets"]) == (328, 9671, 38816, 67584, 65536))
+    result = {}
+    cases = [(n, dense) for n in (8, 32, 93, 128, 512) for dense in (False, True)]
+    require(len(record["timings"]) == len(cases))
+    for r, (n, dense) in zip(record["timings"], cases):
+        require(r["tiles"] == n and r["dense"] is dense)
+        require(r["slices"] == (256 // n if n < 128 else 1))
+        for k in ("before", "after"):
+            require(len(r[k]) == 10 and all(math.isfinite(t) and t > 0 for t in r[k]))
+        result[n*2, "dense" if dense else "zero"] = [
+            round(statistics.median(r[k]), 3) for k in ("before", "after")]
+    return result
+
+
+
 def verify_transfer(rows):
     require(len(rows) == 4)
     old, new = (r["library"] for r in rows[:2])
@@ -302,6 +352,19 @@ def verify_transfer(rows):
         require(len(row["step_ms"]) == 4 and all(math.isfinite(t) and t > 0 for t in row["step_ms"]))
     return [statistics.mean(sum(r["step_ms"]) for r in rows if r["library"] == key)
             for key in (old, new)]
+
+
+def grid_transfers(sparse, dense, fault):
+    require(len(sparse) == len(dense) == 4)
+    require([r["library"] for r in sparse] == [r["library"] for r in dense])
+    require(sparse[0]["library"] == "049de2677bf03a899abb902e785e65e8d5fe30120ec90902a4daee2fb7e52319")
+    require(sparse[1]["library"] == "e906a9ef2a3d6fc251123206c14ef98bd70ecc96f03ea7b79c8c63c9eddb74b6")
+    require(all(r.get("sparse") is True for r in sparse) and all(not r.get("sparse") for r in dense))
+    require(fault["library"] == "9547cfb5575fc6422dcfbf93daed1a2e84c51b6533e21f23b2d54ef3b697b6db")
+    require(fault["detected"] == [[63, 768]] * 4 and fault["turns"] == [3, 3])
+    require(fault["scenario"] is None and fault["mib"] == 101 and fault["sparse"] is True)
+    require(fault["verified_bytes"] == 202 * 2**20)
+    return verify_transfer(sparse), verify_transfer(dense)
 
 
 def sparse_controls(dense, solo, pair):
@@ -319,6 +382,14 @@ def read(gpu, warm=False):
 
 
 if __name__ == "__main__":
+    for gpu in (4070, 4090):
+        votes = json.loads((ROOT / f"auto-grid-scan-{gpu}.json").read_text())
+        print(gpu, "scan MiB, contents, before and after us", verify_votes(votes, gpu))
+    print(4090, "scan pilot, verified fills and mixed models. Parked GiB, prime, alternating, simultaneous ms",
+          verify_grid(*(records(f"grid-{name}-4090") for name in ("pilot", "pair", "mixed", "pressure"))))
+    print(4090, "four transfers, sparse and dense before and after ms",
+          grid_transfers(records("grid-sparse-4090"), records("grid-dense-4090"),
+                         json.loads((ROOT / "auto-grid-damage-4090.json").read_text())))
     print(4090, "fixed input, first-token and reply times ms", verify_solo(records("fixed-4090"), fixed=True))
     print(4090, "registration and bypass ms, different native replies",
           verify_sampling(records("sample-4090"), records("bypass-4090")))

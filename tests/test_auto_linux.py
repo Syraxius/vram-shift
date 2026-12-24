@@ -113,6 +113,16 @@ def client(case):
 @unittest.skipUnless(sys.platform == "linux" and platform.machine() == "x86_64"
                      and os.getuid() != 0, "ordinary Linux x64 user required")
 class AutomaticLinux(unittest.TestCase):
+    def test_striped_readers(self):
+        with tempfile.TemporaryDirectory() as temp:
+            binary = Path(temp)/"readers"
+            subprocess.run(["cc", "-O2", "-Wall", "-Wextra", "-Werror", "tests/auto_readers_stub.c",
+                            "-pthread", "-o", binary], cwd=ROOT, check=True)
+            subprocess.run([binary], timeout=12, cwd=temp, check=True)
+            subprocess.run(["cc", "-std=gnu11", "-O2", "-Wall", "-Wextra", "-Werror",
+                            "experiment/auto_dispatch.c", "-ldl", "-pthread", "-o", Path(temp)/"dispatch"],
+                           cwd=ROOT, check=True)
+
     def test_pair_reservations_and_growth(self):
         with tempfile.TemporaryDirectory() as temp:
             binary = Path(temp)/"pair"

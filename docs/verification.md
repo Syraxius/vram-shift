@@ -137,3 +137,7 @@ To reproduce, use the Python from a local ComfyUI environment with aiohttp and P
   --controller /path/to/vramshiftctl --server /path/to/llama-server \
   --model /models/qwen3-4b.gguf --comfy /path/to/ComfyUI --paths /models/extra.yaml
 ```
+
+### Linux admission with concurrent callers
+
+[Automatic.lean](../VRAMShift/Automatic.lean) models the packed 30-bit reader count, recent activity and fence flags. It checks bounds and count extraction, successful admission, return without borrowing from the flags and the race between an admission and a fence. Under a mutex that excludes reopening, a fenced stripe can only lose readers. A successful close requires zero ordinary and slow callers (`striped_close`). This assumes the C atomic operations are sequentially consistent and each admitted outer call returns once. [Stress tests](../tests/auto_readers_stub.c) exercise the C operations. [Driver tests](../tests/test_auto_linux.py) hold a call across a request to park, force a failed restore and verify waiting callers see the correct result or terminal driver error.

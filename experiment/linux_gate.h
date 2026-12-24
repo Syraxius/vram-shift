@@ -6,6 +6,7 @@
 #error Unsupported CUDA ABI
 #endif
 #include <time.h>
+#include "auto_readers.h"
 typedef unsigned char B;
 typedef unsigned short H;
 typedef unsigned U;
@@ -82,6 +83,10 @@ static void link_driver(void) {
 static int enter_driver(unsigned index) {
     pthread_once(&linked, link_driver);
     if (child || depth++) return 1;
+    /* The first successful context operation opens the stripes. Capture,
+       symbol resolution, growth and opaque lifetimes always take gate. */
+    if (index < I_cuGetProcAddress && api[index].kind <= CONTEXT &&
+        !api[index].growth && try_reader()) return 1;
     pthread_mutex_lock(&gate);
     while (!ended) {
         if (closed) {
@@ -113,12 +118,27 @@ static int enter_driver(unsigned index) {
 /* Both paths run under gate. A busy client may have only a few
  * microseconds between calls, so catch the next boundary on return. */
 static void close_if_safe(void) {
-    if (auto_close[requested + 2 * ready + 4 * !calls + 8 * !captures + 16 * !pinned])
-        closed = 1;
+    if (closed) return; /* A last-reader wake can arrive after closure. */
+    int drop_capture = !calls && !captures && capture_held;
+    if (requested || drop_capture) {
+        int drained = fence_readers() && !calls;
+        if (drop_capture && drained) release_capture();
+        if (auto_close[requested + 2 * ready + 4 * drained + 8 * !captures + 16 * !pinned])
+            closed = 1;
+    }
+    if (ready && !requested && !(drop_capture && capture_held)) open_readers();
 }
 
 static int leave_driver(unsigned i, int rc) {
     if (child || --depth) return rc;
+    if (admitted_reader) {
+        if (finish_reader()) {
+            pthread_mutex_lock(&gate);
+            close_if_safe();
+            pthread_mutex_unlock(&gate);
+        }
+        return rc;
+    }
     pthread_mutex_lock(&gate);
     if (!rc) {
         switch (api[i].kind) {
@@ -130,8 +150,7 @@ static int leave_driver(unsigned i, int rc) {
     }
     activity = now_ms();
     --calls;
-    if (!calls && !captures && capture_held) release_capture();
-    if (requested) close_if_safe();
+    close_if_safe();
     pthread_mutex_unlock(&gate);
     return rc;
 }

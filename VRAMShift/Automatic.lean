@@ -9,10 +9,72 @@ def yieldDue (waiting elapsed idle : Bool) := waiting && (elapsed || idle)
 def releaseOK (owned parked : Bool) := owned && parked
 def openOK (owned ready : Bool) := owned && ready
 
-/-- The Linux call boundary is protected by the same mutex as the
-    counters. A live capture spans multiple host calls. -/
+/-- At closure all ordinary reader stripes are fenced, and the slow
+    path is protected by the gate mutex. Captures span host calls. -/
 def canClose (due ready quiescent outside safe : Bool) : Bool :=
   due && ready && quiescent && outside && safe
+
+/-- Model one atomic word per Linux admission stripe. The low 30 bits
+    count calls. The high two bits record activity and a closed fence. -/
+def readerLimit : Nat := 1073741824
+def stripeCount : Nat := 16
+
+structure Readers where
+  count : Nat
+  touched : Bool
+  fenced : Bool
+
+def Readers.word (s : Readers) : Nat :=
+  s.count + s.touched.toNat * readerLimit + s.fenced.toNat * (2 * readerLimit)
+
+def Readers.enter (s : Readers) : Option Readers :=
+  if s.fenced || s.count + 1 ≥ readerLimit then none
+  else some {s with count := s.count + 1, touched := true}
+
+def Readers.fence (s : Readers) : Readers := {s with fenced := true}
+
+theorem reader_word (s : Readers) (bound : s.count < readerLimit) :
+    s.word < 4294967296 ∧ s.word % readerLimit = s.count := by
+  rcases s with ⟨n,t,f⟩
+  cases t <;> cases f <;> simp [Readers.word, readerLimit] at * <;> omega
+
+theorem reader_enter (s t : Readers) (ok : s.enter = some t) :
+    s.fenced = false ∧ t.count = s.count + 1 ∧ t.count < readerLimit ∧
+    t.touched = true ∧ t.fenced = false := by
+  unfold Readers.enter at ok
+  split at ok
+  · contradiction
+  · rename_i can
+    simp at can ok
+    subst t
+    simp [can.1, can.2]
+
+theorem reader_leave (s : Readers) (busy : 0 < s.count) :
+    ({s with count := s.count - 1} : Readers).word = s.word - 1 := by
+  simp only [Readers.word]
+  omega
+
+/-- A successful admission racing with a fence is either reflected in
+    the nonempty count, or it cannot enter under that fence. -/
+theorem admission_or_fence (s : Readers) :
+    s.fence.enter = none ∧ (∀ t, s.enter = some t → 0 < t.fence.count) := by
+  refine ⟨by simp [Readers.fence, Readers.enter], ?_⟩
+  intro t h
+  change 0 < t.count
+  rw [(reader_enter s t h).2.1]
+  omega
+
+def drained (slow : Nat) (stripes : List Readers) : Bool :=
+  slow == 0 && stripes.all (fun s => s.count == 0)
+
+theorem striped_close (slow : Nat) (stripes : List Readers) (d r c p : Bool)
+    (closed : canClose d r (drained slow stripes) c p = true) :
+    slow = 0 ∧ ∀ s ∈ stripes.map Readers.fence, s.count = 0 ∧ s.enter = none := by
+  simp [canClose, drained, and_assoc] at closed
+  refine ⟨closed.2.2.1, ?_⟩
+  intro s h
+  obtain ⟨x, member, rfl⟩ := List.mem_map.mp h
+  exact ⟨closed.2.2.2.1 x member, (admission_or_fence x).1⟩
 
 def closeTable : List Nat :=
   (List.range 32).map fun i =>

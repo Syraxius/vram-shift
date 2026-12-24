@@ -82,3 +82,19 @@ The new path took **16.5% less time** across the two rounds. Each worker can ove
 Reproduce with `python experiment/auto_performance.py --library PATH --mib 12544 --clients 2 --pairs 2` on an idle card with enough host memory. Run the previous and current DLLs in both orders. Each timed turn includes the handoff, a kernel that inverts the allocation, synchronization, a marker check and the command round trip. Initialization, the first untimed step per client and a final independent check of every byte are outside that timer. Both processes received four grants in every run. See the [four samples and DLL hashes](../../evidence/auto-transfer-4090.jsonl) or run `python3 tools/replay_automatic.py`. The percentage applies to switches between two large buffers.
 
 A related correctness change on both platforms counts a memory observation once per successful handoff. On Linux a busy driver can return to the same lease several times before parking. On Windows a failed host allocation can do the same. The Linux fixture forces a retry and confirms that the client still holds an exclusive grant.
+
+## Linux driver call overhead
+
+The original Linux gate took a mutex on entry and return, then read the clock for each CUDA call. Ordinary calls now use one of 16 independent counters. The scheduler samples activity and closes every counter to new readers before a checkpoint. Growth, graph capture, symbol lookup and calls with opaque lifetimes still pass through the mutex. An app needs no configuration to use this path.
+
+Each [trial](../../experiment/auto_dispatch.c) measures wall time divided by completed calls. The single thread checks the actual current context 500,000 times. Four host threads each make 500,000 calls and verify that their own threads have no current context. The kernel test launches 20,000 dependent, single-thread increments on the same stream, synchronizes, then reads and checks the final counter. We ran each build twice in opposite orders on the Linux RTX 4070 Laptop. The table reports the median of ten samples per build after one warmup per process.
+
+| Median elapsed ns per call | Native CUDA | Automatic at `1f73829` | Automatic with striped counters |
+| --- | ---: | ---: | ---: |
+| Context query, one host thread | 5.04 | 49.09 | 20.71 |
+| Context query, four threads combined | 2.54 | 236.74 | 7.96 |
+| Kernel launch including the final synchronization amortized across the batch | 1,571.35 | 1,571.55 | 1,455.91 |
+
+The four-thread figure measures aggregate throughput. Direct CUDA remains the lowest overhead for context queries. Kernel timings overlapped and varied by run. We make no inference speed claim from this test. See the [samples and gate hashes](../../evidence/auto-dispatch-4070.jsonl). Reproduce with `python3 experiment/auto_dispatch.py BEFORE/libcuda.so.1 AFTER/libcuda.so.1` on an idle Linux GPU. Replay with `python3 tools/replay_automatic.py`.
+
+The new build matched all 16 native Qwen replies in a follow-up, including the four priming requests. It also passed the growth, third arrival, process exit and 8.5 GiB checks above, plus 26 full-buffer checks with three clients and an abrupt owner exit. A [CPU stress test](../../tests/auto_readers_stub.c) covers 33 threads sharing 16 counters, counter saturation, cancellation and 4,096 drain races.

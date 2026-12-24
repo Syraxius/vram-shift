@@ -1,6 +1,6 @@
 import unittest
 
-from tools.replay_automatic import read, records, validate, verify_transfer
+from tools.replay_automatic import read, records, validate, verify_dispatch, verify_transfer
 
 
 class AutomaticEvidence(unittest.TestCase):
@@ -12,6 +12,18 @@ class AutomaticEvidence(unittest.TestCase):
             rows[2][field] = value
             with self.subTest(field=field), self.assertRaises(ValueError):
                 verify_transfer(rows)
+
+    def test_dispatch_requires_all_samples_and_kernel_counts(self):
+        rows = records("dispatch-4070")
+        self.assertEqual(len(verify_dispatch(rows)), 3)
+        for k in ("increments", "single_ns", "four_ns", "launch_ns"):
+            trial = records("dispatch-4070")
+            trial[3]["samples"][4][k] = 0
+            with self.subTest(field=k), self.assertRaises(ValueError):
+                verify_dispatch(trial)
+        rows[1]["samples"].pop()
+        with self.assertRaises(ValueError):
+            verify_dispatch(rows)
 
     def test_both_devices(self):
         for gpu in (4090, 4070):

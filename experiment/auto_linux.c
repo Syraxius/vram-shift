@@ -62,6 +62,7 @@ static void reopen(void) {
     pthread_mutex_lock(&gate);
     activity = now_ms();
     closed = requested = 0;
+    open_readers();
     pthread_cond_broadcast(&changed);
     pthread_mutex_unlock(&gate);
 }
@@ -75,7 +76,9 @@ static void *scheduler(void *unused) {
         usleep(20000);
         int demand_now = waiting();
         pthread_mutex_lock(&gate);
+        int touched = reader_activity();
         uint64_t now = now_ms();
+        if (touched) activity = now;
         requested = auto_due[demand_now + 2 * (now - start >= quantum) + 4 * (now - activity >= auto_idle_ms[1 + 2 * rested])];
         if (pinned) {
             pthread_mutex_unlock(&gate);

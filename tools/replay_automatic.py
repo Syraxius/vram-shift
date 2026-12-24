@@ -86,6 +86,22 @@ def records(name):
     return list(map(json.loads, (ROOT / f"auto-{name}.jsonl").read_text().splitlines()))
 
 
+def verify_dispatch(rows):
+    require(len(rows) == 6)
+    old, new = (r["library"] for r in rows[1:3])
+    require(len(bytes.fromhex(old)) == len(bytes.fromhex(new)) == 32 and old != new)
+    require([r["library"] for r in rows] == ["native", old, new, new, old, "native"])
+    columns = ("single_ns", "four_ns", "launch_ns")
+    for row in rows:
+        require(len(row["samples"]) == 5)
+        for sample in row["samples"]:
+            require(sample["increments"] == 20000)
+            require(all(math.isfinite(sample[k]) and sample[k] > 0 for k in columns))
+    return {lib[:8]: [round(statistics.median(s[k] for r in rows if r["library"] == lib
+                                              for s in r["samples"]), 2) for k in columns]
+            for lib in ("native", old, new)}
+
+
 def verify_transfer(rows):
     require(len(rows) == 4)
     old, new = (r["library"] for r in rows[:2])
@@ -105,6 +121,7 @@ def read(gpu, warm=False):
 
 
 if __name__ == "__main__":
+    print(4070, "single, four threads, launch ns", verify_dispatch(records("dispatch-4070")))
     print(4090, "mean four turns ms", verify_transfer(records("transfer-4090")))
     for gpu in (4090, 4070):
         for name, times, steps in validate(*read(gpu)):

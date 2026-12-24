@@ -144,6 +144,10 @@ To reproduce, use the Python from a local ComfyUI environment with aiohttp and P
 
 [Automatic.lean](../VRAMShift/Automatic.lean) models the packed 30-bit reader count, recent activity and fence flags. It checks bounds and count extraction, successful admission, return without borrowing from the flags and the race between an admission and a fence. Under a mutex that excludes reopening, a fenced stripe can only lose readers. A successful close requires zero ordinary and slow callers (`striped_close`). This assumes the C atomic operations are sequentially consistent and each admitted outer call returns once. [Stress tests](../tests/auto_readers_stub.c) exercise the C operations. [Driver tests](../tests/test_auto_linux.py) hold a call across a request to park, force a failed restore and verify waiting callers see the correct result or terminal driver error.
 
+### Detecting queued work
+
+The [automatic worker](../experiment/auto_native.h) reads a [generated table](../experiment/automatic.h) on Windows and Linux. [Automatic.lean](../VRAMShift/Automatic.lean) proves the indices and outcomes for a persistent shared waiter, a conflicting exclusive observer, a cleared retry and operation errors. Each observation assumes the OS reports lock conflicts correctly. The three calls are separate samples. [Experiment 45](experiments/45-polling.md) forces the overlap and checks real contention on both systems.
+
 ### Returning to shared residency
 
 The automatic worker uses the [Lean-generated table](../experiment/automatic.h) for new observations. [Automatic.lean](../VRAMShift/Automatic.lean) proves the table encoding, that continued growth cannot supply a new sample and that both qualifying observations after growth require valid, growth-free writer grants. The native [lock fixture](../tests/auto_pair_stub.c) checks five consecutive allocations before two quiet turns. The proof assumes observed allocation events and valid OS locking. [Live tests](experiments/38-automatic.md#returning-to-shared-residency-after-growth) cover temporary growth and sustained pressure on both platforms.

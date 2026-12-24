@@ -16,6 +16,15 @@ from auto_performance import environment, private_bytes, read_status
 from auto_servers import request
 
 
+def require_cuda_offload(log):
+    # CPU-only backends can also report "offloaded N/N layers to GPU".
+    if not re.search(r"\boffloaded ([1-9]\d*)/\1 layers to GPU\b", log):
+        raise RuntimeError("Did not confirm full layer offload")
+    sizes = re.findall(r"\bCUDA\d+\s+model buffer size\s*=\s*(\d+(?:\.\d+)?)\s+MiB\b", log)
+    if not any(float(size) > 0 for size in sizes):
+        raise RuntimeError("No CUDA model buffer found. Check the server's CUDA runtime and cuBLAS paths.")
+
+
 def serve(cfg, env, folder, clients, *, threads=3, context=2048, extra=()):
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
@@ -32,8 +41,7 @@ def serve(cfg, env, folder, clients, *, threads=3, context=2048, extra=()):
     while proc.poll() is None and time.monotonic() < end:
         try:
             if request(url + "/health")["status"] == "ok":
-                if not re.search(r"offloaded ([1-9]\d*)/\1 layers to GPU", log.read_text(errors="replace")):
-                    raise RuntimeError("Did not confirm full layer offload")
+                require_cuda_offload(log.read_text(errors="replace"))
                 return
         except URLError:
             pass
@@ -62,7 +70,10 @@ def run(cfg, folder):
     def turns():
         if not cfg.library:
             return []
-        return [int(read_status(root, p)[2]) for p, _, _ in clients]
+        states = [read_status(root, p) for p, _, _ in clients]
+        if any(len(state) < 3 for state in states):
+            raise RuntimeError("Missing automatic sharing status for a CUDA server")
+        return [int(state[2]) for state in states]
 
     def stop(proc):
         if proc.poll() is None:

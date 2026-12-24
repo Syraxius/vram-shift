@@ -195,6 +195,10 @@ example : (Balance.choose ⟨4000,8000,8⟩
 #guard !Automatic.canClose true true true false true
 #guard Automatic.remainingDelay 30 4 == 26
 #guard Automatic.remainingDelay 20 35 == 0
+#guard !Automatic.pollPending 1 1 0
+#guard !Automatic.pollPending 1 0 0
+#guard Automatic.pollPending 1 0 1
+#guard Automatic.pollPending 1 0 2
 #guard Automatic.pairTable == [0,0,0,0,0,0,0,1]
 #guard Automatic.launchBudget 9 10 7 1 4999 == 7
 #guard Automatic.launchBudget 9 10 7 1 5000 == 9

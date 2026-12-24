@@ -66,3 +66,5 @@ A [separate disposable build](../../evidence/auto-grid-damage-4090.json) wrote a
 For the capacity test run `python -B experiment/auto_performance.py --library WORKER.dll --clients 2 --mib 12544 --pairs 2 --sparse` with the old, new, new and old builds. Repeat without `--sparse`. For the 101 MiB cases use `--pairs 3 --sparse` with each scenario in the recording.
 
 Follow [experiment 40](40-sparse.md#reproduction) with those two DLLs. Test scans with `python -B experiment/auto_zero_test.py --previous prior.h`, where `prior.h` is the unmodified `experiment/auto_zero.h` at `2363d3b`. The GPU tests require existing local CUDA installations. Replay the recorded controls, token and text hashes, vote counts, timings and extra grants offline with `python3 tools/replay_automatic.py`.
+
+[Experiment 45](45-polling.md) reproduces a separate cause of extra grants on Windows and Linux when two scheduler polls overlap.

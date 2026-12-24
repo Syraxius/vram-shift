@@ -235,7 +235,7 @@ def verify_sparse(pair, mixed, pressure):
             for (mixed, label), v in totals.items()}
 
 
-def check_sparse_runs(runs, different, totals, grants=()):
+def check_sparse_runs(runs, different, totals, grants=(), *, linux=False):
     """Require each reported grant count. Preserve re-parks in pressure recordings."""
     expected_grants = iter(grants)
     expected = {}
@@ -248,7 +248,8 @@ def check_sparse_runs(runs, different, totals, grants=()):
 
     for r in runs:
         key = r["library"]
-        require(r["contexts"] == [32768, 131072 if different else 32768])
+        contexts = [2048, 2048] if linux else [32768, 131072 if different else 32768]
+        require(r["contexts"] == contexts)
         require(r["mixed"] is different and len(r["warmups"]) == 2)
         for i, row in enumerate(r["warmups"]):
             reply(row, i, 20+i)
@@ -262,7 +263,11 @@ def check_sparse_runs(runs, different, totals, grants=()):
         if key == "native":
             require(r["initial"] == r["before"] == r["final"] == [])
         else:
-            require(r["initial"] == [1, 1] and type(r["parked_commit"]) is int and r["parked_commit"] > 0)
+            require(r["initial"] == [1, 1])
+            if linux:
+                require("parked_commit" not in r)
+            else:
+                require(type(r["parked_commit"]) is int and r["parked_commit"] > 0)
             if different:
                 require(r["before"] == [1, 1] and len(r["final"]) == 2 and min(r["final"]) >= 4)
             else:
@@ -397,6 +402,41 @@ def sparse_controls(dense, solo, pair):
     return verify_transfer(dense), verify_solo(solo)
 
 
+POLL = {
+    4090: (GRID_GUARD, "0571895f27770677117af2f2c3533d6b85234f4cdda5166b78cc359f15f05818"),
+    4070: ("333f50b2640e74b815a0f8fbcca90c4436d7abe7de2344a69e22b3c9270aec13",
+           "cd2925458e28c3e27c17a23a10b71ca4b52ea08ad93c8b7e190f9b600e7d7619"),
+}
+
+
+def verify_poll(rows, models, gpu):
+    old, new = POLL[gpu]
+    require([r["library"] for r in rows] == [old] + [new] * 6)
+    require([r["scenario"] for r in rows] == ["observe", "observe", "third", "growth", "exit", "recovery", "churn"])
+    require(rows[0]["during_poll"] == ["parked"] * 2 and rows[1]["during_poll"] == ["active"] * 2)
+    first = 4 if gpu == 4090 else 5
+    stable = [7, 6] if gpu == 4090 else [7, 7]
+    counters = [[4, 4], [3, 3], [4, 4], [first, first], [3], stable, [13, 13]]
+    for r, final, n in zip(rows, counters, (2, 2, 3, 2, 1, 2, 2)):
+        require(r["turns"] == final and r["mib"] == 101 and r["sparse"] is True)
+        require(len(r["allocations"]) == max(n, 2) and r["verified_bytes"] == 101 * n * 2**20)
+        require(len(r["step_ms"]) == 6 and all(math.isfinite(t) and t > 0 for t in r["step_ms"]))
+    for r in rows[-2:]:
+        steps = r["recovery"]
+        require(len(steps) == 8 and all(math.isfinite(s["ms"]) and s["ms"] > 0 for s in steps))
+        if r["scenario"] == "churn":
+            history = [[i, i] for i in range(5, 13)]
+        else:
+            history = [[i, i] for i in range(first, 7)]
+            history.extend([stable] * (8 - len(history)))
+        require([s["turns"] for s in steps] == history)
+
+    count = 5 if gpu == 4090 else 1
+    require([r["library"] for r in models] == ["native"] + [new] * count)
+    check_sparse_runs(models, False, {}, (3,) * count, linux=gpu == 4070)
+    return 18 * count
+
+
 def read(gpu, warm=False):
     labels = ("pair", "pressure") if warm else ("inference", "turns")
     return [records(f"{label}-{gpu}") for label in labels]
@@ -404,6 +444,8 @@ def read(gpu, warm=False):
 
 if __name__ == "__main__":
     for gpu in (4070, 4090):
+        print(gpu, "matched replies after poll fix",
+              verify_poll(records(f"poll-{gpu}"), records(f"poll-models-{gpu}"), gpu))
         votes = json.loads((ROOT / f"auto-grid-scan-{gpu}.json").read_text())
         print(gpu, "scan MiB, contents, before and after us", verify_votes(votes, gpu))
     print(4090, "scan pilot, verified fills and mixed models. Parked GiB, prime, alternating, simultaneous ms",

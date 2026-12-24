@@ -41,6 +41,20 @@ int main(void) {
     lease = AUTO_OPEN("lease");
     waiters = AUTO_OPEN("waiters");
     demand = AUTO_OPEN("high-demand");
+    /* Independent descriptions reproduce the scheduler poll collision.
+       No probe may keep a lock after returning. A real shared request
+       remains visible after another waiter leaves. */
+    int poller = AUTO_OPEN("waiters"), second = AUTO_OPEN("waiters");
+    assert(!waiting() && demand_present(-1));
+    assert(acquire(poller, 1, 0) && !waiting() && release_file(poller));
+    assert(!waiting() && acquire(poller, 0, 0) && waiting());
+    assert(acquire(second, 0, 0) && waiting());
+    assert(release_file(poller) && waiting());
+    assert(release_file(second) && !waiting());
+    assert(acquire(poller, 1, 0) && release_file(poller));
+    close(poller);
+    close(second);
+
     int reader = AUTO_OPEN("lease"), writer = AUTO_OPEN("lease");
     int a = AUTO_OPEN("resident-a"), b = AUTO_OPEN("resident-b");
     int transition = AUTO_OPEN("restoring"), guard = AUTO_OPEN("capture");

@@ -293,6 +293,56 @@ theorem continued_growth_exclusive (w v : Bool) :
 def gate (f : Bool → Bool → Bool) : List Nat :=
   (List.range 4).map fun i => (f (i.testBit 0) (i.testBit 1)).toNat
 
+/-- Outcomes are 0 for an acquired and released lock, 1 for a conflicting
+    lock and 2 for any other error. The second probe is shared, the others
+    exclusive. A non-lock error takes the ordinary conservative path. -/
+def pollPending (first shared retry : Nat) : Bool :=
+  if first == 0 then false else if first != 1 then true
+  else if shared == 1 then false else if shared != 0 then true
+  else retry != 0
+
+def pollTable : List Nat :=
+  (List.range 27).map fun n =>
+    (pollPending (n % 3) (n / 3 % 3) (n / 9)).toNat
+
+theorem poll_lookup (a b c : Fin 3) :
+    pollTable[a.val + 3*b.val + 9*c.val]? =
+      some (pollPending a.val b.val c.val).toNat := by
+  revert a b c
+  decide
+
+/-- In an error-free observation, a real queue holder has a shared lock.
+    A peer looking for the queue holds an exclusive lock. The two cannot
+    occupy the signal byte (or Linux file lock) at the same instant. -/
+inductive Signal where
+  | free | observer | waiter
+  deriving DecidableEq
+
+def Signal.conflict (s : Signal) (exclusive : Bool) : Nat :=
+  match s with
+  | .free => 0
+  | .observer => 1
+  | .waiter => exclusive.toNat
+
+def observed (a b c : Signal) : Bool :=
+  pollPending (a.conflict true) (b.conflict false) (c.conflict true)
+
+theorem persistent_waiter : observed .waiter .waiter .waiter = true := by decide
+
+theorem peer_poll (a c : Signal) : observed a .observer c = false := by
+  cases a <;> cases c <;> decide
+
+theorem empty_again (a b : Signal) : observed a b .free = false := by
+  cases a <;> cases b <;> decide
+
+theorem pending_requires_conflicts (a b c : Signal) :
+    observed a b c = true ↔ a ≠ .free ∧ b ≠ .observer ∧ c ≠ .free := by
+  cases a <;> cases b <;> cases c <;> decide
+
+theorem probe_errors (b c : Nat) :
+    pollPending 2 b c = true ∧ pollPending 1 2 c = true ∧
+    pollPending 1 0 2 = true := by simp [pollPending]
+
 def dueTable : List Nat :=
   (List.range 8).map fun i =>
     (yieldDue (i.testBit 0) (i.testBit 1) (i.testBit 2)).toNat

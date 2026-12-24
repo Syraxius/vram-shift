@@ -125,6 +125,27 @@ static AutoFile lease = -1, demand = -1, row = -1, waiters = -1;
 #endif
 
 #if defined(_WIN32) || defined(VRAMSHIFT_LIVE)
+/* Queue holders use a shared signal lock. Another scheduler may briefly
+ * hold the exclusive probe lock. A failed exclusive probe alone cannot
+ * distinguish those two cases. Never block while observing a peer. */
+static unsigned probe_lock(AutoFile file, int exclusive) {
+    if (acquire(file, exclusive, 0)) return release_file(file) ? 0 : 2;
+#ifdef _WIN32
+    return GetLastError() == ERROR_LOCK_VIOLATION ? 1 : 2;
+#else
+    return errno == EWOULDBLOCK || errno == EAGAIN ? 1 : 2;
+#endif
+}
+
+static int demand_present(AutoFile file) {
+    unsigned first = probe_lock(file, 1);
+    unsigned shared = first == 1 ? probe_lock(file, 0) : 0;
+    /* A successful shared probe may also mean that the original owner
+       has already left. Release our probe before testing this again. */
+    unsigned retry = first == 1 && !shared ? probe_lock(file, 1) : 0;
+    return auto_poll[first + 3 * shared + 9 * retry];
+}
+
 static WarmSample warm;
 static int seat, solo;
 /* Once a shared working set grows, require two fresh writer grants
@@ -302,9 +323,7 @@ static int queued_turn(int exclusive) {
     return ok;
 }
 static int contended(void) {
-    if (!acquire(demand, 1, 0)) return 1;
-    release_file(demand);
-    return 0;
+    return demand_present(demand);
 }
 #else
 /* Prefer high-priority starters. Other waiters join the blocking OS queue

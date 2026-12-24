@@ -6,6 +6,7 @@ from tools.replay_pressure import read, verify
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "experiment"))
 try:
+    from auto_inference import require_cuda_offload
     from auto_pressure import collect
     from pressure_driver import buffer
 finally:
@@ -13,6 +14,18 @@ finally:
 
 
 class PressureLab(unittest.TestCase):
+    def test_full_layer_summary_alone_is_insufficient(self):
+        full = "load_tensors: offloaded 37/37 layers to GPU\n"
+        positive = "load_tensors:        CUDA0 model buffer size =  2375.91 MiB\n"
+        require_cuda_offload(full + positive)
+        for device in ("CPU_Mapped", "CPU_REPACK", "CUDA_Host", "Vulkan0"):
+            with self.subTest(device=device), self.assertRaises(RuntimeError):
+                require_cuda_offload(full + positive.replace("CUDA0", device))
+        with self.assertRaises(RuntimeError):
+            require_cuda_offload(full + positive.replace("2375.91", "0.00"))
+        with self.assertRaises(RuntimeError):
+            require_cuda_offload(full.replace("37/37", "35/37") + positive)
+
     def test_boundaries_and_log_sanitization(self):
         size = "fit: same as: --moe-cache-mib 512 --other ignored\n"
         header = "VRAMSHIFT_HEADROOM 8192 4096 16384\n"

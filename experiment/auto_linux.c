@@ -53,9 +53,7 @@ static int memory_available(void) {
 }
 
 static int waiting(void) {
-    if (!acquire(waiters, 1, 0)) return 1;
-    release_file(waiters);
-    return 0;
+    return demand_present(waiters);
 }
 
 static void reopen(void) {

@@ -122,6 +122,36 @@ def environment(library, folder):
     return env, root
 
 
+def observe(root, clients):
+    """Reproduce a second scheduler in the middle of its exclusive poll.
+    A genuine queued waiter uses a shared lock. No application work enters
+    CUDA while the artificial observer holds its lock."""
+    path = root / ("demand" if os.name == "nt" else "waiters")
+    with path.open("r+b") as handle:
+        if os.name == "nt":
+            import msvcrt
+
+            def lock():
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+
+            def lock():
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+        deadline = time.monotonic() + 3
+        while True:
+            try:
+                lock()
+                break
+            except OSError:
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(.01)
+        time.sleep(.45)
+        return [read_status(root, p)[0] for p, _ in clients]
+
+
 def trial(library, mib, pairs, clients, folder, idle, scenario, sparse=False):
     env, root = environment(library, folder)
     children, alloc, samples = [], [], []
@@ -173,7 +203,9 @@ def trial(library, mib, pairs, clients, folder, idle, scenario, sparse=False):
 
             if library and expect(["active", "active"]) != [3, 3]:
                 raise RuntimeError("Expected two measured grants followed by warm residency")
-            if scenario == "third":
+            if scenario == "observe":
+                observed = observe(root, children)
+            elif scenario == "third":
                 launch(2)
                 expect(["parked", "parked", "active"])
                 send(children[-1], "verify")
@@ -228,6 +260,8 @@ def trial(library, mib, pairs, clients, folder, idle, scenario, sparse=False):
                 raise RuntimeError("CUDA cleanup failed")
         result = dict(scenario=scenario, library=hashlib.sha256(library.read_bytes()).hexdigest() if library else "native",
                     mib=mib, turns=turns, idle_commit=idle_commit, allocations=alloc, step_ms=samples, verified_bytes=(len(children) + (scenario == "third"))*mib*(1 << 20))
+        if scenario == "observe":
+            result["during_poll"] = observed
         if sparse:
             result["sparse"] = True
         if recovery:
@@ -251,7 +285,7 @@ if __name__ == "__main__":
     parser.add_argument("--pairs", type=int, default=5)
     parser.add_argument("--idle", type=int, default=0, help="Measure Windows private commit again after N seconds")
     parser.add_argument("--clients", type=int, choices=(1, 2), default=2)
-    parser.add_argument("--scenario", choices=("warm", "growth", "third", "exit", "recovery", "churn"))
+    parser.add_argument("--scenario", choices=("observe", "warm", "growth", "third", "exit", "recovery", "churn"))
     cfg = parser.parse_args()
     if cfg.scenario and (cfg.clients != 2 or cfg.pairs < 3):
         parser.error("Warm-pair checks need two clients and at least three pairs")

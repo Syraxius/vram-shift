@@ -4,12 +4,37 @@ import unittest
 from tools.replay_automatic import (ROOT, check_sparse_pressure, grid_transfers, guarded_transfers,
                                     read, records,
                                     sparse_controls, validate,
-                                    verify_dispatch, verify_grid, verify_votes,
+                                    verify_dispatch, verify_grid, verify_poll, verify_votes,
                                     verify_recovery, verify_render, verify_sampling, verify_solo,
                                     verify_sparse, verify_transfer)
 
 
 class AutomaticEvidence(unittest.TestCase):
+    def test_poll_requires_real_handoffs_recovery_and_native_replies(self):
+        for gpu, replies in ((4090, 90), (4070, 18)):
+            def inputs():
+                return records(f"poll-{gpu}"), records(f"poll-models-{gpu}")
+
+            self.assertEqual(verify_poll(*inputs(), gpu), replies)
+            for index, field, value in ((1, "during_poll", ["parked"] * 2), (2, "turns", [3, 3]),
+                                        (3, "verified_bytes", 0), (4, "library", "native")):
+                rows, models = inputs()
+                rows[index][field] = value
+                with self.subTest(gpu=gpu, field=field), self.assertRaises(ValueError):
+                    verify_poll(rows, models, gpu)
+            rows, models = inputs()
+            rows[-1]["recovery"][-1]["turns"] = [7, 7]
+            with self.assertRaises(ValueError):
+                verify_poll(rows, models, gpu)
+            rows, models = inputs()
+            models[-1]["samples"][-1]["replies"][0]["digest"] = "01" * 32
+            with self.assertRaises(ValueError):
+                verify_poll(rows, models, gpu)
+            rows, models = inputs()
+            models[-1]["final"] = [4, 4]
+            with self.assertRaises(ValueError):
+                verify_poll(rows, models, gpu)
+
     def test_cutoff_requires_both_layouts_and_original_prompt_histories(self):
         dense, sparse, models = (records(f"cutoff-{name}-4090") for name in ("dense", "sparse", "models"))
         self.assertEqual(len(guarded_transfers(dense, sparse, models)), 2)

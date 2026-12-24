@@ -15,6 +15,10 @@ Updated 24 December 2026. Start with an oversized model, then measure the time t
 
 - [Experiment 37](experiments/37-lanes.md) compares the released scheduler and a source build on both GPUs. The most useful change was keeping one grant live while two servers switch. For eligible profiles the planner can also find settings that avoid a transfer altogether. The fastest manual settings beat the solo-time estimate’s choice on the 4090. Preserve those direct controls. [Replay and export studies](../tools/replay_lanes.py)
 
+### How much GPU memory can a new workload use?
+
+[Pressure-aware cache sizing](experiments/43-pressure.md) brought two six-reply runs on Windows from 13.22 and 9.19 seconds in direct llama.cpp to 6.35 and 5.40 seconds in a lab build. Matching its settings manually took 6.14 and 5.42 seconds. The idle control showed no gain. The Linux driver already reflected the separate 1 GiB allocation. Keep application-visible sizing changes experimental.
+
 ### Integer kernels on real model weights
 
 [Quantized block arithmetic](experiments/42-affine.md) took 8.8% less time on the 4090 and 29.6% less on the 4070 Laptop for one repeatedly used matrix, including one conversion over 128 serial calls. The original layout won when streaming eight matrices with one input. At eight ready inputs, grouping produced most of the throughput improvement. Reordering and signed digits together saved another 1.6% and 16.1% against the grouped control. These are isolated integer kernel timings. Keep them separate from application results.

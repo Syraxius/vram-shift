@@ -49,7 +49,7 @@ def release_input(root, log, size, expect_bypass):
     raise RuntimeError(f"Expected {'bypass' if expect_bypass else 'whole-view registration and release'}, got {messages}")
 
 
-def run(cfg, folder):
+def run(cfg, folder, extra=()):
     env, root = environment(cfg.library, folder)
     if "LLAMA_API_KEY" in os.environ:
         raise RuntimeError("Use an isolated test shell without an API key")
@@ -64,7 +64,7 @@ def run(cfg, folder):
     clients = []
     try:
         start = time.perf_counter()
-        serve(cfg, env, folder, clients, threads=cfg.threads, context=cfg.context, extra=options)
+        serve(cfg, env, folder, clients, threads=cfg.threads, context=cfg.context, extra=[*options, *extra])
         ready = round(1000 * (time.perf_counter() - start), 2)
         process, url, log = clients[0]
         port = int(url.split(":")[-1])

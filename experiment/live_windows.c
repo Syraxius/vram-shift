@@ -774,6 +774,9 @@ static CUresult CUDAAPI track_MemFree(CUdeviceptr ptr) {
     return rc;
 }
 
+#ifdef VRAMSHIFT_PRESSURE_LAB
+#include "pressure_lab.h"
+#endif
 static CUresult CUDAAPI track_MemGetInfo(size_t *available, size_t *total) {
     /* Ask the driver after gaining the GPU. This includes non-scheduled
        allocations and avoids reporting a hard-coded board capacity. */
@@ -781,6 +784,10 @@ static CUresult CUDAAPI track_MemGetInfo(size_t *available, size_t *total) {
         begin_call(0);
         CUresult actual = real_MemGetInfo(available, total);
         leave();
+#ifdef VRAMSHIFT_PRESSURE_LAB
+        if (actual == CUDA_SUCCESS && available && total && available != total)
+            pressure_query(available, *total);
+#endif
         return actual;
     }
     START(query_time);

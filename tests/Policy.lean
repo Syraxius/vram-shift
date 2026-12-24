@@ -196,6 +196,12 @@ example : (Balance.choose ⟨4000,8000,8⟩
 #guard Automatic.remainingDelay 30 4 == 26
 #guard Automatic.remainingDelay 20 35 == 0
 #guard Automatic.pairTable == [0,0,0,0,0,0,0,1]
+#guard Automatic.launchBudget 9 10 7 1 4999 == 7
+#guard Automatic.launchBudget 9 10 7 1 5000 == 9
+#guard Automatic.launchBudget 9 10 7 0 0 == 9
+#guard Automatic.launchBudget 9 10 0 1 1 == 9
+#guard Automatic.launchBudget 9 10 10 1 1 == 9
+#guard Automatic.launchBudget 11 10 8 1 1 == 11
 #guard Automatic.room (8*1024^3) (3584*1024^2)
 #guard !Automatic.room (8*1024^3) (3584*1024^2+1)
 #guard !Automatic.room 0 0

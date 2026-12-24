@@ -421,4 +421,30 @@ theorem bypass_never_owns {n q c : Nat} {owns done : Bool}
   unfold inputBypass inputQueries at h
   split at h <;> simp_all <;> omega
 
+/-- A lab-only launch hint. An unpublished, unavailable or stale hardware
+    reading can't lower the driver's answer. This concerns the numerical
+    budget only. It does not promise residency or identical model outputs. -/
+def launchBudget (driver capacity sample stamp age : Nat) : Nat :=
+  if driver ≤ capacity ∧ stamp ≠ 0 ∧ age < 5000 ∧ sample ≠ 0 ∧ sample < driver
+  then sample else driver
+
+theorem launch_reduction_iff (d c s t a : Nat) :
+    launchBudget d c s t a < d ↔
+    d ≤ c ∧ t ≠ 0 ∧ a < 5000 ∧ 0 < s ∧ s < d := by
+  unfold launchBudget
+  split <;> omega
+
+theorem launch_never_inflates (d c s t a : Nat) :
+    launchBudget d c s t a ≤ d ∧ (launchBudget d c s t a = 0 ↔ d = 0) := by
+  unfold launchBudget
+  split <;> omega
+
+/-- Within the observation window the result is the greatest feasible
+    number of bytes under both readings. -/
+theorem launch_feasible (d c s t a n : Nat)
+    (driver : d ≤ c) (valid : s > 0) (published : t > 0) (recent : a < 5000) :
+    n ≤ launchBudget d c s t a ↔ n ≤ d ∧ n ≤ s := by
+  unfold launchBudget
+  split <;> omega
+
 end VRAMShift.Automatic

@@ -39,6 +39,12 @@ if [[ " $* " == *" --inference "* ]]; then
         zig cc -target x86_64-windows-gnu -O2 -shared build/fixed-input.obj \
             "$mh"/src/{buffer,hook,trampoline,hde/hde64}.c -lshell32 -o build/fixed-input.dll
     fi
+    if [[ " $* " == *" --pressure-lab "* ]]; then
+        zig cc -target x86_64-windows-gnu -std=gnu11 -O2 -g0 -Wall -Wextra -Werror -I"$include" \
+            -DNVSB_INFERENCE -DNVSB_APP -DVRAMSHIFT_PRESSURE_LAB -I"$mh/include" -c experiment/live_windows.c -o build/pressure-lab.obj
+        zig cc -target x86_64-windows-gnu -O2 -shared build/pressure-lab.obj \
+            "$mh"/src/{buffer,hook,trampoline,hde/hde64}.c -lshell32 -o build/pressure-lab.dll
+    fi
     if [[ " $* " == *" --volume "* ]]; then
         zig cc -target x86_64-windows-gnu -std=gnu11 -O2 -g0 -Wall -Wextra -Werror -I"$include" \
             -DNVSB_INFERENCE -DNVSB_APP -DVRAMSHIFT_TRACE_VOLUME -I"$mh/include" -c experiment/live_windows.c -o build/volume.obj

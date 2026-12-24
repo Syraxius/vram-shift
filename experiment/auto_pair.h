@@ -9,6 +9,38 @@ typedef struct {
     int proven;
 } WarmSample;
 
+/* A preflight is local to the first exclusive grant. Reopen the gate
+ * between readings. Only the next drain may consume this observation. */
+typedef struct {
+    WarmSample sample;
+    uint64_t activity, at;
+    int tried;
+} IdleProbe;
+
+static inline int begin_idle_probe(IdleProbe *p, WarmSample sample, int initial,
+                                   int quiet, uint64_t activity, uint64_t now) {
+    int bounded = sample.peak && sample.total >= auto_margin &&
+        sample.peak <= (sample.total - auto_margin) / 2;
+    int take = auto_initial_probe[!!initial + 2 * !p->tried + 4 * !!quiet + 8 * bounded];
+    p->tried = 1;
+    if (take) {
+        p->sample = sample;
+        p->activity = activity;
+        p->at = now;
+    }
+    return take;
+}
+
+static inline WarmSample idle_prior(IdleProbe *p, WarmSample old, int initial,
+                                    uint64_t activity, uint64_t now) {
+    int unchanged = p->activity == activity;
+    int spaced = now >= p->at && now - p->at >= auto_quiet_ms;
+    int use = auto_idle_prior[!!initial + 2 * (p->sample.peak != 0) + 4 * unchanged + 8 * spaced];
+    WarmSample prior = use ? p->sample : old;
+    p->sample = (WarmSample){0};
+    return prior;
+}
+
 /* Two consecutive exclusive samples. Include external device use in
  * both estimates. Reject churn, missing telemetry and mixed capacities. */
 static void observe_warm(WarmSample *s, uint64_t total, uint64_t available, uint64_t tracked) {

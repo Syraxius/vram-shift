@@ -59,7 +59,7 @@ int cuCheckpointProcessGetState(int pid, int *out) {
 int cuCheckpointProcessLock(int pid, void *arg) {
     same_process(pid);
     if (!arg || syncing || captured || state != RUNNING) abort();
-    if (getenv("TEST_BUSY") && !locks++) return 600;
+    if ((getenv("TEST_BUSY") || getenv("TEST_IDLE_BUSY")) && !locks++) return 600;
     state = LOCKED;
     return 0;
 }
@@ -73,7 +73,7 @@ int cuCheckpointProcessCheckpoint(int pid, void *arg) {
 int cuCheckpointProcessRestore(int pid, void *arg) {
     same_process(pid);
     if (arg || state != PARKED) abort();
-    if (!failures++) return 2;
+    if (!failures++ && !getenv("TEST_CLEAN_RESTORE")) return 2;
     state = LOCKED;
     return 0;
 }
@@ -112,6 +112,10 @@ int nvmlDeviceGetMemoryInfo(void *gpu, uint64_t *m) {
     m[0] = 8ull << 30;
     m[1] = 5ull << 30;
     m[2] = 3ull << 30;
+    if (getenv("TEST_IDLE_DRIFT") && readings > 1) {
+        m[1] -= 1ull << 26;
+        m[2] += 1ull << 26;
+    }
     return getenv("TEST_NO_MONITOR") != NULL;
 }
 int test_readings(void) { return readings; }

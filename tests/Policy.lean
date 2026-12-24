@@ -199,6 +199,14 @@ example : (Balance.choose ⟨4000,8000,8⟩
 #guard !Automatic.pollPending 1 0 0
 #guard Automatic.pollPending 1 0 1
 #guard Automatic.pollPending 1 0 2
+#guard Automatic.initialProbe true true true true
+#guard !Automatic.initialProbe true false true true
+#guard !Automatic.initialProbe false true true true
+#guard Automatic.idleUsable true true 5 5 8 40
+#guard !Automatic.idleUsable true true 5 6 8 40
+#guard !Automatic.idleUsable true true 5 5 8 39
+#guard !Automatic.idleUsable true true 5 5 60 10
+#guard !Automatic.idleUsable false true 5 5 8 40
 #guard Automatic.pairTable == [0,0,0,0,0,0,0,1]
 #guard Automatic.launchBudget 9 10 7 1 4999 == 7
 #guard Automatic.launchBudget 9 10 7 1 5000 == 9

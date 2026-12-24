@@ -150,6 +150,8 @@ The [automatic worker](../experiment/auto_native.h) reads a [generated table](..
 
 ### Returning to shared residency
 
+On the first exclusive turn, [two idle observations](experiments/46-quiet.md) can qualify a small working set. The [Lean policy](../VRAMShift/Automatic.lean) verifies the minimum gap, unchanged activity, drift and size limits. [Native checks](../tests/auto_pair_stub.c) exercise one-use observations and the Linux fixture covers checkpoint retries. This path does not apply to requalification after growth.
+
 The automatic worker uses the [Lean-generated table](../experiment/automatic.h) for new observations. [Automatic.lean](../VRAMShift/Automatic.lean) proves the table encoding, that continued growth cannot supply a new sample and that both qualifying observations after growth require valid, growth-free writer grants. The native [lock fixture](../tests/auto_pair_stub.c) checks five consecutive allocations before two quiet turns. The proof assumes observed allocation events and valid OS locking. [Live tests](experiments/38-automatic.md#returning-to-shared-residency-after-growth) cover temporary growth and sustained pressure on both platforms.
 
 ### Fixed input experiment

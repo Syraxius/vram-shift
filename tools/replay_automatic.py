@@ -272,8 +272,12 @@ def check_sparse_runs(runs, different, totals, grants=(), *, linux=False):
                 require(r["before"] == [1, 1] and len(r["final"]) == 2 and min(r["final"]) >= 4)
             else:
                 count = next(expected_grants, None)
-                require(count is not None and count >= 3)
-                require(r["before"] == [3, 3] and r["final"] == [count, count])
+                require(count is not None and count >= 2)
+                if count == 2:
+                    require(r["before"] == [2, 2] and r["resident"] == ["active", "active"])
+                else:
+                    require(r["before"] == [3, 3])
+                require(r["final"] == [count, count])
         values = totals.setdefault((different, key[:8]), [0., 0., 0., 0.])
         values[0] += r.get("parked_commit", 0) / (2 * 2**30)
         for i, row in enumerate(r["prime"]):
@@ -351,13 +355,13 @@ def verify_votes(record, gpu):
 
 
 
-def verify_transfer(rows):
+def verify_transfer(rows, mib=12544):
     require(len(rows) == 4)
     old, new = (r["library"] for r in rows[:2])
     require(len(bytes.fromhex(old)) == len(bytes.fromhex(new)) == 32 and old != new)
     require([r["library"] for r in rows] == [old, new, new, old])
     for row in rows:
-        require(row["scenario"] is None and row["mib"] == 12544 and row["turns"] == [4, 4])
+        require(row["scenario"] is None and row["mib"] == mib and row["turns"] == [4, 4])
         require(row["verified_bytes"] == 2 * row["mib"] * 2**20)
         require(len(row["step_ms"]) == 4 and all(math.isfinite(t) and t > 0 for t in row["step_ms"]))
     return [statistics.mean(sum(r["step_ms"]) for r in rows if r["library"] == key)
@@ -437,6 +441,56 @@ def verify_poll(rows, models, gpu):
     return 18 * count
 
 
+IDLE = {
+    4090: "f042e1718a4e5a832bc1beb0617a19df2f66ab353b3e52f5bf8bcab175313dea",
+    4070: "ff56af1a2595f62ebcd48fbaec11fbe40ec4bab9a419e9705ec21ff4cc641429",
+}
+
+
+def verify_idle_scenarios(rows, worker):
+    require([r["scenario"] for r in rows] == ["observe", "third", "growth", "exit", "recovery", "churn"])
+    for r, n in zip(rows, (2, 3, 2, 1, 2, 2)):
+        require(r["library"] == worker and r["warm"] == [2, 2] and r["sparse"] is True)
+        require(r["mib"] == 101 and len(r["allocations"]) == max(n, 2))
+        require(r["verified_bytes"] == 101 * n * 2**20)
+        require(len(r["step_ms"]) == 6 and all(math.isfinite(t) and t > 0 for t in r["step_ms"]))
+    require(rows[0]["during_poll"] == ["active", "active"] and rows[0]["turns"] == [2, 2])
+    require(rows[1]["turns"] == [3, 3] and rows[3]["turns"] == [2])
+    require(len(rows[2]["turns"]) == 2 and all(x in (3, 4) for x in rows[2]["turns"]))
+    for r in rows[-2:]:
+        steps = r["recovery"]
+        require(len(steps) == 8 and all(math.isfinite(s["ms"]) and s["ms"] > 0 for s in steps))
+        history = [s["turns"] for s in steps] + [r["turns"]]
+        require(all(len(h) == 2 and all(type(n) is int for n in h) for h in history))
+        for series in zip(*history):
+            require(series[0] in (3, 4))
+            diff = [b - a for a, b in zip(series, series[1:])]
+            if r["scenario"] == "churn":
+                require(diff == [1] * 8)
+            else:
+                n = sum(diff)
+                require(2 <= n <= 4 and diff == [1] * n + [0] * (8-n))
+
+
+def verify_idle(models, gates, pressure, gpu):
+    old, new = POLL[gpu][1], IDLE[gpu]
+    order = [old, new, new, old]
+    require([r["library"] for r in models] == ["native", *order, "native"])
+    totals = {}
+    check_sparse_runs(models, False, totals, (3, 2, 2, 3), linux=gpu == 4070)
+    verify_idle_scenarios(gates, new)
+    if gpu == 4070:
+        require([r["library"] for r in pressure] == order)
+        require(all(not r.get("sparse") for r in pressure))
+        old_ms, new_ms = verify_transfer(pressure, 4352)
+    else:
+        require([r["library"] for r in pressure] == ["native", *order])
+        check_sparse_runs(pressure, True, totals)
+        old_ms, new_ms = (sum(totals[True, lib[:8]][2:]) for lib in (old, new))
+    return {lib[:8]: (round(totals[False, lib[:8]][1], 3), round(sum(totals[False, lib[:8]][2:]), 3))
+            for lib in ("native", old, new)}, (round(old_ms, 3), round(new_ms, 3))
+
+
 def read(gpu, warm=False):
     labels = ("pair", "pressure") if warm else ("inference", "turns")
     return [records(f"{label}-{gpu}") for label in labels]
@@ -444,6 +498,8 @@ def read(gpu, warm=False):
 
 if __name__ == "__main__":
     for gpu in (4070, 4090):
+        print(gpu, "first four replies, next twelve and pressure controls ms",
+              verify_idle(*(records(f"idle-{case}-{gpu}") for case in ("models", "gates", "pressure")), gpu))
         print(gpu, "matched replies after poll fix",
               verify_poll(records(f"poll-{gpu}"), records(f"poll-models-{gpu}"), gpu))
         votes = json.loads((ROOT / f"auto-grid-scan-{gpu}.json").read_text())

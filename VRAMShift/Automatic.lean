@@ -239,6 +239,51 @@ theorem fresh_room (available peak : Nat)
     (check : peak ≤ available - pairMargin / 2) :
     peak + pairMargin / 2 ≤ available := by omega
 
+/-- One optional idle observation per first grant. The controller reopens
+    admission between observations, revokes the first one on activity, and
+    consumes it even if the next checkpoint fails. -/
+def initialProbe (initial unused quiet bounded : Bool) : Bool :=
+  initial && unused && quiet && bounded
+
+def idlePrior (initial valid unchanged spaced : Bool) : Bool :=
+  initial && valid && unchanged && spaced
+
+def fourFlags (f : Bool → Bool → Bool → Bool → Bool) : List Nat :=
+  (List.range 16).map fun i =>
+    (f (i.testBit 0) (i.testBit 1) (i.testBit 2) (i.testBit 3)).toNat
+
+theorem four_encoding (f : Bool → Bool → Bool → Bool → Bool) (a b c d : Bool) :
+    (fourFlags f)[a.toNat + 2*b.toNat + 4*c.toNat + 8*d.toNat]? =
+      some (f a b c d).toNat := by
+  cases a <;> cases b <;> cases c <;> cases d <;> rfl
+
+theorem initial_probe_requires_idle (i u q b : Bool)
+    (ok : initialProbe i u q b) : i = true ∧ u = true ∧ q = true ∧ b = true := by
+  simpa [initialProbe, and_assoc] using ok
+
+def idleUsable (valid initial : Bool) (before after start finish : Nat) : Bool :=
+  idlePrior initial valid (before == after) (decide (start ≤ finish ∧ quietMs ≤ finish - start))
+
+theorem idle_window (v i : Bool) (a b t u : Nat)
+    (ok : idleUsable v i a b t u) :
+    v = true ∧ i = true ∧ a = b ∧ t + quietMs ≤ u := by
+  simp [idleUsable, idlePrior, and_assoc] at ok
+  exact ⟨ok.2.1, ok.1, ok.2.2.1, by omega⟩
+
+theorem idle_once (i : Bool) (a b t u : Nat) :
+    idleUsable false i a b t u = false ∧ initialProbe i false true true = false := by
+  simp [idleUsable, idlePrior, initialProbe]
+
+/-- Even on a fast return the ordinary footprint and drift checks apply.
+    A higher second measurement cannot be hidden by the first. -/
+theorem idle_capacity (t t' a b : Nat)
+    (ok : pairOK (decide (t = t' ∧ max a b - min a b ≤ sampleDrift))
+      (room t' (max a b)) (decide (a > 0 ∧ b > 0))) :
+    t = t' ∧ a > 0 ∧ b > 0 ∧ a ≤ b + sampleDrift ∧ b ≤ a + sampleDrift ∧
+    2 * a + pairMargin ≤ t ∧ 2 * b + pairMargin ≤ t := by
+  simp [pairOK, room] at ok
+  omega
+
 /-- Every successful release commits at most one observation. Failed
     drain, reservation and lock attempts leave the previous history intact. -/
 def commitSample {α : Type} (prior next : α) (released : Bool) : α :=

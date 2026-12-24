@@ -56,9 +56,9 @@ static int waiting(void) {
     return demand_present(waiters);
 }
 
-static void reopen(void) {
+static void reopen(int preserve_idle) {
     pthread_mutex_lock(&gate);
-    activity = now_ms();
+    if (!preserve_idle) activity = now_ms();
     closed = requested = 0;
     open_readers();
     pthread_cond_broadcast(&changed);
@@ -78,6 +78,8 @@ static void *scheduler(void *unused) {
         uint64_t now = now_ms();
         if (touched) activity = now;
         requested = auto_due[demand_now + 2 * (now - start >= quantum) + 4 * (now - activity >= auto_idle_ms[1 + 2 * rested])];
+        if (initial_idle.sample.peak && now - initial_idle.at < auto_quiet_ms) requested = 0;
+        if (!demand_now) initial_idle.sample = (WarmSample){0};
         if (pinned) {
             pthread_mutex_unlock(&gate);
             break;
@@ -89,11 +91,12 @@ static void *scheduler(void *unused) {
         }
         pthread_mutex_unlock(&gate);
         if (!supported()) {
-            reopen();
+            reopen(0);
             break;
         }
         if (!memory_available() || !waiting()) {
-            reopen();
+            initial_idle = (IdleProbe){ .tried = 1 };
+            reopen(0);
             usleep(250000);
             continue;
         }
@@ -101,8 +104,20 @@ static void *scheduler(void *unused) {
            several times on one lease. Commit just the released sample. */
         WarmSample candidate = {0};
         if (may_sample()) {
-            candidate = warm;
+            /* A fast reader could have entered between the activity poll
+               and its fence. Check the final touch after every stripe has
+               drained. Slow calls update activity under the gate. */
+            int initial = first_writer() && !reader_activity();
+            candidate = idle_prior(&initial_idle, warm, initial, activity, now_ms());
             sample_linux(&candidate);
+            int quiet = now_ms() - activity >= auto_idle_ms[1];
+            if (!initial_idle.tried && begin_idle_probe(&initial_idle, candidate,
+                                                       initial, quiet, activity, now_ms())) {
+                /* Keep the previous activity stamp. It is already at least
+                   one idle interval old, so even a same-tick call changes it. */
+                reopen(1);
+                continue;
+            }
         }
         show_state("saving", 0);
         struct { uint32_t ms, reserved; uint64_t padding[7]; } args = { .ms = 500 };
@@ -149,7 +164,7 @@ static void *scheduler(void *unused) {
         finish_admission();
         if (saved) ++turns;
         start = now_ms();
-        reopen();
+        reopen(0);
         if (!saved && !busy) break;
         show_state("active", 0);
         if (busy) usleep(250000);

@@ -201,8 +201,10 @@ def trial(library, mib, pairs, clients, folder, idle, scenario, sparse=False):
                     time.sleep(.01)
                 raise RuntimeError(f"Expected {states}, got {rows}")
 
-            if library and expect(["active", "active"]) != [3, 3]:
-                raise RuntimeError("Expected two measured grants followed by warm residency")
+            if library:
+                warm = expect(["active", "active"])
+                if warm not in ([2, 2], [3, 3]):
+                    raise RuntimeError(f"Expected two resident clients after qualification, got {warm}")
             if scenario == "observe":
                 observed = observe(root, children)
             elif scenario == "third":
@@ -248,11 +250,11 @@ def trial(library, mib, pairs, clients, folder, idle, scenario, sparse=False):
         for child in children:
             send(child, "verify")
         turns = [int(read_status(root, p)[2]) for p, _ in children] if library else []
-        if scenario in ("third", "growth") and max(turns) < 4:
+        if scenario in ("third", "growth") and max(turns) <= max(warm):
             raise RuntimeError("No return to exclusive scheduling")
         if not scenario and turns:
             exclusive = [pairs + 2 if clients > 1 else 1] * clients
-            if turns != exclusive and (pairs < 2 or turns != [3, 3]):
+            if turns not in (exclusive, [2, 2]) and (pairs < 2 or turns != [3, 3]):
                 raise RuntimeError(f"Unexpected number of turns {turns}")
         for p, _ in reversed(children):
             p.stdin.close()
@@ -260,6 +262,8 @@ def trial(library, mib, pairs, clients, folder, idle, scenario, sparse=False):
                 raise RuntimeError("CUDA cleanup failed")
         result = dict(scenario=scenario, library=hashlib.sha256(library.read_bytes()).hexdigest() if library else "native",
                     mib=mib, turns=turns, idle_commit=idle_commit, allocations=alloc, step_ms=samples, verified_bytes=(len(children) + (scenario == "third"))*mib*(1 << 20))
+        if scenario and library:
+            result["warm"] = warm
         if scenario == "observe":
             result["during_poll"] = observed
         if sparse:

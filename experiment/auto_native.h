@@ -147,12 +147,17 @@ static int demand_present(AutoFile file) {
 }
 
 static WarmSample warm;
+static IdleProbe initial_idle;
 static int seat, solo;
 /* Once a shared working set grows, require two fresh writer grants
  * with no growth. Allocator churn must not oscillate into sharing. */
 static int after_growth, writer_grew;
 static int may_sample(void) {
     return auto_sample[(seat == 0 && !solo) + 2 * after_growth + 4 * writer_grew];
+}
+/* The two fresh writer grants after shared growth are never shortened. */
+static int first_writer(void) {
+    return turns == 1 && !warm.peak && !after_growth && may_sample();
 }
 #ifdef _WIN32
 static AutoFile seats[2], pressure, restoring, capture_file;

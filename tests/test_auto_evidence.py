@@ -4,12 +4,34 @@ import unittest
 from tools.replay_automatic import (ROOT, check_sparse_pressure, grid_transfers, guarded_transfers,
                                     read, records,
                                     sparse_controls, validate,
-                                    verify_dispatch, verify_grid, verify_poll, verify_votes,
+                                    verify_dispatch, verify_grid, verify_idle, verify_poll, verify_votes,
                                     verify_recovery, verify_render, verify_sampling, verify_solo,
                                     verify_sparse, verify_transfer)
 
 
 class AutomaticEvidence(unittest.TestCase):
+    def test_idle_requires_distinct_grants_full_histories_and_pressure(self):
+        for gpu in (4070, 4090):
+            def inputs():
+                return [records(f"idle-{case}-{gpu}") for case in ("models", "gates", "pressure")]
+
+            self.assertEqual(len(verify_idle(*inputs(), gpu)[0]), 3)
+            for group, index, key, value in ((0, 2, "before", [3, 3]), (0, 3, "resident", ["active", "parked"]),
+                                             (1, 1, "turns", [2, 2]), (1, 3, "verified_bytes", 0),
+                                             (2, 2, "library", "native")):
+                data = inputs()
+                data[group][index][key] = value
+                with self.subTest(gpu=gpu, key=key), self.assertRaises(ValueError):
+                    verify_idle(*data, gpu)
+            data = inputs()
+            data[0][2]["prime"][1]["digest"] = "01" * 32
+            with self.assertRaises(ValueError):
+                verify_idle(*data, gpu)
+            data = inputs()
+            data[1][-1]["recovery"][-1]["turns"] = [6, 6]
+            with self.assertRaises(ValueError):
+                verify_idle(*data, gpu)
+
     def test_poll_requires_real_handoffs_recovery_and_native_replies(self):
         for gpu, replies in ((4090, 90), (4070, 18)):
             def inputs():

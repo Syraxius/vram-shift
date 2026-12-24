@@ -1371,11 +1371,23 @@ static DWORD WINAPI control(void *arg) {
 #endif
         } else if (!strcmp(op, "pause") && phase == ACTIVE) {
             if (!(gpu_count > 1 ? try_group_pause() : try_pause())) {
+#ifdef NVSB_APP
+                if (automatic) initial_idle = (IdleProbe){ .tried = 1 };
+#endif
                 report(incompatible ? "blocked" : "busy");
                 ReleaseSRWLockExclusive(&gate);
                 continue;
             }
 #ifdef NVSB_APP
+            WarmSample prior = {0};
+            if (automatic) {
+                if (probe_idle_windows()) {
+                    ReleaseSRWLockExclusive(&gate);
+                    continue;
+                }
+                /* Consume before any fallible host reservation. */
+                prior = idle_prior(&initial_idle, warm, first_writer(), submissions, GetTickCount64());
+            }
             remote_drain();
 #endif
             if (count) {
@@ -1407,7 +1419,10 @@ static DWORD WINAPI control(void *arg) {
                 size_t available = 0, total = 0;
                 if (!may_sample() || !count || real_MemGetInfo(&available, &total) != CUDA_SUCCESS)
                     warm = (WarmSample){0};
-                else observe_warm(&warm, total, available, charge);
+                else {
+                    observe_warm(&prior, total, available, charge);
+                    warm = prior;
+                }
             }
 #endif
             copied_bytes = 0;

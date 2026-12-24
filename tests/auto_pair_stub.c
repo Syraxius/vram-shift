@@ -34,8 +34,39 @@ static void sizes(void) {
     assert(!s.proven);
 }
 
+static void idle_samples(void) {
+    const uint64_t g = 1ull << 30;
+    WarmSample none = {0}, good = {8*g, 3*g, 0};
+    IdleProbe p = {0};
+    assert(!begin_idle_probe(&p, none, 1, 1, 7, 50));
+    assert(!begin_idle_probe(&p, good, 1, 1, 7, 80)); /* never retry */
+    for (unsigned i = 0; i < 16; ++i) {
+        p = (IdleProbe){ .tried = !(i & 2) };
+        WarmSample sample = good;
+        sample.peak = (sample.total - auto_margin) / 2 + !(i & 8);
+        assert(begin_idle_probe(&p, sample, i & 1, i & 4, 7, 50) == (i == 15));
+    }
+    for (unsigned i = 0; i < 16; ++i) {
+        p = (IdleProbe){0};
+        if (i & 2) assert(begin_idle_probe(&p, good, 1, 1, 7, 50));
+        WarmSample s = idle_prior(&p, none, i & 1, (i & 4) ? 7 : 8, (i & 8) ? 82 : 81);
+        observe_warm(&s, 8*g, 5*g, 0);
+        assert(s.proven == (i == 15));
+        assert(!idle_prior(&p, none, 1, 7, 100).peak); /* failed checkpoint */
+    }
+    p = (IdleProbe){0};
+    assert(begin_idle_probe(&p, good, 1, 1, 7, UINT64_MAX - 5));
+    assert(!idle_prior(&p, none, 1, 7, 50).peak);
+    p = (IdleProbe){0};
+    assert(begin_idle_probe(&p, good, 1, 1, 7, 50));
+    WarmSample s = idle_prior(&p, none, 1, 7, 82);
+    observe_warm(&s, 8*g, 5*g - auto_drift - 1, 0);
+    assert(!s.proven);
+}
+
 int main(void) {
     sizes();
+    idle_samples();
     directory_fd = open(".", O_DIRECTORY | O_CLOEXEC | O_RDONLY);
     assert(directory_fd >= 0);
     lease = AUTO_OPEN("lease");

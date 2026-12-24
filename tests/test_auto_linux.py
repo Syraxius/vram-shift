@@ -36,6 +36,24 @@ def client(case):
     assert query.value == 0 and ptr.value == c.cast(d.cuStreamSynchronize_ptsz, c.c_void_p).value
     sync = c.CFUNCTYPE(c.c_int, c.c_void_p)(ptr.value)
     assert sync(17) == 17
+    if case.startswith("IDLE"):
+        with (folder/"waiters").open("rb") as waiter, (folder/"lease").open("rb") as lease:
+            fcntl.flock(waiter, fcntl.LOCK_SH)
+            until(lambda: status() == "parked")
+            fcntl.flock(waiter, fcntl.LOCK_UN)
+            assert sync(31) == 31
+            until(lambda: status() == "active")
+            assert d.test_attempts() == 1
+            # First read, final read, then a restore recheck only for a
+            # reader. A failed lock forces a fresh attempt without reuse.
+            assert d.test_readings() == (2 if case == "IDLE_DRIFT" else 3)
+            try:
+                fcntl.flock(lease, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            except BlockingIOError:
+                assert case != "IDLE"
+                return
+            assert case == "IDLE"
+            return
     if case == "FUTURE":
         assert d.cuGetProcAddress_v2(b"cuFutureKernel", c.byref(ptr), 14000,
                                      c.c_uint64(0), c.byref(query)) == 0
@@ -140,7 +158,7 @@ class AutomaticLinux(unittest.TestCase):
             subprocess.run(["bash", "packaging/linux-gate.sh", gate, driver], cwd=ROOT, check=True)
             (gate/"libnvidia-ml.so.1").symlink_to(driver)
             for case in ["RETRY", "BUSY", "DENIED", "FALSE_SUCCESS", "ENDED", "FUTURE",
-                         "WARM", "NO_MONITOR"]:
+                         "WARM", "NO_MONITOR", "IDLE", "IDLE_DRIFT", "IDLE_BUSY"]:
                 with self.subTest(case=case):
                     config = base/case
                     settings = config/"vramshift-auto"
@@ -153,6 +171,8 @@ class AutomaticLinux(unittest.TestCase):
                     env.pop("LD_PRELOAD", None)
                     env.pop("NVSB_ACTIVITY_FD", None)
                     env["TEST_"+case] = "1"
+                    if case.startswith("IDLE"):
+                        env["TEST_CLEAN_RESTORE"] = "1"
                     subprocess.run([sys.executable, "-B", __file__, case],
                                    timeout=14, env=env, check=True)
 

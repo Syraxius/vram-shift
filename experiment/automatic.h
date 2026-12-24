@@ -7,6 +7,8 @@
 #define auto_quiet_ms 32u
 #define auto_margin 1073741824ull
 #define auto_drift 33554432ull
+static const unsigned auto_initial_probe[] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
+static const unsigned auto_idle_prior[] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
 static const unsigned auto_poll[] = {0, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1, 0, 0, 1, 0, 1, 1};
 static const unsigned auto_sample[] = {0, 1, 0, 1, 0, 1, 0, 0};
 static const unsigned auto_pair_ok[] = {0, 0, 0, 0, 0, 0, 0, 1};

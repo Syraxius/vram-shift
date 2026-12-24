@@ -37,6 +37,24 @@ static int restore_fits(void) {
     return popped == context && rc == CUDA_SUCCESS && warm_fits(&warm, total, available);
 }
 
+/* Called immediately after try_pause with the admission gate closed.
+ * No host reservation, copy or unmap is needed for the preflight. */
+static int probe_idle_windows(void) {
+    if (initial_idle.tried || !first_writer()) return 0;
+    WarmSample early = {0};
+    size_t available = 0, total = 0;
+    int quiet = GetTickCount64() - last >= auto_idle_ms[0];
+    if (count && quiet && real_MemGetInfo(&available, &total) == CUDA_SUCCESS)
+        observe_warm(&early, total, available, charge);
+    if (!begin_idle_probe(&initial_idle, early, 1, quiet, submissions, GetTickCount64())) return 0;
+    CUcontext popped;
+    CUDA(real_CtxPopCurrent(&popped));
+    if (popped != context) fault("idle-context", -1);
+    running = 1;
+    WakeAllConditionVariable(&changed);
+    return 1;
+}
+
 static void next_automatic(int phase, char *line, size_t cap) {
     const char *op = NULL;
     U64 id = epoch, parked_at = 0;
@@ -120,7 +138,10 @@ static void next_automatic(int phase, char *line, size_t cap) {
                 cached = 0;
                 ReleaseSRWLockExclusive(&heap);
             }
-            if (!waiting) continue;
+            if (!waiting) {
+                initial_idle.sample = (WarmSample){0};
+                continue;
+            }
             AcquireSRWLockShared(&gate);
             U64 now = GetTickCount64();
             int idle = !calls && now - last >= auto_idle_ms[2 * rested];

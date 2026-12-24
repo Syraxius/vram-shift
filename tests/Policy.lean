@@ -1,3 +1,4 @@
+import VRAMShift.Automatic
 import VRAMShift.Lanes
 import VRAMShift.Balance
 import VRAMShift.Groups
@@ -183,3 +184,14 @@ example : Lanes.admit 8192 7680 4511 4000 [[⟨2600,400⟩],[⟨4000,500⟩]] = 
 example : (Balance.choose ⟨4000,8000,8⟩
     [⟨1,⟨3999,8000,8⟩,300,140,1,2⟩, ⟨2,⟨4000,8000,8⟩,300,100,0,2⟩,
      ⟨3,⟨4001,8000,8⟩,200,90,0,2⟩]).map Balance.Plan.id = some 2 := by decide
+
+-- Only a returning, rested client can use the shorter quiet interval.
+#guard Automatic.idleTable == [150, 180, 32, 32]
+#guard !Automatic.yieldDue true false (31 ≥ Automatic.idleMs true true)
+#guard Automatic.yieldDue true false (32 ≥ Automatic.idleMs true true)
+#guard !Automatic.yieldDue true false (32 ≥ Automatic.idleMs true false)
+#guard !Automatic.yieldDue false true true
+#guard !Automatic.canClose true true false true true
+#guard !Automatic.canClose true true true false true
+#guard Automatic.remainingDelay 30 4 == 26
+#guard Automatic.remainingDelay 20 35 == 0

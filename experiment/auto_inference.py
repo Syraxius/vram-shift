@@ -1,0 +1,117 @@
+"""Compare identical requests with native CUDA and isolated automatic builds."""
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+import hashlib
+import json
+from pathlib import Path
+import re
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+from urllib.error import URLError
+
+from auto_performance import environment, read_status
+from auto_servers import request
+
+
+def serve(cfg, env, folder, clients):
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    url = f"http://127.0.0.1:{port}"
+    log = folder / f"{len(clients)}.log"
+    with log.open("wb") as stream:
+        proc = subprocess.Popen([cfg.server, "-m", cfg.model, "--host", "127.0.0.1", "--port", str(port),
+                                 "-c", "2048", "-ngl", "999", "-t", "3", "--parallel", "1", "--no-warmup", "-lv", "4"],
+                                env=env, stdout=stream, stderr=stream, stdin=subprocess.DEVNULL)
+    clients.append((proc, url, log))
+    end = time.monotonic() + 100
+    while proc.poll() is None and time.monotonic() < end:
+        try:
+            if request(url + "/health")["status"] == "ok":
+                if not re.search(r"offloaded ([1-9]\d*)/\1 layers to GPU", log.read_text(errors="replace")):
+                    raise RuntimeError("Did not confirm full layer offload")
+                return
+        except URLError:
+            pass
+        time.sleep(.1)
+    raise RuntimeError("Server did not start")
+
+
+def run(cfg, folder):
+    env, root = environment(cfg.library, folder)
+    clients = []
+    profile = hashlib.sha256(cfg.library.read_bytes()).hexdigest() if cfg.library else "native"
+    samples = []
+
+    def infer(who, number):
+        start = time.perf_counter()
+        body = request(clients[who][1] + "/completion", {
+            "prompt": f"List the next twelve integers starting at {number}. Answer with digits only.",
+            "temperature": 0, "seed": 17, "n_predict": 16, "ignore_eos": True, "cache_prompt": False,
+            "return_tokens": True})
+        ms = round(1000 * (time.perf_counter()-start), 3)
+        if body["tokens_predicted"] != 16 or not body["content"] or len(body.get("tokens", [])) != 16:
+            raise RuntimeError("Missing full 16-token reply")
+        digest = hashlib.sha256(json.dumps([body["content"], body["tokens"]]).encode()).hexdigest()
+        return dict(client=who, prompt=number, ms=ms, digest=digest)
+
+    def turns():
+        if not cfg.library:
+            return []
+        return [int(read_status(root, p)[2]) for p, _, _ in clients]
+
+    try:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            for i in range(2):
+                serve(cfg, env, folder, clients)
+                infer(i, 20+i)
+            before = turns()
+            for scenario in ("alternating", "simultaneous"):
+                for pair in range(cfg.pairs):
+                    number = 31 + 2*pair + (20 if scenario == "simultaneous" else 0)
+                    start = time.perf_counter()
+                    if scenario == "alternating":
+                        rows = [infer(i, number+i) for i in range(2)]
+                    else:
+                        futures = [pool.submit(infer, i, number+i) for i in range(2)]
+                        rows = [future.result() for future in futures]
+                    samples.append(dict(scenario=scenario, elapsed_ms=round(1000*(time.perf_counter()-start), 3),
+                                        replies=rows))
+            after = turns()
+            if any(p.poll() is not None for p, _, _ in clients):
+                raise RuntimeError("A server exited")
+            if cfg.library and (len(after) != 2 or any(b-a < cfg.pairs for a, b in zip(before, after))):
+                raise RuntimeError(f"Missing real handoffs {before} -> {after}")
+        return dict(library=profile, initial=before, final=after, samples=samples)
+    except Exception:
+        for _, _, log in clients:
+            print([line[-130:] for line in log.read_text(errors="replace").splitlines() if "offload" in line][-4:], file=sys.stderr)
+            print(log.read_text(errors="replace")[-1100:], file=sys.stderr)
+        raise
+    finally:
+        for p, _, _ in reversed(clients):
+            if p.poll() is None:
+                p.terminate()
+                try:
+                    p.wait(timeout=8)
+                except subprocess.TimeoutExpired:
+                    p.kill()
+                    p.wait()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument("--native", action="store_true")
+    group.add_argument("--library", type=lambda x: Path(x).resolve(strict=True))
+    parser.add_argument("--server", required=True, type=Path)
+    parser.add_argument("--model", required=True, type=Path)
+    parser.add_argument("--pairs", type=int, default=3)
+    args = parser.parse_args()
+    if args.pairs < 1:
+        parser.error("Expected at least one pair")
+    with tempfile.TemporaryDirectory() as tmp:
+        print(json.dumps(run(args, Path(tmp))))

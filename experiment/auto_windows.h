@@ -5,6 +5,7 @@
 
 static int owns_lease;
 static U64 active_since;
+static int rested;
 static int auto_supported(void) {
     HMODULE lib = GetModuleHandleW(L"nvcuda.dll");
     typedef CUresult (CUDAAPI *CountFn)(int *);
@@ -21,14 +22,14 @@ static int auto_supported(void) {
 
 static void next_automatic(int phase, char *line, size_t cap) {
     const char *op = NULL;
-    U64 id = epoch;
+    U64 id = epoch, parked_at = 0;
     if (phase == PARKED || phase == RETRY) {
         if (owns_lease) {
             if (phase == PARKED && auto_release[owns_lease + 2 * (phase == PARKED)]) {
                 show_state("parked", bytes >> 20);
                 while (!release_file(lease)) Sleep(100);
                 owns_lease = 0;
-                Sleep(20);
+                parked_at = GetTickCount64();
             } else {
                 /* No second grant during an incomplete restore. */
                 show_state("retrying", bytes >> 20);
@@ -38,6 +39,11 @@ static void next_automatic(int phase, char *line, size_t cap) {
         if (!owns_lease) {
             if (!turns) show_state("ready", 0);
             WaitForSingleObject(wake, INFINITE);
+            if (turns) {
+                U64 elapsed = GetTickCount64() - parked_at;
+                rested = elapsed >= auto_quiet_ms;
+                if (elapsed < 20) Sleep(20 - (DWORD)elapsed);
+            }
             show_state("waiting", bytes >> 20);
             while (!(owns_lease = take_turn())) Sleep(100);
             if (!turns && !auto_supported()) {
@@ -95,7 +101,7 @@ static void next_automatic(int phase, char *line, size_t cap) {
             if (!waiting) continue;
             AcquireSRWLockShared(&gate);
             U64 now = GetTickCount64();
-            int idle = !calls && now - last >= 150;
+            int idle = !calls && now - last >= auto_idle_ms[2 * rested];
             ReleaseSRWLockShared(&gate);
             if (auto_due[1 + 2 * (now - active_since >= quantum) + 4 * idle]) break;
         }

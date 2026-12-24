@@ -74,6 +74,41 @@ theorem no_release_on_shortfall (xs : List (Bool × Bool)) (owner finished : Boo
     simp at h'
   simp [releaseOK, Bool.eq_false_iff.mpr missing]
 
+/-- Only a client that rested while parked earns the short idle probe.
+    A request already pending at release keeps the original quiet window.
+    These thresholds schedule a probe, never a grant or a checkpoint. -/
+def quietMs : Nat := 32
+
+def idleMs (linux rested : Bool) : Nat :=
+  if rested then quietMs else if linux then 180 else 150
+
+def idleTable : List Nat :=
+  (List.range 4).map fun i => idleMs (i.testBit 0) (i.testBit 1)
+
+theorem idle_encoding (l r : Bool) :
+    idleTable[l.toNat + 2 * r.toNat]? = some (idleMs l r) := by
+  cases l <;> cases r <;> decide
+
+theorem earlier_probe_needs_rest (l w elapsed : Bool) (rest idle : Nat)
+    (fast : yieldDue w elapsed (idle ≥ idleMs l (rest ≥ quietMs)) = true)
+    (old : yieldDue w elapsed (idle ≥ idleMs l false) = false) :
+    w = true ∧ elapsed = false ∧ rest ≥ quietMs ∧ idle ≥ quietMs := by
+  cases w <;> cases elapsed <;> simp [yieldDue] at fast old ⊢
+  by_cases h : rest ≥ quietMs
+  · exact ⟨h, by simpa [h, idleMs] using fast⟩
+  · simp [h] at fast
+    omega
+
+/-- Count time spent asleep in the existing fairness delay. Saturating
+    subtraction does not make an eager client eligible any earlier. -/
+def remainingDelay (grace parked : Nat) := grace - parked
+
+theorem grace_elapsed (grace parked : Nat) :
+    parked + remainingDelay grace parked = max grace parked ∧
+    remainingDelay grace parked ≤ grace := by
+  unfold remainingDelay
+  omega
+
 def gate (f : Bool → Bool → Bool) : List Nat :=
   (List.range 4).map fun i => (f (i.testBit 0) (i.testBit 1)).toNat
 

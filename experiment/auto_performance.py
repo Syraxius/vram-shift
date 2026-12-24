@@ -89,7 +89,7 @@ def worker(mib, index):
     check(d.cuDevicePrimaryCtxRelease_v2, 0)
 
 
-def trial(library, mib, pairs, clients, folder, idle):
+def environment(library, folder):
     env = dict(os.environ)
     env.pop("CUDA_INJECTION64_PATH", None)
     if os.name != "nt":
@@ -105,6 +105,11 @@ def trial(library, mib, pairs, clients, folder, idle):
         env["CUDA_INJECTION64_PATH"] = str(library)
         if os.name != "nt":
             env["LD_LIBRARY_PATH"] = ":".join(filter(None, (str(library.parent), env["LD_LIBRARY_PATH"])))
+    return env, root
+
+
+def trial(library, mib, pairs, clients, folder, idle):
+    env, root = environment(library, folder)
     children, alloc, samples = [], [], []
 
     def receive(p, out):

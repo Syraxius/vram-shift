@@ -68,14 +68,14 @@ static void reopen(void) {
 static void *scheduler(void *unused) {
     (void)unused;
     depth = 1; /* Only this thread operates the driver's checkpoint API. */
-    int owns = 1;
+    int owns = 1, rested = 0;
     uint64_t start = now_ms();
     for (;;) {
         usleep(20000);
         int demand_now = waiting();
         pthread_mutex_lock(&gate);
         uint64_t now = now_ms();
-        requested = auto_due[demand_now + 2 * (now - start >= quantum) + 4 * (now - activity >= 180)];
+        requested = auto_due[demand_now + 2 * (now - start >= quantum) + 4 * (now - activity >= auto_idle_ms[1 + 2 * rested])];
         if (pinned) {
             pthread_mutex_unlock(&gate);
             break;
@@ -103,12 +103,15 @@ static void *scheduler(void *unused) {
             !call(I_cuCheckpointProcessCheckpoint, NULL) && state() == PARKED;
         if (auto_release[owns + 2 * saved] && release_file(lease)) {
             owns = 0;
+            uint64_t parked_at = now_ms();
             show_state("parked", 0);
             pthread_mutex_lock(&gate);
             while (!pending) pthread_cond_wait(&changed, &gate);
             pthread_mutex_unlock(&gate);
             show_state("waiting", 0);
-            usleep(30000);
+            uint64_t elapsed = now_ms() - parked_at;
+            rested = elapsed >= auto_quiet_ms;
+            if (elapsed < 30) usleep((30 - elapsed) * 1000);
             while (!(owns = take_turn())) usleep(250000);
             show_state("restoring", 0);
         }

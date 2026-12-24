@@ -1392,6 +1392,24 @@ static DWORD WINAPI control(void *arg) {
 #ifdef NVSB_APP
             WarmSample prior = {0};
             if (automatic) {
+                if (active_pause) {
+                    /* The context marker has completed. Only release a
+                       reservation here. Never save or unmap this process. */
+                    initial_idle = (IdleProbe){ .tried = 1 };
+                    WarmSample sample = active_prior(&active_probe);
+                    size_t available = 0, total = 0;
+                    if (count && real_MemGetInfo(&available, &total) == CUDA_SUCCESS)
+                        observe_warm(&sample, total, available, charge);
+                    else sample = (WarmSample){0};
+                    unsigned result = active_step(&active_probe, sample, still_requested(), GetTickCount64());
+                    if (result == VALIDATE_ACTIVE) {
+                        auto_gran = gran;
+                        if (!share_here(&sample)) decline_offer();
+                    } else if (result == REFUSE_ACTIVE) decline_offer();
+                    reopen_idle_windows();
+                    ReleaseSRWLockExclusive(&gate);
+                    continue;
+                }
                 if (probe_idle_windows()) {
                     ReleaseSRWLockExclusive(&gate);
                     continue;

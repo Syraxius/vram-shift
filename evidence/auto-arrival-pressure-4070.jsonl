@@ -1,0 +1,1 @@
+{"scenario": null, "library": "c56d68d4d07a09ac8aaf696971a3f86728cebc702079e530370c9fb2614df5e1", "mib": 4352, "turns": [4, 4], "idle_commit": [], "allocations": [{"alloc_us": 170.124, "commit": null}, {"alloc_us": 179.639, "commit": null}], "step_ms": [2237.233, 2090.338, 2084.418, 2088.887], "verified_bytes": 9126805504}

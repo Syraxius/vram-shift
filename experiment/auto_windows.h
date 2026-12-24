@@ -4,7 +4,7 @@
 #include "auto_zero.h"
 #include "auto_shadow.h"
 
-static int owns_lease;
+static int owns_lease, active_pause;
 static U64 active_since;
 static int rested;
 static int auto_supported(void) {
@@ -155,13 +155,22 @@ static void next_automatic(int phase, char *line, size_t cap) {
             }
             if (!waiting) {
                 initial_idle.sample = (WarmSample){0};
+                /* Only this thread writes sample. Serialize cancellation
+                   with the growth latch under the admission gate. */
+                if (active_probe.sample.peak) {
+                    AcquireSRWLockExclusive(&gate);
+                    active_probe = (ActiveProbe){0};
+                    ReleaseSRWLockExclusive(&gate);
+                }
                 continue;
             }
-            AcquireSRWLockShared(&gate);
+            AcquireSRWLockExclusive(&gate);
             U64 now = GetTickCount64();
             int idle = !calls && now - last >= auto_idle_ms[2 * rested];
-            ReleaseSRWLockShared(&gate);
-            if (auto_demand_due[regular + 2 * interest_now + 4 * (now - active_since >= quantum) + 8 * idle]) break;
+            active_pause = both && active_due(regular, interest_now, idle, now);
+            ReleaseSRWLockExclusive(&gate);
+            if (active_pause || (!active_probe.sample.peak && auto_demand_due[regular + 2 * interest_now +
+                    4 * (now - active_since >= quantum) + 8 * idle])) break;
         }
         op = "pause";
     }

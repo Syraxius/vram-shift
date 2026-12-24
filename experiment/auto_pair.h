@@ -28,6 +28,40 @@ static inline int debit_scratch(uint64_t *left, uint64_t n, uint64_t quantum) {
     return 1;
 }
 
+/* An active join starts only on a real return, while the first writer
+ * holds both slots. Permit ordinary work between two closed-gate samples.
+ * Every potentially growing call sets changed before entering the driver,
+ * even on failure. Allow one fresh start and never reuse a failed pair. */
+typedef struct {
+    WarmSample sample;
+    uint64_t at;
+    int changed, restarted;
+} ActiveProbe;
+
+static inline int active_spaced(const ActiveProbe *p, uint64_t now) {
+    return now >= p->at && now - p->at >= auto_quiet_ms;
+}
+
+static inline WarmSample active_prior(const ActiveProbe *p) {
+    return p->changed ? (WarmSample){0} : p->sample;
+}
+
+enum { REFUSE_ACTIVE, RETRY_ACTIVE, VALIDATE_ACTIVE };
+static inline unsigned active_step(ActiveProbe *p, WarmSample current, int live, uint64_t now) {
+    int valid = live && current.peak && current.total >= auto_margin &&
+        current.peak <= (current.total - auto_margin) / 2;
+    int have = p->sample.peak != 0;
+    unsigned result = auto_active_step[valid + 2 * have + 4 * p->changed + 8 * p->restarted];
+    if (result == RETRY_ACTIVE) {
+        *p = (ActiveProbe){ .sample = current, .at = now, .restarted = have };
+        return result;
+    }
+    int accept = auto_active_accept[(result == VALIDATE_ACTIVE) + 2 * active_spaced(p, now) +
+                                    4 * !!current.proven + 8 * !!live];
+    *p = (ActiveProbe){0};
+    return accept ? VALIDATE_ACTIVE : REFUSE_ACTIVE;
+}
+
 /* A preflight is local to the first exclusive grant. Reopen the gate
  * between readings. Only the next drain may consume this observation. */
 typedef struct {

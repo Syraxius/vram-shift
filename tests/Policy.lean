@@ -226,6 +226,16 @@ example : (Balance.choose ⟨4000,8000,8⟩
 #guard Automatic.room (8*1024^3) (3584*1024^2)
 #guard !Automatic.room (8*1024^3) (3584*1024^2+1)
 #guard !Automatic.room 0 0
+#guard Automatic.activeRequest false true true true
+#guard !Automatic.activeRequest false true true false
+#guard !Automatic.activeRequest true true true true
+#guard Automatic.activeStep true false false false == 1
+#guard Automatic.activeStep true true true false == 1
+#guard Automatic.activeStep true true true true == 0
+#guard Automatic.activeStep true true false true == 2
+#guard !Automatic.activeAccept true false true true
+#guard !Automatic.activeAccept true true false true
+#guard Automatic.activeAccept true true true true
 #guard Automatic.allowance (8*1024^3) (3584*1024^2) == 0
 #guard Automatic.allowance (8*1024^3) (3584*1024^2-1) == 1
 #guard Automatic.allowance (8*1024^3) (3*1024^3) == 64*1024^2

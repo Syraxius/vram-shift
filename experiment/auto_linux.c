@@ -68,7 +68,7 @@ static void reopen(int preserve_idle) {
 static void *scheduler(void *unused) {
     (void)unused;
     depth = 1; /* Only this thread operates the driver's checkpoint API. */
-    int owns = 1, rested = 0;
+    int owns = 1, rested = 0, ordinary_drain = 0;
     uint64_t start = now_ms();
     for (;;) {
         usleep(20000);
@@ -81,12 +81,26 @@ static void *scheduler(void *unused) {
         uint64_t now = now_ms();
         if (touched) activity = now;
         int idle = now - activity >= auto_idle_ms[1 + 2 * rested];
-        requested = auto_demand_due[regular + 2 * interest_now + 4 * (now - start >= quantum) + 8 * idle];
-        if (initial_idle.sample.peak && now - initial_idle.at < auto_quiet_ms) requested = 0;
+        int active = both && active_due(regular, interest_now, idle, now);
+        /* A returning call refreshes activity as it finishes a drain.
+           Keep an already-due ordinary handoff while demand persists.
+           A speculative drain can never give it an early turn. */
+        requested = (closed && ordinary_drain && regular) || active ||
+            (auto_demand_due[regular + 2 * interest_now +
+            4 * (now - start >= quantum) + 8 * idle] && !active_probe.sample.peak);
+        if (!active && initial_idle.sample.peak && now - initial_idle.at < auto_quiet_ms) requested = 0;
+        ordinary_drain = requested && regular;
         if (!regular && !interest_now) initial_idle.sample = (WarmSample){0};
         if (pinned) {
             pthread_mutex_unlock(&gate);
             break;
+        }
+        /* A CUDA return may have fenced the last reader for the previous
+           poll. Do not convert a cancelled active probe into a checkpoint. */
+        if (closed && !requested) {
+            pthread_mutex_unlock(&gate);
+            reopen(1);
+            continue;
         }
         close_if_safe();
         if (!closed) {
@@ -107,7 +121,20 @@ static void *scheduler(void *unused) {
         /* NVML must run before the lock, but a busy driver can retry
            several times on one lease. Commit just the released sample. */
         WarmSample candidate = {0};
-        if (may_sample()) {
+        if (active) {
+            /* We hold both slots. No checkpoint or release is permitted
+               by this path. Check for allocation growth under the fence,
+               then let traffic resume between the two observations. */
+            initial_idle = (IdleProbe){ .tried = 1 };
+            candidate = active_prior(&active_probe);
+            sample_linux(&candidate);
+            unsigned result = active_step(&active_probe, candidate, still_requested(), now_ms());
+            if (result != VALIDATE_ACTIVE) {
+                if (result == REFUSE_ACTIVE) decline_offer();
+                reopen(1);
+                continue;
+            }
+        } else if (may_sample()) {
             /* A fast reader could have entered between the activity poll
                and its fence. Check the final touch after every stripe has
                drained. Slow calls update activity under the gate. */
@@ -123,7 +150,7 @@ static void *scheduler(void *unused) {
                 continue;
             }
         }
-        unsigned action = standby_action(candidate.proven);
+        unsigned action = active ? INVITE : standby_action(candidate.proven);
         if (action == STAY) {
             decline_offer();
             reopen(1);
@@ -182,10 +209,18 @@ static void *scheduler(void *unused) {
             WarmSample checked = candidate;
             sample_linux(&checked);
             if (!checked.proven || checked.total != candidate.total ||
-                checked.peak != candidate.peak || !share_here(&candidate))
+                checked.peak != candidate.peak || (active && !still_requested()) ||
+                !share_here(&candidate))
                 decline_offer();
             reopen(0);
             show_state("active", 0);
+            continue;
+        }
+        if (active) {
+            /* An optional failed drain must not reset the quantum or
+               permanently disable ordinary scheduling. */
+            decline_offer();
+            reopen(1);
             continue;
         }
         recheck_after_unlock();

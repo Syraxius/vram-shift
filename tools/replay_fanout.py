@@ -87,8 +87,8 @@ def paired(rows, gpu, slots=2):
     return [report([row for row in rows if row["library"] == w]) for w in order[:3]]
 
 
-def guards(rows, gpu):
-    worker = WORKERS[gpu]
+def guards(rows, gpu, workers=WORKERS):
+    worker = workers[gpu]
     verify_idle_scenarios(rows[:-1], worker, joined=True)
     r = rows[-1]
     require(r["scenario"] == "scratch" and r["library"] == worker and r["sparse"] is True)
@@ -167,9 +167,14 @@ def pressure_checks(gpu):
     models = records(f"fanout-alternating-{gpu}")
     pressure = records(f"fanout-pressure-{gpu}")
     require(len(models) == len(pressure) == 1)
-    require(models[0]["library"] == pressure[0]["library"] == WORKERS[gpu])
+    require(models[0]["library"] == WORKERS[gpu])
     native = records(f"join-models-{gpu}")[0]
     check_sparse_runs([native, *models], False, {}, [(2, 1)], linux=gpu == 4070)
+    verify_pressure(pressure, gpu, WORKERS[gpu])
+
+
+def verify_pressure(pressure, gpu, worker):
+    require(len(pressure) == 1 and pressure[0]["library"] == worker)
     if gpu == 4090:
         require(pressure[0]["final"] == [6, 5])
         check_sparse_runs([records("join-pressure-4090")[0], *pressure], True, {})

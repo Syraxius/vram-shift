@@ -4,6 +4,17 @@ Start with the [current test report](../qualification.md) for package results. E
 
 | Report | Question |
 | --- | --- |
+| [50 · Immediate requests](50-arrival.md) | Can a returning server share VRAM with a peer that is already busy? |
+| [49 · Local agents](49-local-agents.md) | Should parallel tasks share one model server or use several processes? |
+| [48 · Concurrent requests](48-fanout.md) | Can both working sets stay resident through small workspace allocations? |
+| [47 · Returning clients](47-join.md) | Can the first server return without evicting a compatible peer? |
+| [46 · First handoff](46-quiet.md) | When is an idle sample reliable enough to avoid another trip through RAM? |
+| [45 · Status checks](45-polling.md) | Can the controller distinguish competing work from two observers polling at once? |
+| [44 · Zero verification](44-fills.md) | When does it pay to verify zero regions on the GPU? |
+| [43 · Memory pressure](43-pressure.md) | Can the driver report enough physical headroom to size a cache? |
+| [42 · Quantized inference](42-affine.md) | Can several dot products share the same weight reads? |
+| [41 · Repeated uploads](41-routes.md) | How much do fragmented copies cost during inference? |
+| [40 · Long contexts](40-sparse.md) | Can the worker avoid copying unused regions of a large context? |
 | [39 · Fixed input](39-fixed-input.md) | Can a single oversize model spend less time uploading weights without changing engine settings? |
 | [38 · Automatic sharing](38-automatic.md) | What do solo apps and alternating servers pay for automatic sharing? |
 | [37 · Scheduling and memory layouts](37-lanes.md) | Can one app stay resident while others swap, and when can engine settings avoid the swap entirely? |

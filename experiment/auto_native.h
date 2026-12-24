@@ -148,6 +148,7 @@ static int demand_present(AutoFile file) {
 
 static WarmSample warm;
 static IdleProbe initial_idle;
+static ActiveProbe active_probe;
 static int seat, solo, both;
 static uint64_t scratch_left;
 /* Once a shared working set grows, require two fresh writer grants
@@ -167,6 +168,9 @@ static AutoFile seats[2] = {-1, -1}, pressure = -1, restoring = -1, capture_file
 static AutoFile offer = -1, join_signal = -1;
 #endif
 static AutoFile interest = (AutoFile)-1;
+/* Announce actual waiting separately from interest while asleep. Both
+ * handles are closed on fork and detach as well as ordinary cancellation. */
+static AutoFile pulse = (AutoFile)-1, request_signal = (AutoFile)-1;
 static int capture_held;
 #ifdef _WIN32
 static int restore_fits(void);
@@ -194,6 +198,8 @@ static int joining(void) {
 /* A measured, successfully parked writer can signal interest during
  * its entire sleep. A stale signal cannot request a checkpoint. */
 static void withdraw_interest(void) {
+    if (FILE_OK(pulse)) AUTO_CLOSE(pulse);
+    pulse = (AutoFile)-1;
     if (FILE_OK(interest)) AUTO_CLOSE(interest);
     interest = (AutoFile)-1;
 }
@@ -206,6 +212,27 @@ static void signal_interest(const WarmSample *sample) {
     }
 }
 
+static int active_request(int regular, int interested) {
+    if (regular || !interested || !both || !FILE_OK(request_signal)) return 0;
+    int live = probe_lock(request_signal, 0) == 1;
+    return auto_active_request[!!regular + 2 * (seat == 3 && first_writer() && !capture_held) +
+                               4 * !!interested + 8 * live];
+}
+
+/* Only the submission gate can consume the measurement or mark growth.
+ * A vanished requester must not leave a sample for a future attempt. */
+static int active_due(int regular, int interested, int idle, uint64_t now) {
+    if (!active_request(regular, interested)) {
+        active_probe = (ActiveProbe){0};
+        return 0;
+    }
+    return active_probe.sample.peak ? active_spaced(&active_probe, now) : !idle;
+}
+
+static int still_requested(void) {
+    return active_request(ordinary_waiter(), joining());
+}
+
 enum { STAY, INVITE, PARK };
 static unsigned standby_action(int eligible) {
     return auto_standby[ordinary_waiter() + 2 * joining() + 4 * !!eligible];
@@ -214,7 +241,9 @@ static unsigned standby_action(int eligible) {
 static void decline_offer(void) {
     if (FILE_OK(offer)) AUTO_CLOSE(offer);
     if (FILE_OK(join_signal)) AUTO_CLOSE(join_signal);
-    offer = join_signal = (AutoFile)-1;
+    if (FILE_OK(request_signal)) AUTO_CLOSE(request_signal);
+    offer = join_signal = request_signal = (AutoFile)-1;
+    active_probe = (ActiveProbe){0};
 }
 
 static void end_offer(void) {
@@ -254,6 +283,7 @@ static void reserve_seat(int cold) {
     if (cold) {
         if (!acquire(seats[0], 1, 0) || !acquire(seats[1], 1, 0)) return;
         join_signal = AUTO_OPEN("joining");
+        request_signal = AUTO_OPEN("pair-request");
         offer = AUTO_OPEN("pair-offer");
         if (!FILE_OK(join_signal) || !FILE_OK(offer) || !acquire(offer, 1, 0)) return;
         both = 1;
@@ -315,7 +345,10 @@ static int room_for_growth(void) {
         if (after_growth) writer_grew = 1;
         return 1;
     }
-    if (seat == 3) return 1;
+    if (seat == 3) {
+        if (active_probe.sample.peak) active_probe.changed = 1;
+        return 1;
+    }
     scratch_left = 0;
     solo = 1;
     AutoFile other = seats[2-seat];
@@ -447,6 +480,13 @@ static void request_slot(void) {
     if (!FILE_OK(owner)) return;
     if (probe_lock(owner, 0) == 1) {
         signal_interest(&warm);
+        if (FILE_OK(interest)) {
+            pulse = AUTO_OPEN("pair-request");
+            if (FILE_OK(pulse) && !acquire(pulse, 1, 0)) {
+                AUTO_CLOSE(pulse);
+                pulse = (AutoFile)-1;
+            }
+        }
         for (unsigned n = 0; FILE_OK(interest) && n < 72; ++n) {
             if (probe_lock(owner, 0) != 1 || ordinary_waiter()) break;
 #ifdef _WIN32

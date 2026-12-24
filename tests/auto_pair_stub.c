@@ -103,7 +103,39 @@ static void scratch_bounds(void) {
     assert(!usable_memory(v).total);
 }
 
+static void busy_samples(void) {
+    const uint64_t g = 1ull << 30;
+    WarmSample one = {8*g, 3*g, 0}, two = {8*g, 3*g, 1};
+    ActiveProbe probe = {0};
+    assert(active_step(&probe, one, 0, 0) == REFUSE_ACTIVE);
+    assert(active_step(&probe, one, 1, 11) == RETRY_ACTIVE);
+    assert(!active_spaced(&probe, 42) && active_spaced(&probe, 43));
+    assert(active_step(&probe, two, 1, 42) == REFUSE_ACTIVE);
+    assert(!probe.sample.peak);
+    assert(active_step(&probe, one, 1, 99) == RETRY_ACTIVE);
+    assert(active_step(&probe, two, 1, 1) == REFUSE_ACTIVE);
+    assert(active_step(&probe, one, 1, 99) == RETRY_ACTIVE);
+    assert(active_step(&probe, two, 0, 148) == REFUSE_ACTIVE);
+    assert(active_step(&probe, one, 1, 0) == RETRY_ACTIVE);
+    WarmSample changed = active_prior(&probe);
+    observe_warm(&changed, 8*g, 5*g - auto_drift - 1, 0);
+    assert(active_step(&probe, changed, 1, 50) == REFUSE_ACTIVE);
+    assert(active_step(&probe, one, 1, 0) == RETRY_ACTIVE);
+    probe.changed = 1;
+    assert(!active_prior(&probe).peak);
+    assert(active_step(&probe, one, 1, 40) == RETRY_ACTIVE);
+    assert(probe.restarted && !probe.changed);
+    assert(active_step(&probe, two, 1, 72) == VALIDATE_ACTIVE);
+    assert(!probe.sample.peak);
+    assert(active_step(&probe, one, 1, 0) == RETRY_ACTIVE);
+    probe.changed = 1;
+    assert(active_step(&probe, one, 1, 40) == RETRY_ACTIVE);
+    probe.changed = 1;
+    assert(active_step(&probe, one, 1, 80) == REFUSE_ACTIVE);
+}
+
 int main(void) {
+    busy_samples();
     sizes();
     scratch_bounds();
     idle_samples();
@@ -155,6 +187,16 @@ int main(void) {
     assert(!FILE_OK(interest)); /* A cold dual owner cannot invite itself. */
     assert(acquire(ask, 1, 0) && joining() && waiting());
     assert(standby_action(0) == STAY && standby_action(1) == INVITE);
+    int pulse_test = AUTO_OPEN("pair-request");
+    assert(!still_requested() && !active_due(0, 1, 0, 45));
+    assert(acquire(pulse_test, 1, 0) && still_requested());
+    assert(active_due(0, 1, 0, 46) && !active_due(0, 1, 1, 47));
+    assert(active_step(&active_probe, measured, 1, 48) == RETRY_ACTIVE);
+    assert(!active_due(0, 1, 0, 79) && active_due(0, 1, 1, 80));
+    assert(room_for_growth() && active_probe.changed);
+    assert(!active_due(1, 1, 0, 81) && !active_probe.sample.peak);
+    assert(release_file(pulse_test) && !still_requested());
+    close(pulse_test);
     assert(!share_here(&warm) && !acquire(b, 1, 0));
     assert(acquire(competing, 0, 0) && !share_here(&measured));
     assert(standby_action(0) == PARK && standby_action(1) == PARK);

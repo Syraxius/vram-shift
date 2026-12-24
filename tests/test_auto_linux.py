@@ -65,6 +65,47 @@ def client(case):
             assert d.test_readings() == 0  # Context only, before the first allocation.
             slot = c.c_uint64()
             assert d.cuMemAlloc_v2(c.byref(slot), c.c_size_t(1 << 27)) == 0
+            if case.startswith("JOIN_ACTIVE") or case == "JOIN_LOCK_BUSY":
+                # Keep submitting faster than the idle interval. A parked
+                # signaller alone cannot take a sample here.
+                for _ in range(40):
+                    assert sync(19) == 19
+                    time.sleep(.006)
+                assert d.test_readings() == 0
+                with (folder/"pair-request").open("rb") as actual, (folder/"waiters").open("rb") as queued:
+                    fcntl.flock(actual, fcntl.LOCK_EX)
+                    if case in ("JOIN_ACTIVE_CANCEL", "JOIN_ACTIVE_PRESSURE"):
+                        # The second measurement succeeded. Withdraw the
+                        # request or start a real queue during driver drain.
+                        until(d.test_at_lock)
+                        assert d.test_readings() == 2
+                        if case == "JOIN_ACTIVE_CANCEL":
+                            fcntl.flock(actual, fcntl.LOCK_UN)
+                        else:
+                            fcntl.flock(queued, fcntl.LOCK_SH)
+                        d.test_resume_lock()
+                    else:
+                        def progress():
+                            assert sync(24) == 24
+                            return d.test_readings() >= (3 if case in ("JOIN_ACTIVE", "JOIN_ACTIVE_LATE") else 2)
+
+                        until(progress)
+                    with (folder/"pair-offer").open("rb") as offer:
+                        fcntl.flock(offer, fcntl.LOCK_SH)
+                        if case == "JOIN_ACTIVE":
+                            fcntl.flock(second, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        else:
+                            try:
+                                fcntl.flock(second, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                            except BlockingIOError:
+                                pass
+                            else:
+                                raise AssertionError("Unverified client admitted after refusal")
+                        assert sync(22) == 22 and d.test_saves() == 0
+                    if case == "JOIN_ACTIVE_PRESSURE":
+                        until(lambda: status() == "parked")
+                        assert d.test_saves() == 1
+                return
             if case == "JOIN":
                 until(lambda: d.test_readings() >= 3)
                 until(lambda: status() == "active")
@@ -213,7 +254,9 @@ class AutomaticLinux(unittest.TestCase):
             subprocess.run(["bash", "packaging/linux-gate.sh", gate, driver], cwd=ROOT, check=True)
             (gate/"libnvidia-ml.so.1").symlink_to(driver)
             for case in ["RETRY", "BUSY", "DENIED", "FALSE_SUCCESS", "ENDED", "FUTURE",
-                         "WARM", "NO_MONITOR", "IDLE", "IDLE_DRIFT", "IDLE_BUSY", "JOIN", "JOIN_DRIFT"]:
+                         "WARM", "NO_MONITOR", "IDLE", "IDLE_DRIFT", "IDLE_BUSY", "JOIN", "JOIN_DRIFT",
+                         "JOIN_ACTIVE", "JOIN_ACTIVE_DRIFT", "JOIN_LOCK_BUSY", "JOIN_ACTIVE_LATE",
+                         "JOIN_ACTIVE_CANCEL", "JOIN_ACTIVE_PRESSURE"]:
                 with self.subTest(case=case):
                     config = base/case
                     settings = config/"vramshift-auto"

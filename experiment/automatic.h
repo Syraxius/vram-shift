@@ -9,6 +9,9 @@
 #define auto_scratch_cap 67108864ull
 #define auto_scratch_quantum 2097152ull
 #define auto_drift 33554432ull
+static const unsigned auto_active_request[] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0};
+static const unsigned auto_active_step[] = {0, 1, 0, 2, 0, 1, 0, 1, 0, 1, 0, 2, 0, 1, 0, 0};
+static const unsigned auto_active_accept[] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};
 static const unsigned auto_demand_due[] = {0, 0, 0, 0, 0, 1, 0, 1, 0, 1, 1, 1, 0, 1, 1, 1};
 static const unsigned auto_standby[] = {0, 2, 0, 2, 0, 2, 1, 2};
 static const unsigned auto_share_here[] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1};

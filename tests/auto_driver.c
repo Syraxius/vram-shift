@@ -60,11 +60,18 @@ int cuCheckpointProcessGetState(int pid, int *out) {
     *out = state;
     return 0;
 }
+static _Atomic int barrier, resume_lock;
+int test_at_lock(void) { return barrier; }
+void test_resume_lock(void) { resume_lock = 1; }
 int cuCheckpointProcessLock(int pid, void *arg) {
     same_process(pid);
     if (!arg || syncing || captured || state != RUNNING) abort();
-    if ((getenv("TEST_BUSY") || getenv("TEST_IDLE_BUSY")) && !locks++) return 600;
+    if ((getenv("TEST_BUSY") || getenv("TEST_IDLE_BUSY") || getenv("TEST_JOIN_LOCK_BUSY")) && !locks++) return 600;
     state = LOCKED;
+    if (getenv("TEST_JOIN_ACTIVE_CANCEL") || getenv("TEST_JOIN_ACTIVE_PRESSURE")) {
+        barrier = 1;
+        while (!resume_lock) usleep(1000);
+    }
     return 0;
 }
 int cuCheckpointProcessCheckpoint(int pid, void *arg) {
@@ -118,7 +125,8 @@ int nvmlDeviceGetMemoryInfo(void *gpu, uint64_t *m) {
     m[0] = 8ull << 30;
     m[1] = 5ull << 30;
     m[2] = 3ull << 30;
-    if ((getenv("TEST_IDLE_DRIFT") || getenv("TEST_JOIN_DRIFT")) && readings > 1) {
+    int drift = getenv("TEST_IDLE_DRIFT") || getenv("TEST_JOIN_DRIFT") || getenv("TEST_JOIN_ACTIVE_DRIFT");
+    if ((drift && readings > 1) || (getenv("TEST_JOIN_ACTIVE_LATE") && readings > 2)) {
         m[1] -= 1ull << 26;
         m[2] += 1ull << 26;
     }

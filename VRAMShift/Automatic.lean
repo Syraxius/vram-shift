@@ -428,6 +428,92 @@ theorem queue_keeps_deadline (hint expired idle : Bool) :
     demandDue true hint expired idle = yieldDue true expired idle := by
   cases hint <;> cases expired <;> cases idle <;> decide
 
+/-- A second signal lasts only during actual demand from a qualified
+    reader. During a busy interval it can initiate a measurement but can
+    never queue a save. An ordinary waiter retains priority. -/
+def activeRequest (regular dual joining live : Bool) : Bool :=
+  !regular && dual && joining && live
+
+theorem active_requires_peer (r d j l : Bool) (ok : activeRequest r d j l) :
+    r = false ∧ d = true ∧ j = true ∧ l = true := by
+  simpa [activeRequest, and_assoc] using ok
+
+/-- At a closed gate, either decline (0), start or restart one pair of
+    observations (1), or validate the second (2). Invalid telemetry or a
+    lost request always declines. Never mix samples across growth. -/
+def activeStep (ok sampled grew restarted : Bool) : Nat :=
+  if !ok then 0 else if !sampled then 1 else if !grew then 2
+  else if restarted then 0 else 1
+
+def activeTable : List Nat :=
+  (List.range 16).map fun i => activeStep (i.testBit 0) (i.testBit 1) (i.testBit 2) (i.testBit 3)
+
+theorem active_encoding (a b c d : Bool) :
+    activeTable[a.toNat + 2*b.toNat + 4*c.toNat + 8*d.toNat]? = some (activeStep a b c d) := by
+  cases a <;> cases b <;> cases c <;> cases d <;> rfl
+
+theorem active_second (a b c d : Bool) :
+    (activeStep a b c d = 2 ↔ a = true ∧ b = true ∧ c = false) ∧
+    activeStep a true true true = 0 ∧ activeStep false b c d = 0 := by
+  cases a <;> cases b <;> cases c <;> cases d <;> decide
+
+def activeAccept (second spaced proven live : Bool) : Bool :=
+  second && spaced && proven && live
+
+theorem active_stable_window (r d j l a b c e proof : Bool) (t u : Nat)
+    (ok : activeAccept (activeStep a b c e == 2)
+      (decide (t ≤ u ∧ quietMs ≤ u - t)) proof (activeRequest r d j l)) :
+    r = false ∧ d = true ∧ j = true ∧ l = true ∧ b = true ∧ c = false ∧
+    proof = true ∧ t + quietMs ≤ u := by
+  simp [activeAccept, and_assoc] at ok
+  obtain ⟨step, time, gap, good, live⟩ := ok
+  obtain ⟨_, sampled, unchanged⟩ := (active_second a b c e).1.mp step
+  obtain ⟨clear, dual, hint, actual⟩ := active_requires_peer r d j l live
+  exact ⟨clear, dual, hint, actual, sampled, unchanged, good, by omega⟩
+
+/-- A latch survives an arbitrary number of intervening submissions. -/
+theorem growth_latch (xs : List Bool) :
+    xs.foldl (· || ·) false = false ↔ true ∉ xs := by
+  have keep (ys : List Bool) : ys.foldl (· || ·) true = true := by
+    induction ys with
+    | nil => rfl
+    | cons y ys ih => simpa using ih
+  induction xs with
+  | nil => simp
+  | cons x xs ih => cases x <;> simp [ih, keep]
+
+/-- Tie active qualification to the cumulative allocation proof. The
+    samples must cover the clients' footprints. Reserved device memory
+    and all scratch charges are counted even across multiple debits. -/
+theorem active_pair_bound {total reserved a b x y sx sy lx ly t u : Nat}
+    (r d j l sampled restarted stable live : Bool) (growth : List Bool)
+    (hr : reserved ≤ total)
+    (ok : activeAccept
+      (activeStep (room (total - reserved) a) sampled (growth.foldl (· || ·) false)
+        restarted == 2)
+      (decide (t ≤ u ∧ quietMs ≤ u - t)) (pairOK stable (room (total - reserved) a) live)
+      (activeRequest r d j l))
+    (hb : room (total - reserved) b)
+    (ia : sx ≤ allowance (total - reserved) a) (ib : sy ≤ allowance (total - reserved) b)
+    (xa : ScratchHistory sx lx x) (yb : ScratchHistory sy ly y) :
+    r = false ∧ d = true ∧ j = true ∧ l = true ∧ true ∉ growth ∧ t + quietMs ≤ u ∧
+    reserved + (a + x) + (b + y) + pairMargin ≤ total := by
+  obtain ⟨queue, dual, hint, actual, _, clear, verified, gap⟩ :=
+    active_stable_window _ _ _ _ _ _ _ _ _ _ _ ok
+  have ha := (Bool.and_eq_true_iff.mp (Bool.and_eq_true_iff.mp verified).1).2
+  exact ⟨queue, dual, hint, actual, (growth_latch growth).mp clear, gap,
+    concurrent_histories hr ha hb ia ib xa yb⟩
+
+/-- Only a drain previously requested for the ordinary queue can be
+    carried across an activity update. A cancelled probe has no credit. -/
+def carryDrain (closed ordinary regular : Bool) : Bool :=
+  closed && ordinary && regular
+
+theorem drain_priority (closed ordinary regular : Bool) :
+    carryDrain closed ordinary regular = true ↔
+    closed = true ∧ ordinary = true ∧ regular = true := by
+  simp [carryDrain, and_assoc]
+
 def standbyAction (regular dual eligible : Bool) : Nat :=
   if regular then 2 else if dual && eligible then 1 else 0
 

@@ -1,7 +1,9 @@
 import unittest
 
-from tools.replay_automatic import (read, records, validate, verify_dispatch, verify_recovery,
-                                    verify_render, verify_sampling, verify_solo, verify_transfer)
+from tools.replay_automatic import (check_sparse_pressure, read, records, sparse_controls, validate,
+                                    verify_dispatch,
+                                    verify_recovery, verify_render, verify_sampling, verify_solo,
+                                    verify_sparse, verify_transfer)
 
 
 class AutomaticEvidence(unittest.TestCase):
@@ -25,6 +27,46 @@ class AutomaticEvidence(unittest.TestCase):
         rows[1]["recovery"].pop()
         with self.assertRaises(ValueError):
             verify_recovery(rows)
+
+    def test_sparse_handoffs_require_native_tokens_and_matching_contexts(self):
+        def inputs():
+            return (records("sparse-4090"), records("mixed-4090"), records("sparse-pressure-4090"))
+
+        self.assertEqual(len(verify_sparse(*inputs())), 5)
+        linux = records("sparse-solo-4070")
+        self.assertEqual(len(verify_solo(linux)), 2)
+        check_sparse_pressure(records("sparse-pressure-4070"), linux[1]["library"])
+        for group, i, key, bad in ((0, 1, "final", [4, 3]), (0, 2, "contexts", [8192, 8192]),
+                                   (0, 2, "parked_commit", 0), (1, 0, "independent", []),
+                                   (1, 1, "mixed", False), (1, 2, "library", "00"*32),
+                                   (2, 3, "verified_bytes", 1), (2, 1, "sparse", False)):
+            rows = inputs()
+            rows[group][i][key] = bad
+            with self.subTest(group=group, key=key), self.assertRaises(ValueError):
+                verify_sparse(*rows)
+        for field in ("prime", "warmups", "independent", "samples"):
+            rows = inputs()
+            if field == "independent":
+                reply = rows[1][0][field][-1]
+            elif field == "samples":
+                reply = rows[1][2][field][-1]["replies"][1]
+            else:
+                reply = rows[0][2][field][0]
+            reply["digest"] = "00"*32
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                verify_sparse(*rows)
+
+    def test_sparse_controls_reject_unmatched_builds_or_engine_settings(self):
+        dense, solo, pair = [records("sparse-" + label + "4090") for label in ("dense-", "solo-", "")]
+        self.assertEqual(len(sparse_controls(dense, solo, pair)[1]), 3)
+        dense[0]["sparse"] = True
+        with self.assertRaises(ValueError):
+            sparse_controls(dense, solo, pair)
+        dense[0].pop("sparse")
+        for r in solo:
+            r["fit"] = False
+        with self.assertRaises(ValueError):
+            sparse_controls(dense, solo, pair)
 
     def test_transfer_checks_order_samples_and_coverage(self):
         self.assertEqual(len(verify_transfer(records("transfer-4090"))), 2)

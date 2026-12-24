@@ -12,7 +12,7 @@ import tempfile
 import time
 from urllib.error import URLError
 
-from auto_performance import environment, read_status
+from auto_performance import environment, private_bytes, read_status
 from auto_servers import request
 
 
@@ -64,11 +64,43 @@ def run(cfg, folder):
             return []
         return [int(read_status(root, p)[2]) for p, _, _ in clients]
 
+    def stop(proc):
+        if proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=8)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+
+    details = {}
     try:
         with ThreadPoolExecutor(max_workers=2) as pool:
+            contexts = [cfg.context, cfg.other_context or cfg.context]
+            warmups, reference = [], []
             for i in range(2):
-                serve(cfg, env, folder, clients)
-                infer(i, 20+i)
+                options = argparse.Namespace(**vars(cfg))
+                if i and cfg.other_model:
+                    options.model = cfg.other_model
+                serve(options, env, folder, clients, context=contexts[i])
+                warmups.append(infer(i, 20+i))
+                if cfg.reference_only:
+                    # Verify each server's identical prompt history using
+                    # native CUDA. No cross-process timing is meaningful here.
+                    reference.extend(infer(i, 10+2*k+i) for k in range(cfg.prime))
+                    for first in (31, 51):
+                        reference.extend(infer(i, first+2*k+i) for k in range(cfg.pairs))
+                    stop(clients[i][0])
+            if cfg.reference_only:
+                return dict(library=profile, contexts=contexts, mixed=bool(cfg.other_model),
+                            warmups=warmups, independent=reference)
+            if cfg.context != 2048 or cfg.other_context or cfg.other_model:
+                details.update(contexts=contexts, mixed=bool(cfg.other_model), warmups=warmups)
+                if cfg.library and sys.platform == "win32":
+                    first = clients[0][0]
+                    if read_status(root, first)[0] != "parked":
+                        raise RuntimeError("First server was not parked at memory sample")
+                    details["parked_commit"] = private_bytes(int(first._handle))
             initial = turns()
             prime = []
             for i in range(cfg.prime * 2):
@@ -90,7 +122,7 @@ def run(cfg, folder):
                 raise RuntimeError("A server exited")
             if cfg.library and (len(after) != 2 or any(b-a < min(2, cfg.pairs) for a, b in zip(initial, after))):
                 raise RuntimeError(f"Missing real handoffs {before} -> {after}")
-        return dict(library=profile, initial=initial, prime=prime, before=before, final=after, samples=samples)
+        return dict(library=profile, initial=initial, prime=prime, before=before, final=after, samples=samples, **details)
     except Exception:
         for _, _, log in clients:
             print([line[-130:] for line in log.read_text(errors="replace").splitlines() if "offload" in line][-4:], file=sys.stderr)
@@ -98,13 +130,7 @@ def run(cfg, folder):
         raise
     finally:
         for p, _, _ in reversed(clients):
-            if p.poll() is None:
-                p.terminate()
-                try:
-                    p.wait(timeout=8)
-                except subprocess.TimeoutExpired:
-                    p.kill()
-                    p.wait()
+            stop(p)
 
 
 if __name__ == "__main__":
@@ -114,9 +140,18 @@ if __name__ == "__main__":
     group.add_argument("--library", type=lambda x: Path(x).resolve(strict=True))
     parser.add_argument("--server", required=True, type=Path)
     parser.add_argument("--model", required=True, type=Path)
+    parser.add_argument("--context", type=int, default=2048)
+    parser.add_argument("--other-context", type=int)
+    parser.add_argument("--other-model", type=Path)
+    parser.add_argument("--reference-only", action="store_true",
+                        help="Check outputs with one native CUDA process at a time")
     parser.add_argument("--pairs", type=int, default=3)
     parser.add_argument("--prime", type=int, choices=range(5), default=0)
     args = parser.parse_args()
+    if args.reference_only and not args.native:
+        parser.error("--reference-only requires --native")
+    if args.context <= 0 or (args.other_context is not None and args.other_context <= 0):
+        parser.error("Expected a positive context size")
     if args.pairs < 1:
         parser.error("Expected at least one pair")
     with tempfile.TemporaryDirectory() as tmp:

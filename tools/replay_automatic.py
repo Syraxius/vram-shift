@@ -219,6 +219,78 @@ def verify_recovery(rows):
             for lib in order}
 
 
+def verify_sparse(pair, mixed, pressure):
+    """Check fresh orders, complete native references and every output digest."""
+    require(len(pair) == 6 and len(mixed) == 5 and len(pressure) == 6)
+    old, new = (r["library"] for r in pair[1:3])
+    require(len(bytes.fromhex(old)) == len(bytes.fromhex(new)) == 32 and old != new)
+    require([r["library"] for r in pair] == ["native", old, new, new, old, "native"])
+    require([r["library"] for r in mixed] == ["native", old, new, new, old])
+    totals = {}
+    for different, runs in ((False, pair), (True, mixed)):
+        expected = {}
+
+        def reply(row, client, prompt):
+            require(row["client"] == client and row["prompt"] == prompt)
+            require(math.isfinite(row["ms"]) and 0 < row["ms"])
+            require(len(bytes.fromhex(row["digest"])) == 32)
+            require(expected.setdefault(prompt, row["digest"]) == row["digest"])
+
+        for r in runs:
+            key = r["library"]
+            require(r["contexts"] == [32768, 131072 if different else 32768])
+            require(r["mixed"] is different and len(r["warmups"]) == 2)
+            for i, row in enumerate(r["warmups"]):
+                reply(row, i, 20+i)
+            if different and key == "native":
+                require(len(r["independent"]) == 12 and "samples" not in r)
+                for i, row in enumerate(r["independent"]):
+                    client, n = divmod(i, 6)
+                    reply(row, client, (31 if n < 3 else 51) + 2*(n % 3) + client)
+                continue
+            require(len(r["prime"]) == (0 if different else 4) and len(r["samples"]) == 6)
+            if key == "native":
+                require(r["initial"] == r["before"] == r["final"] == [])
+            else:
+                require(r["initial"] == [1, 1] and type(r["parked_commit"]) is int and r["parked_commit"] > 0)
+                if different:
+                    require(r["before"] == [1, 1] and len(r["final"]) == 2 and min(r["final"]) >= 4)
+                else:
+                    require(r["before"] == r["final"] == [3, 3])
+            values = totals.setdefault((different, key[:8]), [0., 0., 0., 0.])
+            values[0] += r.get("parked_commit", 0) / (2 * 2**30)
+            for i, row in enumerate(r["prime"]):
+                reply(row, i % 2, 10+i)
+                values[1] += row["ms"] / 2
+            for i, sample in enumerate(r["samples"]):
+                require(sample["scenario"] == ("alternating" if i < 3 else "simultaneous"))
+                elapsed = sample["elapsed_ms"]
+                require(math.isfinite(elapsed) and elapsed > 0 and len(sample["replies"]) == 2)
+                for j, row in enumerate(sample["replies"]):
+                    reply(row, j, (31 if i < 3 else 51) + 2*(i % 3) + j)
+                    require(row["ms"] <= elapsed + .001)
+                values[2 + i//3] += elapsed / 2
+        require(len(expected) == (14 if different else 18))
+    check_sparse_pressure(pressure, new)
+    return {(mixed, label): [None if label == "native" else round(v[0], 3),
+                             None if mixed else round(v[1], 3), round(v[2], 3), round(v[3], 3)]
+            for (mixed, label), v in totals.items()}
+
+
+def check_sparse_pressure(pressure, library):
+    require(len(pressure) == 6 and len(bytes.fromhex(library)) == 32)
+    for r, scenario, n in zip(pressure, ("growth", "third", "exit", "churn", "recovery", None),
+                              (2, 3, 1, 2, 2, 2)):
+        require(r["library"] == library and r["scenario"] == scenario and r["sparse"] is True)
+        require(r["mib"] == 101 and r["verified_bytes"] == 101 * n * 2**20)
+        require(len(r["step_ms"]) == 6 and all(math.isfinite(m) and m > 0 for m in r["step_ms"]))
+        require(len(r["turns"]) == (1 if scenario == "exit" else 2))
+        if scenario is None:
+            require(r["turns"] == [3, 3])
+        if scenario == "churn":
+            require(min(r["turns"]) >= 10)
+
+
 def verify_transfer(rows):
     require(len(rows) == 4)
     old, new = (r["library"] for r in rows[:2])
@@ -230,6 +302,15 @@ def verify_transfer(rows):
         require(len(row["step_ms"]) == 4 and all(math.isfinite(t) and t > 0 for t in row["step_ms"]))
     return [statistics.mean(sum(r["step_ms"]) for r in rows if r["library"] == key)
             for key in (old, new)]
+
+
+def sparse_controls(dense, solo, pair):
+    require(len(solo) == 6 and len(dense) == 4 and len(pair) == 6)
+    require([r["library"] for r in solo] == [r["library"] for r in pair])
+    require([r["library"] for r in dense] == [r["library"] for r in pair[1:-1]])
+    require(all(r.get("fit") and r["cpu_experts"] == 19 and r["context"] == 4096 for r in solo))
+    require(all(not r.get("sparse") for r in dense))
+    return verify_transfer(dense), verify_solo(solo)
 
 
 def read(gpu, warm=False):
@@ -244,6 +325,13 @@ if __name__ == "__main__":
     print(4090, "expert cache, first-token and reply times ms", verify_solo(records("solo-fit-4090")))
     print(4070, "reference render, mid-render reply, interrupted render ms", verify_render(records("render-4070")))
     print(4070, "single, four threads, launch ns", verify_dispatch(records("dispatch-4070")))
+    linux = records("sparse-solo-4070")
+    check_sparse_pressure(records("sparse-pressure-4070"), linux[1]["library"])
+    print(4070, "sparse control, first-token and reply times ms", verify_solo(linux))
+    print(4090, "dense switch ms, solo first-token and reply ms",
+          sparse_controls(records("sparse-dense-4090"), records("sparse-solo-4090"), records("sparse-4090")))
+    print(4090, "mixed, library, parked GiB, prime, alternating, simultaneous ms",
+          verify_sparse(records("sparse-4090"), records("mixed-4090"), records("sparse-pressure-4090")))
     print(4090, "mean four turns ms", verify_transfer(records("transfer-4090")))
     for gpu in (4090, 4070):
         print(gpu, "eight pairs after growth ms", verify_recovery(records(f"recovery-{gpu}")))

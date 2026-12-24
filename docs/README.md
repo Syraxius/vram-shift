@@ -14,6 +14,7 @@
 | Check whether two jobs finish sooner together | [Measured concurrency](experiments/33-concurrent.md) and [pair commands](cli.md#measured-concurrent-execution) |
 | Pick CPU cores for inference | [Preview the cache layout launcher and test it on your workload](oversize.md#tune-cpu-offload) |
 | Tune CPU offload for GPU inference | [Compare worker counts and CPU cache layouts](experiments/31-inference-scaling.md) |
+| Compare two long-context models | [Sparse snapshots and verified handoffs](experiments/40-sparse.md) |
 | Check inference speed and memory savings | [Qwen4 on Basalt with compact allocations](experiments/30-inference.md) |
 | Reduce overhead for many small CUDA allocations | [Compact mode, benchmarks and compatibility limits](experiments/29-compact.md) |
 | Tune a model larger than VRAM | [Compare settings for any model, tune expert placement and test GPU handoffs](oversize.md) |

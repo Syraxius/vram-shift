@@ -85,7 +85,7 @@
      "evidence":["docs/experiments/36-windows-laptop.md","evidence/windows-4070.json","workflows/wan-4070.json","tools/replay_release.py"]},
     {"id":"linux-automatic-sharing","os":"linux","gpu":"RTX 4070 Laptop 8 GiB","status":"pilot",
      "supports":["automatic CUDA registration","pre-login user service with lingering","non-root system service with vramshift-run","Bash SSH opt-in","live switching between two llama.cpp servers","Qwen3 4B reply during a ComfyUI Wan 2.1 1.3B render","same job resumed with nine matching frames"],
-     "limits":["source build after alpha.4","Mint 22.3 x86-64 and driver 595.112.07","one visible GPU","supported public compute calls","9 frames at 320x192"],
+     "limits":["alpha.5 automatic sharing","Mint 22.3 x86-64 and driver 595.112.07","one visible GPU","supported public compute calls","9 frames at 320x192"],
      "evidence":["evidence/linux-automatic-4070.json","evidence/linux-headless-4070.json","experiment/auto_headless.py","experiment/auto_render.py","experiment/auto_smoke.py","docs/verification.md"]},
     {"id":"linux-managed-memory","os":"linux","gpu":"RTX 4070 Laptop 8 GiB","status":"pilot",
      "supports":["llama.cpp b13533 with Qwen3 4B","ComfyUI interruptions during Qwen Image 2.1 and Wan 2.1 1.3B"],

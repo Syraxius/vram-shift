@@ -208,8 +208,8 @@ class Setup
             }
             var choice = install ? DialogResult.Yes : remove ? DialogResult.No :
 #if BUNDLED
-                MessageBox.Show("Install VRAMShift Unified Memory for this user?\n\n" +
-                "Close VRAMShift and its apps first. Your settings and models will be kept.\n\n" +
+                MessageBox.Show("Install and open VRAMShift Unified Memory for this user?\n\n" +
+                "Finish GPU jobs and quit VRAMShift first. Your settings and models will be kept.\n\n" +
                 "On first launch, VRAMShift checks your GPU before turning on sharing. If you turned sharing off, it stays off.",
                 "Install VRAMShift Unified Memory", MessageBoxButtons.OKCancel, MessageBoxIcon.Information);
             if (choice == DialogResult.OK) choice = DialogResult.Yes;
@@ -227,7 +227,23 @@ class Setup
             {
                 Install(folder);
                 PublishShortcut(folder, shortcut, Path.Combine(programs, "VRAMShift Preview.lnk"));
-                if (!silent) MessageBox.Show("Open VRAMShift Unified Memory Preview from Start to check your GPU.");
+                if (!silent)
+                {
+                    // Launch only the installed, verified desktop. Automated installs
+                    // stay silent so headless clients can run their own idle check.
+                    try
+                    {
+                        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo {
+                            FileName = Path.Combine(folder, "VRAMShift.exe"),
+                            WorkingDirectory = folder,
+                            UseShellExecute = false
+                        });
+                    }
+                    catch (Exception)
+                    {
+                        MessageBox.Show("Installation complete. Open VRAMShift Unified Memory Preview from Start to check your GPU.");
+                    }
+                }
             }
             else if (Directory.Exists(folder))
             {

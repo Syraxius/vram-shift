@@ -4,6 +4,7 @@ use catalog::{binding, get, normalize, port, revision, validate, App};
 pub const HELP: &str = "vramshiftctl — VRAMShift Unified Memory local JSON controls
   status
   auto status
+  auto setup
   auto enable [--session]
   auto disable
   auto ssh enable|disable (Linux, current user's Bash only)

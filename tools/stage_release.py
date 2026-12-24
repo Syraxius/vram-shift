@@ -11,7 +11,7 @@ if __package__:
 else:
     import prepare_kit as kit
 
-TAG = "v0.1.0-alpha.4"
+TAG = "v0.1.0-alpha.5"
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = set(kit.NAMES.values()) | set(kit.INSTALLERS.values())
 
@@ -20,29 +20,26 @@ def release_notes(revision, number, builds):
     base = f"https://github.com/{kit.REPO}"
     tree = f"{base}/blob/{revision}"
     notes = [
-        "## Fit a bigger model and keep another app ready",
+        "## Keep your local LLM available while ComfyUI renders",
         "",
-        "Plan how much of a model to keep on the GPU, spread CPU work across caches and check "
-        "whether your two apps finish sooner together. These controls are opt-in.",
+        "Open your apps as usual. Automatic sharing works at the CUDA layer on supported NVIDIA setups. "
+        "No saved app list, API proxy or changes to your model files.",
         "",
-        "- Use `vramshiftctl tune capacity` to budget for a second app and `tune cpus` to plan a CPU layout.",
-        "- Compare two rounds of real requests with `tune pair`. Set optional wait and background time limits. "
-        "A measured launch still has to pass the live GPU memory check.",
-        "- Windows adds compact allocations for supported profiles. Linux custom checkpoints skip zero pages inside mixed tiles.",
+        "- Windows Setup opens the desktop. On Linux open VRAMShift from Applications. "
+        "The first successful GPU check turns on sharing unless you previously chose Off.",
+        "- Reopen Windows launchers or sign out and back in on Linux. "
+        "Use Applications to see active processes, set priorities, exclude an executable or turn sharing off.",
+        "- Agents can run `vramshiftctl auto setup` on an idle GPU, then `auto status`.",
         "",
-        f"[Measured results]({tree}/docs/experiments/34-planning.md) · [Controller guide]({tree}/docs/cli.md#plan-a-shared-launch) · "
-        f"[Install or upgrade]({tree}/docs/install.md) · [Changes since alpha.3]({base}/compare/v0.1.0-alpha.3...{TAG})",
+        f"[Setup and rollback]({tree}/docs/install.md) · [Agent setup]({tree}/skills/vramshift-setup/SKILL.md) · "
+        f"[GPU checks]({tree}/docs/verification.md) · [Changes since alpha.4]({base}/compare/v0.1.0-alpha.4...{TAG})",
         "",
-        f"[See the local agent run]({tree}/docs/local-agent.md#one-job-two-wake-ups) · "
-        f"[Check your setup]({tree}/docs/choosing.md) · [JSON CLI]({tree}/docs/cli.md)",
+        "Experimental prerelease. Before upgrading an automatic build, finish work, turn off sharing and quit the tray. "
+        "Re-enable it after the new GPU check. Existing processes keep their original settings. "
+        "Allow host RAM for transfers. Driver or hardware failures can lose in-flight work.",
         "",
-        "Finish active jobs and close the tray before upgrading. This experimental preview requires fresh app launches, sufficient host RAM and a "
-        "supported workload. Windows can interrupt selected renders. On Linux, enable interruption on the ComfyUI row for tested llama.cpp pairs. "
-        "Wan pixels can vary with free VRAM. A driver or supervisor failure can lose work.",
-        "",
-        f"[Setup and verification]({tree}/docs/agents.md#check-a-package) · "
-        f"[Compatibility]({tree}/compatibility.json) · [Hardware evidence]({tree}/docs/qualification.md) · "
-        f"[Rollback]({tree}/docs/release.md)",
+        f"[Compatibility]({tree}/compatibility.json) · [Performance and capacity]({tree}/docs/experiments/52-agent-render.md) · "
+        f"[CLI]({tree}/docs/cli.md) · [Release verification]({tree}/docs/agents.md#check-a-package)",
         "",
         f"Source [`{revision}`]({base}/tree/{revision}) · [Build {number}]({base}/actions/runs/{number})",
         "",

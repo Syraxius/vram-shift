@@ -1,5 +1,13 @@
 # Changes
 
+## [0.1.0-alpha.5](https://github.com/Syraxius/vramshift-unified-memory/releases/tag/v0.1.0-alpha.5) · automatic CUDA sharing
+
+- Launch supported CUDA apps from their own shortcuts or terminals. The desktop shows live processes, priority rules and exclusions. No saved app list is required.
+- Windows Setup opens the desktop after interactive installation. The first successful GPU check enables sharing by default. A saved Off choice survives restarts. Agents can use `vramshiftctl auto setup` and `auto status`.
+- Added native Linux process switching, optional Bash SSH and systemd support, and [early admission of compatible CUDA pairs](docs/experiments/50-arrival.md).
+- Deferred Windows host snapshots until demand, skipped zero regions and verified restores. Added [controls with a local LLM during video generation](docs/experiments/52-agent-render.md).
+- The older catalog remains available from the CLI. [Review the upgrade steps](docs/install.md#automatic-sharing) before replacing an active installation.
+
 ## [0.1.0-alpha.4](https://github.com/Syraxius/vramshift-unified-memory/releases/tag/v0.1.0-alpha.4) · workload planning
 
 - Plan a model split with `tune capacity` and reserve room for a second workload. Inspect local GGUF or safetensors headers without reading weights.

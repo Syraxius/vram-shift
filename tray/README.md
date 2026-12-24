@@ -4,7 +4,7 @@ Open **VRAMShift Unified Memory** from the installed shortcut, or run `VRAMShift
 
 ## Automatic GPU sharing
 
-**Source builds after alpha.4.** On first launch, [Diagnostics](#check-gpu-sharing) runs a GPU check. Once it passes, automatic sharing turns on by default. Start your CUDA programs from your usual editor, terminal or shortcuts. Restart existing apps to include them. There’s no saved app list to set up. After a successful check, reopening the tray always takes you to **Applications**. Processes appear when they use CUDA and disappear when they exit. **Activity** keeps the last 32 changes observed while the tray is open. The desktop shows process names, PIDs, current GPU turns and Windows tracked memory. You can close or quit the tray. The switch and optional rules persist.
+**Alpha.5.** On first launch, [Diagnostics](#check-gpu-sharing) runs a GPU check. Once it passes, automatic sharing turns on by default. Start your CUDA programs from your usual editor, terminal or shortcuts. Restart existing apps to include them. There’s no saved app list to set up. After a successful check, reopening the tray always takes you to **Applications**. Processes appear when they use CUDA and disappear when they exit. **Activity** keeps the last 32 changes observed while the tray is open. The desktop shows process names, PIDs, current GPU turns and Windows tracked memory. You can close or quit the tray. The switch and optional rules persist.
 
 ![Automatic GPU sharing showing three CUDA processes and an optional priority rule](../docs/media/automatic.png)
 

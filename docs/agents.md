@@ -93,7 +93,7 @@ $plan.result.changes
 
 On Linux use `./vramshiftctl` with the same arguments. The helper prints one JSON object. On failure it exits nonzero with an `error`. Read `result` only after success. Standard status omits environment values, arguments, working folders and stop tokens.
 
-For source kits offering `auto status`, follow [automatic sharing](../tray/README.md#automatic-gpu-sharing) before using catalog commands. On Linux, verify [session inheritance](linux.md#automatic-sharing), `live_swapping` and the expected process IDs. During a handoff look for an increasing turn count on the same processes. A resident workload may need to finish first. The [Linux test record](../evidence/linux-automatic-4070.json) covers two persistent llama.cpp servers and a local LLM answering during a video render.
+For kits offering `auto status`, follow [automatic sharing](../tray/README.md#automatic-gpu-sharing) before using catalog commands. On Linux, verify [session inheritance](linux.md#automatic-sharing), `live_swapping` and the expected process IDs. During a handoff look for an increasing turn count on the same processes. A resident workload may need to finish first. The [Linux test record](../evidence/linux-automatic-4070.json) covers two persistent llama.cpp servers and a local LLM answering during a video render.
 
 Create a private JSON file outside the checkout. This example assumes two **existing** installations. Substitute real paths, models and supported launch flags. On Windows use absolute paths such as `C:/AI/llama/llama-server.exe` or `C:/AI/ComfyUI/.venv/Scripts/python.exe`. Keep the working directory separate from the interpreter location.
 

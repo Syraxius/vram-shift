@@ -8,21 +8,21 @@ Choose a package for your machine. The installers include VRAMShift and its comm
 | [Debian, Ubuntu or Mint x64](#linux) | `vramshift-linux-amd64.deb` | System applications |
 | [Portable](agents.md#check-a-package) | Windows ZIP or Linux tarball | A folder you choose |
 
-[Download alpha.4](https://github.com/Syraxius/vramshift-unified-memory/releases/tag/v0.1.0-alpha.4) or let the [setup agent](agents.md) fetch the package for your platform. Use [development builds](#verify-a-development-download) for changes newer than the prerelease.
+[Download alpha.5](https://github.com/Syraxius/vramshift-unified-memory/releases/tag/v0.1.0-alpha.5) or let the [setup agent](agents.md) fetch the package for your platform. Use [development builds](#verify-a-development-download) for changes newer than the prerelease.
 
 ## Verify a release download
 
 To download and verify an installer in one step, use Git, Python 3.10+ and an authenticated GitHub CLI. Run these commands in PowerShell or Bash, using `python3` on Linux. Start in a directory where the checkout and download folders do not already exist.
 
 ~~~sh
-git clone --branch v0.1.0-alpha.4 --depth 1 https://github.com/Syraxius/vramshift-unified-memory.git
+git clone --branch v0.1.0-alpha.5 --depth 1 https://github.com/Syraxius/vramshift-unified-memory.git
 cd vramshift-unified-memory
-python tools/prepare_kit.py ../VRAMShift-download --release v0.1.0-alpha.4 --revision "$(git rev-parse HEAD)" --installer
+python tools/prepare_kit.py ../VRAMShift-download --release v0.1.0-alpha.5 --revision "$(git rev-parse HEAD)" --installer
 ~~~
 
 Check that the command exits successfully and returns `github_attestation_verified: true` before opening the installer it downloaded. Omit `--installer` to verify and extract the portable kit instead. The helper checks the published tag, SHA-256 checksum and GitHub build provenance. [Verification details](agents.md#check-a-package)
 
-## Automatic mode in source builds
+## Automatic sharing
 
 The installer leaves your account settings alone. Open the desktop from its permanent location with the GPU idle. [Diagnostics](../tray/README.md#check-gpu-sharing) runs first. Once all five steps pass, [automatic GPU sharing](../tray/README.md#automatic-gpu-sharing) turns on by default for this account. If the check fails, the other tabs stay locked until a successful retry. An explicit **Off** choice is preserved. Check for an existing profiler if sharing stays off after a pass.
 
@@ -30,9 +30,9 @@ Restart existing CUDA apps and their launchers on Windows. On Linux, [sign out a
 
 ## Windows
 
-Open **VRAMShift-Setup-x64.exe**, confirm the per-user installation and open **VRAMShift Unified Memory Preview** from Start. You need WebView2. The installer checks the embedded files, installs a versioned copy and updates the shortcut. Windows builds currently lack an Authenticode publisher signature. Verify GitHub provenance before opening a public download.
+Open **VRAMShift-Setup-x64.exe**, confirm the per-user installation and let Setup open the desktop. You can reopen **VRAMShift Unified Memory Preview** from Start. You need WebView2. The installer checks the embedded files, installs a versioned copy and updates the shortcut. Windows builds currently lack an Authenticode publisher signature. Verify GitHub provenance before opening a public download.
 
-The unattended form waits for the installer without opening the tray.
+The unattended form waits for the installer without opening the tray. On an idle machine, run `vramshiftctl.exe auto setup` from the installed directory to perform the same first-use check and enable sharing. A saved Off choice is preserved.
 
 ~~~powershell
 $setup = Start-Process -FilePath .\VRAMShift-Setup-x64.exe -ArgumentList '--install' -WindowStyle Hidden -Wait -PassThru

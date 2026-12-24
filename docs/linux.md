@@ -2,7 +2,7 @@
 
 ## Automatic sharing
 
-**Source builds after alpha.4** can switch between already running CUDA applications. Use a trusted kit in a stable location on native x86-64 Linux. Leave the GPU idle for the first check. Open **VRAMShift** and wait for all five steps to pass, or follow the [headless setup](#ssh-and-boot-services). Automatic sharing turns on unless you previously opted out.
+**Alpha.5** can switch between already running CUDA applications. Use a trusted kit in a stable location on native x86-64 Linux. Leave the GPU idle for the first check. Open **VRAMShift** and wait for all five steps to pass, or follow the [headless setup](#ssh-and-boot-services). Automatic sharing turns on unless you previously opted out.
 
 1. For desktop apps, sign out and back in. Open your apps normally. Check **Applications** or run `./vramshiftctl auto status`. Set a higher priority by executable name before launching your LLM if you want longer turns.
 2. With one server idle, send a request to the other. A successful handoff shows **In system RAM** for the first server. Its next request should increase the GPU turn count without changing its PID.
@@ -57,7 +57,7 @@ Use a native x86-64 Linux desktop with a working NVIDIA driver, GTK 3, WebKitGTK
 
 Run `./VRAMShift` in the extracted directory or `./install` to create a per-user Applications shortcut. Reopen the launcher to show the window on desktops without a tray indicator. Exit the launcher and stop the test apps before changing versions. Run `./install rollback` to return to the previous version or `./install unlink` to remove the menu entry. The version folders remain under ~/.local/share/vramshift by default. Catalog and diagnostics stay in ~/.config/vramshift.
 
-For the released alpha.4 desktop, click **Add app** for each server. Choose its actual executable and working folder. Use your own absolute paths and unused loopback ports. A minimal pair follows.
+For the older alpha.4 desktop, click **Add app** for each server. Choose its actual executable and working folder. Use your own absolute paths and unused loopback ports. A minimal pair follows.
 
 | Integration | Executable | Example arguments |
 | --- | --- | --- |

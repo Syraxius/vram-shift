@@ -22,7 +22,8 @@ Run these after the executable above. Each operation returns one JSON object on 
 | Command | Effect |
 | --- | --- |
 | `status` | List IDs, names, priorities, configured ports, device readings, live instances and recent transfers. |
-| `auto status` | Read the [automatic CUDA session](../tray/README.md#automatic-gpu-sharing), active processes, switch and rules. `live_swapping` describes kit support. Check each process’s `state` and `turns` for actual handoffs. Source build after alpha.4. |
+| `auto setup` | First use on an idle GPU. Run the five checks or reuse a matching pass. Enable automatic sharing only if the account has no saved preference. Read `result.gpu_check.status` and `result.automatic` for the outcome. An earlier failed check requires an explicit `check-gpu` retry. |
+| `auto status` | Read the [automatic CUDA session](../tray/README.md#automatic-gpu-sharing), active processes, switch and rules. `live_swapping` describes kit support. Check each process’s `state` and `turns` for actual handoffs. Alpha.5. |
 | `auto enable` | Turn sharing back on for this account after a successful `check-gpu`. First desktop launch enables it by default after a pass. An explicit Off persists. |
 | `auto disable` | Stop enrolling new processes and remove VRAMShift’s own login setting. Running clients finish normally. |
 | `auto ssh enable` or `auto ssh disable` | Linux Bash only. Add or remove the SSH block in the current user's existing `~/.bashrc`. Requires persistent live sharing to enable. See [SSH and boot services](linux.md#ssh-and-boot-services). |
@@ -69,7 +70,7 @@ For the [native Linux managed-memory pilot](linux.md#cuda-unified-memory-for-lla
 
 ### Compare memory layouts and run more than two apps
 
-**Source builds after alpha.4.** The two steps below are independent. Start with `tune balance` to find a combination that can stay resident. If the apps cannot all stay resident, use lanes to limit which apps swap with each other. [Hardware examples and replay](experiments/37-lanes.md)
+**Alpha.5.** The two steps below are independent. Start with `tune balance` to find a combination that can stay resident. If the apps cannot all stay resident, use lanes to limit which apps swap with each other. [Hardware examples and replay](experiments/37-lanes.md)
 
 #### Compare measured settings
 

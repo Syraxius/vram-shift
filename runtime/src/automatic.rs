@@ -589,10 +589,35 @@ pub fn status() -> Result<V> {
     )
 }
 
+// Share the desktop's first-use path with unattended installs. Neither the
+// preflight nor the returned status can authorize activation. complete_setup
+// checks the matching receipt and re-reads user intent under both locks.
+fn preflight(current: &V) -> Result<()> {
+    ensure!(
+        current["enabled"] == false || current["this_install"] == true,
+        "Another kit is active. Finish its jobs and turn off that kit before switching."
+    );
+    ensure!(
+        current["apps"].as_array().is_some_and(Vec::is_empty),
+        "Let the active CUDA apps finish before setup."
+    );
+    Ok(())
+}
+
+fn setup(inherited: Option<&str>) -> Result<V> {
+    preflight(&status()?)?;
+    let receipt = diagnostics::run(true)?;
+    let automatic = complete_setup(inherited)?;
+    Ok(json!({"gpu_check":receipt,"automatic":automatic}))
+}
+
 pub fn run(args: &[String], inherited: Option<&str>) -> Result<V> {
     let words = args.iter().map(String::as_str).collect::<Vec<_>>();
     if words == ["status"] {
         return status();
+    }
+    if words == ["setup"] {
+        return setup(inherited);
     }
     let _check = if words == ["enable"] {
         let guard = lock("requests.lock")?;
@@ -613,7 +638,7 @@ pub fn run(args: &[String], inherited: Option<&str>) -> Result<V> {
         ["ssh",mode @ ("enable"|"disable")] => return ssh_session::configure(&dir,&lib,*mode=="enable"),
         ["disable"] => change(&dir,&lib,"disable",inherited)?,
         ["rule",name,value]=>update_rule(&dir,name,value)?,
-        _=>bail!("Expected auto status, enable [--session], disable or rule PROGRAM exclude|low|normal|high|default.")
+        _=>bail!("Expected auto status, setup, enable [--session], disable or rule PROGRAM exclude|low|normal|high|default.")
     }
     let mut result = status()?;
     if words == ["enable", "--session"] {
@@ -629,6 +654,23 @@ pub fn run(args: &[String], inherited: Option<&str>) -> Result<V> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn setup_leaves_live_processes_and_other_installations_alone() {
+        for (enabled, ours, apps, ok) in [
+            (false, false, json!([]), true),
+            (true, true, json!([]), true),
+            (true, false, json!([]), false),
+            (true, true, json!([{"pid": 42}]), false),
+            (false, false, json!([{"pid": 42}]), false),
+            (true, true, V::Null, false),
+        ] {
+            assert_eq!(
+                preflight(&json!({"enabled":enabled,"this_install":ours,"apps":apps})).is_ok(),
+                ok
+            );
+        }
+    }
 
     #[test]
     fn rules_never_accept_paths_or_forged_lines() {

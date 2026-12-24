@@ -15,6 +15,10 @@ Updated 24 December 2026. Start with an oversized model, then measure the time t
 
 - [Experiment 37](experiments/37-lanes.md) compares the released scheduler and a source build on both GPUs. The most useful change was keeping one grant live while two servers switch. For eligible profiles the planner can also find settings that avoid a transfer altogether. The fastest manual settings beat the solo-time estimate’s choice on the 4090. Preserve those direct controls. [Replay and export studies](../tools/replay_lanes.py)
 
+### Integer kernels on real model weights
+
+[Quantized block arithmetic](experiments/42-affine.md) took 8.8% less time on the 4090 and 29.6% less on the 4070 Laptop for one repeatedly used matrix, including one conversion over 128 serial calls. The original layout won when streaming eight matrices with one input. At eight ready inputs, grouping produced most of the throughput improvement. Reordering and signed digits together saved another 1.6% and 16.1% against the grouped control. These are isolated integer kernel timings. Keep them separate from application results.
+
 ### Single-model transfer research
 
 [Pricing request splits](experiments/41-routes.md) cut the command count from 75,204 to 44,274 across 18 Qwen3.5 35B replies compared with ranking pages by bytes alone. The resulting 43.54 s was within 1% of direct pinned copies at 43.91 s. The cache needs nearly 4 GiB and an immutable input. Keep direct transfers as the default.

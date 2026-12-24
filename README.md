@@ -5,15 +5,15 @@
 <p align="center">
   <a href="https://github.com/Syraxius/vramshift-unified-memory/releases/tag/v0.1.0-alpha.5"><img src="https://img.shields.io/badge/alpha.5-087f70" alt="Download alpha.5"></a>
   <a href="https://github.com/Syraxius/vramshift-unified-memory/actions/workflows/check.yml?query=branch%3Amain"><img src="https://img.shields.io/github/actions/workflow/status/Syraxius/vramshift-unified-memory/check.yml?branch=main&amp;label=tests" alt="Builds and tests"></a>
-  <a href="runtime/"><img src="https://img.shields.io/badge/Rust_controller-b94728?logo=rust&amp;logoColor=white" alt="Rust controller"></a>
-  <a href="docs/verification.md#what-lean-verifies"><img src="https://img.shields.io/badge/Lean_4_proofs-405db8" alt="Policy proofs in Lean 4"></a>
+  <a href="runtime/"><img src="https://img.shields.io/badge/Rust-b94728?logo=rust&amp;logoColor=white" alt="Rust controller"></a>
+  <a href="docs/verification.md#what-lean-verifies"><img src="https://img.shields.io/badge/Lean_proofs-405db8" alt="Policy proofs in Lean 4"></a>
 </p>
 
 **Keep your local LLM running while ComfyUI renders, even when the models only fit one at a time.** VRAMShift lets you oversubscribe VRAM on Windows and Linux. It works at the CUDA layer, moving data between GPU memory and system RAM so [supported apps](#will-it-work-on-my-gpu) can take turns without restarting.
 
-Open llama.cpp, Basalt and ComfyUI as usual. No manual model swaps, launcher profiles or API proxy.
+Open llama.cpp, Basalt and ComfyUI as usual. No manual model swaps, launcher profiles or API proxy. [Test your GPU without installing](docs/automatic.md#try-without-changing-login-settings)
 
-**[Windows](https://github.com/Syraxius/vramshift-unified-memory/releases/download/v0.1.0-alpha.5/VRAMShift-Setup-x64.exe)** · **[Linux .deb](https://github.com/Syraxius/vramshift-unified-memory/releases/download/v0.1.0-alpha.5/vramshift-linux-amd64.deb)** · **[Agent setup](#setup-with-an-agent)** · [Try it first](docs/automatic.md#try-without-changing-login-settings)
+**[Windows .exe](https://github.com/Syraxius/vramshift-unified-memory/releases/download/v0.1.0-alpha.5/VRAMShift-Setup-x64.exe)** · **[Linux .deb](https://github.com/Syraxius/vramshift-unified-memory/releases/download/v0.1.0-alpha.5/vramshift-linux-amd64.deb)** · **[AI setup](#setup-with-an-agent)**
 
 > “Generate a hot air balloon over a lake. Check the image, then turn it into a video.”
 

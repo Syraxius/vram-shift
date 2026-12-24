@@ -135,14 +135,23 @@ def test(kit, work):
             alive()
         # Simulate a profile that cannot accept atomic status updates.
         # The active supervisor still owns both workers while it retries.
+        sequence = snapshot()["recovery"]["sequence"]
         state.rename(work / "previous")
         state.mkdir()
         post(b"{")
-        time.sleep(.30)
+        # On Windows atomic replacement retries permission errors ten times.
+        # A 20 ms sleep can span two scheduler ticks. Keep the directory in
+        # place beyond the whole retry window, including on busy CI runners.
+        time.sleep(1.25 if win else .30)
         assert guardian.poll() is None
         state.rmdir()
         wait(state.is_file)
-        wait(lambda: any(e["code"]=="status_recovered" for e in snapshot()["recovery"]["events"]))
+        def storage_recovered():
+            events = [e["code"] for e in snapshot()["recovery"]["events"]
+                      if e["sequence"] > sequence and e["scope"] == "storage"]
+            return events[-2:] == ["status_unavailable", "status_recovered"]
+
+        wait(storage_recovered)
         alive()
         # A committed action returns its original result even with no reply file.
         reply.unlink()

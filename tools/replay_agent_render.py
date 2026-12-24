@@ -121,6 +121,57 @@ def compare(rows, worker, refs):
     return results, (same, matches([g["replies"] for g in live], refs))
 
 
+def windows_followup(rows):
+    """Check the whole six-launch comparison before aggregating either side."""
+    from statistics import median
+
+    worker = ACTIVE[4090]
+    order = (worker, "native", "native", worker, worker, "native")
+    require(len(rows) == len(order))
+    direct = rows[1]
+    rgb = direct["renders"][0]["rgb"]
+    control = direct["replies"][0]["digest"]
+    output = direct["agents"]["reference"][0]["digest"]
+    for digest in (rgb, control, output):
+        require(len(digest) == 64 and bytes.fromhex(digest).hex() == digest)
+    groups = {"direct": [], "automatic": []}
+    for r, expected in zip(rows, order):
+        native = expected == "native"
+        require(r["library"] == expected and r["windows_static"] is True)
+        require(r["priority"] == ("direct" if native else "high"))
+        require(len(r["renders"]) == 2 and len(r["replies"]) == 3)
+        ref, job = r["renders"]
+        require(ref["step"] is None and job["step"] == 6)
+        require(all(t["frames"] == 9 and t["rgb"] == rgb for t in r["renders"]))
+        require(all(t["tokens"] == 16 and t["digest"] == control for t in r["replies"]))
+        require(all(0 < t["ms"] < 540000 for t in r["renders"] + r["replies"]))
+        task = r["agents"]
+        require(task["mode"] == "single" and task["slots"] == 1 and task["slot_context"] == 131072)
+        for key in ("reference", "replies"):
+            require(len(task[key]) == 1)
+            answer = task[key][0]
+            check_reply(answer, 197)
+            require(answer["task"] == answer["server"] == answer["offset"] == 0)
+            require(answer["digest"] == output)
+        live = task["replies"][0]
+        require(task["in_progress"] is True and task["ms"] == live["total_ms"])
+        require(0 < task["start_ms"] < task["start_ms"] + task["ms"] < job["ms"])
+        if native:
+            require(ref["turns"] == task["before"] == task["after"] == job["turns"] == r["final"] == [])
+        else:
+            require(ref["turns"] == [1, 1] and task["before"] == [2, 2])
+            llm, video = task["after"]
+            require(llm > 2 and video >= 2 and job["turns"][1] > 2)
+            require(job["turns"][0] >= llm and job["turns"][1] >= video)
+            require(r["final"][0] > job["turns"][0] and r["final"][1] == job["turns"][1])
+        groups["direct" if native else "automatic"].append((live["ttft_ms"], task["ms"], job["ms"]))
+    metrics = ("first_token_ms", "answer_ms", "both_ms")
+    return {"launches_per_method": len(rows) // 2,
+            "method": "docs/experiments/53-windows-followup.md",
+            "scope": "Development worker, Muse Glimmer 1.5 30B, 131072 context, Wan 2.1 14B, 9 frames",
+            "median": {name: dict(zip(metrics, map(median, zip(*times)))) for name, times in groups.items()}}
+
+
 if __name__ == "__main__":
     print("Means in ms · solo group, first token, first reply, all replies, initial render, both jobs")
     refs, solo = calibration(records("agent-repeat-4070"))

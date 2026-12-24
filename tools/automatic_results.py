@@ -1,5 +1,5 @@
 """Human and machine reports share the same validated observations."""
-from tools.replay_agent_render import calibration, compare, large_context
+from tools.replay_agent_render import calibration, compare, large_context, windows_followup
 from tools.replay_arrival import ACTIVE, compare as arrival
 from tools.replay_automatic import records
 
@@ -42,4 +42,5 @@ def replay():
                                 "automatic": repeated[ACTIVE[4070][:8]][0]},
         "method": "docs/experiments/52-agent-render.md",
     }
+    result["windows"]["followup"] = windows_followup(records("muse-followup-4090"))
     return result

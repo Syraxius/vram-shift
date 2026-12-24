@@ -34,6 +34,14 @@ Use a trusted workload you already run. Keep existing ports, prompts, arguments 
 
 The [catalog checker](test-your-stack.md#separate-catalog-tests) is a separate tool for explicitly saved launch profiles. Automatic sharing works without it.
 
+## Windows ComfyUI
+
+If your local LLM keeps waiting and **Applications** shows ComfyUI as **Stays resident**, check the ComfyUI startup log. On Windows, the PyTorch async allocator can allocate memory that the CUDA worker cannot safely park. Registration by itself does not prove a live handoff.
+
+1. If the log shows `cudaMallocAsync`, finish your current job. On a ComfyUI build that accepts it, add `--disable-cuda-malloc` to **that ComfyUI launch only**. Restart the server. The log should show `native`. Keep a copy of the original command.
+2. [Verify a handoff](#verify-your-apps). A Python virtual environment can start a child process. Check the PID of the Python process using CUDA. An agent should match the process tree to its launch, since other Python jobs can be active.
+3. To undo the change, remove the flag and relaunch ComfyUI. Avoid changing global PyTorch settings. Custom nodes and other CUDA operations can still require residency.
+
 ## Try without changing login settings
 
 For an isolated test on an idle GPU, use the [verified portable archive](agents.md#check-a-package) with the matching source checkout. With assertions enabled, run the following from the checkout using Python 3.10+ and the controller in the verified kit. Substitute the Windows path to `vramshiftctl.exe` on Windows.

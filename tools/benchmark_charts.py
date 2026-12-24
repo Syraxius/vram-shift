@@ -68,12 +68,41 @@ def automatic_video(_):
         elements += [label(left+(start+replies/2)*scale, y+23, seconds(replies), 17,
                            "#0d2032", "middle", 700),
                      label(870, y+23, seconds(total), 20, WHITE, "end", 700)]
-    summary = f"Average time to four replies · {seconds(group)}     To all replies and video · {seconds(full)}"
+    summary = f"Average · Four replies in {seconds(group)}  /  Video and replies in {seconds(full)}"
     elements += [label(30, 313, summary, 20, MINT, weight=700),
                  label(30, 345, "Direct launch ran out of VRAM before sampling. Both runs above used VRAMShift.", 17)]
     return figure("One video and four coding requests on an 8 GB GPU",
                   summary + " Each run starts when the video is submitted. Direct controls failed before sampling.",
                   368, elements)
+
+
+def windows_followup_chart(_):
+    from tools.replay_agent_render import windows_followup
+    from tools.replay_automatic import records
+
+    data = windows_followup(records("muse-followup-4090"))
+    direct, auto = (data["median"][k] for k in ("direct", "automatic"))
+    subtitle = "Windows · RTX 4090 · Muse Glimmer 1.5 30B + Wan 2.1 14B · Three runs per mode"
+    elements = [label(30, 80, subtitle, 18)]
+    desc = [subtitle + "."]
+    for x, title, key in [(30, "128-token answer", "answer_ms"), (468, "Video and answer", "both_ms")]:
+        elements.append(label(x, 132, title, 21, WHITE, weight=700))
+        peak = max(direct[key], auto[key])
+        desc.append(title + ".")
+        for y, title, value, color in [(166, "Direct", direct[key], BLUE),
+                                        (214, "VRAMShift", auto[key], MINT)]:
+            elements += [label(x, y + 7, title, 18, WHITE, weight=600),
+                         bar(x + 112, y - 14, 191 * value / peak, 28, color),
+                         label(x + 396, y + 7, seconds(value), 20, color, "end", 700)]
+            desc.append(f"{title} {seconds(value)}.")
+        if auto[key] < direct[key]:
+            elements.append(label(x, 266, f"{1 - auto[key] / direct[key]:.0%} less time", 21, MINT, weight=700))
+    first = f"First token · {seconds(direct['first_token_ms'])} direct and {seconds(auto['first_token_ms'])} with VRAMShift"
+    elements += [f'<path d="M448 110V272 M30 291H870" stroke="{GRID}"/>',
+                 label(30, 324, first, 18),
+                 label(30, 355, "Medians · Reply timed from the question · Both outputs timed from video submission", 17)]
+    return figure("Can a code review and video finish sooner together?",
+                  " ".join(desc + [first]), 380, elements)
 
 
 def video_reply(_):
@@ -567,7 +596,8 @@ if __name__ == "__main__":
     from tools.replay_release import load
     results = load()
     data = stack_results()
-    for name, draw in (("automatic-video", automatic_video), ("gpu-lanes", lanes), ("workflow-time", elapsed), ("first-token", latency),
+    for name, draw in (("windows-followup", windows_followup_chart),
+                       ("automatic-video", automatic_video), ("gpu-lanes", lanes), ("workflow-time", elapsed), ("first-token", latency),
                        ("video-reply", video_reply), ("unified-memory", unified),
                        ("three-performance", nested), ("cpu-inference", inference),
                        ("concurrent-inference", concurrent), ("linux-planning", planning),

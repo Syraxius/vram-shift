@@ -4,6 +4,7 @@ Start with the [current test report](../qualification.md) for package results. E
 
 | Report | Question |
 | --- | --- |
+| [53 · A Windows code review](53-windows-followup.md) | How quickly can a 30B model answer while a 14B video model is sampling? |
 | [52 · Coding while rendering](52-agent-render.md) | When does one local LLM serving four requests leave too little VRAM for ComfyUI? |
 | [51 · CUDA graph scheduling](51-pacing.md) | Can a brief pause between graph launches help two busy servers finish sooner? |
 | [50 · Immediate requests](50-arrival.md) | Can a returning server share VRAM with a peer that is already busy? |

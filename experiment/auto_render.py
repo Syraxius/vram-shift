@@ -1,4 +1,4 @@
-"""Native Linux handoff test using local Qwen3 4B and Wan 2.1 1.3B weights.
+"""Test a local llama.cpp + Wan 2.1 handoff on Linux (1.3B) or Windows (14B).
 
 Run with the ComfyUI virtual environment's Python on an idle test card.
 Both processes use their normal endpoints. No user login or catalog edits.
@@ -19,6 +19,9 @@ import tempfile
 import time
 import uuid
 
+if os.name == "nt":
+    import psutil
+
 import aiohttp
 from PIL import Image
 
@@ -31,6 +34,17 @@ def free_port():
 
 def stop(p):
     if p.poll() is None:
+        if os.name == "nt":
+            # The virtual environment's launcher owns the Python interpreter.
+            # Only stop descendants of this test's still-live process.
+            try:
+                for child in psutil.Process(p.pid).children(recursive=True):
+                    try:
+                        child.terminate()
+                    except psutil.NoSuchProcess:
+                        pass
+            except psutil.NoSuchProcess:
+                pass
         p.terminate()
         try:
             p.wait(timeout=10)
@@ -42,6 +56,9 @@ def stop(p):
 async def run(args, base, stack, http):
     env = dict(os.environ, XDG_CONFIG_HOME=str(base), PYTHONDONTWRITEBYTECODE="1",
                OMP_NUM_THREADS="3")
+    win = os.name == "nt"
+    if win:
+        env["LOCALAPPDATA"] = str(base)
     env.pop("CUDA_INJECTION64_PATH", None)
 
     def ctl(*words):
@@ -50,24 +67,55 @@ async def run(args, base, stack, http):
 
     if args.native_driver:
         # Keep the CUDA runtime dependencies, remove inherited driver overrides.
-        paths = env.get("LD_LIBRARY_PATH", "").split(os.pathsep)
-        env["LD_LIBRARY_PATH"] = os.pathsep.join(
-            p for p in paths if p and not (Path(p)/"libcuda.so.1").exists())
+        if not win:
+            paths = env.get("LD_LIBRARY_PATH", "").split(os.pathsep)
+            env["LD_LIBRARY_PATH"] = os.pathsep.join(
+                p for p in paths if p and not (Path(p)/"libcuda.so.1").exists())
         gate = "native"
     else:
         launch = ctl("enable", "--session")
-        if not launch.get("driver_dir"):
+        if not win and not launch.get("driver_dir"):
             raise RuntimeError("The kit did not select a live CUDA driver gate")
-        ctl("rule", args.server.resolve().name, "high")
+        if not args.equal_priority:
+            ctl("rule", args.server.resolve().name, "high")
         env["CUDA_INJECTION64_PATH"] = launch["library"]
-        env["LD_LIBRARY_PATH"] = os.pathsep.join(filter(None, (
-            launch["driver_dir"], env.get("LD_LIBRARY_PATH"))))
+        if not win:
+            env["LD_LIBRARY_PATH"] = os.pathsep.join(filter(None, (
+                launch["driver_dir"], env.get("LD_LIBRARY_PATH"))))
         gate = hashlib.sha256(Path(launch["library"]).read_bytes()).hexdigest()
     servers = []
     timings = []
     replies = []
 
+    workers = {}
+
+    def cuda_pid(p, *, verify=False):
+        if not win:
+            return p.pid
+        if p.poll() is not None:
+            raise RuntimeError("Server exited during the test")
+        if not verify and p.pid in workers:
+            return workers[p.pid]
+        # Never attribute an unrelated Python process to a launcher by name.
+        root = psutil.Process(p.pid)
+        matches = []
+        for process in [root, *root.children(recursive=True)]:
+            modules = {Path(m.path) for m in process.memory_maps()}
+            if not any(m.name.lower() == "nvcuda.dll" for m in modules):
+                continue
+            if args.native_driver and (args.native_driver.resolve(strict=True) not in modules
+                                       or any(m.name.lower() == "nvsb-apps.dll" for m in modules)):
+                raise RuntimeError("Unexpected CUDA driver in direct Windows control")
+            matches.append(process.pid)
+        if len(matches) != 1 or workers.setdefault(p.pid, matches[0]) != matches[0]:
+            raise RuntimeError("Missing, replaced or ambiguous GPU worker")
+        return matches[0]
+
     def verify_direct():
+        if win:
+            for p in servers:
+                cuda_pid(p, verify=True)
+            return
         if not args.native_driver:
             return
         for p in servers:
@@ -81,7 +129,10 @@ async def run(args, base, stack, http):
         if args.native_driver:
             return ()
         rows = {r["pid"]: r for r in ctl("status")["apps"]}
-        return tuple(rows[p.pid]["turns"] for p in servers)
+        current = [rows[cuda_pid(p)] for p in servers]
+        if any(row["state"] == "resident" for row in current):
+            raise RuntimeError("A worker must stay resident. Check CUDA allocator compatibility.")
+        return tuple(row["turns"] for row in current)
 
     async def request(url, data=None):
         async with http.request("GET" if data is None else "POST", url, json=data) as reply:
@@ -107,7 +158,7 @@ async def run(args, base, stack, http):
                 await asyncio.sleep(.25)
         raise TimeoutError(f"{name} did not start")
 
-    slots = 4 if args.agents else 1
+    slots = 4 if args.agents in ("serial", "parallel") else 1
     window = args.slot_context
     llm = await start("llama", "/health", [
         args.server, "-m", args.model, "--host", "127.0.0.1", "-c", str(slots * window),
@@ -127,24 +178,34 @@ async def run(args, base, stack, http):
 
     agents = {}
     if args.agents:
-        from auto_fanout import burst, verify_context
+        from auto_fanout import burst, prompt, verify_context
+        from oversize_probe import measure
 
         verify_context(await request(llm+"/props"), slots, window)
         port = int(llm.rsplit(":", 1)[1])
 
         async def group():
+            if args.agents == "single":
+                reply = await asyncio.to_thread(measure, port, prompt(0, 0), 128, slot=0)
+                return [dict(server=0, task=0, offset=0, **reply)]
             return await asyncio.to_thread(burst, [port], 0, args.agents == "serial", slots)
 
         agents.update(mode=args.agents, slots=slots, slot_context=window, reference=await group())
 
     answer = await ask()
+    extra = ["--offline", "--disable-cuda-malloc"] if win else []
+    if args.windows_static:
+        # Run both the direct and automatic controls with these same switches.
+        extra.extend(["--disable-dynamic-vram", "--disable-async-offload", "--disable-pinned-memory"])
+        env["PYTORCH_CUDA_ALLOC_CONF"] = "backend:native"
     comfy = await start("comfy", "/system_stats", [
         sys.executable, args.comfy/"main.py", "--listen", "127.0.0.1",
         "--base-directory", base/"comfy", "--extra-model-paths-config", args.paths,
         "--disable-all-custom-nodes", "--preview-method", "none", "--cache-none",
-        "--disable-auto-launch"])
+        "--disable-auto-launch", *extra])
     graph = json.loads(args.graph.read_bytes())
-    graph["1"]["inputs"]["unet_name"] = "wan2.1_t2v_1.3B_fp16.safetensors"
+    if not win:
+        graph["1"]["inputs"]["unet_name"] = "wan2.1_t2v_1.3B_fp16.safetensors"
     graph["9"]["inputs"].update(length=9, width=320, height=192)
     graph["14"]["inputs"]["steps"] = 24
 
@@ -198,9 +259,9 @@ async def run(args, base, stack, http):
                         else:
                             assert await ask() == answer
                         active = job not in await request(comfy+"/history/"+job)
-                        if args.native_driver and args.agents:
+                        if args.agents:
                             agents.update(in_progress=active)
-                        else:
+                        if not (args.native_driver and args.agents):
                             assert active
                         if args.controller:
                             assert turns()[0] > before[0]
@@ -241,11 +302,16 @@ async def run(args, base, stack, http):
     assert await render(True) == reference
     assert await ask() == answer
     assert all(p.poll() is None for p in servers)
+    if args.agents == "single":
+        assert agents["reference"][0]["digest"] == agents["replies"][0]["digest"]
     verify_direct()
     final = turns()
     print("PASS both PIDs retained, all nine frames and control replies matched", final)
     if args.result:
         record = dict(library=gate, renders=timings, replies=replies, final=final)
+        if win:
+            record.update(windows_static=args.windows_static,
+                          priority="direct" if args.native_driver else "normal" if args.equal_priority else "high")
         if args.agents:
             record["agents"] = agents
         with args.result.open("x", encoding="utf-8") as stream:
@@ -257,21 +323,30 @@ async def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--controller", type=Path)
     mode.add_argument("--native-driver", type=Path,
-                      help="Run directly and verify this system libcuda in both processes.")
+                      help="Verify direct use of this system driver (libcuda.so or nvcuda.dll).")
+    parser.add_argument("--equal-priority", action="store_true", help="Use normal priority for both apps.")
     for name in ("server", "model", "comfy", "paths"):
         parser.add_argument("--"+name, required=True, type=Path)
     parser.add_argument("--graph", type=Path, default=Path(__file__).resolve().parents[1]/"workflows/wan.json")
     parser.add_argument("--result", type=Path, help="Write results or a direct workflow failure to a new JSON file.")
-    parser.add_argument("--agents", choices=("serial", "parallel"),
-                        help="Send four coding prompts at step six through a four-slot server.")
-    parser.add_argument("--slot-context", type=int, choices=(2048, 8192), default=2048)
+    parser.add_argument("--agents", choices=("single", "serial", "parallel"),
+                        help="Send one or four coding requests at step six.")
+    parser.add_argument("--slot-context", type=int, choices=(2048, 8192, 131072), default=2048)
+    parser.add_argument("--windows-static", action="store_true",
+                        help="Test both launch modes with ComfyUI dynamic VRAM, async offload and host pinning off.")
     args = parser.parse_args()
+    if args.windows_static and os.name != "nt":
+        parser.error("Static ComfyUI comparison requires Windows")
     if args.slot_context != 2048 and not args.agents:
-        parser.error("Long contexts require the four-request test")
+        parser.error("Long contexts require a coding request")
+    if args.slot_context == 131072 and args.agents != "single":
+        parser.error("Use one request slot at 131072 context")
     if args.result and args.result.exists():
         parser.error("Choose a new file for the result")
-    if not __debug__ or sys.platform != "linux":
-        parser.error("Run on native Linux with Python assertions enabled")
+    if args.equal_priority and not args.controller:
+        parser.error("Equal priority requires --controller")
+    if not __debug__ or sys.platform not in ("linux", "win32"):
+        parser.error("Use native Linux or Windows with Python assertions enabled")
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=90)) as http:
         with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
             await asyncio.wait_for(run(args, Path(tmp), stack, http), timeout=540)

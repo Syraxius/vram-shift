@@ -5,6 +5,7 @@ Choose the question your machine needs to answer. Each study identifies the hard
 | Decision | What to compare | Evidence |
 | --- | --- | --- |
 | Keep both apps loaded | Direct vs automatic at 2K and 8K context reservations | [Qwen + Wan, 8 GB Linux laptop](experiments/52-agent-render.md) |
+| Finish a reply and a video sooner | Compare first token, full reply and both jobs with the same settings | [Glimmer 30B and Wan 14B on Windows](experiments/53-windows-followup.md) |
 | Keep coding through a long video | Time to a first token, a complete answer and both outputs | [26K-token Rust prompt](experiments/25-coding.md) · [320-trial Windows study](qualification.md#december-23-study) |
 | Orchestrate a multi-step workflow | Time to the final image with three required replies | [Native sleep, llama-swap and two VRAMShift settings](#three-replies-and-one-image) |
 | Choose one inference server or several | Hold the context pool fixed, then compare concurrency and startup separately | [One-server batching](experiments/49-local-agents.md) · [Two-server residency](experiments/50-arrival.md) |

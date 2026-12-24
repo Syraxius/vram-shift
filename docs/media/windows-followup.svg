@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 380" width="900" height="380" role="img">
+<title>Can a code review and video finish sooner together?</title>
+<desc>Windows · RTX 4090 · Muse Glimmer 1.5 30B + Wan 2.1 14B · Three runs per mode. 128-token answer. Direct 12.35 s. VRAMShift 6.44 s. Video and answer. Direct 33.81 s. VRAMShift 29.76 s. First token · 2.20 s direct and 4.13 s with VRAMShift</desc>
+<rect width="900" height="380" rx="18" fill="#0e1e31"/>
+<g font-family="Segoe UI, Arial, Liberation Sans, sans-serif">
+<text x="30" y="46" font-size="25" fill="#f2f7ff" text-anchor="start" font-weight="700">Can a code review and video finish sooner together?</text>
+<text x="30" y="80" font-size="18" fill="#b3c7de" text-anchor="start" font-weight="400">Windows · RTX 4090 · Muse Glimmer 1.5 30B + Wan 2.1 14B · Three runs per mode</text>
+<text x="30" y="132" font-size="21" fill="#f2f7ff" text-anchor="start" font-weight="700">128-token answer</text>
+<text x="30" y="173" font-size="18" fill="#f2f7ff" text-anchor="start" font-weight="600">Direct</text>
+<rect x="142" y="152.00" width="191.00" height="28.00" rx="5" fill="#79b0ff"/>
+<text x="426" y="173" font-size="20" fill="#79b0ff" text-anchor="end" font-weight="700">12.35 s</text>
+<text x="30" y="221" font-size="18" fill="#f2f7ff" text-anchor="start" font-weight="600">VRAMShift</text>
+<rect x="142" y="200.00" width="99.69" height="28.00" rx="5" fill="#58e6ca"/>
+<text x="426" y="221" font-size="20" fill="#58e6ca" text-anchor="end" font-weight="700">6.44 s</text>
+<text x="30" y="266" font-size="21" fill="#58e6ca" text-anchor="start" font-weight="700">48% less time</text>
+<text x="468" y="132" font-size="21" fill="#f2f7ff" text-anchor="start" font-weight="700">Video and answer</text>
+<text x="468" y="173" font-size="18" fill="#f2f7ff" text-anchor="start" font-weight="600">Direct</text>
+<rect x="580" y="152.00" width="191.00" height="28.00" rx="5" fill="#79b0ff"/>
+<text x="864" y="173" font-size="20" fill="#79b0ff" text-anchor="end" font-weight="700">33.81 s</text>
+<text x="468" y="221" font-size="18" fill="#f2f7ff" text-anchor="start" font-weight="600">VRAMShift</text>
+<rect x="580" y="200.00" width="168.09" height="28.00" rx="5" fill="#58e6ca"/>
+<text x="864" y="221" font-size="20" fill="#58e6ca" text-anchor="end" font-weight="700">29.76 s</text>
+<text x="468" y="266" font-size="21" fill="#58e6ca" text-anchor="start" font-weight="700">12% less time</text>
+<path d="M448 110V272 M30 291H870" stroke="#2a4059"/>
+<text x="30" y="324" font-size="18" fill="#b3c7de" text-anchor="start" font-weight="400">First token · 2.20 s direct and 4.13 s with VRAMShift</text>
+<text x="30" y="355" font-size="17" fill="#b3c7de" text-anchor="start" font-weight="400">Medians · Reply timed from the question · Both outputs timed from video submission</text>
+</g>
+</svg>

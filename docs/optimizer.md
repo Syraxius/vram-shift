@@ -3,6 +3,7 @@
 Updated 24 December 2026. Start with an oversized model, then measure the time to finish two jobs on the same card. The target is shorter end-to-end time on the same GPU with the same precision, inputs, output lengths and verified results. A 1.5–2× improvement is a research goal. Use measured numbers below for any performance claims.
 
 ## Evidence for the README
+- [Fixed input](experiments/39-fixed-input.md) reduced 12 replies from 31.44 to 26.57 seconds in two orders against the ordinary automatic worker. This Windows lab build needs an owner guarantee for a 26.87 GiB immutable view. The released and automatic builds do not assume that guarantee. No stacking result with the engine expert cache yet.
 - [One server](experiments/38-automatic.md#one-server-no-competing-work) compares native and automatic inference within each engine configuration. All 120 measured responses matched. Keep the Windows expert cache results separate because switching that engine setting changed two outputs.
 - [Linux driver call overhead](experiments/38-automatic.md#linux-driver-call-overhead) fell from 49.09 to 20.71 ns per context query on one thread, and from 236.74 to 7.96 ns per call across four. This isolates host overhead. Kernel and end-to-end timings are separate measurements.
 - [Windows transfer trials](experiments/38-automatic.md#faster-handoffs-under-memory-pressure) cover two clients with 24.5 GiB in total. Pipelining reduced the mean time for four alternating turns by 16.5% at the same 32 MiB staging budget.

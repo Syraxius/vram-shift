@@ -86,7 +86,7 @@ def records(name):
     return list(map(json.loads, (ROOT / f"auto-{name}.jsonl").read_text().splitlines()))
 
 
-def verify_solo(rows):
+def verify_solo(rows, fixed=False):
     """Compare real model streams only within an identical experiment."""
     require(len(rows) in (4, 6))
     middle = [r["library"] for r in rows[1:len(rows)//2]]
@@ -96,7 +96,16 @@ def verify_solo(rows):
     require([r["library"] for r in rows] == order + order[::-1])
     controls = ("suite", "threads", "context", "cpu_experts")
     targets = {"original": 6, "short": 12}
+    if fixed:
+        require(len(rows) == 6)
     for row in rows:
+        receipt = row.get("registration")
+        if fixed and row["library"] == middle[-1]:
+            require(receipt is not None and receipt["released"] is True)
+            require(receipt["bytes"] == 28852861568)
+            require(receipt["extent"] == (receipt["bytes"] + 4095)//4096 * 4096)
+        else:
+            require(receipt is None)
         require(all(row[k] == rows[0][k] for k in controls))
         require(row.get("fit", False) == rows[0].get("fit", False))
         require(len(row["samples"]) == targets.get(row["suite"]))
@@ -150,6 +159,7 @@ def read(gpu, warm=False):
 
 
 if __name__ == "__main__":
+    print(4090, "fixed input, first-token and reply times ms", verify_solo(records("fixed-4090"), fixed=True))
     print(4090, "expert cache, first-token and reply times ms", verify_solo(records("solo-fit-4090")))
     print(4070, "single, four threads, launch ns", verify_dispatch(records("dispatch-4070")))
     print(4090, "mean four turns ms", verify_transfer(records("transfer-4090")))

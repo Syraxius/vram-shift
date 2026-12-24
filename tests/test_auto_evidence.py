@@ -44,6 +44,20 @@ class AutomaticEvidence(unittest.TestCase):
         with self.assertRaises(ValueError):
             verify_solo(rows)
 
+    def test_fixed_input_requires_whole_view_and_release_in_both_rounds(self):
+        rows = records("fixed-4090")
+        self.assertEqual(len(verify_solo(rows, fixed=True)), 3)
+        for index in (2, 3):
+            for field, bad in (("extent", 12*2**30), ("bytes", 1), ("released", False)):
+                rows = records("fixed-4090")
+                rows[index]["registration"][field] = bad
+                with self.subTest(index=index, field=field), self.assertRaises(ValueError):
+                    verify_solo(rows, fixed=True)
+        rows = records("fixed-4090")
+        rows[0]["registration"] = rows[2]["registration"]
+        with self.assertRaises(ValueError):
+            verify_solo(rows, fixed=True)
+
     def test_both_devices(self):
         for gpu in (4090, 4070):
             self.assertEqual(len(list(validate(*read(gpu)))), 3)

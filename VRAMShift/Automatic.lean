@@ -316,4 +316,51 @@ theorem defaultOn_iff (c f s : Bool) (n b t : Nat) :
 theorem opt_out_wins (c f : Bool) (n b t : Nat) :
     defaultOn c f true n b t = false := by simp [defaultOn]
 
+/-- The Windows fixed-input experiment relies on an owner promising the
+    same immutable mapping through a successful release. An admitted byte
+    extent is the full rounded mapping, never a budget-sized prefix. -/
+def fileExtent (n : Nat) : Nat := (n + 4095) / 4096 * 4096
+
+def fixedInput (n extent start base address len physical commit : Nat) : Prop :=
+  0 < n ∧ n ≤ 34359738368 ∧ 0 < base ∧ start = base ∧
+  extent = fileExtent n ∧ base + extent < 2^64 ∧
+  0 < len ∧ base ≤ address ∧ len ≤ n ∧ address - base ≤ n - len ∧
+  extent ≤ physical / 3 ∧ extent ≤ commit / 3
+
+theorem file_extent_bounds (n : Nat) :
+    n ≤ fileExtent n ∧ fileExtent n < n + 4096 := by
+  unfold fileExtent
+  omega
+
+theorem whole_input {n e s b a l p c : Nat} (ok : fixedInput n e s b a l p c) :
+    a + l ≤ b + n ∧ b + n ≤ b + e ∧ b + e < 2^64 ∧ 3*e ≤ min p c := by
+  have := file_extent_bounds n
+  unfold fixedInput at ok
+  omega
+
+/-- Every valid later slice of the owner's file remains strictly within
+    the registration boundaries, including the final partial page. -/
+theorem all_slices_registered {n e s b a l p c x k : Nat}
+    (ok : fixedInput n e s b a l p c)
+    (start : b ≤ x) (finish : x+k ≤ b+n) :
+    b ≤ x ∧ x+k ≤ b+e := by
+  have := whole_input ok
+  omega
+
+theorem no_partial_registration {n e s b a l p c : Nat}
+    (short : e < fileExtent n ∨ p < 3*fileExtent n ∨ c < 3*fileExtent n) :
+    ¬ fixedInput n e s b a l p c := by
+  unfold fixedInput
+  omega
+
+/-- The fixture issues a release receipt only after the caller stopped
+    submitting work, the context drained and the driver accepted release. -/
+def releaseInput (ownerDone noCapture drained unregistered popped : Bool) (active : Nat) : Bool :=
+  ownerDone && noCapture && drained && unregistered && popped && active == 0
+
+theorem release_input_iff (d c s u p : Bool) (calls : Nat) :
+    releaseInput d c s u p calls = true ↔
+    d = true ∧ c = true ∧ s = true ∧ u = true ∧ p = true ∧ calls = 0 := by
+  simp [releaseInput, and_assoc]
+
 end VRAMShift.Automatic

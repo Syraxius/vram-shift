@@ -94,6 +94,9 @@ static void next_automatic(int phase, char *line, size_t cap) {
         int cached = turns > 1;
         for (;;) {
             Sleep(50);
+#ifdef VRAMSHIFT_FIXED_INPUT
+            fixed_release();
+#endif
             if (incompatible) {
                 show_state("resident", 0);
                 /* Opaque allocations can still be in use. Hold the lease

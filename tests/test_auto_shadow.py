@@ -6,10 +6,16 @@ import unittest
 
 
 class AutomaticSnapshots(unittest.TestCase):
+    def test_fixed_input_rejects_partial_view_or_partial_budget(self):
+        self.exercise("auto_fixed_input_stub.c")
+
     def test_every_cache_and_oom_position(self):
+        self.exercise("auto_shadow_stub.c")
+
+    def exercise(self, filename):
         with tempfile.TemporaryDirectory() as folder:
             cc = ["cc"] if shutil.which("cc") else ["zig", "cc"]
-            source = Path(__file__).with_name("auto_shadow_stub.c")
+            source = Path(__file__).with_name(filename)
             binary = Path(folder) / "shadows"
             subprocess.run(cc + ["-std=gnu11", "-O2", "-Wall", "-Wextra", "-Werror",
                                  str(source), "-o", str(binary)], timeout=90, check=True)

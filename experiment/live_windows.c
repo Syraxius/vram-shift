@@ -365,7 +365,13 @@ static void trace_copy(char kind, uintptr_t source, size_t bytes) {
 #endif
 RANGE_PAIR(Memcpy,CUdeviceptr,CUdeviceptr,1,ACCESS(d,n); ACCESS(p,n); TRACE_COPY('U',p,n); copy_volume(3,n))
 RANGE_PAIR(MemcpyDtoD,CUdeviceptr,CUdeviceptr,1,ACCESS(d,n); ACCESS(p,n); copy_volume(2,n))
-RANGE_PAIR(MemcpyHtoD,CUdeviceptr,const void *,1,ACCESS(d,n); TRACE_COPY('H',p,n); copy_volume(0,n))
+#ifdef VRAMSHIFT_FIXED_INPUT
+#include "fixed_input_windows.h"
+#else
+#define fixed_upload(p,n) ((void)0)
+#endif
+RANGE_PAIR(MemcpyHtoD,CUdeviceptr,const void *,1,ACCESS(d,n); TRACE_COPY('H',p,n); copy_volume(0,n); fixed_upload(p,n))
+#undef fixed_upload
 #undef TRACE_COPY
 RANGE_PAIR(MemcpyDtoH,void *,CUdeviceptr,0,ACCESS(p,n); copy_volume(1,n))
 RANGE_PAIR(MemsetD8,CUdeviceptr,unsigned char,1,ACCESS(d,n))

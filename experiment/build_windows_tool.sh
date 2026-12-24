@@ -33,6 +33,12 @@ if [[ " $* " == *" --inference "* ]]; then
         zig cc -target x86_64-windows-gnu -O2 -shared build/trace-copies.obj \
             "$mh"/src/{buffer,hook,trampoline,hde/hde64}.c -lshell32 -o build/nvsb-trace-copies.dll
     fi
+    if [[ " $* " == *" --fixed-input "* ]]; then
+        zig cc -target x86_64-windows-gnu -std=gnu11 -O2 -g0 -Wall -Wextra -Werror -I"$include" \
+            -DNVSB_INFERENCE -DNVSB_APP -DVRAMSHIFT_FIXED_INPUT -I"$mh/include" -c experiment/live_windows.c -o build/fixed-input.obj
+        zig cc -target x86_64-windows-gnu -O2 -shared build/fixed-input.obj \
+            "$mh"/src/{buffer,hook,trampoline,hde/hde64}.c -lshell32 -o build/fixed-input.dll
+    fi
     if [[ " $* " == *" --volume "* ]]; then
         zig cc -target x86_64-windows-gnu -std=gnu11 -O2 -g0 -Wall -Wextra -Werror -I"$include" \
             -DNVSB_INFERENCE -DNVSB_APP -DVRAMSHIFT_TRACE_VOLUME -I"$mh/include" -c experiment/live_windows.c -o build/volume.obj

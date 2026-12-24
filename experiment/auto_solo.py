@@ -14,6 +14,35 @@ from auto_performance import environment, read_status
 from oversize_probe import measure, requests_for
 
 
+def fixed_owner(model, root):
+    """Authorize a single immutable input in a disposable Windows process."""
+    import ctypes as c
+    import msvcrt
+    path = c.create_unicode_buffer(2048)
+    with model.open("rb") as file:
+        handle = c.c_void_p(msvcrt.get_osfhandle(file.fileno()))
+        n = c.windll.kernel32.GetFinalPathNameByHandleW(handle, path, len(path), 2)
+        if not 0 < n < len(path):
+            raise RuntimeError("Cannot identify the local input")
+        size = os.fstat(file.fileno()).st_size
+    (root/"fixed-view").write_bytes(path.value.encode("utf-16-le"))
+    (root/"fixed-size").write_text(str(size), encoding="ascii")
+    return size
+
+
+def release_input(root, log, size):
+    (root/"fixed-end").write_text("done", encoding="ascii")
+    until = time.monotonic()+5
+    extent = (size + 4095)//4096 * 4096
+    while time.monotonic() < until:
+        messages = [s for s in log.read_text(errors="replace").splitlines()
+                    if s.startswith("VRAMSHIFT_FIXED ")]
+        if messages == [f"VRAMSHIFT_FIXED registered {extent}", "VRAMSHIFT_FIXED released"]:
+            return {"bytes": size, "extent": extent, "released": True}
+        time.sleep(.05)
+    raise RuntimeError("Missing whole-view registration or release receipt")
+
+
 def run(cfg, folder):
     env, root = environment(cfg.library, folder)
     if "LLAMA_API_KEY" in os.environ:
@@ -25,6 +54,7 @@ def run(cfg, folder):
         options.append("--moe-cache-fit")
     library = hashlib.sha256(cfg.library.read_bytes()).hexdigest() if cfg.library else "native"
     inputs = requests_for(cfg.suite)
+    expected = fixed_owner(cfg.model, root) if cfg.fixed_input else None
     clients = []
     try:
         start = time.perf_counter()
@@ -41,7 +71,8 @@ def run(cfg, folder):
                 if len(status) != 5 or status[0] != "active" or int(status[2]) != 1:
                     raise RuntimeError(f"Expected one active grant, got {status[:4]}")
             samples.append(dict(sample, count=count, prompt=hashlib.sha256(prompt.encode()).hexdigest()))
-        return dict(library=library, fit=cfg.fit, suite=cfg.suite, threads=cfg.threads, context=cfg.context,
+        receipt = release_input(root, log, expected) if expected is not None else None
+        return dict(library=library, registration=receipt, fit=cfg.fit, suite=cfg.suite, threads=cfg.threads, context=cfg.context,
                     cpu_experts=cfg.cpu_experts, ready_ms=ready, warmup=warmup, samples=samples)
     except Exception:
         for _, _, log in clients:
@@ -70,6 +101,10 @@ if __name__ == "__main__":
     parser.add_argument("--cpu-experts", type=int)
     parser.add_argument("--fit", action="store_true", help="Test the engine's expert cache fitter")
     parser.add_argument("--suite", choices=["original", "validation", "short", "mixed"], default="short")
+    parser.add_argument("--fixed-input", action="store_true",
+                        help="Lab DLL only. Keep the model mapped, immutable and single-client through release.")
     args = parser.parse_args()
+    if args.fixed_input and (os.name != "nt" or not args.library):
+        parser.error("--fixed-input requires the Windows lab DLL")
     with tempfile.TemporaryDirectory() as temp:
         print(json.dumps(run(args, Path(temp))))

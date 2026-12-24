@@ -300,11 +300,16 @@ def check_sparse_pressure(pressure, library):
             require(min(r["turns"]) >= 10)
 
 
+GRID_BASE = "049de2677bf03a899abb902e785e65e8d5fe30120ec90902a4daee2fb7e52319"
+GRID_FILL = "e906a9ef2a3d6fc251123206c14ef98bd70ecc96f03ea7b79c8c63c9eddb74b6"
+GRID_GUARD = "c375bca0a2a1d565c202a8bc5fa54da61a5774b5d70dbc142be234c7fc70f938"
+
+
 def verify_grid(pilot, pair, mixed, pressure):
     """Retain each extra grant in the two independent ABBA runs."""
-    old = "049de2677bf03a899abb902e785e65e8d5fe30120ec90902a4daee2fb7e52319"
+    old = GRID_BASE
     scan = "2cbe24c6d0a323fd9814eded4686ca7a693acabd3768328a4b5dfe25f3ca908e"
-    new = "e906a9ef2a3d6fc251123206c14ef98bd70ecc96f03ea7b79c8c63c9eddb74b6"
+    new = GRID_FILL
     require(len(pressure) == 6)
     check_sparse_pressure(pressure, new)
     totals = {}
@@ -357,14 +362,30 @@ def verify_transfer(rows):
 def grid_transfers(sparse, dense, fault):
     require(len(sparse) == len(dense) == 4)
     require([r["library"] for r in sparse] == [r["library"] for r in dense])
-    require(sparse[0]["library"] == "049de2677bf03a899abb902e785e65e8d5fe30120ec90902a4daee2fb7e52319")
-    require(sparse[1]["library"] == "e906a9ef2a3d6fc251123206c14ef98bd70ecc96f03ea7b79c8c63c9eddb74b6")
+    require(sparse[0]["library"] == GRID_BASE)
+    require(sparse[1]["library"] == GRID_FILL)
     require(all(r.get("sparse") is True for r in sparse) and all(not r.get("sparse") for r in dense))
     require(fault["library"] == "9547cfb5575fc6422dcfbf93daed1a2e84c51b6533e21f23b2d54ef3b697b6db")
     require(fault["detected"] == [[63, 768]] * 4 and fault["turns"] == [3, 3])
     require(fault["scenario"] is None and fault["mib"] == 101 and fault["sparse"] is True)
     require(fault["verified_bytes"] == 202 * 2**20)
     return verify_transfer(sparse), verify_transfer(dense)
+
+
+def guarded_transfers(dense, sparse, models):
+    """Reverse the launch order. Check model histories against direct CUDA."""
+    timings = []
+    for rows, holes in ((dense, False), (sparse, True)):
+        require([r["library"] for r in rows] == [GRID_GUARD, GRID_BASE, GRID_BASE, GRID_GUARD])
+        require(all(r.get("sparse", False) is holes for r in rows))
+        guarded, baseline = verify_transfer(rows)
+        timings.append((round(baseline, 3), round(guarded, 3)))
+    require(len(models) == 2 and all(r["library"] == GRID_GUARD for r in models))
+    for run, case in zip(models, ("pair", "mixed")):
+        native = records(f"grid-{case}-4090")[0]
+        require(native["library"] == "native")
+        check_sparse_runs([native, run], case == "mixed", {}, (6,) if case == "pair" else ())
+    return timings
 
 
 def sparse_controls(dense, solo, pair):
@@ -387,6 +408,8 @@ if __name__ == "__main__":
         print(gpu, "scan MiB, contents, before and after us", verify_votes(votes, gpu))
     print(4090, "scan pilot, verified fills and mixed models. Parked GiB, prime, alternating, simultaneous ms",
           verify_grid(*(records(f"grid-{name}-4090") for name in ("pilot", "pair", "mixed", "pressure"))))
+    print(4090, "four transfers with cutoff, dense and sparse before and after ms",
+          guarded_transfers(*(records(f"cutoff-{name}-4090") for name in ("dense", "sparse", "models"))))
     print(4090, "four transfers, sparse and dense before and after ms",
           grid_transfers(records("grid-sparse-4090"), records("grid-dense-4090"),
                          json.loads((ROOT / "auto-grid-damage-4090.json").read_text())))

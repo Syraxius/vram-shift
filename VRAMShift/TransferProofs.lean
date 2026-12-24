@@ -601,6 +601,34 @@ theorem packed_segment (before after : List Tile) (t : Tile) (h : t.voted = fals
       t.bytes ++ after.flatMap kept := by
   simp [kept, h]
 
+/-- Count only the savings over the whole mapped working set. Avoid
+    forming 64 * omitted or total + 63 in the machine implementation. -/
+def prefill (total omitted : Nat) : Bool :=
+  decide (0 < total ∧ total / 64 + (decide (total % 64 ≠ 0)).toNat ≤ omitted)
+
+theorem prefill_iff (total omitted : Nat) :
+    prefill total omitted = true ↔ total > 0 ∧ total ≤ 64 * omitted := by
+  by_cases h : total % 64 = 0 <;> simp [prefill, h] <;> omega
+
+theorem prefill_bound (total omitted size payload limit : Nat)
+    (bound : omitted ≤ total) (charge : payload ≤ size)
+    (sumOK : total ≤ limit) (room : size ≤ limit - total) :
+    omitted + (size - payload) ≤ total + size ∧ total + size ≤ limit ∧
+    (total + size) / 64 + (decide ((total + size) % 64 ≠ 0)).toNat ≤ limit := by
+  by_cases h : (total + size) % 64 = 0 <;> simp [h] <;> omega
+
+theorem dense_stays_inline (total omitted extra : Nat)
+    (dense : 64 * omitted < total) : prefill (total + extra) omitted = false := by
+  apply Bool.eq_false_iff.mpr
+  intro h
+  have := (prefill_iff _ _).mp h
+  omega
+
+#guard !prefill 0 0
+#guard prefill 134217728 2097152
+#guard !prefill 134217729 2097152
+#guard !prefill 13153337344 50331648
+
 end Sparse
 
 namespace Routes

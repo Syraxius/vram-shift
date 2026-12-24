@@ -55,7 +55,8 @@ static CUdeviceptr vote_address(HMODULE lib, TransferSlot *s) {
 /* Called only after map_all succeeded and before starting the copy lanes.
  * Do not skip a single tile unless the entire pass has completed. */
 static int prefill_zeros(size_t first, size_t end) {
-    if (!fill_check || pool.chunk != TILE_BYTES) return 0;
+    if (!fill_check || pool.chunk != TILE_BYTES || first >= end ||
+        !worth_prefill(blocks + first, end - first)) return 0;
     TransferSlot *slot = &pool.slots[0];
     CUdeviceptr tags = 0;
     for (size_t i = first; i < end; ++i) {

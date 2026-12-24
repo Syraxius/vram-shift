@@ -54,6 +54,31 @@ static int real_StreamSynchronize(unsigned stream) {
 #include "../experiment/auto_fill.h"
 
 int main(void) {
+    Block sizes[2] = {{.request = TILE_BYTES}, {.request = 63 * TILE_BYTES, .bytes = 63 * TILE_BYTES}};
+    assert(!worth_prefill(NULL, 0) && !worth_prefill(&(Block){0}, 1));
+    assert(worth_prefill(sizes, 2));
+    ++sizes[1].request;
+    ++sizes[1].bytes;
+    assert(!worth_prefill(sizes, 2));
+    --sizes[1].bytes;
+    assert(worth_prefill(sizes, 2));
+    ++sizes[1].bytes;
+    ++sizes[1].bytes;
+    assert(!worth_prefill(sizes, 2));
+    sizes[1].request = SIZE_MAX;
+    assert(!worth_prefill(sizes, 2));
+    sizes[1].bytes = SIZE_MAX - SIZE_MAX / 64;
+    assert(!worth_prefill(sizes + 1, 1));
+    --sizes[1].bytes;
+    assert(worth_prefill(sizes + 1, 1));
+    /* Compare against the direct inequality on a bounded domain.
+       Mixed layouts must use aggregate savings, not average fractions. */
+    for (unsigned n = 1; n <= 4096; ++n) {
+        for (unsigned z = 0; z <= n; ++z) {
+            Block parts[2] = {{.request = z}, {.request = n-z, .bytes = n-z}};
+            assert(worth_prefill(parts, 2) == (64u * z >= n));
+        }
+    }
     unsigned scratch[257];
     tags = scratch;
     TransferSlot slot = {1, tags};

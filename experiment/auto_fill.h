@@ -5,6 +5,22 @@
 #define FILL_SEGMENT 65536u
 _Static_assert(TILE_BYTES == 32 * FILL_SEGMENT, "fill verification layout");
 
+/* A separate pass serializes fill work before the upload lanes. Only pay
+ * for it with at least one complete empty tile per 128 MiB of live bytes.
+ * Small or rare holes can still use the normal per-slot fill and readback.
+ * Round the threshold up without overflowing at SIZE_MAX. */
+static int worth_prefill(const Block *items, size_t n) {
+    size_t total = 0, omitted = 0;
+    for (size_t i = 0; i < n; ++i) {
+        size_t bytes = items[i].request;
+        size_t payload = shadow_bytes(items + i);
+        if (payload > bytes || bytes > SIZE_MAX - total) return 0;
+        total += bytes;
+        omitted += bytes - payload;
+    }
+    return total && omitted >= total / 64 + (total % 64 != 0);
+}
+
 static int fill_sparse_runs(const Block *b, TransferSlot *slot, CUdeviceptr tags, CUfunction check) {
     size_t payload = shadow_bytes(b);
     if (payload >= b->request || (b->request - payload) % TILE_BYTES) return 0;

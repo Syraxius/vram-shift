@@ -1,7 +1,8 @@
 import json
 import unittest
 
-from tools.replay_automatic import (ROOT, check_sparse_pressure, grid_transfers, read, records,
+from tools.replay_automatic import (ROOT, check_sparse_pressure, grid_transfers, guarded_transfers,
+                                    read, records,
                                     sparse_controls, validate,
                                     verify_dispatch, verify_grid, verify_votes,
                                     verify_recovery, verify_render, verify_sampling, verify_solo,
@@ -9,6 +10,17 @@ from tools.replay_automatic import (ROOT, check_sparse_pressure, grid_transfers,
 
 
 class AutomaticEvidence(unittest.TestCase):
+    def test_cutoff_requires_both_layouts_and_original_prompt_histories(self):
+        dense, sparse, models = (records(f"cutoff-{name}-4090") for name in ("dense", "sparse", "models"))
+        self.assertEqual(len(guarded_transfers(dense, sparse, models)), 2)
+        with self.assertRaises(ValueError):
+            guarded_transfers(dense, dense, models)
+        with self.assertRaises(ValueError):
+            guarded_transfers(dense[1:], sparse, models)
+        models[1]["samples"][3]["replies"][1]["digest"] = "aa" * 32
+        with self.assertRaises(ValueError):
+            guarded_transfers(dense, sparse, models)
+
     def test_sparse_transfer_receipts_and_detected_corruptions(self):
         sparse, dense = records("grid-sparse-4090"), records("grid-dense-4090")
         fault = json.loads((ROOT / "auto-grid-damage-4090.json").read_text())

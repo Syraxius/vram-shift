@@ -26,6 +26,14 @@ Two ordinary CUDA processes each held 12,544 MiB, for 24.5 GiB combined. Each in
 
 In the [mostly dense control](../../evidence/auto-grid-dense-4090.jsonl) with the same sizes and order, four switches took **11.86 s → 12.41 s**. The median individual switch went from 2.88 to 2.92 s. One 3.63 s switch accounted for much of the difference. This control has a few empty tiles because the fill byte cycles through all 256 values. These runs motivated a separate admission check for the extra fill pass.
 
+### Follow-up with a cutoff
+
+The current worker requires one empty 2 MiB tile per 128 MiB of total live data before starting a separate fill pass. It uses the existing per-slot fill and host readback for smaller proportions. This cutoff is a heuristic. The [proof](../../VRAMShift/TransferProofs.lean) covers rounding and bounds, including the exact threshold. Adding dense bytes cannot qualify an ineligible restore.
+
+We reversed the launch order to new, old, old, new, comparing the cutoff build (hash starting with `c375bca0`) against `19d4372`. The [dense case](../../evidence/auto-cutoff-dense-4090.jsonl) averaged 12.04 s on the earlier build and 11.88 s with the cutoff, within 1.3%. The [sparse case](../../evidence/auto-cutoff-sparse-4090.jsonl) averaged **9.30 s → 7.94 s**. The small sample cannot isolate the contribution of the threshold. Both sparse comparisons qualified for the same separate verification pass.
+
+We checked [both model histories](../../evidence/auto-cutoff-models-4090.jsonl) again with this build. All 32 responses matched the same direct references. The mixed workload took 19.98 s. The Qwen pair took 3.13 s for priming, then needed three more grants per client during the following 12 requests. Those requests took 5.52 s. This is the second occurrence of extra handoffs on a candidate and also happened on the old worker.
+
 ## How the work is divided
 
 On save, the GPU divides each eligible tile's 512 rows among one to 32 blocks. With eight tiles, 32 blocks share each tile. At 128 tiles or more we keep one block per tile. A tile qualifies for a zero fill only when every block has positively identified all its rows as zero.

@@ -4,6 +4,7 @@ Choose the question your machine needs to answer. Each study identifies the hard
 
 | Decision | What to compare | Evidence |
 | --- | --- | --- |
+| Get a reply while a render is in progress | Compare the first token, longest pause, full reply and time to both outputs with the same apps launched directly | [Glimmer 30B and Qwen 35B with ComfyUI on Windows](experiments/55-return-window.md#follow-up-measurements) |
 | See how RAM extends capacity | Follow tracked memory before, during and after a request on the same 24 GB GPU | [34.2 GiB across two processes on Windows](experiments/54-alpha5.md#the-full-wan-workflow) |
 | Keep both apps loaded | Direct vs automatic at 2K and 8K context reservations | [Qwen + Wan, 8 GB Linux laptop](experiments/52-agent-render.md) |
 | Decide when to enable sharing | Time the same request alone and during a video. Check both jobs and matching outputs | [Windows alpha.5 with 197 and 7,223 input tokens](experiments/54-alpha5.md) · [Earlier development build](experiments/53-windows-followup.md) |
@@ -31,7 +32,7 @@ Choose the comparison that answers your question. Use the same model, context, G
 
 ### Replay without a GPU
 
-From a trusted checkout, run `python3 tools/replay_release.py` to validate the alpha.4 samples. For the platform report, run `python3 tools/evaluate.py --os linux` or `python tools/evaluate.py --os windows`. The Windows `automatic.alpha5` section covers code reviews before and during video generation. The `alpha4` section includes the earlier release comparisons. On Windows, look for `headroom` and `first_run`. The separate `windows_matrix_d433ab5` study distinguishes completion and output checks from timing targets. [Evidence index](../evidence/README.md)
+Run `python3 tools/replay_return_window.py` for the Windows partial parking experiments. From a trusted checkout, run `python3 tools/replay_release.py` to validate the alpha.4 samples. For the platform report, run `python3 tools/evaluate.py --os linux` or `python tools/evaluate.py --os windows`. The Windows `automatic.alpha5` section covers code reviews before and during video generation. The `alpha4` section includes the earlier release comparisons. On Windows, look for `headroom` and `first_run`. The separate `windows_matrix_d433ab5` study distinguishes completion and output checks from timing targets. [Evidence index](../evidence/README.md)
 
 To measure another machine, [compare your own launch modes](test-your-stack.md#run-once) and [prepare a local summary](test-your-stack.md#contribute-another-gpu). Include your RAM capacity and free VRAM, app versions, model settings and GPU driver. Keep unsuccessful runs with the settings that produced them.
 

@@ -82,6 +82,10 @@
     }
   },
   "profiles": [
+    {"id":"windows-partial-parking","os":"windows","gpu":"RTX 4090 24 GiB","status":"pilot",
+     "supports":["Glimmer 30B and Qwen Image 2.1","Glimmer 30B and Wan 2.1 14B","Qwen3.5 35B A3B with llama.cpp auto-fit and Qwen Image 2.1"],
+     "limits":["Windows build 26300, driver 621.47, 128 GiB RAM","one visible GPU","pre-release worker, LLM High and ComfyUI Normal","native allocator, fixed ComfyUI memory settings","128-token replies","first token latency varies with GPU headroom"],
+     "evidence":["docs/experiments/55-return-window.md","evidence/auto-return-4090.jsonl","evidence/auto-return-followup-4090.jsonl","tools/replay_return_window.py","experiment/auto_return_check.py"]},
     {"id":"windows-alpha5-reviews","os":"windows","gpu":"RTX 4090 24 GiB","status":"pilot",
      "release":"v0.1.0-alpha.5","revision":"bdeb68329cd216e210d3202536525e3ad7505d67",
      "supports":["per-user upgrade and five checks","two ordinary Qwen3 4B server launches","Muse Glimmer 1.5 30B code review during Wan 2.1 14B sampling"],

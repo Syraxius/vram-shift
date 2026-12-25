@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 584" width="900" height="584" role="img">
+<title>A three-file code review during image generation</title>
+<desc>Median time for the full reply dropped from 22.43 s to 5.71 s. Both outputs finished in 24.09 s with the experimental worker.</desc>
+<rect width="900" height="584" rx="18" fill="#0e1e31"/>
+<g font-family="Segoe UI, Arial, Liberation Sans, sans-serif">
+<text x="30" y="46" font-size="25" fill="#f2f7ff" text-anchor="start" font-weight="700">A three-file code review during image generation</text>
+<text x="30" y="79" font-size="17" fill="#b3c7de" text-anchor="start" font-weight="400">Muse Glimmer 1.5 30B  +  ComfyUI   ·   Qwen Image 2.1   ·   Windows RTX 4090</text>
+<text x="30" y="107" font-size="17" fill="#b3c7de" text-anchor="start" font-weight="400">7,223 input tokens   ·   128 output tokens   ·   Medians of two pairs   ·   Lower is faster</text>
+<text x="30" y="156" font-size="21" fill="#f2f7ff" text-anchor="start" font-weight="650">First token</text>
+<text x="320" y="156" font-size="16" fill="#b3c7de" text-anchor="start" font-weight="400">From the question</text>
+<text x="870" y="156" font-size="18" fill="#58e6ca" text-anchor="end" font-weight="650">68.4% less time</text>
+<text x="30" y="192" font-size="17" fill="#79b0ff" text-anchor="start" font-weight="600">Direct Windows</text>
+<rect x="178" y="174.00" width="165.40" height="23.00" rx="5" fill="#79b0ff"/>
+<text x="355.40438650751975" y="192" font-size="17" fill="#f2f7ff" text-anchor="start" font-weight="600">10.48 s</text>
+<text x="30" y="226" font-size="17" fill="#58e6ca" text-anchor="start" font-weight="600">VRAMShift lab</text>
+<rect x="178" y="208.00" width="52.21" height="23.00" rx="5" fill="#58e6ca"/>
+<text x="242.20847733012988" y="226" font-size="17" fill="#f2f7ff" text-anchor="start" font-weight="600">3.31 s</text>
+<text x="30" y="286" font-size="21" fill="#f2f7ff" text-anchor="start" font-weight="650">Complete reply</text>
+<text x="320" y="286" font-size="16" fill="#b3c7de" text-anchor="start" font-weight="400">From the question</text>
+<text x="870" y="286" font-size="18" fill="#58e6ca" text-anchor="end" font-weight="650">74.6% less time</text>
+<text x="30" y="322" font-size="17" fill="#79b0ff" text-anchor="start" font-weight="600">Direct Windows</text>
+<rect x="178" y="304.00" width="354.10" height="23.00" rx="5" fill="#79b0ff"/>
+<text x="544.1024467248217" y="322" font-size="17" fill="#f2f7ff" text-anchor="start" font-weight="600">22.43 s</text>
+<text x="30" y="356" font-size="17" fill="#58e6ca" text-anchor="start" font-weight="600">VRAMShift lab</text>
+<rect x="178" y="338.00" width="90.09" height="23.00" rx="5" fill="#58e6ca"/>
+<text x="280.0861879485641" y="356" font-size="17" fill="#f2f7ff" text-anchor="start" font-weight="600">5.71 s</text>
+<text x="30" y="416" font-size="21" fill="#f2f7ff" text-anchor="start" font-weight="650">Image and reply complete</text>
+<text x="320" y="416" font-size="16" fill="#b3c7de" text-anchor="start" font-weight="400">From render submission</text>
+<text x="870" y="416" font-size="18" fill="#58e6ca" text-anchor="end" font-weight="650">35.3% less time</text>
+<text x="30" y="452" font-size="17" fill="#79b0ff" text-anchor="start" font-weight="600">Direct Windows</text>
+<rect x="178" y="434.00" width="588.00" height="23.00" rx="5" fill="#79b0ff"/>
+<text x="778.0" y="452" font-size="17" fill="#f2f7ff" text-anchor="start" font-weight="600">37.24 s</text>
+<text x="30" y="486" font-size="17" fill="#58e6ca" text-anchor="start" font-weight="600">VRAMShift lab</text>
+<rect x="178" y="468.00" width="380.44" height="23.00" rx="5" fill="#58e6ca"/>
+<text x="570.4404945196517" y="486" font-size="17" fill="#f2f7ff" text-anchor="start" font-weight="600">24.09 s</text>
+<rect x="30" y="526.00" width="840.00" height="1.00" rx="5" fill="#2a4059"/>
+<text x="30" y="560" font-size="17" fill="#b3c7de" text-anchor="start" font-weight="400">Same app settings. Every reply and decoded image matched its reference.</text>
+</g>
+</svg>

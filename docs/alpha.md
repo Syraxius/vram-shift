@@ -1,10 +1,10 @@
 # Alpha qualification
 
-[**v0.1.0-alpha.5**](https://github.com/Syraxius/vramshift-unified-memory/releases/tag/v0.1.0-alpha.5) is an experimental prerelease. See [installation and verification](install.md) and [the checklist](release.md) for outstanding qualification. The project uses [Apache 2.0](../LICENSE). [Agent setup](agents.md) uses the same controller as the desktop.
+[**v0.1.0-alpha.6**](https://github.com/Syraxius/vramshift-unified-memory/releases/tag/v0.1.0-alpha.6) is an experimental prerelease. See [installation and verification](install.md) and [the checklist](release.md) for outstanding qualification. The project uses [Apache 2.0](../LICENSE). [Agent setup](agents.md) uses the same controller as the desktop.
 
 ## Validation status
 
-[Alpha.5 checks](experiments/54-alpha5.md#installation-and-recovery) cover the published downloads, per-user Windows installation, GPU sharing and recovery tests.
+Alpha.6 adds [partial parking and longer turns for returning Windows workloads](experiments/55-return-window.md). The [alpha.5 checks](experiments/54-alpha5.md#installation-and-recovery) cover the published downloads, per-user Windows installation, GPU sharing and recovery tests.
 
 The packaged [Rust controller](../runtime) passed [local GPU and agent event tests](qualification.md#agent-wake-up-tests-with-rust) on both platforms. Earlier results cover the versions named in each report. Use the [release checklist](release.md) with the exact candidate archive and keep simulated handoffs separate from CUDA results.
 

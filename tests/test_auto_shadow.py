@@ -6,6 +6,15 @@ import unittest
 
 
 class AutomaticSnapshots(unittest.TestCase):
+    def test_conflicts_acknowledgement_and_timeout(self):
+        self.exercise("auto_credit_stub.c")
+
+    def test_retained_blocks_and_host_slice_ownership(self):
+        self.exercise("auto_retention_stub.c")
+
+    def test_return_window_limits_rounding_and_startup(self):
+        self.exercise("auto_window_stub.c")
+
     def test_fixed_input_rejects_partial_view_or_partial_budget(self):
         self.exercise("auto_fixed_input_stub.c")
 

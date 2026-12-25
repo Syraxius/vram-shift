@@ -3,9 +3,15 @@
  * No command stream, borrowed handles or transport timeout in automatic mode. */
 #include "auto_zero.h"
 #include "auto_shadow.h"
+#ifdef VRAMSHIFT_RETURN_WINDOW
+#include "auto_retention.h"
+#endif
 
 static int owns_lease, active_pause;
 static U64 active_since;
+#ifdef VRAMSHIFT_RETURN_WINDOW
+static U64 restore_start, active_budget;
+#endif
 static int rested;
 static int auto_supported(void) {
     HMODULE lib = GetModuleHandleW(L"nvcuda.dll");
@@ -22,6 +28,9 @@ static int auto_supported(void) {
        enabled and the upload + readback pool still fits in 32 MiB. */
     _Static_assert(TRANSFER_SLOTS == 4 && MAX_SLOTS == 8, "automatic copy lanes");
     _Static_assert(2 * MAX_SLOTS * TILE_BYTES == auto_pool_bytes, "automatic transfer budget");
+#ifdef VRAMSHIFT_RETURN_WINDOW
+    split_allocations = 1;
+#endif
     fast_save = 1;
     prefetch_banks = 1;
     chunk_bytes = TILE_BYTES;
@@ -75,8 +84,14 @@ static void next_automatic(int phase, char *line, size_t cap) {
                 while (!end_turn()) Sleep(100);
                 owns_lease = 0;
                 parked_at = GetTickCount64();
+#ifdef VRAMSHIFT_RETURN_WINDOW
+                window_prepare();
+#endif
             } else {
                 /* No second grant during an incomplete restore. */
+#ifdef VRAMSHIFT_RETURN_WINDOW
+                window_admit(1);
+#endif
                 room_for_growth();
                 show_state("retrying", bytes >> 20);
                 Sleep(500);
@@ -84,13 +99,25 @@ static void next_automatic(int phase, char *line, size_t cap) {
         }
         if (!owns_lease) {
             if (!turns) show_state("ready", 0);
+#ifdef VRAMSHIFT_RETURN_WINDOW
+            for (;;) {
+                DWORD wait = retained ? 16 : host_stage && !host_used ? auto_window_ttl : INFINITE;
+                if (WaitForSingleObject(wake, wait) != WAIT_TIMEOUT) break;
+                window_service(0);
+                if (GetTickCount64() - host_time >= auto_window_ttl) window_retire();
+            }
+#else
             WaitForSingleObject(wake, INFINITE);
+#endif
             if (turns) {
                 U64 elapsed = GetTickCount64() - parked_at;
                 rested = elapsed >= auto_quiet_ms;
                 if (elapsed < 20) Sleep(20 - (DWORD)elapsed);
             }
             show_state("waiting", bytes >> 20);
+#ifdef VRAMSHIFT_RETURN_WINDOW
+            window_announce();
+#endif
             while (!(owns_lease = take_turn())) Sleep(100);
             if (!turns && !auto_supported()) {
                 /* Device placement outside the scope of a single-card
@@ -104,14 +131,26 @@ static void next_automatic(int phase, char *line, size_t cap) {
                 ReleaseSRWLockExclusive(&gate);
                 ExitThread(0);
             }
+#ifdef VRAMSHIFT_RETURN_WINDOW
+            window_admit(0);
+#endif
             show_state("restoring", bytes >> 20);
         }
+#ifdef VRAMSHIFT_RETURN_WINDOW
+        restore_start = GetTickCount64();
+#endif
         op = "restore";
         id++;
     } else if (phase == RESTORED && auto_open[owns_lease + 2 * (phase == RESTORED)]) {
+#ifdef VRAMSHIFT_RETURN_WINDOW
+        window_detach();
+#endif
         finish_admission();
         ++turns;
         active_since = GetTickCount64();
+#ifdef VRAMSHIFT_RETURN_WINDOW
+        active_budget = window_turn(window_fast, quantum, active_since - restore_start);
+#endif
         show_state("active", bytes >> 20);
         op = "open";
     } else if (phase == DRAINED) {
@@ -120,9 +159,16 @@ static void next_automatic(int phase, char *line, size_t cap) {
     } else if (phase == COPIED) op = "unmap";
     else if (phase == ACTIVE) {
         size_t reported = SIZE_MAX;
+#ifndef VRAMSHIFT_RETURN_WINDOW
+        const U64 active_budget = quantum;
+#endif
         int cached = turns > 1;
         for (;;) {
+#ifdef VRAMSHIFT_RETURN_WINDOW
+            Sleep(window_fast ? 15 : 50);
+#else
             Sleep(50);
+#endif
 #ifdef VRAMSHIFT_FIXED_INPUT
             fixed_release();
 #endif
@@ -153,6 +199,16 @@ static void next_automatic(int phase, char *line, size_t cap) {
                 cached = 0;
                 ReleaseSRWLockExclusive(&heap);
             }
+#ifdef VRAMSHIFT_RETURN_WINDOW
+            if (!waiting && host_stage && GetTickCount64() - host_time >= auto_window_ttl) {
+                AcquireSRWLockExclusive(&gate);
+                if (!calls && GetTickCount64() - last >= auto_idle_ms[0] && try_pause()) {
+                    window_retire();
+                    reopen_idle_windows();
+                }
+                ReleaseSRWLockExclusive(&gate);
+            }
+#endif
             if (!waiting) {
                 initial_idle.sample = (WarmSample){0};
                 /* Only this thread writes sample. Serialize cancellation
@@ -166,11 +222,16 @@ static void next_automatic(int phase, char *line, size_t cap) {
             }
             AcquireSRWLockExclusive(&gate);
             U64 now = GetTickCount64();
+#ifdef VRAMSHIFT_RETURN_WINDOW
+            int idle = !calls && window_quiet(window_fast && quantum == auto_quantum[2],
+                                              now-active_since, now-last, rested);
+#else
             int idle = !calls && now - last >= auto_idle_ms[2 * rested];
+#endif
             active_pause = both && active_due(regular, interest_now, idle, now);
             ReleaseSRWLockExclusive(&gate);
             if (active_pause || (!active_probe.sample.peak && auto_demand_due[regular + 2 * interest_now +
-                    4 * (now - active_since >= quantum) + 8 * idle])) break;
+                    4 * (now - active_since >= active_budget) + 8 * idle])) break;
         }
         op = "pause";
     }

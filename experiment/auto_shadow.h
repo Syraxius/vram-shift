@@ -1,5 +1,6 @@
-/* In automatic Windows sessions snapshots are ordinary, private malloc buffers.
- * No file maps, pinned ranges, packed allocations, aliases or generation reuse.
+/* The active shadow cache only contains ordinary private malloc buffers.
+ * Temporary pinned slices are attached after preparation and detached
+ * after verified restore, before the application or the cache can run.
  * A live mapping stays authoritative until the entire save has completed.
  * Never call these helpers while a block is parked or being restored. */
 #pragma once

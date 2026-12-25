@@ -159,7 +159,7 @@ def check_matrix_inputs(matrix, kit, revision):
 
 def review(matrix, artifacts, revision):
     verify()
-    result = {"candidate": "v0.1.0-alpha.5", "revision": revision, "artifacts": {}, "blocked": []}
+    result = {"candidate": "v0.1.0-alpha.6", "revision": revision, "artifacts": {}, "blocked": []}
     blocked = result["blocked"]
     if not revision or len(revision) != 40 or any(c not in "0123456789abcdef" for c in revision):
         blocked.append("Specify a full candidate commit")

@@ -1,4 +1,5 @@
 import VRAMShift.Automatic
+import VRAMShift.ReturnWindow
 import VRAMShift.Lanes
 import VRAMShift.Balance
 import VRAMShift.Groups
@@ -255,3 +256,20 @@ example : (Automatic.Admission.readers (fun i => if i then some 1 else some 2)).
   intro h
   have : (2 : Nat) = 1 := Option.some.inj (h false)
   contradiction
+
+-- A burst after a small reference image can consume the measured reserve.
+example : ReturnWindow.partition [(1,7), (2,3), (3,8), (4,1)] 4 =
+    ([(2,3), (4,1)], [(1,7), (3,8)]) := by decide
+example : ReturnWindow.admit 22107 16288 true true false = false := by decide
+example : ReturnWindow.admit 22107 16288 true true true = true := by decide
+example : ReturnWindow.limit 24564 = 22107 := by decide
+example : ReturnWindow.request 22107 9572 = 13817 := by decide
+example : ReturnWindow.room 22107 16288 13817 = 8290 := by decide
+example : ReturnWindow.room 22107 16288 0 = 0 := by decide
+example : ReturnWindow.fits 13817 13318 500 = false := by decide
+example : ReturnWindow.turnMs true 4000 850 = 5700 := by decide
+example : ReturnWindow.turnMs true 4000 9000 = 6000 := by decide
+example : ReturnWindow.turnMs false 4000 850 = 4000 := by decide
+example : ReturnWindow.turnMs true 2000 850 = 2000 := by decide
+example : ReturnWindow.quiet true true 113 92 = false := by decide
+example : ReturnWindow.quiet true true 284 158 = true := by decide

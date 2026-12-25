@@ -11,7 +11,7 @@ if __package__:
 else:
     import prepare_kit as kit
 
-TAG = "v0.1.0-alpha.5"
+TAG = "v0.1.0-alpha.6"
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = set(kit.NAMES.values()) | set(kit.INSTALLERS.values())
 
@@ -25,6 +25,9 @@ def release_notes(revision, number, builds):
         "Open your apps as usual. Automatic sharing works at the CUDA layer on supported NVIDIA setups. "
         "No saved app list, API proxy or changes to your model files.",
         "",
+        "- On Windows, eligible processes can leave part of their working set on the GPU. "
+        "A high-priority process can finish a longer reply in one turn. "
+        f"[Glimmer with ComfyUI]({tree}/docs/experiments/55-return-window.md#follow-up-measurements)",
         "- Windows Setup opens the desktop. On Linux open VRAMShift from Applications. "
         "The first successful GPU check turns on sharing unless you previously chose Off.",
         "- Reopen Windows launchers or sign out and back in on Linux. "
@@ -32,7 +35,7 @@ def release_notes(revision, number, builds):
         "- Agents can run `vramshiftctl auto setup` on an idle GPU, then `auto status`.",
         "",
         f"[Setup and rollback]({tree}/docs/install.md) · [Agent setup]({tree}/skills/vramshift-setup/SKILL.md) · "
-        f"[GPU checks]({tree}/docs/verification.md) · [Changes since alpha.4]({base}/compare/v0.1.0-alpha.4...{TAG})",
+        f"[GPU checks]({tree}/docs/verification.md) · [Changes since alpha.5]({base}/compare/v0.1.0-alpha.5...{TAG})",
         "",
         "Experimental prerelease. Before upgrading an automatic build, finish work, turn off sharing and quit the tray. "
         "Re-enable it after the new GPU check. Existing processes keep their original settings. "

@@ -8,16 +8,16 @@ Choose a package for your machine. The installers include VRAMShift and its comm
 | [Debian, Ubuntu or Mint x64](#linux) | `vramshift-linux-amd64.deb` | System applications |
 | [Portable](agents.md#check-a-package) | Windows ZIP or Linux tarball | A folder you choose |
 
-[Download alpha.5](https://github.com/Syraxius/vramshift-unified-memory/releases/tag/v0.1.0-alpha.5) or let the [setup agent](agents.md) fetch the package for your platform. Use [development builds](#verify-a-development-download) for changes newer than the prerelease.
+[Download alpha.6](https://github.com/Syraxius/vramshift-unified-memory/releases/tag/v0.1.0-alpha.6) or let the [setup agent](agents.md) fetch the package for your platform. Use [development builds](#verify-a-development-download) for changes newer than the prerelease.
 
 ## Verify a release download
 
 To download and verify an installer in one step, use Git, Python 3.10+ and an authenticated GitHub CLI. Run these commands in PowerShell or Bash, using `python3` on Linux. Start in a directory where the checkout and download folders do not already exist.
 
 ~~~sh
-git clone --branch v0.1.0-alpha.5 --depth 1 https://github.com/Syraxius/vramshift-unified-memory.git
+git clone --branch v0.1.0-alpha.6 --depth 1 https://github.com/Syraxius/vramshift-unified-memory.git
 cd vramshift-unified-memory
-python tools/prepare_kit.py ../VRAMShift-download --release v0.1.0-alpha.5 --revision "$(git rev-parse HEAD)" --installer
+python tools/prepare_kit.py ../VRAMShift-download --release v0.1.0-alpha.6 --revision "$(git rev-parse HEAD)" --installer
 ~~~
 
 Check that the command exits successfully and returns `github_attestation_verified: true` before opening the installer it downloaded. Omit `--installer` to verify and extract the portable kit instead. The helper checks the published tag, SHA-256 checksum and GitHub build provenance. [Verification details](agents.md#check-a-package)

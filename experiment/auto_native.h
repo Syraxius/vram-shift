@@ -447,10 +447,17 @@ static int registration(void) {
     return 1;
 }
 
+#ifdef VRAMSHIFT_RETURN_WINDOW
+static int window_queue(AutoFile file, int exclusive);
+#endif
 #ifdef _WIN32
 static int queued_turn(int exclusive) {
     if (!acquire(demand, 0, 1)) return 0;
+#ifdef VRAMSHIFT_RETURN_WINDOW
+    int ok = window_queue(lease, exclusive);
+#else
     int ok = acquire(lease, exclusive, 1);
+#endif
     release_file(demand);
     return ok;
 }

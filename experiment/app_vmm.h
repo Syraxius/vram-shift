@@ -172,6 +172,9 @@ static CUresult CUDAAPI track_MemCreate(CUmemGenericAllocationHandle *handle, si
         real_CtxGetCurrent(&current) == CUDA_SUCCESS && current &&
         real_CtxGetDevice(&device) == CUDA_SUCCESS && p->location.id == device && allowed_device(device) &&
         (gpu_count > 1 || !context || context == current);
+#ifdef VRAMSHIFT_RETURN_WINDOW
+    window_growth(ordinary && !incompatible ? n : 0);
+#endif
     if (!ordinary || incompatible) {
         CUresult rc = real_MemCreate(handle, n, p, flags);
         if (rc == CUDA_SUCCESS && !incompatible) {
@@ -203,6 +206,9 @@ static CUresult CUDAAPI track_MemCreate(CUmemGenericAllocationHandle *handle, si
     device_charge[device] += n;
     charge += n;
     bytes += n;
+#ifdef VRAMSHIFT_RETURN_WINDOW
+    window_observe();
+#endif
     return vmm_leave(rc);
 }
 

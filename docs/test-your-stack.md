@@ -1,6 +1,6 @@
 # Test llama.cpp and ComfyUI on your GPU
 
-**Automatic sharing (alpha.5)** · [Verify two ordinary app launches](automatic.md#verify-your-apps) with their normal endpoints. No saved entries, test graph or catalog tools are required for setup.
+**Automatic sharing (alpha.6)** · [Verify two ordinary app launches](automatic.md#verify-your-apps) with their normal endpoints. No saved entries, test graph or catalog tools are required for setup.
 
 ## Separate catalog tests
 

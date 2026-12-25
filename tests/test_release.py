@@ -2,6 +2,8 @@
 import hashlib
 import json
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -15,6 +17,21 @@ PRIVATE = dict(PUBLIC, visibility="private", private=True)
 
 
 class Release(unittest.TestCase):
+    def test_downloads_and_installers_agree_on_the_release(self):
+        root = Path(__file__).resolve().parents[1]
+        version = stage.TAG.removeprefix("v")
+        with tempfile.TemporaryDirectory() as folder:
+            subprocess.run([sys.executable, str(root/"packaging/manifest.py"), folder, SHA], check=True)
+            self.assertEqual(json.loads((Path(folder)/"manifest.json").read_bytes())["version"], version)
+        for rel in ("desktop/package.json", "desktop/src-tauri/tauri.conf.json"):
+            self.assertEqual(json.loads((root/rel).read_bytes())["version"], version)
+        for rel in ("runtime/Cargo.toml", "desktop/src-tauri/Cargo.toml"):
+            self.assertIn(f'version = "{version}"', (root/rel).read_text())
+        readme = (root/"README.md").read_text()
+        for asset in kit.INSTALLERS.values():
+            self.assertIn(f"/releases/download/{stage.TAG}/{asset}", readme)
+        self.assertIn(stage.TAG, (root/"skills/vramshift-setup/SKILL.md").read_text())
+
     def test_legacy_policy_or_current_but_never_both(self):
         for windows in (True, False):
             suffix = ".exe" if windows else ""

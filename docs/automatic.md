@@ -1,6 +1,6 @@
 # Automatic GPU sharing on Windows and Linux
 
-Start with your NVIDIA driver and the [verified alpha.5 installer or portable kit](install.md). No AI model or saved launch command is required. You can install VRAMShift before your first model or add it to an existing setup.
+Start with your NVIDIA driver and the [verified alpha.6 installer or portable kit](install.md). No AI model or saved launch command is required. You can install VRAMShift before your first model or add it to an existing setup.
 
 ## Install once
 
@@ -42,12 +42,25 @@ If your local LLM keeps waiting and **Applications** shows ComfyUI as **Stays re
 2. [Verify a handoff](#verify-your-apps). A Python virtual environment can start a child process. Check the PID of the Python process using CUDA. An agent should match the process tree to its launch, since other Python jobs can be active.
 3. To undo the change, remove the flag and relaunch ComfyUI. Avoid changing global PyTorch settings. Custom nodes and other CUDA operations can still require residency.
 
+### Prioritize an interactive app
+
+To give a local assistant longer turns during a render, open **Applications → Exclusions and priorities**, enter the executable name, select **High priority** and click **Save rule**. Leave ComfyUI at **Normal**. A priority rule applies to the next launch of that executable. For llama.cpp on Windows the equivalent commands are
+
+```powershell
+.\vramshiftctl.exe auto rule llama-server.exe high
+.\vramshiftctl.exe auto status
+```
+
+Use `auto rule llama-server.exe default` to remove the rule. If a rule already exists, record it before changing anything. Each rule covers all processes with that executable name.
+
+Since alpha.6 on Windows, a returning high-priority process can get up to two more seconds of GPU time based on the cost of restoring its data. Compatible processes can leave some data resident. A third client or a larger memory request can reclaim that space. [Measured examples and transfer budgets](experiments/55-return-window.md#how-the-worker-makes-room)
+
 ## Try without changing login settings
 
 **Ask your agent for a test run** if you want to check the GPU before you install. This uses the portable kit, temporary CUDA processes and no models.
 
 ```text
-Test VRAMShift v0.1.0-alpha.5 on this machine without installing it or changing sign-in. Use the matching tag from https://github.com/Syraxius/vramshift-unified-memory and verify the portable kit with tools/prepare_kit.py and GitHub attestations. When the GPU is idle run experiment/auto_smoke.py with that kit’s controller and Python assertions on. Leave my apps, models and settings alone. Report what passed and whether the kit supports live swapping.
+Test VRAMShift v0.1.0-alpha.6 on this machine without installing it or changing sign-in. Use the matching tag from https://github.com/Syraxius/vramshift-unified-memory and verify the portable kit with tools/prepare_kit.py and GitHub attestations. When the GPU is idle run experiment/auto_smoke.py with that kit’s controller and Python assertions on. Leave my apps, models and settings alone. Report what passed and whether the kit supports live swapping.
 ```
 
 For the same check by hand, use the [verified portable archive](agents.md#check-a-package) with the matching source checkout. With assertions enabled, run the following from the checkout using Python 3.10+ and the controller in the verified kit. Substitute the Windows path to `vramshiftctl.exe` on Windows.
@@ -71,7 +84,7 @@ For a real trial on a fresh account without login registration, leave the tray c
 
 Turn off the switch in **Applications** or run `vramshiftctl auto disable` from the installed directory. Confirm `auto status` reports `enabled: false`. Your existing processes finish under their original policy. Restart them to run without sharing. To re-enable after a successful check use the switch or `auto enable`.
 
-Use **Exclude next time** to opt an executable out. `auto rule PROGRAM exclude` does the same. `auto rule PROGRAM default` clears the rule. Rules match executable names, so excluding `python.exe` can cover several apps. To give your local LLM longer turns, optionally set `auto rule llama-server.exe high` before launching it (use `llama-server` on Linux).
+Use **Exclude next time** to opt an executable out. `auto rule PROGRAM exclude` does the same. `auto rule PROGRAM default` clears the rule. Rules match executable names, so excluding `python.exe` can cover several apps. See [priority rules](#prioritize-an-interactive-app) for the Windows example. On Linux the executable is typically `llama-server`.
 
 ## What changes
 

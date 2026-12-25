@@ -68,7 +68,11 @@ if [[ " $* " == *" --inference "* ]]; then
             "$mh"/src/{buffer,hook,trampoline,hde/hde64}.c -lshell32 -o build/nvsb-costs.dll
     fi
     zig cc -target x86_64-windows-gnu -std=gnu11 -O2 -g0 -Wall -Wextra -Werror -I"$include" \
-        -DNVSB_INFERENCE -DNVSB_APP -I"$mh/include" -c experiment/live_windows.c -o build/apps.obj
+        -DNVSB_INFERENCE -DNVSB_APP -DVRAMSHIFT_RETURN_WINDOW -I"$mh/include" -c experiment/live_windows.c -o build/apps.obj
     zig cc -target x86_64-windows-gnu -O2 -shared build/apps.obj \
         "$mh"/src/{buffer,hook,trampoline,hde/hde64}.c -lshell32 -o build/nvsb-apps.dll
+    # Keep the old pressure-test filename as an alias of the packaged worker.
+    if [[ " $* " == *" --return-window "* ]]; then
+        cp build/nvsb-apps.dll build/nvsb-return-window.dll
+    fi
 fi

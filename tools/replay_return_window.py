@@ -1,0 +1,109 @@
+"""Replay the Windows return-window trials without CUDA or model files."""
+
+import json
+import math
+import re
+from pathlib import Path
+from statistics import median
+
+EVIDENCE = Path(__file__).resolve().parents[1] / "evidence" / "auto-return-4090.jsonl"
+WORKER = "cd86b97578170a2f0fafd98cc9cdcbb8113753171e39f1ad2c8d58f18408b786"
+FOLLOWUP = EVIDENCE.with_name("auto-return-followup-4090.jsonl")
+BOUNDED = "6eea388810c9350c30ab754801e45f581f677b78c7dca47d0a1ec9ddc89a8f85"
+# Run order, context, input tokens, sampling steps, question step, frames.
+CASES = {
+    "muse": ("dhhdhddh", 131072, 197, 8, 2, 1),
+    "big": ("hddh", 8192, 139, 8, 2, 1),
+    "video": ("dhhd", 131072, 197, 24, 6, 9),
+    "long": ("hddh", 131072, 7223, 8, 2, 1),
+}
+
+
+def read(followup=False):
+    source = FOLLOWUP if followup else EVIDENCE
+    return [json.loads(line) for line in source.read_text().splitlines()]
+
+
+def require(ok, label):
+    if not ok:
+        raise ValueError(label)
+
+
+def check_row(r, worker=WORKER):
+    managed = r["mode"] == "high"
+    require(r["mode"] in ("direct", "high") and
+            r["library"] == (worker if managed else "native"), "unexpected worker")
+    require(len(r["driver"]) == 2 and all(
+        x["windows"] is True and x["injected"] is managed and x["checks"] > 0
+        for x in r["driver"]), "worker identity")
+    _, context, prompt, steps, trigger, frames = CASES[r["workload"]]
+    require((r["context"], r["prompt_tokens"], r["step"], r["frames"]) ==
+            (context, prompt, trigger, frames), "workload")
+    if r["workload"] == "big":
+        require(r["llm_buffer"] == "21315.24 MiB", "llama.cpp auto-fit")
+    for k, n in (("answer_sha256", 2), ("image_sha256", 2), ("control_sha256", 3)):
+        h = r[k]
+        require(len(h) == n and len(set(h)) == 1 and re.fullmatch("[a-f0-9]{64}", h[0]), k)
+    require(re.fullmatch("[a-f0-9]{64}", r["graph"]), "graph")
+    progress = r["progress"]
+    require([p[0] for p in progress] == list(range(1, steps+1)) and
+            all(0 < x[1] <= y[1] for x, y in zip(progress, progress[1:])) and
+            progress[-1][1]*1000 <= r["render"]+1, "sampler progress")
+    q = r["question"]
+    require(-3 <= q - 1000*progress[trigger-1][1] < 500 and
+            0 < q < r["render"], "question trigger")
+    ticks = r["tokens"]
+    require(len(ticks) == 128 and ticks == sorted(ticks) and
+            0 < ticks[0] <= ticks[-1] <= r["reply"] and
+            abs(ticks[0]-r["first"]) <= .1 and
+            round(max(y-x for x, y in zip(ticks, ticks[1:])), 2) == r["gap"], "stream")
+    require(all(math.isfinite(r[k]) and r[k] > 0 for k in
+                ("solo", "reference", "first", "gap", "reply", "render", "both")) and
+            abs(r["both"]-max(q+r["reply"], r["render"])) < 1, "two clocks")
+    require(0 < r["initial_control"] <= r["interval"]-r["reference"]+1 and
+            abs(r["sequence"]-r["interval"]-r["both"]) < 1, "warmup included")
+    turns = r["turns"]
+    require(bool(turns) == managed, "unexpected controller state")
+    if managed:
+        require(all(0 <= t < r["render"]-q+1 for t, _, _ in turns) and
+                [t for t, _, _ in turns] == sorted(t for t, _, _ in turns), "turn clock")
+        require(any(a == "active" and x <= r["first"] + 2 and
+                    any(b == "active" and y > x for y, _, b in turns)
+                    for x, a, _ in turns), "GPU return")
+
+
+def replay(rows, followup=False):
+    require({r["workload"] for r in rows} == set(CASES), "workloads")
+    for r in rows:
+        check_row(r, BOUNDED if followup else WORKER)
+    for frames in {config[-1] for config in CASES.values()}:
+        same = [r for r in rows if r["frames"] == frames]
+        require(len({(r["graph"], r["image_sha256"][0]) for r in same}) == 1,
+                "matched workflow and pixels")
+    results = {}
+    for name, (order, *_) in CASES.items():
+        if followup:
+            order = {"muse": "dhhd", "big": "dh", "video": "hd", "long": "hddh"}[name]
+        subset = [r for r in rows if r["workload"] == name]
+        require("".join(r["mode"][0] for r in subset) == order and
+                all(r["pair"] == i//2+1 for i, r in enumerate(subset)), "pair order")
+        require(len({r["answer_sha256"][0] for r in subset}) == 1, "matched replies")
+        metrics = ("first", "gap", "reply", "both", "sequence")
+        results[name] = {
+            mode: {k: round(median(r[k] for r in subset if r["mode"] == mode), 3)
+                   for k in metrics} for mode in ("direct", "high")}
+    return results
+
+
+def both_stages():
+    initial, extended = read(), read(True)
+    result = {"initial": replay(initial), "bounded": replay(extended, True)}
+    for name in CASES:
+        require(len({(r["graph"], r["image_sha256"][0], r["answer_sha256"][0])
+                     for r in initial + extended if r["workload"] == name}) == 1,
+                "same inputs and outputs across builds")
+    return result
+
+
+if __name__ == "__main__":
+    print(json.dumps(both_stages(), indent=2))

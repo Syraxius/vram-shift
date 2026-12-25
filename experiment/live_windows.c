@@ -163,6 +163,9 @@ PLAIN(DECLARE)
 TRACKED(DECLARE)
 
 #include "gpu_identity.h"
+#ifdef VRAMSHIFT_RETURN_WINDOW
+#include "auto_window.h"
+#endif
 static void observe_context(CUcontext ctx);
 #include "transfer.h"
 #ifdef NVSB_APP
@@ -271,7 +274,16 @@ static void begin_observed(int may_write, enum CallType kind, size_t allocation)
 static void begin_call(int may_write) { begin_observed(may_write, CALL_RANGE, 0); }
 static void enter(void) { begin_observed(1, CALL_OPAQUE, 0); }
 #ifdef NVSB_APP
-static void grow(void) { begin_observed(1, CALL_GROW, 0); }
+static void grow(void) {
+    begin_observed(1, CALL_GROW, 0);
+#ifdef VRAMSHIFT_RETURN_WINDOW
+    if (automatic) {
+        AcquireSRWLockExclusive(&heap);
+        window_growth(0);
+        ReleaseSRWLockExclusive(&heap);
+    }
+#endif
+}
 static void grow_vmm(size_t n) { begin_observed(1, CALL_GROW, n); }
 #endif
 
@@ -525,7 +537,7 @@ static void drop_snapshot(Block *b) {
 static CUresult make_snapshot(Block *b) {
     size_t n = b->request;
 #ifdef NVSB_APP
-    /* Automatic mode has no file, packed, pinned or remote allocations.
+    /* Automatic mode reserves transfer storage only at a handoff.
        Keep GPU allocations independent of host commit until a real handoff. */
     if (automatic) return CUDA_SUCCESS;
     if (remote_snapshot(b)) return CUDA_SUCCESS;
@@ -662,10 +674,16 @@ static CUresult allocate(CUdeviceptr *ptr, size_t n) {
 #endif
     if (n > CAP - charge || count == MAX_BLOCKS) return CUDA_ERROR_OUT_OF_MEMORY;
     if (span > remaining(device)) return CUDA_ERROR_OUT_OF_MEMORY;
+#ifdef VRAMSHIFT_RETURN_WINDOW
+    window_growth(span);
+#endif
 #ifdef NVSB_APP
     /* One client reservation, many independently reclaimable mappings.
        Never split handles created or owned by the application. */
     size_t width = ((64ull << 20) / gran) * gran;
+#ifdef VRAMSHIFT_RETURN_WINDOW
+    if (automatic) width = ((256ull << 20) / gran) * gran;
+#endif
     if (split_allocations && width && span > width &&
         (span + width - 1) / width <= MAX_BLOCKS - count) {
         CUdeviceptr base;
@@ -740,11 +758,17 @@ static CUresult CUDAAPI track_MemAlloc(CUdeviceptr *ptr, size_t n) {
     begin_observed(1, CALL_GROW, n);
     AcquireSRWLockExclusive(&heap);
     int native = automatic && incompatible;
+#ifdef VRAMSHIFT_RETURN_WINDOW
+    if (native) window_growth(0);
+#endif
     CUresult rc = native ? real_MemAlloc(ptr, n) : allocate(ptr, n);
     if (automatic && !native && rc == CUDA_ERROR_NOT_SUPPORTED) {
         hold_residency("unsupported allocation");
         rc = real_MemAlloc(ptr, n);
     }
+#ifdef VRAMSHIFT_RETURN_WINDOW
+    if (rc == CUDA_SUCCESS) window_observe();
+#endif
     ReleaseSRWLockExclusive(&heap);
     leave();
     return rc;
@@ -1473,6 +1497,12 @@ static DWORD WINAPI control(void *arg) {
                     continue;
                 }
 #endif
+#ifdef VRAMSHIFT_RETURN_WINDOW
+                if (automatic) {
+                    window_keep();
+                    window_pin();
+                }
+#endif
                 if (!count && gpu_count==1) {
                     CUcontext popped;
                     CUDA(real_CtxPopCurrent(&popped));
@@ -1490,6 +1520,11 @@ static DWORD WINAPI control(void *arg) {
                     auto_gran = gran;
                     warm = prior;
                 }
+#ifdef VRAMSHIFT_RETURN_WINDOW
+                if (retained || window_large(window_limit(CAP), window_mib(window_peak)) ||
+                    (window_request(window_limit(CAP), window_mib(window_peak)) && charge < window_peak / 2))
+                    warm = (WarmSample){0};
+#endif
             }
 #endif
             copied_bytes = 0;

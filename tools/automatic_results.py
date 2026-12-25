@@ -2,6 +2,7 @@
 from tools.replay_agent_render import calibration, compare, large_context, release_reviews, windows_followup
 from tools.replay_arrival import ACTIVE, compare as arrival
 from tools.replay_automatic import records
+from tools.replay_return_window import both_stages
 
 
 def replay():
@@ -44,4 +45,5 @@ def replay():
     }
     result["windows"]["followup"] = windows_followup(records("muse-followup-4090"))
     result["windows"]["alpha5"] = release_reviews()
+    result["windows"]["return_window"] = both_stages()
     return result

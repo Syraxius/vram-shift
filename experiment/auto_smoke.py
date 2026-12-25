@@ -92,7 +92,11 @@ def test(base, library, controller, contend=False):
     children = []
 
     def start():
-        p = subprocess.Popen([sys.executable, "-B", __file__, "--worker"], env=env,
+        # A Windows venv launcher spawns the CUDA interpreter under a second
+        # PID. Start the interpreter directly so app-<pid> tracks our worker.
+        # This fixture only imports the standard library and driver_client.
+        exe = getattr(sys, "_base_executable", None) if win else None
+        p = subprocess.Popen([exe or sys.executable, "-B", __file__, "--worker"], env=env,
                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
         children.append(p)
         return p

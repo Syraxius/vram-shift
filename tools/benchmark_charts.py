@@ -76,6 +76,82 @@ def automatic_video(_):
                   368, elements)
 
 
+def return_review(_):
+    from tools.replay_return_window import both_stages
+
+    summary = both_stages()["bounded"]["long"]
+    a, b = summary["direct"], summary["high"]
+    w = 588 / max(a["both"], b["both"])
+    el = [
+        label(30, 79, "Muse Glimmer 1.5 30B  +  ComfyUI   ·   Qwen Image 2.1   ·   Windows RTX 4090", 17),
+        label(30, 107, "7,223 input tokens   ·   128 output tokens   ·   Medians of two pairs   ·   Lower is faster", 17),
+    ]
+    for i, (metric, name, anchor) in enumerate([
+            ("first", "First token", "From the question"),
+            ("reply", "Complete reply", "From the question"),
+            ("both", "Image and reply complete", "From render submission")]):
+        y = 156 + i*130
+        improvement = 100 * (1 - b[metric] / a[metric])
+        el += [label(30, y, name, 21, WHITE, weight=650),
+               label(320, y, anchor, 16), label(870, y, f"{improvement:.1f}% less time", 18, MINT, "end", 650)]
+        for j, (row, text, color) in enumerate([(a, "Direct Windows", BLUE), (b, "VRAMShift lab", MINT)]):
+            top, length = y + 18 + j*34, row[metric]*w
+            el += [label(30, top+18, text, 17, color, weight=600),
+                   bar(178, top, length, 23, color),
+                   label(190+length, top+18, seconds(row[metric]), 17, WHITE, weight=600)]
+    el += [bar(30, 526, 840, 1, GRID),
+           label(30, 560, "Same app settings. Every reply and decoded image matched its reference.", 17)]
+    description = (f"Median time for the full reply dropped from {seconds(a['reply'])} to {seconds(b['reply'])}. "
+                   f"Both outputs finished in {seconds(b['both'])} with the experimental worker.")
+    return figure("A three-file code review during image generation", description, 584, el)
+
+
+def return_window(_):
+    """Show every response on the same clock, with no representative run selection."""
+    from math import ceil
+    from tools.replay_return_window import read, replay as replay_window
+
+    rows = read()
+    stats = replay_window(rows)["muse"]
+    trials = [r for r in rows if r["workload"] == "muse"]
+    limit = 2*ceil(max(r["reply"] for r in trials)/2000)
+    left, top, width, group = 151, 159, 695, 62
+    bottom = top + group*len(trials)//2
+    el = [
+        label(30, 78, "Muse Glimmer 1.5 30B  +  Qwen Image 2.1   ·   Windows RTX 4090   ·   128 tokens per reply", 17),
+        bar(30, 102, 14, 14, BLUE), label(53, 115, "Direct Windows", 17, BLUE, weight=600),
+        bar(207, 102, 14, 14, MINT), label(230, 115, "VRAMShift lab build", 17, MINT, weight=600),
+        label(870, 115, "Seconds after the question", 16, anchor="end"),
+    ]
+    for t in range(0, limit+1, 2):
+        x = round(left+width*t/limit, 2)
+        el += [label(x, 148, f"{t} s", 15, anchor="middle"),
+               f'<path d="M{x} {top} V{bottom}" stroke="{GRID}"/>']
+    for i, trial in enumerate(sorted(trials, key=lambda r: (r["pair"], r["mode"]))):
+        y = top + 18 + group*(i//2) + 22*(i%2)
+        if i % 2 == 0:
+            el.append(label(30, y+17, f"Pair {trial['pair']}", 18, WHITE, weight=600))
+        color = MINT if trial["mode"] == "high" else BLUE
+        ticks = " ".join(f"M{left+width*t/(1000*limit):.1f} {y-7}v14" for t in trial["tokens"])
+        el.append(f'<path d="{ticks}" stroke="{color}" stroke-width="1.5"/>')
+    el += [label(30, bottom+25, "Each mark is one token. A gap in a row means the client stopped receiving tokens.", 17),
+           bar(30, bottom+47, 840, 120, "#142a41"),
+           label(51, bottom+77, "Medians", 16),
+           label(51, bottom+112, "Direct Windows", 17, BLUE, weight=600),
+           label(51, bottom+146, "VRAMShift lab build", 17, MINT, weight=600)]
+    for col, key, text in [(335, "first", "First token"), (500, "gap", "Longest gap"),
+                           (640, "reply", "Full reply"), (830, "both", "Render + reply")]:
+        el.append(label(col, bottom+77, text, 16, anchor="end"))
+        for mode, gap, color in [("direct", 112, BLUE), ("high", 146, MINT)]:
+            value = stats[mode][key]
+            el.append(label(col, bottom+gap, f"{value:.0f} ms" if value < 1000 else seconds(value),
+                            19, color, "end", 600))
+    el.append(label(30, bottom+199, "Render + reply starts at image submission. The question arrived at step 2 of 8.", 16))
+    desc = (f"The median reply took {seconds(stats['direct']['reply'])} directly and "
+            f"{seconds(stats['high']['reply'])} with the experimental worker.")
+    return figure("Glimmer answers while ComfyUI renders", desc, bottom+223, el)
+
+
 def windows_followup_chart(_):
     from tools.replay_agent_render import windows_followup
     from tools.replay_automatic import records
@@ -670,7 +746,8 @@ if __name__ == "__main__":
     from tools.replay_release import load
     results = load()
     data = stack_results()
-    for name, draw in (("alpha5-memory", tracked_memory), ("alpha5-review", release_code_review),
+    for name, draw in (("return-review", return_review), ("return-window", return_window),
+                       ("alpha5-memory", tracked_memory), ("alpha5-review", release_code_review),
                        ("windows-followup", windows_followup_chart),
                        ("automatic-video", automatic_video), ("gpu-lanes", lanes), ("workflow-time", elapsed), ("first-token", latency),
                        ("video-reply", video_reply), ("unified-memory", unified),

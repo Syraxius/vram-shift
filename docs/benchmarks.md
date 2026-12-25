@@ -4,7 +4,7 @@ Choose the question your machine needs to answer. Each study identifies the hard
 
 | Decision | What to compare | Evidence |
 | --- | --- | --- |
-| Get a reply while a render is in progress | Compare the first token, longest pause, full reply and time to both outputs with the same apps launched directly | [Glimmer 30B and Qwen 35B with ComfyUI on Windows](experiments/55-return-window.md#alpha6-candidate) |
+| Get a reply while a render is in progress | Compare the first token, longest pause, full reply and time to both outputs with the same apps launched directly | [Glimmer 30B and Qwen 35B with ComfyUI on Windows](experiments/55-return-window.md#alpha6-source-build) |
 | See how RAM extends capacity | Follow tracked memory before, during and after a request on the same 24 GB GPU | [34.2 GiB across two processes on Windows](experiments/54-alpha5.md#the-full-wan-workflow) |
 | Keep both apps loaded | Direct vs automatic at 2K and 8K context reservations | [Qwen + Wan, 8 GB Linux laptop](experiments/52-agent-render.md) |
 | Decide when to enable sharing | Time the same request alone and during a video. Check both jobs and matching outputs | [Windows alpha.5 with 197 and 7,223 input tokens](experiments/54-alpha5.md) · [Earlier development build](experiments/53-windows-followup.md) |
@@ -32,7 +32,19 @@ Choose the comparison that answers your question. Use the same model, context, G
 
 ### Replay without a GPU
 
-Run `python3 tools/replay_return_window.py` for the Windows partial parking experiments. From a trusted checkout, run `python3 tools/replay_release.py` to validate the alpha.4 samples. For the platform report, run `python3 tools/evaluate.py --os linux` or `python tools/evaluate.py --os windows`. The Windows `automatic.alpha5` section covers code reviews before and during video generation. The `alpha4` section includes the earlier release comparisons. On Windows, look for `headroom` and `first_run`. The separate `windows_matrix_d433ab5` study distinguishes completion and output checks from timing targets. [Evidence index](../evidence/README.md)
+From a trusted checkout, run `python3 tools/replay_return_window.py` for the Windows handoff experiments or `python3 tools/evaluate.py --os windows` for the platform report. Use `--os linux` for Linux. These commands run on the CPU and need no models.
+
+For the [alpha.6 comparison](experiments/55-return-window.md#alpha6-source-build), read `automatic.return_window.alpha6_source` in the Windows report. Each task lists `direct` and `high` medians in milliseconds. The adjacent `alpha6_source_pairs` field gives the number of launch pairs per task. `alpha6_faster_pairs` counts how often VRAMShift was quicker for each metric across the ten pairs. It includes the standalone reply and first control after the reference render.
+
+| Field | What the clock measures |
+| --- | --- |
+| `first`, `reply` | From asking the question to the first token or to the complete reply |
+| `gap` | Longest pause between consecutive tokens |
+| `both` | From submitting the timed render until both results are ready |
+| `sequence` | From submitting the earlier reference render, including the control request |
+| `solo` | Time for the same reply before the renderer starts |
+
+The Windows `automatic.alpha5` section covers earlier video reviews. Run `python3 tools/replay_release.py` for alpha.4 or see `alpha4` in the report. The Windows report also includes `headroom` and `first_run`. The separate `windows_matrix_d433ab5` study distinguishes completion and output checks from timing targets. [Evidence index](../evidence/README.md)
 
 To measure another machine, [compare your own launch modes](test-your-stack.md#run-once) and [prepare a local summary](test-your-stack.md#contribute-another-gpu). Include your RAM capacity and free VRAM, app versions, model settings and GPU driver. Keep unsuccessful runs with the settings that produced them.
 

@@ -3,7 +3,7 @@
 ## [0.1.0-alpha.6](https://github.com/Syraxius/vramshift-unified-memory/releases/tag/v0.1.0-alpha.6) · faster Windows handoffs
 
 - Windows automatic sharing keeps part of a paused workload in VRAM when the next one has room. A growing workload or another arrival can reclaim that space. Bounded host buffers speed up transfers and retire after idle time.
-- A busy, high-priority process can use up to two extra seconds based on its measured restore time. [Compare Glimmer and Qwen during ComfyUI renders](docs/experiments/55-return-window.md#alpha6-candidate).
+- A busy, high-priority process can use up to two extra seconds based on its measured restore time. [Compare Glimmer and Qwen during ComfyUI renders](docs/experiments/55-return-window.md#alpha6-source-build).
 - Added [Lean proofs](VRAMShift/ReturnWindow.lean) for reservation bounds and a GPU test for growth, recall and idle cleanup. The Windows smoke test now follows the actual CUDA worker when run from a virtual environment.
 - Linux retains its current live switching policy. [Upgrade instructions](docs/install.md#automatic-sharing)
 

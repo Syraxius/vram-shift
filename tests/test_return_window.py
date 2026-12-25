@@ -1,10 +1,21 @@
 import json
 import unittest
 
-from tools.replay_return_window import CANDIDATE, alpha6_results, both_stages, read, replay
+from tools.replay_return_window import CANDIDATE, FINAL, alpha6_results, both_stages, read, replay
 
 
 class ReturnWindowEvidence(unittest.TestCase):
+    def test_headroom_comparison_cannot_mix_pressures_or_workers(self):
+        from tools.replay_return_window import PRESSURE, pressure_results
+
+        rows = [json.loads(line) for line in PRESSURE.read_text().splitlines()]
+        self.assertEqual(len(pressure_results(rows)), 4)
+        for field, value in (("pressure_mib", 0), ("library", rows[1]["library"]),
+                             ("answer_sha256", ["0"*64]*2), ("pair", 2)):
+            changed = [dict(rows[0], **{field: value}), *rows[1:]]
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                pressure_results(changed)
+
     def test_same_work_in_reversed_orders(self):
         results = both_stages()["initial"]
         self.assertEqual(set(results), {"muse", "big", "video", "long"})
@@ -32,7 +43,19 @@ class ReturnWindowEvidence(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unexpected worker"):
             replay(data, True)
 
-    def test_release_worker_must_match_direct_references(self):
+    def test_release_evidence_includes_all_pairs_and_the_final_worker(self):
+        rows = [json.loads(line) for line in FINAL.read_text().splitlines()]
+        self.assertEqual(len(rows), 20)
+        summary = alpha6_results(rows, final=True)
+        self.assertEqual(set(summary), {"muse", "big", "video", "long"})
+        with self.assertRaisesRegex(ValueError, "pair order"):
+            alpha6_results(rows[:-2], final=True)
+        # Even if the input, tokens and pixels agree, no prior worker may stand in.
+        rows[1] = json.loads(CANDIDATE.read_text().splitlines()[1])
+        with self.assertRaisesRegex(ValueError, "unexpected worker"):
+            alpha6_results(rows, final=True)
+
+    def test_candidate_must_match_direct_references(self):
         rows = [json.loads(line) for line in CANDIDATE.read_text().splitlines()]
         self.assertEqual(set(alpha6_results(rows)), {"muse", "big", "video", "long"})
         for bad in (rows[:-1], rows[::-1]):

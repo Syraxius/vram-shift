@@ -1,6 +1,26 @@
 # Experiment 55 · Glimmer answers while ComfyUI renders
 
-With the [alpha.6 candidate](#alpha6-candidate), Glimmer answered a short question during a Wan video in 3.76 s. The direct Windows run took 12.34 s. We also tested image generation, a 35B language model and a 7,223-token code review. The three experiments below keep each change paired with its own direct controls.
+**Glimmer reviewed three Python files during a Qwen Image render in 5.76 seconds with VRAMShift and 20.16 seconds directly on Windows.** The job finished sooner in both orders. The [earlier candidate](#alpha6-candidate) sometimes stalled on this prompt. We investigated the stall, [reserved more room for the desktop](#extra-space-for-the-desktop) and repeated the comparison.
+
+## Alpha.6 source build
+
+We started fresh processes for [ten pairs of runs](../../evidence/auto-alpha6-final-4090.jsonl) on an RTX 4090. The [README chart](../media/alpha6-review.svg) uses all ten pairs. VRAMShift improved all five timing measures in every pair in this series. Each cell gives the median **direct Windows → VRAMShift** for one workload.
+
+| Task during render | Pairs | First token | Longest pause | Full reply | Both outputs | Including reference |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Glimmer · Qwen Image | 2 | 1.72 s → 1.42 s | 3.28 s → 24 ms | 10.60 s → 3.77 s | 27.83 s → 22.04 s | 51.29 s → 42.58 s |
+| Glimmer · Wan video | 3 | 2.09 s → 1.62 s | 4.24 s → 21 ms | 12.89 s → 3.93 s | 37.50 s → 27.17 s | 66.54 s → 50.28 s |
+| Qwen 35B · Qwen Image | 3 | 3.15 s → 2.83 s | 4.72 s → 17 ms | 11.21 s → 4.28 s | 31.00 s → 24.19 s | 50.80 s → 45.60 s |
+| Glimmer · three files during Qwen Image | 2 | 10.26 s → 3.30 s | 3.00 s → 23 ms | 20.16 s → 5.76 s | 35.49 s → 24.74 s | 55.62 s → 45.95 s |
+
+- **First token and full reply** start at the question. Longest pause measures the biggest gap between consecutive tokens in each reply. The three-file review used 7,223 input tokens. The shorter questions used 139 or 197. All replies were 128 tokens.
+- **Both outputs** starts at submission of the timed render and stops when both outputs are ready. The final column starts one render earlier and includes the reference download and control request. Neither includes server startup.
+- **Outputs and isolation.** We compared every timed reply and decoded frame with its own uninterrupted reference, then with the earlier builds. All matched. We recorded 4,308 observations across the CUDA workers, including the actual Python interpreter. Direct controls loaded the system driver without the VRAMShift worker. All questions finished during the original render.
+- **Build.** We cross-compiled the Windows worker from [`156d410`](https://github.com/Syraxius/vramshift-unified-memory/commit/156d41070f15c6dc4a3feec405a2ce7eb27c7e3e) and used the same controller and apps as in the earlier tests. Local DLL SHA-256 `5e037b2b723b407af95123143506c5c953dfca344bce1f649cbbb3f6c085b9bb`. GitHub builds the [release packages](https://github.com/Syraxius/vramshift-unified-memory/releases/tag/v0.1.0-alpha.6) separately. See [models, priorities and memory settings](#what-we-measured).
+
+**How sensitive was the result?** The first direct 35B run overlapped a low-priority CPU test suite. We retained it and added a third pair. Across the two pairs without that overlap, median reply time was 11.60 s → 4.33 s and time to both outputs was 31.63 s → 24.62 s. The video controls varied too. Direct replies ranged from 12.42 to 16.55 seconds, so the chart uses the median of three pairs.
+
+**What the speedup covers.** The medians above describe two apps contending for memory. With Glimmer running alone, the three-file reply took 4.44 s directly and 4.52 s with VRAMShift. The initial handoff after the reference render took longer with sharing. For the larger Qwen model, the initial 16-token control took 1.23 s → 3.33 s across the two pairs without the CPU test suite. Check [all launches](../../evidence/auto-alpha6-final-4090.jsonl) before applying the result to another workflow.
 
 ## Initial measurements
 
@@ -65,9 +85,9 @@ We repeated the comparison with the [Windows worker source at `3f2013a`](https:/
 | Qwen 35B · Qwen Image | 2 | 3.23 s → 2.86 s | 4.73 s → 19 ms | 9.40 s → 4.28 s | 28.27 s → 23.37 s | 48.48 s → 43.62 s |
 | Glimmer · three files during Qwen Image | 2 | 12.41 s → 13.71 s | 3.02 s → 21 ms | 23.78 s → 16.10 s | 36.40 s → 31.48 s | 54.58 s → 50.85 s |
 
-Each cell shows the median for each method. Reply times start at the question. The clock for both outputs starts when the client submits the timed render. The last column starts one render earlier and includes an additional control request and download. Every reply arrived while its original render was still running. All answer and RGB hashes matched the earlier references. The [README chart](../media/alpha6-review.svg) shows the short questions, with 139 or 197 input tokens. The three-file review tests a longer input.
+Each cell shows the median for each method. Reply times start at the question. The clock for both outputs starts when the client submits the timed render. The last column starts one render earlier and includes an additional control request and download. Every reply arrived while its original render was still running. All answer and RGB hashes matched the earlier references. The short questions used 139 or 197 input tokens. The three-file review tests a longer input.
 
-**What changed for the 35B model?** Preparing host memory on the first large save let the LLM start streaming earlier in both pairs. Including the first render and control, the median fell by 4.86 s. The initial control alone still took longer with sharing (3.15 s versus 1.20 s). Standalone generation showed little benefit. For example, Glimmer's short review alone took 2.43 s with sharing and 2.44 s directly.
+**What changed for the 35B model?** Preparing host memory on the first large save let the LLM start streaming earlier in both pairs. Including the first render and control, the median fell by 4.86 s. In that series the initial control alone still took longer with sharing (3.15 s versus 1.20 s). Standalone generation showed little benefit. For example, Glimmer's short review alone took 2.43 s with sharing and 2.44 s directly.
 
 **Where did direct Windows win?** On the first long review, Glimmer answered in 5.50 s with sharing and 22.12 s directly. On the second, the managed answer took 26.70 s versus 25.45 s directly. Both outputs took 40.11 s versus 37.02 s. The second managed run regained the GPU after 1.20 s, then spent about 13.5 s in its first active turn and switched twice more before emitting the first token. Its longest pause *after* that token was only 21 ms. Process counters showed 192 MiB less dedicated GPU memory for Glimmer during this stall than during the first run. The counters alone cannot establish the cause.
 
@@ -82,7 +102,7 @@ The first candidate used the full space left after subtracting the device reserv
 | First candidate | 9.67 s | 12.68 s | 27.65 s |
 | Extra margin | 3.27 s | 5.67 s | 23.10 s |
 
-These four exploratory runs compare two policies within VRAMShift. The short-question chart uses direct Windows controls separately. All four timed replies and images matched their references. The third process verified its buffer after each launch. The extra margin helped in both orders under this load. It cannot guarantee a specific latency.
+These [four exploratory runs](../../evidence/auto-alpha6-pressure-4090.jsonl) compare two policies within VRAMShift. The short-question chart uses direct Windows controls separately. All four timed replies and images matched their references. The third process verified its buffer after each launch. These launches recorded loaded modules at launch and completion, with no separate polling process. The extra margin helped in both orders under this load. It cannot guarantee a specific latency.
 
 The released policy uses this extra margin on automatic Windows handoffs. It does not reserve memory from the driver. It only reduces the number of bytes that the inactive app is allowed to retain. The [Lean bound](../../VRAMShift/ReturnWindow.lean) and [native policy checks](../../tests/auto_window_stub.c) cover the rounding and total reservation. Whether Windows keeps the active allocations resident still depends on other GPU use.
 
@@ -119,7 +139,7 @@ On 25 December 2026 we used a GeForce RTX 4090, Windows 11 build 26300, NVIDIA 6
 Each launch started fresh processes in a private profile. We started llama.cpp, recorded a standalone response, started ComfyUI 0.49.0, ran an uninterrupted render, sent a control request and submitted a second render with the same seed. We used the progress event for that job to trigger the question. Both processes stayed up for another control request after completion. Decoding used 128 output tokens, greedy sampling, seed 42, prompt caching disabled and EOS ignored. We compared hashes of token IDs and text, all decoded RGB frames and the three 16-token control replies within each launch.
 
 - **Glimmer** used Muse Glimmer 1.5 30B INT4 Q4_K, a 131,072-token context, one slot, three CPU threads and `-ngl 999`. The [short review](../../experiment/auto_fanout.py) used 197 input tokens. The [longer review](../../experiment/source_review.py) used three complete files.
-- **Qwen** used a 26.87 GiB Qwen3.5 35B A3B Q6_K file with one 8,192-token slot, four CPU threads and `--cache-ram 0`. We let llama.cpp choose the offload split. All ten paired Qwen 35B launches logged a 21,315.24 MiB CUDA model buffer. The user asked for a new shot of the same scene in a 139-token prompt.
+- **Qwen** used a 26.87 GiB Qwen3.5 35B A3B Q6_K file with one 8,192-token slot, four CPU threads and `--cache-ram 0`. We let llama.cpp choose the offload split. All sixteen paired Qwen 35B launches logged a 21,315.24 MiB CUDA model buffer. The user asked for a new shot of the same scene in a 139-token prompt.
 - **ComfyUI** ran the [Qwen Image 2.1 workflow](../../workflows/qwen.json) at 1024 × 1024 with an eight-step LoRA or the [Wan 2.1 workflow](../../workflows/wan.json) at 320 × 192 for nine frames and 24 steps. The question arrived at step 2 or 6 respectively. Both sides used the native PyTorch allocator and disabled dynamic VRAM, async offload, pinned memory, custom nodes, previews and graph caching. The test compares identical engine settings. Changing ComfyUI memory options can change the image and the timings.
 - **Controls** used the same Windows CUDA driver. We cleared inherited injection in both launch environments. Only managed workers received the test DLL, with high priority for llama.cpp and normal for ComfyUI. We checked loaded modules by process ID and sampled both processes independently throughout the run.
 
@@ -146,6 +166,8 @@ python -B experiment/auto_render.py @inputs @task --controller $controller --res
 ```
 
 For a short image question, omit `--review-sources`. For the nine-frame Wan question, omit both task flags. Use new output paths for each experiment. The client verifies the loaded driver and worker, tracks the same two processes and checks the timed outputs against the uninterrupted references. Compare `agents.replies[0].digest` and `renders[1].rgb` across the two files before comparing the timings. For an image run, `token_events_ms` records arrival times at the client. An event can include more than one token.
+
+To repeat the desktop pressure test, add `--pressure-mib 384` to **both** launches. Run from a temporary PowerShell session with `$env:CUDA_INJECTION64_PATH = $null`. This changes only the test shell. The controller still supplies the managed worker to the selected child processes. The test client holds a separate CUDA allocation, plus the overhead of its own context, until both servers exit.
 
 ### Check memory under pressure
 

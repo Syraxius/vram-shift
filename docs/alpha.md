@@ -4,7 +4,7 @@
 
 ## Validation status
 
-Alpha.6 adds [partial parking and longer turns for returning Windows workloads](experiments/55-return-window.md). The [alpha.5 checks](experiments/54-alpha5.md#installation-and-recovery) cover the published downloads, per-user Windows installation, GPU sharing and recovery tests.
+Alpha.6 adds [partial parking and longer turns for returning Windows workloads](experiments/55-return-window.md). See the [Windows upgrade checks](qualification.md#tested-configurations) and [ten paired app tests](experiments/55-return-window.md#alpha6-source-build). The [alpha.5 checks](experiments/54-alpha5.md#installation-and-recovery) cover the previous release and recovery tests.
 
 The packaged [Rust controller](../runtime) passed [local GPU and agent event tests](qualification.md#agent-wake-up-tests-with-rust) on both platforms. Earlier results cover the versions named in each report. Use the [release checklist](release.md) with the exact candidate archive and keep simulated handoffs separate from CUDA results.
 

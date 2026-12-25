@@ -1,6 +1,6 @@
 <h1 align="center"><img src="desktop/public/mark.svg" width="40" height="40" align="absmiddle" alt=""> VRAMShift Unified&nbsp;Memory</h1>
 
-<p align="center"><strong>One GPU. Keep your local LLM, image and video models running.</strong></p>
+<p align="center"><strong>Keep your local LLM, image and video models running on one GPU.</strong></p>
 
 <p align="center">
   <a href="https://github.com/Syraxius/vramshift-unified-memory/releases/tag/v0.1.0-alpha.6"><img src="https://img.shields.io/badge/alpha.6-087f70" alt="Download alpha.6"></a>
@@ -9,11 +9,11 @@
   <a href="docs/verification.md#what-lean-verifies"><img src="https://img.shields.io/badge/Lean_proofs-405db8" alt="Policy proofs in Lean 4"></a>
 </p>
 
-**Keep talking to your local AI agent while ComfyUI renders, even if both models won’t fit in VRAM together.** VRAMShift lets [CUDA apps](#will-it-work-on-my-gpu) share an NVIDIA GPU on Windows and Linux. It moves data between VRAM and system RAM so you can leave llama.cpp, Basalt and ComfyUI open. No manual model swaps, launcher profiles or API proxy.
+**Your local AI agent can keep working while ComfyUI renders, even when both models won’t fit in VRAM.** VRAMShift moves data between GPU memory and system RAM so [CUDA apps](#will-it-work-on-my-gpu) can share an NVIDIA GPU on Windows and Linux. Open llama.cpp, Basalt or ComfyUI as usual. No manual model swaps or API proxy.
 
-On a single RTX 4090, **[Muse Glimmer answered in 3.76 seconds while ComfyUI rendered a video](#benchmarks)**. The same question took 12.34 seconds running the apps directly on Windows. We got both the answer and the video **26% sooner**. [Settings and paired runs](docs/experiments/55-return-window.md#alpha6-candidate)
+While ComfyUI generated an image, [**Muse Glimmer reviewed three files in 5.76 seconds**](#benchmarks), down from 20.16 seconds running directly on Windows. Both jobs finished **30% sooner** on the same RTX 4090.
 
-**[Windows .exe](https://github.com/Syraxius/vramshift-unified-memory/releases/download/v0.1.0-alpha.6/VRAMShift-Setup-x64.exe)** · **[Linux .deb](https://github.com/Syraxius/vramshift-unified-memory/releases/download/v0.1.0-alpha.6/vramshift-linux-amd64.deb)** · **[AI setup](#setup-with-an-agent)**
+**[Windows .exe](https://github.com/Syraxius/vramshift-unified-memory/releases/download/v0.1.0-alpha.6/VRAMShift-Setup-x64.exe)** · **[Linux .deb](https://github.com/Syraxius/vramshift-unified-memory/releases/download/v0.1.0-alpha.6/vramshift-linux-amd64.deb)** · **[Install with an agent](#setup-with-an-agent)**
 
 > “Generate a hot air balloon over a lake. Check the image, then turn it into a video.”
 
@@ -47,13 +47,15 @@ The check uses three small CUDA workers. It needs no model download. [Setup skil
 
 ## Benchmarks
 
-### Can I get an answer sooner and still finish the render faster?
+### How fast can my agent answer during a render?
 
-ComfyUI was six steps into a Wan 2.1 video when we asked Muse Glimmer 1.5 30B a coding question. Running both apps directly on Windows, the answer started streaming after 1.96 seconds, then stalled for over four seconds. With VRAMShift, **the whole answer took 3.76 seconds**. The longest pause between tokens was **21 milliseconds**. ComfyUI resumed the same job and finished all nine frames.
+We gave Muse Glimmer 1.5 30B three Python files to review while ComfyUI generated a 1024 × 1024 image with Qwen Image 2.1. Both apps stayed open on a single 24 GB RTX 4090.
 
-![On an RTX 4090, Glimmer replied in 3.52 s during image generation and 3.76 s during video generation. Direct Windows took 9.74 s and 12.34 s. Both outputs finished sooner in each short-question comparison.](docs/media/alpha6-review.svg)
+**Glimmer finished its reply before the direct Windows run delivered its first token.** The longest pause between tokens fell from 3.00 seconds to 23 milliseconds. ComfyUI resumed the same image, and we had both results in 24.74 seconds instead of 35.49.
 
-These short questions used one 24 GB GPU and identical app settings in each pair. We gave llama.cpp High priority in an alpha.6 Windows candidate. **The answers and decoded frames matched their references.** [All six pairs, including longer prompts and warmup](docs/experiments/55-return-window.md#alpha6-candidate) · [ComfyUI settings](docs/experiments/55-return-window.md#what-we-measured) · [Replay the data](docs/benchmarks.md#replay-without-a-gpu)
+![Code review during image generation. Glimmer replied in 5.76 s with VRAMShift versus 20.16 s directly. The three shorter requests also finished sooner, including one during a Wan video render.](docs/media/alpha6-review.svg)
+
+**In all ten pairs, the reply came sooner and both jobs finished earlier.** Every reply and decoded frame matched its reference. The chart shows medians for a local Windows build of the alpha.6 worker versus direct launches. We kept app settings fixed and gave llama.cpp [High priority](docs/automatic.md#prioritize-an-interactive-app) with VRAMShift. [First tokens, warmup and individual runs](docs/experiments/55-return-window.md#alpha6-source-build) · [ComfyUI settings](docs/experiments/55-return-window.md#what-we-measured) · [Replay the data](docs/benchmarks.md#replay-without-a-gpu)
 
 ### What fits on an 8 GB laptop?
 
@@ -86,7 +88,7 @@ In this alpha, some CUDA operations require the app to stay resident. [Tested ap
 
 ## How VRAMShift shares GPU memory
 
-- **Work at the CUDA layer.** VRAMShift intercepts supported calls. Apps keep their own APIs, model formats and optimizations. Your agent keeps using the same tools. [How it compares](docs/choosing.md)
+- **Oversubscribe VRAM at the CUDA layer.** VRAMShift intercepts supported calls and schedules GPU work by priority. Apps keep their own APIs, model formats and optimizations. Your agent keeps using the same tools. [How it compares](docs/choosing.md)
 - **Move less data.** Compatible processes can stay active together. Under pressure, the Windows worker can [keep part of a paused model in VRAM](docs/experiments/55-return-window.md#how-the-worker-makes-room) and reclaim it if another app needs space. Linux uses [driver checkpoints](docs/linux.md#automatic-sharing).
 - **Resume the same job.** The worker waits for a safe boundary before switching. On Windows a busy, high-priority process can get up to two extra seconds based on its measured restore time. [Lean proofs](docs/verification.md#partial-parking-on-windows) cover memory and scheduling bounds. [Hardware tests](docs/qualification.md) check outputs and process continuity.
 

@@ -11,6 +11,10 @@ WORKER = "cd86b97578170a2f0fafd98cc9cdcbb8113753171e39f1ad2c8d58f18408b786"
 FOLLOWUP = EVIDENCE.with_name("auto-return-followup-4090.jsonl")
 BOUNDED = "6eea388810c9350c30ab754801e45f581f677b78c7dca47d0a1ec9ddc89a8f85"
 CANDIDATE = EVIDENCE.with_name("auto-alpha6-return-4090.jsonl")
+FINAL = EVIDENCE.with_name("auto-alpha6-final-4090.jsonl")
+FINAL_ORDER = {"muse": "dhhd", "big": "dhhddh", "video": "hddhhd", "long": "hddh"}
+# Cross-built from release commit 156d41070f15c6dc4a3feec405a2ce7eb27c7e3e.
+FINAL_WORKER = "5e037b2b723b407af95123143506c5c953dfca344bce1f649cbbb3f6c085b9bb"
 # Local cross-build of the Windows worker in the first alpha.6 candidate. The GitHub
 # installer is a separate build with its own provenance and checks.
 ALPHA6 = "cf47493cc7dfb3b24bdad94c4f603779d9c6811b025f149437e7c3511efeb272"
@@ -114,10 +118,33 @@ def both_stages():
     return result
 
 
-def alpha6_results(rows=None):
+PRESSURE = EVIDENCE.with_name("auto-alpha6-pressure-4090.jsonl")
+EXTRA = "4bdce40a71a7155516b6fabd71511061312b70eb7ba63fede63eee98cb12f4ac"
+
+
+def pressure_results(rows=None):
     if rows is None:
-        rows = [json.loads(line) for line in CANDIDATE.read_text().splitlines()]
-    summary = compare(rows, ALPHA6, {"muse": "dh", "big": "dhhd", "video": "hd", "long": "hddh"})
+        rows = [json.loads(line) for line in PRESSURE.read_text().splitlines()]
+    require(len(rows) == 4, "four desktop pressure launches")
+    ref = next(r for r in read(True) if r["workload"] == "long")
+    timings = []
+    for i, (r, worker) in enumerate(zip(rows, (EXTRA, ALPHA6, ALPHA6, EXTRA))):
+        require(r["workload"] == "long" and r["mode"] == "high" and r["pair"] == i//2 + 1 and
+                r["pressure_mib"] == 384, "same pressure, prompt and priority")
+        check_row(r, worker)
+        require(all(r[k] == ref[k] for k in ("graph", "image_sha256", "answer_sha256", "control_sha256")),
+                "pressure outputs")
+        timings.append(dict(policy="extra_margin" if worker == EXTRA else "candidate",
+                            pressure_mib=r["pressure_mib"], first=r["first"], reply=r["reply"], both=r["both"]))
+    return timings
+
+
+def alpha6_results(rows=None, *, final=False):
+    file, worker = (FINAL, FINAL_WORKER) if final else (CANDIDATE, ALPHA6)
+    if rows is None:
+        rows = [json.loads(line) for line in file.read_text().splitlines()]
+    order = FINAL_ORDER if final else {"muse": "dh", "big": "dhhd", "video": "hd", "long": "hddh"}
+    summary = compare(rows, worker, order)
     references = {r["workload"]: r for r in read(True) if r["mode"] == "direct"}
     for r in rows:
         ref = references[r["workload"]]
@@ -127,5 +154,17 @@ def alpha6_results(rows=None):
     return summary
 
 
+def faster_pairs():
+    """Count strict wins per metric. Ties count for neither method."""
+    rows = [json.loads(line) for line in FINAL.read_text().splitlines()]
+    alpha6_results(rows, final=True)
+    pairs = {}
+    for r in rows:
+        pairs.setdefault((r["workload"], r["pair"]), {})[r["mode"]] = r
+    return {key: sum(p["high"][key] < p["direct"][key] for p in pairs.values())
+            for key in ("first", "gap", "reply", "both", "sequence", "solo", "initial_control")}
+
+
 if __name__ == "__main__":
-    print(json.dumps({**both_stages(), "alpha6_source": alpha6_results()}, indent=2))
+    print(json.dumps({**both_stages(), "pressure": pressure_results(), "alpha6_candidate": alpha6_results(),
+                      "alpha6_faster_pairs": faster_pairs(), "alpha6_source": alpha6_results(final=True)}, indent=2))

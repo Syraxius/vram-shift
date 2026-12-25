@@ -1,8 +1,10 @@
 # Hardware results and GPU handoff checks
 
-[Windows alpha.6 candidate tests](experiments/55-return-window.md#alpha6-candidate) · [Alpha.5 on Windows](experiments/54-alpha5.md) · [Automatic sharing on Linux](experiments/52-agent-render.md) · [Alpha.4 measurements](experiments/35-release.md) · [How to read the comparisons](benchmarks.md#how-to-read-the-results) · [Machine-readable compatibility](../compatibility.json) · [Test your own apps](test-your-stack.md)
+[Windows alpha.6 tests](experiments/55-return-window.md#alpha6-source-build) · [Alpha.5 on Windows](experiments/54-alpha5.md) · [Automatic sharing on Linux](experiments/52-agent-render.md) · [Alpha.4 measurements](experiments/35-release.md) · [How to read the comparisons](benchmarks.md#how-to-read-the-results) · [Machine-readable compatibility](../compatibility.json) · [Test your own apps](test-your-stack.md)
 
 ## Tested configurations
+
+For [alpha.6](experiments/55-return-window.md#alpha6-source-build), we verified GitHub attestations for both installers and both portable kits from [build 51711613115](https://github.com/Syraxius/vramshift-unified-memory/actions/runs/51711613115). We upgraded a Windows 11 account from alpha.5 with automatic sharing enabled. On the RTX 4090, the installed kit passed its offline inventory check and all five GPU checks. Three processes switched 11 times and verified 72 MiB. Two unregistered clients then passed four full-buffer checks. The Start menu shortcut and automatic sharing both pointed to the new version. The account rules stayed unchanged.
 
 The [alpha.5 installation checks](experiments/54-alpha5.md#installation-and-recovery) cover the public Windows and Linux downloads. On the RTX 4090 we verified the installed worker with two normally launched llama.cpp servers and compared code reviews during a Wan render against direct CUDA.
 

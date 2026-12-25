@@ -234,6 +234,12 @@ async def run(args, base, stack, http):
     graph["9"]["inputs"].update(width=width, height=height)
     graph["14"]["inputs"]["steps"] = steps
 
+    def write_result(record):
+        if args.pressure_mib:
+            record["pressure_mib"] = args.pressure_mib
+        with args.result.open("x", encoding="utf-8") as stream:
+            print(json.dumps(record), file=stream)
+
     def workflow_failure(failure, interrupt):
         # Keep an explicit failure record. Raw errors may include local model paths.
         if args.native_driver and args.agents and args.result:
@@ -249,8 +255,7 @@ async def run(args, base, stack, http):
             record = dict(library=gate, agents=agents, failed="live" if interrupt else "reference",
                           node=failure.get("node_type"), error=failure.get("exception_type"),
                           reason=reason)
-            with args.result.open("x", encoding="utf-8") as stream:
-                print(json.dumps(record), file=stream)
+            write_result(record)
         raise RuntimeError(f"Workflow failed in {failure.get('node_type')}: "
                            f"{failure.get('exception_type')}")
 
@@ -271,9 +276,9 @@ async def run(args, base, stack, http):
                         # time to the unobserved render or report it as an allocation error.
                         if args.result:
                             verify_direct()
-                            with args.result.open("x", encoding="utf-8") as stream:
-                                print(json.dumps(dict(library=gate, failed="live", renders=timings,
-                                                      reason="progress_timeout", timeout_s=120)), file=stream)
+                            record = dict(library=gate, failed="live", renders=timings,
+                                          reason="progress_timeout", timeout_s=120)
+                            write_result(record)
                         raise
                     if msg.type == aiohttp.WSMsgType.BINARY:
                         continue
@@ -342,9 +347,8 @@ async def run(args, base, stack, http):
         assert {item["step"] for item in batches} == set(range(1, steps + 1))
         assert all(not item["held_mib"] and item["chunks"] == (1 if item["step"] in args.split_steps else item["natural"])
                    for item in batches)
-        with args.result.open("x", encoding="utf-8") as stream:
-            print(json.dumps(dict(library=gate, frames=len(reference), rgb=timings[0]["rgb"],
-                                  batches=batches, split_steps=args.split_steps)), file=stream)
+        write_result(dict(library=gate, frames=len(reference), rgb=timings[0]["rgb"],
+                          batches=batches, split_steps=args.split_steps))
         return
     assert await render(True) == reference
     assert await ask() == answer
@@ -366,8 +370,7 @@ async def run(args, base, stack, http):
                           priority="direct" if args.native_driver else "normal" if args.equal_priority else "high")
         if args.agents:
             record["agents"] = agents
-        with args.result.open("x", encoding="utf-8") as stream:
-            print(json.dumps(record), file=stream)
+        write_result(record)
 
 
 async def main():
@@ -380,6 +383,8 @@ async def main():
     for name in ("server", "model", "comfy", "paths"):
         parser.add_argument("--"+name, required=True, type=Path)
     parser.add_argument("--graph", type=Path, help="Optional path to a matching workflow.")
+    parser.add_argument("--pressure-mib", type=int, default=0,
+                        help="Windows test only. Hold 1–1024 MiB in the benchmark client while both servers run.")
     parser.add_argument("--qwen-image", action="store_true",
                         help="Use Qwen Image 2.1 on Windows and ask at step two of eight.")
     parser.add_argument("--result", type=Path, help="Write results or a direct workflow failure to a new JSON file.")
@@ -397,6 +402,8 @@ async def main():
     parser.add_argument("--probe-split", type=Path, metavar="DIRECT_TRACE",
                         help="Diagnostic only. Split guidance batches on steps observed in a direct probe.")
     args = parser.parse_args()
+    if args.pressure_mib and (os.name != "nt" or not 1 <= args.pressure_mib <= 1024 or args.probe_wan):
+        parser.error("--pressure-mib requires Windows, 1–1024 MiB and a full comparison")
     if args.qwen_image and (os.name != "nt" or args.wan_480p or args.probe_wan or args.probe_split
                             or not args.windows_static or args.agents != "single"):
         parser.error("--qwen-image needs --windows-static --agents single on Windows and no Wan options")
@@ -438,6 +445,12 @@ async def main():
         parser.error("Use native Linux or Windows with Python assertions enabled")
     async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=90)) as http:
         with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
+            if args.pressure_mib:
+                # Keep the client's allocation independent of both test workers.
+                # The driver helper refuses inherited injection and library overrides.
+                from pressure_driver import pressure
+
+                stack.enter_context(pressure(args.pressure_mib))
             await asyncio.wait_for(run(args, Path(tmp), stack, http), timeout=1500 if args.wan_480p else 540)
 
 

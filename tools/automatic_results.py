@@ -2,7 +2,9 @@
 from tools.replay_agent_render import calibration, compare, large_context, release_reviews, windows_followup
 from tools.replay_arrival import ACTIVE, compare as arrival
 from tools.replay_automatic import records
-from tools.replay_return_window import alpha6_results, both_stages
+from tools.replay_return_window import (
+    FINAL_ORDER, FINAL_WORKER, alpha6_results, both_stages, faster_pairs, pressure_results,
+)
 
 
 def replay():
@@ -45,5 +47,15 @@ def replay():
     }
     result["windows"]["followup"] = windows_followup(records("muse-followup-4090"))
     result["windows"]["alpha5"] = release_reviews()
-    result["windows"]["return_window"] = {**both_stages(), "alpha6_source": alpha6_results()}
+    result["windows"]["return_window"] = {
+        "scope": "Windows RTX 4090, llama.cpp and ComfyUI, fixed memory settings, LLM High vs direct",
+        "method": "docs/experiments/55-return-window.md#alpha6-source-build",
+        "units": "milliseconds",
+        "statistic": "median per mode except individual pressure runs",
+        "alpha6_source_worker_sha256": FINAL_WORKER,
+        "alpha6_source_pairs": {k: len(v) // 2 for k, v in FINAL_ORDER.items()},
+        **both_stages(), "alpha6_candidate": alpha6_results(), "pressure": pressure_results(),
+        "alpha6_faster_pairs": faster_pairs(),
+        "alpha6_source": alpha6_results(final=True),
+    }
     return result

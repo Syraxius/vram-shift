@@ -1,6 +1,6 @@
 # Hardware results and GPU handoff checks
 
-[Windows return times](experiments/55-return-window.md) · [Alpha.5 on Windows](experiments/54-alpha5.md) · [Automatic sharing on Linux](experiments/52-agent-render.md) · [Alpha.4 measurements](experiments/35-release.md) · [How to read the comparisons](benchmarks.md#how-to-read-the-results) · [Machine-readable compatibility](../compatibility.json) · [Test your own apps](test-your-stack.md)
+[Windows alpha.6 candidate tests](experiments/55-return-window.md#alpha6-candidate) · [Alpha.5 on Windows](experiments/54-alpha5.md) · [Automatic sharing on Linux](experiments/52-agent-render.md) · [Alpha.4 measurements](experiments/35-release.md) · [How to read the comparisons](benchmarks.md#how-to-read-the-results) · [Machine-readable compatibility](../compatibility.json) · [Test your own apps](test-your-stack.md)
 
 ## Tested configurations
 

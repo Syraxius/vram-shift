@@ -36,6 +36,16 @@ theorem request_bound (b n : Nat) (h : request b n ≠ 0) :
 def room (budget mine peer : Nat) :=
   if large budget mine && large budget peer then budget - peer else 0
 
+/-- Reserve one eighth of the spare space for transient allocations outside
+    the measured heap. Rounding can only decrease the parked footprint. -/
+def keepLimit (spare : Nat) := spare - (spare + 7) / 8
+
+theorem keep_limit (spare : Nat) :
+    8 * keepLimit spare ≤ 7 * spare ∧ 7 * spare < 8 * (keepLimit spare + 1) ∧
+    keepLimit spare ≤ spare := by
+  unfold keepLimit
+  omega
+
 def fits (budget used add : Nat) : Bool :=
   decide (0 < add ∧ used ≤ budget ∧ add ≤ budget - used)
 
@@ -84,6 +94,13 @@ theorem large_only (b m p : Nat) (h : room b m p ≠ 0) :
     simp [large] at h'
     omega
   · simp_all
+
+theorem transient_headroom (b m p kept : Nat)
+    (eligible : room b m p ≠ 0) (bound : kept ≤ keepLimit (room b m p)) :
+    kept + p + (room b m p + 7) / 8 ≤ b := by
+  have full := large_only b m p eligible
+  unfold keepLimit at bound
+  omega
 
 /-- A pair of parked allocations can both keep a disjoint edge even
     when neither whole workload could fit in half of the budget. -/

@@ -4,7 +4,7 @@ Choose the question your machine needs to answer. Each study identifies the hard
 
 | Decision | What to compare | Evidence |
 | --- | --- | --- |
-| Get a reply while a render is in progress | Compare the first token, longest pause, full reply and time to both outputs with the same apps launched directly | [Glimmer 30B and Qwen 35B with ComfyUI on Windows](experiments/55-return-window.md#follow-up-measurements) |
+| Get a reply while a render is in progress | Compare the first token, longest pause, full reply and time to both outputs with the same apps launched directly | [Glimmer 30B and Qwen 35B with ComfyUI on Windows](experiments/55-return-window.md#alpha6-candidate) |
 | See how RAM extends capacity | Follow tracked memory before, during and after a request on the same 24 GB GPU | [34.2 GiB across two processes on Windows](experiments/54-alpha5.md#the-full-wan-workflow) |
 | Keep both apps loaded | Direct vs automatic at 2K and 8K context reservations | [Qwen + Wan, 8 GB Linux laptop](experiments/52-agent-render.md) |
 | Decide when to enable sharing | Time the same request alone and during a video. Check both jobs and matching outputs | [Windows alpha.5 with 197 and 7,223 input tokens](experiments/54-alpha5.md) · [Earlier development build](experiments/53-windows-followup.md) |

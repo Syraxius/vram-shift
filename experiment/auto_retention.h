@@ -11,7 +11,7 @@ static void window_keep(void) {
     U64 limit = window_limit(CAP), mine = window_mib(window_peak);
     if (!window_large(limit, mine) || !count || held || seat || solo || after_growth ||
         !ordinary_waiter() || charge < (limit << 19)) return;
-    U64 room = window_room(limit, mine, window_peer(limit));
+    U64 room = window_keep_limit(window_room(limit, mine, window_peer(limit)));
     if (!room) return;
     window_signal = AUTO_OPEN("return-recall");
     window_space = AUTO_OPEN("return-space");

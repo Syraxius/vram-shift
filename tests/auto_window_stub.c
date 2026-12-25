@@ -9,6 +9,8 @@ int main(void) {
     assert(window_mib(mib+1)==2 && window_mib(UINT64_MAX)==(1ull<<44));
     assert(!window_limit(UINT64_MAX) && !window_limit(auto_window_floor * mib));
     for (uint64_t total=1; total<=auto_window_max; ++total) {
+        uint64_t keep = window_keep_limit(total);
+        assert(keep == total*7/8 && total-keep == (total+7)/8);
         uint64_t limit = window_limit(total*mib + mib-1);
         assert(limit <= total);
         if (!limit) continue;
@@ -27,9 +29,12 @@ int main(void) {
         uint64_t y = window_room(limit,request,own);
         assert(x<own && y<request && x+y<=limit);
         assert(x+request==limit && y+own==limit);
+        assert(window_keep_limit(x) + request + (x+7)/8 == limit);
+        assert(window_keep_limit(x) + window_keep_limit(y) <= limit);
         assert(window_fits(request,peak-1,request-peak+1));
         assert(!window_fits(request,peak,request-peak+1));
     }
+    assert(!window_keep_limit(0) && !window_keep_limit(UINT64_MAX));
     assert(!window_request(UINT64_MAX,UINT64_MAX));
     assert(!window_fits(0,0,0));
     assert(!window_fits(30,40,1));

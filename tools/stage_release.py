@@ -27,7 +27,7 @@ def release_notes(revision, number, builds):
         "",
         "- On Windows, eligible processes can leave part of their working set on the GPU. "
         "A high-priority process can finish a longer reply in one turn. "
-        f"[Glimmer with ComfyUI]({tree}/docs/experiments/55-return-window.md#follow-up-measurements)",
+        f"[Glimmer with ComfyUI]({tree}/docs/experiments/55-return-window.md#alpha6-candidate)",
         "- Windows Setup opens the desktop. On Linux open VRAMShift from Applications. "
         "The first successful GPU check turns on sharing unless you previously chose Off.",
         "- Reopen Windows launchers or sign out and back in on Linux. "

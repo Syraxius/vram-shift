@@ -11,7 +11,7 @@
 
 **Keep talking to your local AI agent while ComfyUI renders, even if both models won’t fit in VRAM together.** VRAMShift lets [CUDA apps](#will-it-work-on-my-gpu) share an NVIDIA GPU on Windows and Linux. It moves data between VRAM and system RAM so you can leave llama.cpp, Basalt and ComfyUI open. No manual model swaps, launcher profiles or API proxy.
 
-On one Windows RTX 4090, **[Glimmer answered in 5.71 seconds, down from 22.43](#benchmarks)** while ComfyUI generated an image. Time to get both results fell **35%**. [Settings and paired runs](docs/experiments/55-return-window.md#follow-up-measurements)
+On a single RTX 4090, **[Muse Glimmer answered in 3.76 seconds while ComfyUI rendered a video](#benchmarks)**. The same question took 12.34 seconds running the apps directly on Windows. We got both the answer and the video **26% sooner**. [Settings and paired runs](docs/experiments/55-return-window.md#alpha6-candidate)
 
 **[Windows .exe](https://github.com/Syraxius/vramshift-unified-memory/releases/download/v0.1.0-alpha.6/VRAMShift-Setup-x64.exe)** · **[Linux .deb](https://github.com/Syraxius/vramshift-unified-memory/releases/download/v0.1.0-alpha.6/vramshift-linux-amd64.deb)** · **[AI setup](#setup-with-an-agent)**
 
@@ -47,15 +47,13 @@ The check uses three small CUDA workers. It needs no model download. [Setup skil
 
 ## Benchmarks
 
-### Get an answer before the image is done
+### Can I get an answer sooner and still finish the render faster?
 
-We asked Muse Glimmer 1.5 30B to review three Python files while ComfyUI generated a 1024 × 1024 image with Qwen Image 2.1. Both ran on one **24 GB RTX 4090**. Direct Windows and VRAMShift produced the same tokens, text and pixels.
+ComfyUI was six steps into a Wan 2.1 video when we asked Muse Glimmer 1.5 30B a coding question. Running both apps directly on Windows, the answer started streaming after 1.96 seconds, then stalled for over four seconds. With VRAMShift, **the whole answer took 3.76 seconds**. The longest pause between tokens was **21 milliseconds**. ComfyUI resumed the same job and finished all nine frames.
 
-![Windows comparison. Glimmer started replying in 3.31 s instead of 10.48 s. Both outputs finished in 24.09 s instead of 37.24 s.](docs/media/return-review.svg)
+![On an RTX 4090, Glimmer replied in 3.52 s during image generation and 3.76 s during video generation. Direct Windows took 9.74 s and 12.34 s. Both outputs finished sooner in each short-question comparison.](docs/media/alpha6-review.svg)
 
-The biggest difference was how the answer arrived. **The longest pause between tokens fell from 3.09 seconds to 22 milliseconds.** With the render stopped, the same review took about 4.4 seconds either way.
-
-Medians of two paired runs on a Windows development build. We used the same app settings on both sides, with [fixed ComfyUI memory settings](docs/experiments/55-return-window.md#what-we-measured) and High priority for llama.cpp under VRAMShift. [All measurements, including Qwen 35B and warmup](docs/experiments/55-return-window.md#follow-up-measurements) · [Replay the data](docs/benchmarks.md#replay-without-a-gpu)
+These short questions used one 24 GB GPU and identical app settings in each pair. We gave llama.cpp High priority in an alpha.6 Windows candidate. **The answers and decoded frames matched their references.** [All six pairs, including longer prompts and warmup](docs/experiments/55-return-window.md#alpha6-candidate) · [ComfyUI settings](docs/experiments/55-return-window.md#what-we-measured) · [Replay the data](docs/benchmarks.md#replay-without-a-gpu)
 
 ### What fits on an 8 GB laptop?
 

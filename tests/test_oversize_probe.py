@@ -57,6 +57,21 @@ class ProbeTest(unittest.TestCase):
         client.assert_called_once_with("127.0.0.1", 12345, timeout=120)
 
     @patch("experiment.oversize_probe.http.client.HTTPConnection")
+    def test_stream_timing_excludes_first_wait_and_coalesced_tokens(self, client):
+        for two_events in (True, False):
+            data = (b'data: {"content":"ab","tokens":[1,2]}\n'
+                    + (b'data: {"content":"c","tokens":[3]}\n' if two_events else b'')
+                    + b'data: {"timings":{"prompt_n":3}}\n')
+            response = BytesIO(data)
+            response.status = 200
+            client.return_value.getresponse.return_value = response
+            ticks = [0, 2, 2, 2.125, 3] if two_events else [0, 2, 2, 3]
+            with patch("experiment.oversize_probe.time.perf_counter", side_effect=ticks):
+                row = measure(12345, prompts()[0], 3 if two_events else 2, capture_stream=True)
+            self.assertEqual(row["token_events_ms"], [2000, 2125] if two_events else [2000])
+            self.assertEqual(row["longest_gap_ms"], 125 if two_events else None)
+
+    @patch("experiment.oversize_probe.http.client.HTTPConnection")
     def test_short_reply_never_retried(self, client):
         response = BytesIO(b'data: {"tokens":[42]}\n')
         response.status = 200

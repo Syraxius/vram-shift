@@ -1,6 +1,6 @@
 # Experiment 55 · Glimmer answers while ComfyUI renders
 
-On the [revised worker](#follow-up-measurements) Glimmer reviewed three files during an image render in **5.71 seconds**, down from **22.43 seconds** directly. The first experiment below explains the change and why we ran fresh controls.
+With the [alpha.6 candidate](#alpha6-candidate), Glimmer answered a short question during a Wan video in 3.76 s. The direct Windows run took 12.34 s. We also tested image generation, a 35B language model and a 7,223-token code review. The three experiments below keep each change paired with its own direct controls.
 
 ## Initial measurements
 
@@ -54,6 +54,38 @@ The clock including the reference render and control improved from 55.29 to 43.9
 
 All 32 launches across both builds and their controls produced the same token IDs, text and RGB hashes as their corresponding references. In each of those launches the timed reply finished before the original render ended. An independent observer recorded 6,601 process module samples. The worker was absent on both direct CUDA processes in every control. These results apply to the measured memory settings and do not establish a general speedup for a model running alone.
 
+## Alpha.6 candidate
+
+We repeated the comparison with the [Windows worker source at `3f2013a`](https://github.com/Syraxius/vramshift-unified-memory/commit/3f2013ad820e4afc72a9b441eed382fc4c6edd7c). This local cross-build used the same controller as the previous measurements. The worker SHA-256 was `cf47493cc7dfb3b24bdad94c4f603779d9c6811b025f149437e7c3511efeb272`. The installer is built separately on GitHub. The [12 fresh launches](../../evidence/auto-alpha6-return-4090.jsonl) include six direct controls. Across 2,527 observations of the CUDA processes, the direct controls used the Windows driver without the VRAMShift worker.
+
+| Direct Windows → alpha.6 | Pairs | First token | Longest pause | Full reply | Both outputs | Including reference |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Glimmer · Qwen Image | 1 | 1.28 s → 1.20 s | 3.09 s → 21 ms | 9.74 s → 3.52 s | 26.05 s → 20.83 s | 44.10 s → 40.05 s |
+| Glimmer · Wan video | 1 | 1.96 s → 1.45 s | 4.07 s → 21 ms | 12.34 s → 3.76 s | 33.55 s → 24.72 s | 58.49 s → 50.64 s |
+| Qwen 35B · Qwen Image | 2 | 3.23 s → 2.86 s | 4.73 s → 19 ms | 9.40 s → 4.28 s | 28.27 s → 23.37 s | 48.48 s → 43.62 s |
+| Glimmer · three files during Qwen Image | 2 | 12.41 s → 13.71 s | 3.02 s → 21 ms | 23.78 s → 16.10 s | 36.40 s → 31.48 s | 54.58 s → 50.85 s |
+
+Each cell shows the median for each method. Reply times start at the question. The clock for both outputs starts when the client submits the timed render. The last column starts one render earlier and includes an additional control request and download. Every reply arrived while its original render was still running. All answer and RGB hashes matched the earlier references. The [README chart](../media/alpha6-review.svg) shows the short questions, with 139 or 197 input tokens. The three-file review tests a longer input.
+
+**What changed for the 35B model?** Preparing host memory on the first large save let the LLM start streaming earlier in both pairs. Including the first render and control, the median fell by 4.86 s. The initial control alone still took longer with sharing (3.15 s versus 1.20 s). Standalone generation showed little benefit. For example, Glimmer's short review alone took 2.43 s with sharing and 2.44 s directly.
+
+**Where did direct Windows win?** On the first long review, Glimmer answered in 5.50 s with sharing and 22.12 s directly. On the second, the managed answer took 26.70 s versus 25.45 s directly. Both outputs took 40.11 s versus 37.02 s. The second managed run regained the GPU after 1.20 s, then spent about 13.5 s in its first active turn and switched twice more before emitting the first token. Its longest pause *after* that token was only 21 ms. Process counters showed 192 MiB less dedicated GPU memory for Glimmer during this stall than during the first run. The counters alone cannot establish the cause.
+
+## Extra space for the desktop
+
+The first candidate used the full space left after subtracting the device reserve and the returning worker's request. To probe the slow first token we repeated the same multi-file question with an independent CUDA process holding a 384 MiB allocation. A second worker set aside an extra one eighth of the *remaining space*, rounded up to whole MiB. This reduces how much a suspended process keeps on the card. The returning process still has its entire original allowance.
+
+| Launch order | First token | Reply | Both outputs |
+| --- | ---: | ---: | ---: |
+| Extra margin | 3.55 s | 5.95 s | 23.03 s |
+| First candidate | 10.59 s | 18.64 s | 31.44 s |
+| First candidate | 9.67 s | 12.68 s | 27.65 s |
+| Extra margin | 3.27 s | 5.67 s | 23.10 s |
+
+These four exploratory runs compare two policies within VRAMShift. The short-question chart uses direct Windows controls separately. All four timed replies and images matched their references. The third process verified its buffer after each launch. The extra margin helped in both orders under this load. It cannot guarantee a specific latency.
+
+The released policy uses this extra margin on automatic Windows handoffs. It does not reserve memory from the driver. It only reduces the number of bytes that the inactive app is allowed to retain. The [Lean bound](../../VRAMShift/ReturnWindow.lean) and [native policy checks](../../tests/auto_window_stub.c) cover the rounding and total reservation. Whether Windows keeps the active allocations resident still depends on other GPU use.
+
 ## Choosing priority and transfer size
 
 Before packaging alpha.6 we tried preparing host memory earlier. We used the same machine and workloads in separate tuning runs. The 35B model left about 236 MiB of the worker's device budget for the renderer. The first high-priority handoff now prepares host memory even when the worker cannot keep a single mapping on the GPU.
@@ -73,10 +105,10 @@ A separate priority check on the three-file Glimmer review took 19.24 s with bot
 At step two the Glimmer process reported about 16 GiB of tracked allocations and ComfyUI about 13 GiB. The 24 GiB card could keep some of both. Moving the entire inactive process on every switch would copy the same bytes twice before completing the image.
 
 1. **Measure demand.** Each process remembers the largest rounded allocation total it has held. An eligible returning process advertises its demand with a byte-range lock. When a process has released temporary buffers, its last observed size can be much smaller than the next peak. Requests above one third of the budget get a floor of five eighths for growth.
-2. **Keep what fits.** Reserve the larger of 1 GiB or 10% of the card as headroom. On an eligible exclusive handoff, keep whole mappings up to the remaining budget after the incoming request. The worker splits large ordinary allocations into 256 MiB mappings at allocation time, preserving the application's address range. Application-owned CUDA handles remain whole. The existing shared path for small clients stays separate.
+2. **Keep what fits.** Reserve the larger of 1 GiB or 10% of the card as headroom. On an eligible exclusive handoff, keep whole mappings within seven eighths of the remaining budget after the incoming request in the final build. The worker splits large ordinary allocations into 256 MiB mappings at allocation time, preserving the application's address range. Application-owned CUDA handles remain whole. The existing shared path for small clients stays separate.
 3. **Prepare transfers.** An allocator that has released most of its earlier peak can reserve page-locked host storage after yielding. A high-priority client can reserve storage for the dense part of its save. At most two workers per session may hold these buffers. Each allocation is capped at 14 GiB and one sixth of both available RAM and remaining commit at reservation time. A failed reservation leaves the pageable path available. Each restored range still gets exact readback.
 4. **Handle pressure.** A third arrival, larger allocation or failed restore can trigger recall. The owner saves and unmaps its own remaining ranges before releasing its reservation. A timeout grants no fast-path credit. The driver still decides whether mappings fit. Unused staging buffers are eligible for retirement after 30 seconds. A parked process keeps the copy needed to restore.
-5. **Protect the start of a reply.** A returning high-priority client gets a 280 ms startup guard against an idle yield and a 150 ms quiet interval, so a gap between requests to CUDA is less likely to trigger another switch. Only the follow-up build changes the time limit for busy high-priority writers.
+5. **Protect the start of a reply.** A returning high-priority client gets a 280 ms startup guard against an idle yield and a 150 ms quiet interval, so a gap between requests to CUDA is less likely to trigger another switch. The follow-up and alpha.6 builds also extend busy high-priority turns.
 
 These rules use allocation history, priority, session locks and the existing CUDA completion checks. They contain no executable names, tensor layouts, model IDs or framework callbacks. The Windows worker requires one visible GPU. Alpha.6 enables partial parking in the installer. It also lets an eligible large, exclusive writer prepare transfer storage on its first save, even before a peer has advertised its size. This can move some setup time to the first handoff. It does not grant permission to keep any additional VRAM. The Linux scheduling path is unchanged.
 
@@ -87,7 +119,7 @@ On 25 December 2026 we used a GeForce RTX 4090, Windows 11 build 26300, NVIDIA 6
 Each launch started fresh processes in a private profile. We started llama.cpp, recorded a standalone response, started ComfyUI 0.49.0, ran an uninterrupted render, sent a control request and submitted a second render with the same seed. We used the progress event for that job to trigger the question. Both processes stayed up for another control request after completion. Decoding used 128 output tokens, greedy sampling, seed 42, prompt caching disabled and EOS ignored. We compared hashes of token IDs and text, all decoded RGB frames and the three 16-token control replies within each launch.
 
 - **Glimmer** used Muse Glimmer 1.5 30B INT4 Q4_K, a 131,072-token context, one slot, three CPU threads and `-ngl 999`. The [short review](../../experiment/auto_fanout.py) used 197 input tokens. The [longer review](../../experiment/source_review.py) used three complete files.
-- **Qwen** used a 26.87 GiB Qwen3.5 35B A3B Q6_K file with one 8,192-token slot, four CPU threads and `--cache-ram 0`. We let llama.cpp choose the offload split. All six paired Qwen 35B launches logged a 21,315.24 MiB CUDA model buffer. The user asked for a new shot of the same scene in a 139-token prompt.
+- **Qwen** used a 26.87 GiB Qwen3.5 35B A3B Q6_K file with one 8,192-token slot, four CPU threads and `--cache-ram 0`. We let llama.cpp choose the offload split. All ten paired Qwen 35B launches logged a 21,315.24 MiB CUDA model buffer. The user asked for a new shot of the same scene in a 139-token prompt.
 - **ComfyUI** ran the [Qwen Image 2.1 workflow](../../workflows/qwen.json) at 1024 × 1024 with an eight-step LoRA or the [Wan 2.1 workflow](../../workflows/wan.json) at 320 × 192 for nine frames and 24 steps. The question arrived at step 2 or 6 respectively. Both sides used the native PyTorch allocator and disabled dynamic VRAM, async offload, pinned memory, custom nodes, previews and graph caching. The test compares identical engine settings. Changing ComfyUI memory options can change the image and the timings.
 - **Controls** used the same Windows CUDA driver. We cleared inherited injection in both launch environments. Only managed workers received the test DLL, with high priority for llama.cpp and normal for ComfyUI. We checked loaded modules by process ID and sampled both processes independently throughout the run.
 
@@ -99,6 +131,23 @@ Each launch started fresh processes in a private profile. We started llama.cpp, 
 python3 tools/replay_return_window.py
 python3 tools/benchmark_charts.py --check
 ```
+
+### Run it with your own models
+
+The [render test](../../experiment/auto_render.py) supports the Glimmer image and video cases on Windows. It starts private, temporary copies of both servers on free ports. Use an idle GPU, an existing installation of each app, and ComfyUI's Python environment with `psutil`, `aiohttp` and Pillow. Set the paths below to the local server executable, GGUF, ComfyUI folder, model path YAML and VRAMShift controller. Keep your usual account preferences in place.
+
+```powershell
+$inputs = @('--server', $server, '--model', $gguf, '--comfy', $comfy, '--paths', $paths,
+            '--slot-context', '131072', '--agents', 'single', '--windows-static')
+$task = @('--qwen-image', '--review-sources')
+python -B experiment/auto_render.py @inputs @task --native-driver "$env:WINDIR\System32\nvcuda.dll" --result direct.json
+if ($LASTEXITCODE) { throw 'Check the direct control before continuing' }
+python -B experiment/auto_render.py @inputs @task --controller $controller --result shared.json
+```
+
+For a short image question, omit `--review-sources`. For the nine-frame Wan question, omit both task flags. Use new output paths for each experiment. The client verifies the loaded driver and worker, tracks the same two processes and checks the timed outputs against the uninterrupted references. Compare `agents.replies[0].digest` and `renders[1].rgb` across the two files before comparing the timings. For an image run, `token_events_ms` records arrival times at the client. An event can include more than one token.
+
+### Check memory under pressure
 
 The optional [Windows pressure fixture](../../experiment/auto_return_check.py) needs an idle 24 GiB GPU. Build the packaged worker in WSL with CUDA headers and Zig, then run the fixture in a Windows Python environment. The dense idle-expiry test also needs 64 GiB of free RAM and commit.
 

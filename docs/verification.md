@@ -107,7 +107,7 @@ The automatic worker's standby signal can request a measurement while idle. Only
 
 ## Partial parking on Windows
 
-[ReturnWindow.lean](../VRAMShift/ReturnWindow.lean) bounds the retained spans, growth allowance and page-locked buffer slices in [Experiment 55](experiments/55-return-window.md). The partition proof covers arbitrary input order and repeated block sizes. The model assumes the operating system supplies coherent locks and the existing drained save and verified restore protocol succeeds. The [ledger tests](../tests/auto_credit_stub.c) simulate stale hints and failed locks. The [transfer ownership tests](../tests/auto_retention_stub.c) exercise the actual C helpers on both restore and retry. The [Windows CUDA test](../experiment/auto_return_check.py) checks pressure, subsequent access and idle expiry on hardware.
+[ReturnWindow.lean](../VRAMShift/ReturnWindow.lean) bounds the retained spans, growth allowance and page-locked buffer slices in [Experiment 55](experiments/55-return-window.md). The final worker leaves at least one eighth of the remaining room free after the incoming request. The model bounds this margin in whole MiB. The partition proof covers arbitrary input order and repeated block sizes. The model assumes the operating system supplies coherent locks and the existing drained save and verified restore protocol succeeds. The [ledger tests](../tests/auto_credit_stub.c) simulate stale hints and failed locks. The [transfer ownership tests](../tests/auto_retention_stub.c) exercise the actual C helpers on both restore and retry. The [Windows CUDA test](../experiment/auto_return_check.py) checks pressure, subsequent access and idle expiry on hardware.
 
 ## Automatic startup checks
 

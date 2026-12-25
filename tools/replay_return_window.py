@@ -10,6 +10,10 @@ EVIDENCE = Path(__file__).resolve().parents[1] / "evidence" / "auto-return-4090.
 WORKER = "cd86b97578170a2f0fafd98cc9cdcbb8113753171e39f1ad2c8d58f18408b786"
 FOLLOWUP = EVIDENCE.with_name("auto-return-followup-4090.jsonl")
 BOUNDED = "6eea388810c9350c30ab754801e45f581f677b78c7dca47d0a1ec9ddc89a8f85"
+CANDIDATE = EVIDENCE.with_name("auto-alpha6-return-4090.jsonl")
+# Local cross-build of the Windows worker in the first alpha.6 candidate. The GitHub
+# installer is a separate build with its own provenance and checks.
+ALPHA6 = "cf47493cc7dfb3b24bdad94c4f603779d9c6811b025f149437e7c3511efeb272"
 # Run order, context, input tokens, sampling steps, question step, frames.
 CASES = {
     "muse": ("dhhdhddh", 131072, 197, 8, 2, 1),
@@ -73,22 +77,27 @@ def check_row(r, worker=WORKER):
 
 
 def replay(rows, followup=False):
+    order = {k: v[0] for k, v in CASES.items()}
+    if followup:
+        order = {"muse": "dhhd", "big": "dh", "video": "hd", "long": "hddh"}
+    return compare(rows, BOUNDED if followup else WORKER, order)
+
+
+def compare(rows, worker, expected):
     require({r["workload"] for r in rows} == set(CASES), "workloads")
     for r in rows:
-        check_row(r, BOUNDED if followup else WORKER)
+        check_row(r, worker)
     for frames in {config[-1] for config in CASES.values()}:
         same = [r for r in rows if r["frames"] == frames]
         require(len({(r["graph"], r["image_sha256"][0]) for r in same}) == 1,
                 "matched workflow and pixels")
     results = {}
-    for name, (order, *_) in CASES.items():
-        if followup:
-            order = {"muse": "dhhd", "big": "dh", "video": "hd", "long": "hddh"}[name]
+    for name, order in expected.items():
         subset = [r for r in rows if r["workload"] == name]
         require("".join(r["mode"][0] for r in subset) == order and
                 all(r["pair"] == i//2+1 for i, r in enumerate(subset)), "pair order")
         require(len({r["answer_sha256"][0] for r in subset}) == 1, "matched replies")
-        metrics = ("first", "gap", "reply", "both", "sequence")
+        metrics = ("solo", "first", "gap", "reply", "both", "sequence")
         results[name] = {
             mode: {k: round(median(r[k] for r in subset if r["mode"] == mode), 3)
                    for k in metrics} for mode in ("direct", "high")}
@@ -105,5 +114,18 @@ def both_stages():
     return result
 
 
+def alpha6_results(rows=None):
+    if rows is None:
+        rows = [json.loads(line) for line in CANDIDATE.read_text().splitlines()]
+    summary = compare(rows, ALPHA6, {"muse": "dh", "big": "dhhd", "video": "hd", "long": "hddh"})
+    references = {r["workload"]: r for r in read(True) if r["mode"] == "direct"}
+    for r in rows:
+        ref = references[r["workload"]]
+        require(r["question"] + r["reply"] < r["render"], "reply must arrive during the render")
+        require(all(r[k] == ref[k] for k in ("graph", "image_sha256", "answer_sha256", "control_sha256")),
+                "new experiment must use the original outputs")
+    return summary
+
+
 if __name__ == "__main__":
-    print(json.dumps(both_stages(), indent=2))
+    print(json.dumps({**both_stages(), "alpha6_source": alpha6_results()}, indent=2))

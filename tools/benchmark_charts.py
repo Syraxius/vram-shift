@@ -76,6 +76,38 @@ def automatic_video(_):
                   368, elements)
 
 
+def alpha6_review(_):
+    from tools.replay_return_window import alpha6_results
+
+    stats = alpha6_results()
+    rows = [("muse", "Glimmer 30B  +  Qwen Image", "1 pair"),
+            ("video", "Glimmer 30B  +  Wan video", "1 pair"),
+            ("big", "Qwen3.5 35B  +  Qwen Image", "2 pairs, median")]
+    el = [label(30, 79, "Windows  ·  RTX 4090 24 GB  ·  llama.cpp and ComfyUI  ·  128-token replies  ·  Lower is faster", 17)]
+    for x, text, start in [(224, "Complete reply", "From the question"),
+                           (563, "Both outputs", "From render submission")]:
+        el += [label(x, 124, text, 20, WHITE, weight=650), label(x, 148, start, 16)]
+    notes = []
+    for i, (key, name, pairs) in enumerate(rows):
+        top = 172 + i*132
+        el += [bar(30, top, 840, 1, GRID),
+               label(30, top+30, name, 20, WHITE, weight=650),
+               label(870, top+30, pairs, 16, MUTED, "end")]
+        a, b = stats[key]["direct"], stats[key]["high"]
+        for j, (r, mark, color) in enumerate([(a, "Direct Windows", BLUE), (b, "VRAMShift", MINT)]):
+            y = top+46+j*34
+            el.append(label(30, y+18, mark, 18, color, weight=600))
+            for x, k in [(224, "reply"), (563, "both")]:
+                scale = 212 / max(stats[case][mode][k] for case, *_ in rows for mode in ("direct", "high"))
+                el += [bar(x, y, r[k] * scale, 22, color),
+                       label(x+304, y+18, seconds(r[k]), 18, WHITE, "end", 600)]
+        notes.append(f"{name}: {seconds(a['reply'])} to {seconds(b['reply'])} for the reply, "
+                     f"{seconds(a['both'])} to {seconds(b['both'])} for both outputs.")
+    el += [bar(30, 568, 840, 1, GRID),
+           label(30, 601, "Same app settings in each pair. High priority for the LLM with VRAMShift.", 17)]
+    return figure("Ask a short question while ComfyUI renders", " ".join(notes), 626, el)
+
+
 def return_review(_):
     from tools.replay_return_window import both_stages
 
@@ -746,7 +778,7 @@ if __name__ == "__main__":
     from tools.replay_release import load
     results = load()
     data = stack_results()
-    for name, draw in (("return-review", return_review), ("return-window", return_window),
+    for name, draw in (("alpha6-review", alpha6_review), ("return-review", return_review), ("return-window", return_window),
                        ("alpha5-memory", tracked_memory), ("alpha5-review", release_code_review),
                        ("windows-followup", windows_followup_chart),
                        ("automatic-video", automatic_video), ("gpu-lanes", lanes), ("workflow-time", elapsed), ("first-token", latency),

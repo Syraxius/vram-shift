@@ -1,4 +1,4 @@
-"""Test a local llama.cpp + Wan 2.1 handoff on Linux (1.3B) or Windows (14B).
+"""Test llama.cpp with ComfyUI running Wan 2.1 or Qwen Image 2.1.
 
 Run with the ComfyUI virtual environment's Python on an idle test card.
 Both processes use their normal endpoints. No user login or catalog edits.
@@ -82,7 +82,8 @@ async def run(args, base, stack, http):
         if not win:
             env["LD_LIBRARY_PATH"] = os.pathsep.join(filter(None, (
                 launch["driver_dir"], env.get("LD_LIBRARY_PATH"))))
-        gate = hashlib.sha256(Path(launch["library"]).read_bytes()).hexdigest()
+        gate_path = Path(launch["library"]).resolve(strict=True)
+        gate = hashlib.sha256(gate_path.read_bytes()).hexdigest()
     servers = []
     timings = []
     replies = []
@@ -106,6 +107,10 @@ async def run(args, base, stack, http):
             if args.native_driver and (args.native_driver.resolve(strict=True) not in modules
                                        or any(m.name.lower() == "nvsb-apps.dll" for m in modules)):
                 raise RuntimeError("Unexpected CUDA driver in direct Windows control")
+            if args.controller and verify:
+                injected = {m.resolve() for m in modules if m.name.lower() == "nvsb-apps.dll"}
+                if injected != {gate_path}:
+                    raise RuntimeError("Unexpected CUDA worker in managed Windows trial")
             matches.append(process.pid)
         if len(matches) != 1 or workers.setdefault(p.pid, matches[0]) != matches[0]:
             raise RuntimeError("Missing, replaced or ambiguous GPU worker")
@@ -200,7 +205,7 @@ async def run(args, base, stack, http):
 
         async def group():
             if args.agents == "single":
-                reply = await asyncio.to_thread(measure, port, question, 128, slot=0)
+                reply = await asyncio.to_thread(measure, port, question, 128, slot=0, capture_stream=args.qwen_image)
                 return [dict(server=0, task=0, offset=0, **reply)]
             return await asyncio.to_thread(burst, [port], 0, args.agents == "serial", slots)
 
@@ -220,8 +225,13 @@ async def run(args, base, stack, http):
     graph = json.loads(args.graph.read_bytes())
     if not win:
         graph["1"]["inputs"]["unet_name"] = "wan2.1_t2v_1.3B_fp16.safetensors"
-    width, height, length, steps = (832, 480, 33, 20) if args.wan_480p else (320, 192, 9, 24)
-    graph["9"]["inputs"].update(length=length, width=width, height=height)
+    if args.qwen_image:
+        width, height, length, steps, trigger = 1024, 1024, 1, 8, 2
+    else:
+        width, height, length, steps = (832, 480, 33, 20) if args.wan_480p else (320, 192, 9, 24)
+        graph["9"]["inputs"]["length"] = length
+        trigger = 6
+    graph["9"]["inputs"].update(width=width, height=height)
     graph["14"]["inputs"]["steps"] = steps
 
     def workflow_failure(failure, interrupt):
@@ -273,8 +283,10 @@ async def run(args, base, stack, http):
                         continue
                     if event["type"] in ("execution_success", "execution_error"):
                         raise RuntimeError("No mid-sampler interruption")
-                    if event["type"] == "progress" and data["max"] == steps and data["value"] >= 6:
+                    if event["type"] == "progress" and data["max"] == steps and data["value"] >= trigger:
                         step = data["value"]
+                        if args.qwen_image and step != trigger:
+                            raise RuntimeError("Missed the requested image sampling step")
                         before = turns()
                         if args.agents:
                             agents.update(before=before, start_ms=round(1000*(time.perf_counter()-start), 2))
@@ -344,6 +356,9 @@ async def run(args, base, stack, http):
     print(f"PASS both PIDs retained, all {length} frames and control replies matched", final)
     if args.result:
         record = dict(library=gate, renders=timings, replies=replies, final=final)
+        if args.qwen_image:
+            record["image"] = dict(width=width, height=height, steps=steps,
+                                   graph_sha256=hashlib.sha256(json.dumps(graph, sort_keys=True).encode()).hexdigest())
         if args.wan_480p:
             record["video"] = dict(width=width, height=height, length=length, steps=steps)
         if win:
@@ -364,10 +379,12 @@ async def main():
     parser.add_argument("--equal-priority", action="store_true", help="Use normal priority for both apps.")
     for name in ("server", "model", "comfy", "paths"):
         parser.add_argument("--"+name, required=True, type=Path)
-    parser.add_argument("--graph", type=Path, default=Path(__file__).resolve().parents[1]/"workflows/wan.json")
+    parser.add_argument("--graph", type=Path, help="Optional path to a matching workflow.")
+    parser.add_argument("--qwen-image", action="store_true",
+                        help="Use Qwen Image 2.1 on Windows and ask at step two of eight.")
     parser.add_argument("--result", type=Path, help="Write results or a direct workflow failure to a new JSON file.")
     parser.add_argument("--agents", choices=("single", "serial", "parallel"),
-                        help="Send one or four coding requests at step six.")
+                        help="Send one or four coding requests while sampling.")
     parser.add_argument("--review-sources", action="store_true",
                         help="Review three complete public benchmark sources in one coding request.")
     parser.add_argument("--slot-context", type=int, choices=(2048, 8192, 131072), default=2048)
@@ -380,6 +397,11 @@ async def main():
     parser.add_argument("--probe-split", type=Path, metavar="DIRECT_TRACE",
                         help="Diagnostic only. Split guidance batches on steps observed in a direct probe.")
     args = parser.parse_args()
+    if args.qwen_image and (os.name != "nt" or args.wan_480p or args.probe_wan or args.probe_split
+                            or not args.windows_static or args.agents != "single"):
+        parser.error("--qwen-image needs --windows-static --agents single on Windows and no Wan options")
+    if args.graph is None:
+        args.graph = Path(__file__).resolve().parents[1]/"workflows"/("qwen.json" if args.qwen_image else "wan.json")
     args.split_steps = []
     args.probe_mode = "0"
     if args.probe_split:

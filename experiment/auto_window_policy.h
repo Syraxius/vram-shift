@@ -33,6 +33,13 @@ static inline uint64_t window_room(uint64_t limit, uint64_t mine, uint64_t other
     return window_large(limit, mine) && window_large(limit, other) ? limit - other : 0;
 }
 
+/* Save an extra eighth of the unused room for transient driver and
+ * desktop allocations. This reduces both the lock and the span budget. */
+static inline uint64_t window_keep_limit(uint64_t room) {
+    if (room > auto_window_max) return 0;
+    return room - (room + 7) / 8;
+}
+
 static inline uint64_t window_credit(uint64_t free_ram, uint64_t free_commit) {
     uint64_t spare = free_ram < free_commit ? free_ram : free_commit;
     uint64_t part = spare / auto_window_host_div;

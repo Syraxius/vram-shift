@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 626" width="900" height="626" role="img">
+<title>Ask a short question while ComfyUI renders</title>
+<desc>Glimmer 30B  +  Qwen Image: 9.74 s to 3.52 s for the reply, 26.05 s to 20.83 s for both outputs. Glimmer 30B  +  Wan video: 12.34 s to 3.76 s for the reply, 33.55 s to 24.72 s for both outputs. Qwen3.5 35B  +  Qwen Image: 9.40 s to 4.28 s for the reply, 28.27 s to 23.37 s for both outputs.</desc>
+<rect width="900" height="626" rx="18" fill="#0e1e31"/>
+<g font-family="Segoe UI, Arial, Liberation Sans, sans-serif">
+<text x="30" y="46" font-size="25" fill="#f2f7ff" text-anchor="start" font-weight="700">Ask a short question while ComfyUI renders</text>
+<text x="30" y="79" font-size="17" fill="#b3c7de" text-anchor="start" font-weight="400">Windows  ·  RTX 4090 24 GB  ·  llama.cpp and ComfyUI  ·  128-token replies  ·  Lower is faster</text>
+<text x="224" y="124" font-size="20" fill="#f2f7ff" text-anchor="start" font-weight="650">Complete reply</text>
+<text x="224" y="148" font-size="16" fill="#b3c7de" text-anchor="start" font-weight="400">From the question</text>
+<text x="563" y="124" font-size="20" fill="#f2f7ff" text-anchor="start" font-weight="650">Both outputs</text>
+<text x="563" y="148" font-size="16" fill="#b3c7de" text-anchor="start" font-weight="400">From render submission</text>
+<rect x="30" y="172.00" width="840.00" height="1.00" rx="5" fill="#2a4059"/>
+<text x="30" y="202" font-size="20" fill="#f2f7ff" text-anchor="start" font-weight="650">Glimmer 30B  +  Qwen Image</text>
+<text x="870" y="202" font-size="16" fill="#b3c7de" text-anchor="end" font-weight="400">1 pair</text>
+<text x="30" y="236" font-size="18" fill="#79b0ff" text-anchor="start" font-weight="600">Direct Windows</text>
+<rect x="224" y="218.00" width="167.31" height="22.00" rx="5" fill="#79b0ff"/>
+<text x="528" y="236" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="600">9.74 s</text>
+<rect x="563" y="218.00" width="164.63" height="22.00" rx="5" fill="#79b0ff"/>
+<text x="867" y="236" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="600">26.05 s</text>
+<text x="30" y="270" font-size="18" fill="#58e6ca" text-anchor="start" font-weight="600">VRAMShift</text>
+<rect x="224" y="252.00" width="60.39" height="22.00" rx="5" fill="#58e6ca"/>
+<text x="528" y="270" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="600">3.52 s</text>
+<rect x="563" y="252.00" width="131.61" height="22.00" rx="5" fill="#58e6ca"/>
+<text x="867" y="270" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="600">20.83 s</text>
+<rect x="30" y="304.00" width="840.00" height="1.00" rx="5" fill="#2a4059"/>
+<text x="30" y="334" font-size="20" fill="#f2f7ff" text-anchor="start" font-weight="650">Glimmer 30B  +  Wan video</text>
+<text x="870" y="334" font-size="16" fill="#b3c7de" text-anchor="end" font-weight="400">1 pair</text>
+<text x="30" y="368" font-size="18" fill="#79b0ff" text-anchor="start" font-weight="600">Direct Windows</text>
+<rect x="224" y="350.00" width="212.00" height="22.00" rx="5" fill="#79b0ff"/>
+<text x="528" y="368" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="600">12.34 s</text>
+<rect x="563" y="350.00" width="212.00" height="22.00" rx="5" fill="#79b0ff"/>
+<text x="867" y="368" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="600">33.55 s</text>
+<text x="30" y="402" font-size="18" fill="#58e6ca" text-anchor="start" font-weight="600">VRAMShift</text>
+<rect x="224" y="384.00" width="64.64" height="22.00" rx="5" fill="#58e6ca"/>
+<text x="528" y="402" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="600">3.76 s</text>
+<rect x="563" y="384.00" width="156.19" height="22.00" rx="5" fill="#58e6ca"/>
+<text x="867" y="402" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="600">24.72 s</text>
+<rect x="30" y="436.00" width="840.00" height="1.00" rx="5" fill="#2a4059"/>
+<text x="30" y="466" font-size="20" fill="#f2f7ff" text-anchor="start" font-weight="650">Qwen3.5 35B  +  Qwen Image</text>
+<text x="870" y="466" font-size="16" fill="#b3c7de" text-anchor="end" font-weight="400">2 pairs, median</text>
+<text x="30" y="500" font-size="18" fill="#79b0ff" text-anchor="start" font-weight="600">Direct Windows</text>
+<rect x="224" y="482.00" width="161.57" height="22.00" rx="5" fill="#79b0ff"/>
+<text x="528" y="500" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="600">9.40 s</text>
+<rect x="563" y="482.00" width="178.63" height="22.00" rx="5" fill="#79b0ff"/>
+<text x="867" y="500" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="600">28.27 s</text>
+<text x="30" y="534" font-size="18" fill="#58e6ca" text-anchor="start" font-weight="600">VRAMShift</text>
+<rect x="224" y="516.00" width="73.46" height="22.00" rx="5" fill="#58e6ca"/>
+<text x="528" y="534" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="600">4.28 s</text>
+<rect x="563" y="516.00" width="147.68" height="22.00" rx="5" fill="#58e6ca"/>
+<text x="867" y="534" font-size="18" fill="#f2f7ff" text-anchor="end" font-weight="600">23.37 s</text>
+<rect x="30" y="568.00" width="840.00" height="1.00" rx="5" fill="#2a4059"/>
+<text x="30" y="601" font-size="17" fill="#b3c7de" text-anchor="start" font-weight="400">Same app settings in each pair. High priority for the LLM with VRAMShift.</text>
+</g>
+</svg>

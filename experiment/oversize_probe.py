@@ -48,7 +48,7 @@ def validation_prompts():
     ]
 
 
-def measure(port, prompt, count, *, slot=None):
+def measure(port, prompt, count, *, slot=None, capture_stream=False):
     params = dict(prompt=prompt, n_predict=count, cache_prompt=False, seed=42,
                   temperature=0, ignore_eos=True, return_tokens=True, stream=True)
     if slot is not None:
@@ -61,6 +61,7 @@ def measure(port, prompt, count, *, slot=None):
     tokens = []
     text = ""
     first = timings = None
+    arrivals = []
     try:
         start = time.perf_counter()
         client.request("POST", "/completion", data, headers)
@@ -73,6 +74,8 @@ def measure(port, prompt, count, *, slot=None):
                 event = json.loads(line[5:])
                 if first is None and (event.get("content") or event.get("tokens")):
                     first = time.perf_counter()
+                if capture_stream and event.get("tokens"):
+                    arrivals.append(round((time.perf_counter() - start) * 1000, 2))
                 tokens.extend(event.get("tokens", []))
                 text += event.get("content", "")
                 if event.get("timings"):
@@ -85,8 +88,14 @@ def measure(port, prompt, count, *, slot=None):
     if first is None or len(tokens) != count or not text or not timings:
         raise RuntimeError("Incomplete stream or unsupported return_tokens")
     digest = hashlib.sha256(json.dumps([tokens, text]).encode()).hexdigest()
-    return dict(ttft_ms=round((first - start) * 1000, 2), total_ms=round((end - start) * 1000, 2),
-                prompt_tokens=timings["prompt_n"], digest=digest)
+    result = dict(ttft_ms=round((first - start) * 1000, 2), total_ms=round((end - start) * 1000, 2),
+                  prompt_tokens=timings["prompt_n"], digest=digest)
+    if capture_stream:
+        # Several tokens can travel in one event. Never invent intra-event times.
+        result["token_events_ms"] = arrivals
+        result["longest_gap_ms"] = (round(max(y-x for x, y in zip(arrivals, arrivals[1:])), 2)
+                                    if len(arrivals) > 1 else None)
+    return result
 
 
 def requests_for(suite):

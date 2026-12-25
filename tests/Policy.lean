@@ -265,6 +265,8 @@ example : ReturnWindow.admit 22107 16288 true true true = true := by decide
 example : ReturnWindow.limit 24564 = 22107 := by decide
 example : ReturnWindow.request 22107 9572 = 13817 := by decide
 example : ReturnWindow.room 22107 16288 13817 = 8290 := by decide
+example : ReturnWindow.keepLimit 8290 = 7253 := by decide
+example : ReturnWindow.keepLimit 1 = 0 := by decide
 example : ReturnWindow.room 22107 16288 0 = 0 := by decide
 example : ReturnWindow.fits 13817 13318 500 = false := by decide
 example : ReturnWindow.turnMs true 4000 850 = 5700 := by decide

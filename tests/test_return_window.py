@@ -1,6 +1,7 @@
+import json
 import unittest
 
-from tools.replay_return_window import both_stages, read, replay
+from tools.replay_return_window import CANDIDATE, alpha6_results, both_stages, read, replay
 
 
 class ReturnWindowEvidence(unittest.TestCase):
@@ -30,6 +31,19 @@ class ReturnWindowEvidence(unittest.TestCase):
         data[0] = read()[1]
         with self.assertRaisesRegex(ValueError, "unexpected worker"):
             replay(data, True)
+
+    def test_release_worker_must_match_direct_references(self):
+        rows = [json.loads(line) for line in CANDIDATE.read_text().splitlines()]
+        self.assertEqual(set(alpha6_results(rows)), {"muse", "big", "video", "long"})
+        for bad in (rows[:-1], rows[::-1]):
+            with self.assertRaises(ValueError):
+                alpha6_results(bad)
+        for row in rows:
+            if row["workload"] == "long":
+                # A consistent but unrelated answer in both modes is insufficient.
+                row["answer_sha256"] = ["0"*64]*2
+        with self.assertRaisesRegex(ValueError, "original outputs"):
+            alpha6_results(rows)
 
     def test_no_dropped_runs_or_reordered_pairs(self):
         rows = read()

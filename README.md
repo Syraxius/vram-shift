@@ -13,7 +13,7 @@
 
 While ComfyUI generated an image, [**Muse Glimmer reviewed three files in 5.76 seconds**](#benchmarks), down from 20.16 seconds running directly on Windows. Both jobs finished **30% sooner** on the same RTX 4090.
 
-**[Windows .exe](https://github.com/Syraxius/vramshift-unified-memory/releases/download/v0.1.0-alpha.6/VRAMShift-Setup-x64.exe)** · **[Linux .deb](https://github.com/Syraxius/vramshift-unified-memory/releases/download/v0.1.0-alpha.6/vramshift-linux-amd64.deb)** · **[Install with an agent](#setup-with-an-agent)**
+**[Windows .exe](https://github.com/Syraxius/vramshift-unified-memory/releases/download/v0.1.0-alpha.6/VRAMShift-Setup-x64.exe)** · **[Linux .deb](https://github.com/Syraxius/vramshift-unified-memory/releases/download/v0.1.0-alpha.6/vramshift-linux-amd64.deb)** · **[Agent setup](#setup-with-an-agent)**
 
 > “Generate a hot air balloon over a lake. Check the image, then turn it into a video.”
 
